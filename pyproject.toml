@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cktir-flow"
+version = "0.1.0"
+description = "Industrial-grade deterministic schematic compiler plugin for CktIR (Box IR, P1–P7 pipeline, MILP alignment, negotiated orthogonal routing)"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [
+  { name = "why250" },
+]
+keywords = ["eda", "cktir", "schematic", "analog-ic", "milp", "routing", "placement"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+]
+dependencies = [
+  "cktir>=3.0.0",
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "highspy>=1.7",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/why250/cktir-flow"
+Repository = "https://github.com/why250/cktir-flow"
+"Bug Tracker" = "https://github.com/why250/cktir-flow/issues"
+
+[project.entry-points."cktir.schematic_compilers"]
+flow = "cktir_flow:FlowSchematicCompiler"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
