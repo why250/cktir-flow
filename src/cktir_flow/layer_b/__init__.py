@@ -60,7 +60,7 @@ def run_layer_b_pipeline(
         max_stub_span_x=max_stub_span_x,
         config=cfg,
     )
-    return run_p7_annotate(canon, s6, config=cfg)
+    return run_p7_annotate(canon, s6, dc_op=dc_op, config=cfg)
 
 
 __all__ = [

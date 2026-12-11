@@ -91,3 +91,47 @@ def test_zero_viewbox_clipping_across_available_benchmarks(cktir_benchmarks_dir:
         assert compiled.metrics.connectivity_opens == 0, f"opens in {path.name}"
         assert compiled.metrics.connectivity_shorts == 0, f"shorts in {path.name}"
         assert compiled.metrics.floating_ports == 0, f"floating ports in {path.name}"
+
+
+def test_p7_three_tier_dc_op_overlay_and_callout_box() -> None:
+    from cktir.model import Device, Module, Port
+    from cktir.schematic import audit_svg_connectivity, compile_schematic
+
+    from cktir_flow.layer_d import audit_svg_viewbox_clipping
+
+    mod = Module(
+        name="DC_OP_TEST",
+        kind="subckt",
+        ports={
+            "VIN": Port(name="VIN", direction="in"),
+            "VOUT": Port(name="VOUT", direction="out"),
+            "VDD": Port(name="VDD", direction="inout"),
+            "VSS": Port(name="VSS", direction="inout"),
+        },
+        devices={
+            "MP1": Device(ref="MP1", kind="pmos", variant="pmos", pins={"D": "VOUT", "G": "VIN", "S": "VDD", "B": "VDD"}),
+            "MN1": Device(ref="MN1", kind="nmos", variant="nmos", pins={"D": "VOUT", "G": "VIN", "S": "VSS", "B": "VSS"}),
+        },
+    )
+    # Dense dc_op triggers both inline Tier 1/2 badges and Tier 3 callout table
+    dc_op = {
+        "V(VIN)": 0.9,
+        "V(VOUT)": 0.85,
+        "I(MP1)": 120e-6,
+        "I(MN1)": 120e-6,
+        "V(VDD)": 1.8,
+        "V(N1)": 0.61,
+        "V(N2)": 0.42,
+        "V(N3)": 1.15,
+        "I(MREF)": 25e-6,
+    }
+    res1 = compile_schematic(mod, compiler="flow", dc_op=dc_op)
+    res2 = compile_schematic(mod, compiler="flow", dc_op=dc_op)
+    assert res1.svg == res2.svg
+    assert 'class="dc-op-annotations"' in res1.svg
+    assert "DC Operating Point" in res1.svg
+    assert "120uA" in res1.svg
+    assert res1.metrics.hard_gates_passed
+    assert res1.metrics.label_collisions == 0
+    assert audit_svg_viewbox_clipping(res1.svg) == 0
+    assert audit_svg_connectivity(res1, mod).passed
