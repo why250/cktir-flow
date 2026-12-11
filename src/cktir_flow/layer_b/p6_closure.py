@@ -20,6 +20,7 @@ from cktir.schematic._routing import (
 from cktir.symbols import draw_ground_flag, draw_port_badge, draw_power_flag
 
 from ..config import FlowConfig
+from ..layer_c import route_multi_instance_bus_corridors
 from .snapshot import PassSnapshot
 
 _NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
@@ -161,6 +162,15 @@ def run_p6_closure(
     # Only skip common nets that P4 actually routed internally via a folded-array comb bus
     folded_common_nets = set(snap.internally_routed_nets)
 
+    # Layer C: bundle multi-bit inter-instance buses (e.g., B_P0..7, B_N0..7 on SAR_ADC_8B_TOP)
+    bus_res = (
+        route_multi_instance_bus_corridors(module, placed_insts, all_rails)
+        if placed_insts and not folded_common_nets
+        else None
+    )
+    if bus_res is not None and bus_res.routed_nets:
+        folded_common_nets |= set(bus_res.routed_nets)
+
     net_points: dict[str, list[tuple[float, float]]] = defaultdict(list)
     power_pins: dict[str, list[tuple[float, float]]] = defaultdict(list)
     rail_flags_svg: list[str] = []
@@ -237,9 +247,9 @@ def run_p6_closure(
     used_right_y: list[float] = []
     pending_left: list[tuple[float, str]] = []
     pending_right: list[tuple[float, str]] = []
-    extra_direct_wires: list[str] = []
-    extra_wire_segs: list[tuple[float, float, float, float]] = []
-    extra_wire_len = 0.0
+    extra_direct_wires: list[str] = list(bus_res.svg_paths) if bus_res is not None else []
+    extra_wire_segs: list[tuple[float, float, float, float]] = list(bus_res.segments) if bus_res is not None else []
+    extra_wire_len = bus_res.total_length if bus_res is not None else 0.0
 
     for port in module.ports.values():
         if port.name in all_rails:
