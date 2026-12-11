@@ -17,6 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Checkout cktir host & 23 benchmarks
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir
+          path: _cktir_host
+
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
@@ -25,7 +31,7 @@ jobs:
       - name: Install cktir (host) and cktir-flow[dev]
         run: |
           python -m pip install --upgrade pip
-          pip install "cktir @ git+https://github.com/why250/cktir.git"
+          pip install -e ./_cktir_host
           pip install -e ".[dev]"
 
       - name: Verify entry_points registration
@@ -36,5 +42,7 @@ jobs:
       - name: Lint with ruff
         run: ruff check src tests
 
-      - name: Run test suite
+      - name: Run full test suite (including 23 benchmarks)
+        env:
+          CKTIR_BENCHMARKS_DIR: ${{ github.workspace }}/_cktir_host/benchmarks
         run: pytest -v
