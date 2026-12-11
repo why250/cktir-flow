@@ -10,6 +10,7 @@ from cktir.symbols import SymbolRender, draw_subckt_block
 
 from ..config import FlowConfig
 from ..layer_a import D4_IDENTITY, build_device_box, render_device_box, snap_to_grid
+from ..layer_c import refine_slots_zero_regression, solve_vertical_jog_milp
 from .p1_topology import _build_directed_signal_graph
 from .snapshot import FoldedArrayGroup, PassSnapshot
 
@@ -444,7 +445,8 @@ def run_p4_placement(
             internally_routed_nets=internal_nets,
         )
 
-    # 3. General analog & hierarchical placement (refined by M3 Layer C L-BFGS-B + MILP)
+    # 3. General analog & hierarchical placement + Layer C (L-BFGS-B slot refinement + deterministic MILP)
+    all_rails = set(snap.power_rails | snap.ground_rails)
     active_solver = HighsMilpPlacementSolver() if solver == "milp" else GridSlotPlacementSolver()
     placement = active_solver.solve(
         module,
@@ -453,10 +455,24 @@ def run_p4_placement(
         set(snap.power_rails),
         set(snap.ground_rails),
     )
+    refined = refine_slots_zero_regression(
+        module,
+        placement.placed_devs,
+        placement.placed_insts,
+        all_rails,
+        config=cfg,
+    )
+    milp_res = solve_vertical_jog_milp(
+        module,
+        refined.placed_devs,
+        all_rails,
+        solver_mode=solver,
+        config=cfg,
+    )
     return snap.evolve(
         "P4",
         column_map=tuple(sorted(col_map.items())),
-        placed_devs=tuple(sorted(placement.placed_devs.items())),
+        placed_devs=tuple(sorted(milp_res.placed_devs.items())),
         placed_insts=tuple(sorted(placement.placed_insts.items())),
         local_left_ports=tuple(sorted(placement.local_left_ports.items())),
         local_right_ports=tuple(sorted(placement.local_right_ports.items())),
