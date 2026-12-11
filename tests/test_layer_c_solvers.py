@@ -118,3 +118,33 @@ def test_state_aware_astar_enforces_straight_passthrough_and_bridge_style() -> N
     )
     assert set(sol) == {"N1", "N2"}
     assert FlowSchematicCompiler().name == "flow"
+
+
+def test_direct_route_and_junction_safe_u_z_straightening() -> None:
+    from cktir_flow.layer_c import straighten_u_detours_in_path, try_direct_orthogonal_route
+
+    # 1. Collinear 0-bend straight wire
+    direct = try_direct_orthogonal_route(
+        [(100.0, 200.0), (260.0, 200.0)],
+        obstacles=[],
+        aux_obstacles=[],
+        other_pins=[],
+        prior_segs=[],
+    )
+    assert direct is not None
+    assert direct[2] == 0
+
+    # 2. U-detour & Z-staircase collapse from 4 bends down to 1 bend while preserving clearance
+    w_lines = [
+        '    <path d="M 100.0 100.0 L 105.0 100.0 L 105.0 200.0 L 180.0 200.0 L 180.0 220.0 L 240.0 220.0" '
+        'fill="none" stroke="#0369a1" stroke-width="1.6"/>'
+    ]
+    simp = straighten_u_detours_in_path(
+        w_lines,
+        obstacles=[],
+        aux_obstacles=[],
+        other_pins=[],
+        prior_segs=[],
+    )
+    assert simp is not None
+    assert simp[2] <= 1

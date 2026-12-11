@@ -20,7 +20,11 @@ from cktir.schematic._routing import (
 from cktir.symbols import draw_ground_flag, draw_port_badge, draw_power_flag
 
 from ..config import FlowConfig
-from ..layer_c import route_multi_instance_bus_corridors
+from ..layer_c import (
+    route_multi_instance_bus_corridors,
+    straighten_u_detours_in_path,
+    try_direct_orthogonal_route,
+)
 from .snapshot import PassSnapshot
 
 _NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
@@ -434,26 +438,51 @@ def run_p6_closure(
                 for pt in all_pin_pts
                 if not any(abs(pt[0] - p[0]) < 1.0 and abs(pt[1] - p[1]) < 1.0 for p in net_pts_cur)
             ]
-            w_lines, w_len, w_bends, is_stub, segs = _route_net_orthogonal(
-                net,
-                net_pts_cur,
-                dc_val=dc_val,
-                obstacles=all_bboxes,
-                occupancy=p_occ,
-                used_labels=p_labels,
-                prefer_outer_lane=(net in snap.feedback_cuts and len(net_pts_cur) >= 3),
-                other_pins=other_pin_pts,
-                prior_segs=p_prior,
-                aux_obstacles=aux_obstacles,
-                allow_distant_stubs=allow_stubs,
-                min_stub_span_x=eff_stub_span,
-                history_cost=hist_cost,
-                max_expansions=(
-                    3000
-                    if len(module.instances) > 10
-                    else (10000 if len(module.instances) >= 2 else _ASTAR_MAX_EXPANSIONS)
-                ),
+            direct = (
+                try_direct_orthogonal_route(
+                    net_pts_cur,
+                    obstacles=all_bboxes,
+                    aux_obstacles=aux_obstacles,
+                    other_pins=other_pin_pts,
+                    prior_segs=p_prior,
+                )
+                if dc_val is None
+                else None
             )
+            if direct is not None:
+                w_lines, w_len, w_bends, segs = direct
+                is_stub = False
+            else:
+                w_lines, w_len, w_bends, is_stub, segs = _route_net_orthogonal(
+                    net,
+                    net_pts_cur,
+                    dc_val=dc_val,
+                    obstacles=all_bboxes,
+                    occupancy=p_occ,
+                    used_labels=p_labels,
+                    prefer_outer_lane=(net in snap.feedback_cuts and len(net_pts_cur) >= 3),
+                    other_pins=other_pin_pts,
+                    prior_segs=p_prior,
+                    aux_obstacles=aux_obstacles,
+                    allow_distant_stubs=allow_stubs,
+                    min_stub_span_x=eff_stub_span,
+                    history_cost=hist_cost,
+                    max_expansions=(
+                        3000
+                        if len(module.instances) > 10
+                        else (10000 if len(module.instances) >= 2 else _ASTAR_MAX_EXPANSIONS)
+                    ),
+                )
+                if not is_stub and w_bends >= 2:
+                    simplified = straighten_u_detours_in_path(
+                        w_lines,
+                        obstacles=all_bboxes,
+                        aux_obstacles=aux_obstacles,
+                        other_pins=other_pin_pts,
+                        prior_segs=p_prior,
+                    )
+                    if simplified is not None and simplified[2] < w_bends:
+                        w_lines, w_len, w_bends, segs = simplified
             p_wires.extend(w_lines)
             p_len += w_len
             p_bends += w_bends

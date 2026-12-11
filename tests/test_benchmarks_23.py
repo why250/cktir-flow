@@ -37,6 +37,7 @@ def test_all_23_benchmarks_pass_hard_gates_and_outperform_builtin(
         assert m.hard_gates_passed, f"{rel}: hard gates failed {m}"
         assert clip == 0, f"{rel}: viewBox clipping={clip}"
         assert vdd_x == 0, f"{rel}: VDD label crossings={vdd_x}"
+        assert m.layout_score >= 85.0, f"{rel}: score {m.layout_score} < 85.0"
         all_flow_scores.append(m.layout_score)
 
         if rel.startswith("analog_ip/"):
@@ -63,7 +64,7 @@ def test_all_23_benchmarks_pass_hard_gates_and_outperform_builtin(
 
     assert len(p1_flow_scores) == 12
     assert sum(p1_flow_scores) / len(p1_flow_scores) > sum(p1_builtin_scores) / len(p1_builtin_scores) + 2.0
-    assert sum(all_flow_scores) / len(all_flow_scores) >= 90.0
+    assert sum(all_flow_scores) / len(all_flow_scores) >= 92.5
 
 
 def test_benchmarks_determinism_on_key_pain_points(cktir_benchmarks_dir: Path | None) -> None:

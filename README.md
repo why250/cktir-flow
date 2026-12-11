@@ -63,20 +63,21 @@ Supported `solver` modes:
    - Non-negative defect rates (`wire`, `align`, `flow`, `power`, `struct`, `space`, `text`, `conv`) where zero defects = 100.0.
    - Zero-floor hard gates (opens, shorts, overlaps, label/VDD text crossings, inverted devices above VDD, floating ports, `viewBox` clipping).
 
-## 23-Benchmark Comparison (`cktir v3.0.0 builtin` vs `cktir-flow v0.1.0`)
+## 23-Benchmark Comparison (`cktir v3.0.0 builtin` vs `cktir-flow v0.4.0`)
 
-| Benchmark / Suite | `cktir builtin` | `cktir-flow` (`v0.1.0`) | Key Improvement |
+| Benchmark / Suite | `cktir builtin` | `cktir-flow` (`v0.4.0`) | Key Improvement |
 | :--- | :--- | :--- | :--- |
 | `sar_adc/cdac_array_8b.ckt.json` | `score=0.0`, `ar=43.74` | `score=99.1`, `ar=2.47`, `stubs=0` | Multi-row differential matrix folding |
-| `sar_adc/sar_logic_8b.ckt.json` | `score=58.2`, `ar=6.04`, `stubs=52` | `score=91.9`, `ar=1.30`, `stubs=0` | 4×8 bit-slice matrix + vertical bus corridors |
-| `sar_adc/sar_adc_tb.ckt.json` | `score=70.3`, `ar=5.53` | `score=90.8`, `ar=1.83`, `stubs=0` | Stimulus-left / DUT-center / load-right testbench |
-| `sar_adc/sar_adc_top.ckt.json` | `score=76.6`, `stubs=7` | `score=87.2`, `ar=1.19`, `stubs=1`, `clip=0` | Inter-column pin alignment + facing-channel bus routing |
-| `sar_adc/sar_seq_stage.ckt.json` | `score=64.7`, `stubs=11` | `score=85.7`, `ar=2.34`, `stubs=0` | Dual-row CMOS latch/gate clustering + 45° X-crossings |
-| `analog_ip/04_folded_cascode_ota` | `score=85.3` | `score=89.7`, `vddx=0`, `clip=0` | Zero VDD label crossings & full-extrema `viewBox` |
-| `analog_ip/05_rrio_opamp` | `score=85.4` | `score=88.8`, `vddx=0`, `clip=0` | Zero VDD label crossings & full-extrema `viewBox` |
-| **Pillar 1 (`analog_ip`, 12)** | avg `89.03` | avg **`92.30`** (`12/12` 0 stubs) | `+3.27` avg, 100% hard gates |
-| **Pillar 2 (`sar_adc`, 11)** | avg `66.25` | avg **`88.15`** (`11/11` hard gates) | `+21.90` avg |
-| **All 23 Benchmarks** | avg `78.13` | avg **`90.31`** (`23/23` hard gates) | **`+12.18` avg**, 0 clipping, 0 VDD crossings |
+| `sar_adc/sar_logic_8b.ckt.json` | `score=58.2`, `ar=6.04`, `stubs=52` | `score=93.1`, `ar=1.30`, `stubs=0` | 4×8 bit-slice matrix + bus corridors + U/Z jog collapse |
+| `sar_adc/sar_adc_tb.ckt.json` | `score=70.3`, `ar=5.53` | `score=92.8`, `ar=1.83`, `stubs=0` | Stimulus-left / DUT-center / load-right testbench |
+| `sar_adc/sar_adc_top.ckt.json` | `score=76.6`, `stubs=7` | `score=90.6`, `ar=1.19`, `clip=0` | Inter-column pin alignment + facing-channel bus routing |
+| `sar_adc/sar_seq_stage.ckt.json` | `score=64.7`, `stubs=11` | `score=90.2`, `ar=2.34`, `stubs=0` | Dual-row CMOS latch/gate clustering + 45° X-crossings |
+| `analog_ip/07_beta_multiplier_ref` | `score=77.8` | `score=92.2`, `bends=9`, `stubs=0` | Direct 0/1-bend L-routing & U/Z staircase simplification |
+| `analog_ip/04_folded_cascode_ota` | `score=85.3` | `score=92.9`, `vddx=0`, `clip=0` | Zero VDD label crossings & U/Z jog elimination |
+| `analog_ip/05_rrio_opamp` | `score=85.4` | `score=92.5`, `vddx=0`, `clip=0` | Zero VDD label crossings & U/Z jog elimination |
+| **Pillar 1 (`analog_ip`, 12)** | avg `89.03` | avg **`94.63`** (`12/12` >= 91.5) | `+5.60` avg, 100% hard gates, 0 stubs |
+| **Pillar 2 (`sar_adc`, 11)** | avg `66.25` | avg **`91.57`** (`11/11` >= 87.1) | `+25.32` avg, 100% hard gates |
+| **All 23 Benchmarks** | avg `78.13` | avg **`93.17`** (**`23/23` >= 85.0**) | **`+15.04` avg**, 0 clipping, 0 VDD crossings |
 
 ## License
 
