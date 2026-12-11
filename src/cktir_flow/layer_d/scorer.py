@@ -109,11 +109,16 @@ def evaluate_compiled_schematic(
         viewbox_clipping=clipping,
     )
 
-    total_items = max(1, m.device_count + m.instance_count)
+    sig_nets: set[str] = set()
+    for dev in module.devices.values():
+        sig_nets.update(n for n in dev.pins.values() if n)
+    for inst in module.instances.values():
+        sig_nets.update(n for n in inst.pin_bindings.values() if n)
+    routed_nets = max(1, len(sig_nets))
     wire_defect = (
-        (m.wire_bends / total_items) * 2.0
-        + (m.total_wire_length / total_items) * 0.006
-        + m.distant_net_stubs * 3.5
+        (m.wire_bends / routed_nets) * 2.5
+        + (m.total_wire_length / routed_nets) * 0.007
+        + m.distant_net_stubs * 3.0
     )
     space_defect = max(0.0, (m.aspect_ratio - cfg.aspect_ratio_ideal_max) * 4.0)
     if m.area_utilization < 0.20:

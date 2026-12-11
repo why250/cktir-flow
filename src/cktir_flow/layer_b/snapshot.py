@@ -1,0 +1,109 @@
+"""Layer B: Immutable PassSnapshot for monotonic P1 -> P7 pipeline evolution."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from cktir.motifs import Motif, SchematicBox
+from cktir.symbols import SymbolRender
+
+
+@dataclass(frozen=True)
+class SymmetryPair:
+    """Reflection-axis symmetry binding between two matched devices."""
+
+    left_ref: str
+    right_ref: str
+    kind: str  # "diff_pair" | "current_mirror" | "cross_coupled" | "match"
+
+
+@dataclass(frozen=True)
+class QuotientBox:
+    """Rigid quotient box encapsulating a series/parallel passive ladder or RC compensation branch."""
+
+    box_id: str
+    kind: str  # "rc_series" | "passive_ladder" | "parallel_bank"
+    member_refs: tuple[str, ...]
+    terminal_nets: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class FoldedArrayBank:
+    """Single bank of a folded multi-row passive array sharing a common bus net."""
+
+    bank_id: str
+    common_net: str
+    member_refs: tuple[str, ...]
+    rows: int
+    cols: int
+    mirrored: bool = False
+
+
+@dataclass(frozen=True)
+class FoldedArrayGroup:
+    """One or two symmetric folded passive banks (e.g., differential CDAC array)."""
+
+    group_id: str
+    device_kind: str
+    banks: tuple[FoldedArrayBank, ...]
+
+
+@dataclass(frozen=True)
+class PassSnapshot:
+    """Immutable pipeline state snapshot passed monotonically from P1 through P7."""
+
+    stage: str
+    module_name: str
+    history: tuple[str, ...] = ()
+
+    # P1: Canonical ordering, rails, islands, symmetry-safe SCC feedback cuts
+    device_order: tuple[str, ...] = ()
+    instance_order: tuple[str, ...] = ()
+    power_rails: frozenset[str] = field(default_factory=frozenset)
+    ground_rails: frozenset[str] = field(default_factory=frozenset)
+    signal_islands: tuple[frozenset[str], ...] = ()
+    feedback_cuts: frozenset[str] = field(default_factory=frozenset)
+
+    # P2: Symmetry axes & explicit flow spine
+    motifs: tuple[Motif, ...] = ()
+    cktir_boxes: tuple[SchematicBox, ...] = ()
+    symmetry_pairs: tuple[SymmetryPair, ...] = ()
+    flow_spine: tuple[str, ...] = ()
+
+    # P3: Quotient boxes & folded multi-row passive arrays
+    quotient_boxes: tuple[QuotientBox, ...] = ()
+    folded_arrays: tuple[FoldedArrayGroup, ...] = ()
+
+    # P4: Causal DAG columns & placed symbols
+    column_map: tuple[tuple[str, int], ...] = ()
+    placed_devs: tuple[tuple[str, SymbolRender], ...] = ()
+    placed_insts: tuple[tuple[str, SymbolRender], ...] = ()
+    local_left_ports: tuple[tuple[str, tuple[float, float]], ...] = ()
+    local_right_ports: tuple[tuple[str, tuple[float, float]], ...] = ()
+    box_internal_svg: tuple[str, ...] = ()
+    box_routed_pairs: frozenset[tuple[str, str, str]] = field(default_factory=frozenset)
+    internally_routed_nets: frozenset[str] = field(default_factory=frozenset)
+
+    # P5: Shunt/bypass corridor attachments & local substrate ties
+    shunt_attachments: tuple[tuple[str, str], ...] = ()
+    substrate_ties: tuple[tuple[str, str], ...] = ()
+
+    # P6: Routed wires, trimmed rails, port badges, and full-extrema viewBox
+    wires_svg: tuple[str, ...] = ()
+    rail_flags_svg: tuple[str, ...] = ()
+    port_badges_svg: tuple[str, ...] = ()
+    wire_segments: tuple[tuple[float, float, float, float], ...] = ()
+    total_wire_length: float = 0.0
+    wire_bends: int = 0
+    stubbed_nets: tuple[str, ...] = ()
+    used_labels: tuple[tuple[float, float, float, float], ...] = ()
+    aux_obstacles: tuple[tuple[float, float, float, float], ...] = ()
+    viewbox: tuple[float, float, float, float] = (0.0, 0.0, 720.0, 340.0)
+
+    # P7: Three-tier annotations & final SVG
+    annotations_svg: tuple[str, ...] = ()
+    svg: str = ""
+
+    def evolve(self, next_stage: str, **updates: Any) -> PassSnapshot:
+        """Return a new immutable PassSnapshot advancing stage and appending to history."""
+        return replace(self, stage=next_stage, history=(*self.history, next_stage), **updates)

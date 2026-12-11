@@ -6,11 +6,11 @@ from collections.abc import Mapping
 
 from cktir.model import Module
 from cktir.motifs import classify_rails
-from cktir.schematic import CompiledSchematic, compile_schematic
+from cktir.schematic import CompiledSchematic
 
 from .config import FlowConfig
 from .layer_a import GeometricBox, build_device_box, build_instance_box
-from .layer_d import apply_score_to_metrics, evaluate_compiled_schematic
+from .layer_b import PassSnapshot, run_layer_b_pipeline
 
 # Accept host CLI default ("grid") as well as flow-native solver names.
 SUPPORTED_SOLVERS: frozenset[str] = frozenset({"default", "flow", "grid", "milp", "fast"})
@@ -47,7 +47,7 @@ class FlowSchematicCompiler:
             )
         return boxes
 
-    def compile(
+    def compile_with_snapshot(
         self,
         module: Module,
         *,
@@ -55,17 +55,8 @@ class FlowSchematicCompiler:
         solver: str = "default",
         instance_prefix: str = "",
         max_stub_span_x: float | None = None,
-    ) -> CompiledSchematic:
-        """Compile a coordinate-free CktIR Module into a zero-trust audited schematic.
-
-        Args:
-            module: Target CktIR Module.
-            dc_op: Optional DC operating point voltages for non-intrusive annotation.
-            solver: Solver mode: ``"default"`` / ``"flow"`` / ``"grid"`` (full),
-                ``"milp"`` (require highspy), or ``"fast"`` (skip MILP).
-            instance_prefix: Optional hierarchical prefix for DC operating point lookup.
-            max_stub_span_x: Optional override for distant net stub span threshold.
-        """
+    ) -> tuple[PassSnapshot, CompiledSchematic]:
+        """Execute Layer A -> Layer B (P1..P7) -> Layer D and return both PassSnapshot and CompiledSchematic."""
         s_key = (solver or "default").strip().lower()
         if s_key not in SUPPORTED_SOLVERS:
             raise ValueError(
@@ -77,19 +68,31 @@ class FlowSchematicCompiler:
         # Layer A: validate and build canonical geometric box IR
         self.build_layer_a_boxes(module)
 
-        # M1 scaffold bridge: delegate initial layout/SVG generation to host builtin engine
-        # until M2 (Layer B P1–P7) and M3 (Layer C L-BFGS-B + MILP + A*) replace this step.
-        host_solver = "milp" if s_key == "milp" else "default"
-        compiled = compile_schematic(
+        # Layer B (P1 -> P7) + Layer D full audit
+        return run_layer_b_pipeline(
             module,
             dc_op=dc_op,
+            solver=s_key,
             instance_prefix=instance_prefix,
-            solver=host_solver,
             max_stub_span_x=max_stub_span_x,
-            compiler="builtin",
+            config=self.config,
         )
 
-        # Layer D: evaluate 8-dimensional zero-defect score & 3-tier asymmetric hard gates
-        report = evaluate_compiled_schematic(compiled, module, config=self.config)
-        compiled.metrics = apply_score_to_metrics(compiled.metrics, report)
+    def compile(
+        self,
+        module: Module,
+        *,
+        dc_op: Mapping[str, float] | None = None,
+        solver: str = "default",
+        instance_prefix: str = "",
+        max_stub_span_x: float | None = None,
+    ) -> CompiledSchematic:
+        """Compile a coordinate-free CktIR Module into a zero-trust audited schematic."""
+        _, compiled = self.compile_with_snapshot(
+            module,
+            dc_op=dc_op,
+            solver=solver,
+            instance_prefix=instance_prefix,
+            max_stub_span_x=max_stub_span_x,
+        )
         return compiled
