@@ -273,6 +273,7 @@ def run_p7_annotate(
         module,
         device_bboxes=[s.bbox for s in placed_devs.values()],
         config=cfg,
+        snapshot=snap,
     )
     compiled.metrics = apply_score_to_metrics(compiled.metrics, report)
     compiled.svg = _build_svg(compiled.metrics.layout_score)

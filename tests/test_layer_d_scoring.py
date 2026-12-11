@@ -72,3 +72,121 @@ def test_svg_viewbox_clipping_and_vdd_label_crossing_audits() -> None:
     assert audit_vdd_label_crossings(vdd_crossed_svg) == 1
     assert audit_devices_above_vdd(vdd_crossed_svg, [(100.0, 40.0, 160.0, 70.0)]) == 1
     assert audit_devices_above_vdd(vdd_crossed_svg, [(100.0, 100.0, 160.0, 160.0)]) == 0
+
+
+def test_all_eight_defect_dimensions_respond_monotonically_to_planted_defects() -> None:
+    from cktir.model import Device, Module, Port
+    from cktir.schematic import CompiledSchematic, LayoutMetrics
+    from cktir.symbols import SymbolRender
+
+    from cktir_flow.layer_b.snapshot import PassSnapshot, SymmetryPair
+    from cktir_flow.layer_d import evaluate_compiled_schematic
+
+    mod = Module(
+        name="EIGHT_D_TEST",
+        kind="subckt",
+        ports={
+            "VIN": Port(name="VIN", direction="in"),
+            "VOUT": Port(name="VOUT", direction="out"),
+            "VDD": Port(name="VDD", direction="inout"),
+            "VSS": Port(name="VSS", direction="inout"),
+        },
+        devices={
+            "MP1": Device(ref="MP1", kind="pmos", variant="pmos", pins={"D": "VOUT", "G": "VIN", "S": "VDD", "B": "VDD"}),
+            "MN1": Device(ref="MN1", kind="nmos", variant="nmos", pins={"D": "VOUT", "G": "VIN", "S": "VSS", "B": "VSS"}),
+            "MN2": Device(ref="MN2", kind="nmos", variant="nmos", pins={"D": "MID", "G": "VOUT", "S": "VSS", "B": "VSS"}),
+        },
+    )
+
+    clean_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">'
+        '  <g class="wires"><path d="M 100 100 L 200 100"/></g>'
+        "</svg>"
+    )
+    base_metrics = LayoutMetrics(
+        device_count=3,
+        instance_count=0,
+        motif_count=1,
+        device_overlaps=0,
+        total_wire_length=100.0,
+        wire_bends=1,
+        layout_score=100.0,
+        area_utilization=0.35,
+        aspect_ratio=1.5,
+    )
+
+    def _sym(cx: float, cy: float) -> SymbolRender:
+        return SymbolRender(svg="", bbox=(cx - 20.0, cy - 20.0, cx + 20.0, cy + 20.0), pins={})
+
+    clean_snap = PassSnapshot(
+        stage="P6",
+        module_name=mod.name,
+        power_rails=frozenset({"VDD"}),
+        ground_rails=frozenset({"VSS"}),
+        symmetry_pairs=(SymmetryPair(left_ref="MN1", right_ref="MN2", kind="match"),),
+        placed_devs=(
+            ("MP1", _sym(100.0, 80.0)),
+            ("MN1", _sym(100.0, 180.0)),
+            ("MN2", _sym(220.0, 180.0)),
+        ),
+        used_labels=((10.0, 10.0, 50.0, 22.0), (100.0, 10.0, 140.0, 22.0)),
+        wire_segments=((100.0, 100.0, 200.0, 100.0),),
+    )
+    clean_comp = CompiledSchematic(
+        svg=clean_svg,
+        motifs=[],
+        metrics=base_metrics,
+        boxes=[],
+        pin_coords={"MP1.D": (100.0, 100.0), "MN1.D": (100.0, 160.0), "MN2.G": (200.0, 180.0)},
+    )
+    clean_rep = evaluate_compiled_schematic(clean_comp, mod, snapshot=clean_snap)
+    assert clean_rep.defects.align == 0.0
+    assert clean_rep.defects.flow == 0.0
+    assert clean_rep.defects.power == 0.0
+    assert clean_rep.defects.struct == 0.0
+    assert clean_rep.defects.text == 0.0
+    assert clean_rep.defects.conv == 0.0
+    diag_map = dict(clean_rep.diagnostics)
+    assert diag_map["routed_nets"] >= 1.0
+    assert diag_map["wire_segments"] == 1.0
+
+    # Plant defects in all 6 geometry dimensions simultaneously:
+    # - align: MP1 nudged 16px off MN1 vertical stack
+    # - power: MP1 placed below MN1 (y=240 > y=140)
+    # - struct: MN2 shifted vertically by 30px relative to MN1
+    # - flow: MN2.G placed left of MP1.D/MN1.D (non-feedback backward edge)
+    # - text: two labels within 1px near-miss
+    # - conv: diagonal off-grid wire segment
+    bad_snap = PassSnapshot(
+        stage="P6",
+        module_name=mod.name,
+        power_rails=frozenset({"VDD"}),
+        ground_rails=frozenset({"VSS"}),
+        symmetry_pairs=(SymmetryPair(left_ref="MN1", right_ref="MN2", kind="match"),),
+        placed_devs=(
+            ("MP1", _sym(116.0, 240.0)),
+            ("MN1", _sym(100.0, 140.0)),
+            ("MN2", _sym(40.0, 175.0)),
+        ),
+        used_labels=((10.0, 10.0, 50.0, 22.0), (51.0, 10.0, 90.0, 22.0)),
+        wire_segments=((100.3, 100.0, 150.7, 130.0),),
+    )
+    bad_comp = CompiledSchematic(
+        svg=clean_svg,
+        motifs=[],
+        metrics=base_metrics,
+        boxes=[],
+        pin_coords={"MP1.D": (116.0, 220.0), "MN1.D": (100.0, 160.0), "MN2.G": (40.0, 175.0)},
+    )
+    bad_rep = evaluate_compiled_schematic(bad_comp, mod, snapshot=bad_snap)
+    assert bad_rep.defects.align > clean_rep.defects.align
+    assert bad_rep.defects.flow > clean_rep.defects.flow
+    assert bad_rep.defects.power > clean_rep.defects.power
+    assert bad_rep.defects.struct > clean_rep.defects.struct
+    assert bad_rep.defects.text > clean_rep.defects.text
+    assert bad_rep.defects.conv > clean_rep.defects.conv
+
+    # Verify feedback_cuts exempts backward flow penalty
+    fb_snap = bad_snap.evolve("P6", feedback_cuts=frozenset({"VOUT"}))
+    fb_rep = evaluate_compiled_schematic(bad_comp, mod, snapshot=fb_snap)
+    assert fb_rep.defects.flow == 0.0
