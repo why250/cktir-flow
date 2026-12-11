@@ -11,8 +11,9 @@ from .export import (
     export_snapshot_canvas_json,
     export_snapshot_rnl,
 )
+from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 
-__version__ = "0.3.0"
+__version__ = "0.5.1"
 
 __all__ = [
     "CrossingStyle",
@@ -22,7 +23,9 @@ __all__ = [
     "FlowRnlBackend",
     "FlowSchematicCompiler",
     "GRID_UNIT",
+    "HighsMilpPlacementSolver",
     "MILP_NODE_LIMIT",
+    "SimulatedAnnealingPlacementSolver",
     "__version__",
     "export_design_canvas_json",
     "export_snapshot_canvas_json",

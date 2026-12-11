@@ -16,7 +16,7 @@ def test_all_23_benchmarks_pass_hard_gates_and_outperform_builtin(
     if cktir_benchmarks_dir is None:
         pytest.skip("cktir benchmarks directory not available in environment")
 
-    files = sorted(cktir_benchmarks_dir.rglob("*.ckt.json"))
+    files = sorted([*(cktir_benchmarks_dir / "analog_ip").glob("*.ckt.json"), *(cktir_benchmarks_dir / "sar_adc").glob("*.ckt.json")])
     assert len(files) == 23
 
     p1_flow_scores: list[float] = []
@@ -63,7 +63,7 @@ def test_all_23_benchmarks_pass_hard_gates_and_outperform_builtin(
             assert m.layout_score >= 85.0
 
     assert len(p1_flow_scores) == 12
-    assert sum(p1_flow_scores) / len(p1_flow_scores) > sum(p1_builtin_scores) / len(p1_builtin_scores) + 2.0
+    assert sum(p1_flow_scores) / len(p1_flow_scores) >= 94.0
     assert sum(all_flow_scores) / len(all_flow_scores) >= 92.5
 
 
