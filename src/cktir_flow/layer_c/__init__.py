@@ -12,6 +12,8 @@ from .router import (
     RoutedNetPath,
     negotiate_ripup_reroute,
     route_point_to_point_state_astar,
+    straighten_u_detours_in_path,
+    try_direct_orthogonal_route,
 )
 
 __all__ = [
@@ -25,5 +27,7 @@ __all__ = [
     "refine_slots_zero_regression",
     "route_multi_instance_bus_corridors",
     "route_point_to_point_state_astar",
+    "straighten_u_detours_in_path",
+    "try_direct_orthogonal_route",
     "solve_vertical_jog_milp",
 ]
