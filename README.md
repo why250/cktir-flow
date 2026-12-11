@@ -79,3 +79,7 @@ Supported `solver` modes:
 ## License
 
 Apache-2.0
+
+## Roadmap & Interactive Editor Bridge
+
+- **Analog Canvas Geometry Bridge (`v0.2.0 – v0.3.0`)**: See [`docs/analog-canvas-bridge-plan.md`](docs/analog-canvas-bridge-plan.md) for the planned `flow-rnl` (SPICE+RNL `0.4`/`0.6`) and clean-room Portable JSON exporters enabling *Auto-Layout (`cktir-flow`) → Interactive Polish (`analog-canvas`) → SVS Verification (`cktir`)* with zero `AGPL-3.0` dependency contamination.
