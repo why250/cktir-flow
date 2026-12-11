@@ -1,0 +1,39 @@
+"""Global constants and deterministic compiler configuration for cktir-flow."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+# Layer A discrete integer lattice unit: Lambda = GRID_UNIT * Z^2
+GRID_UNIT: int = 20
+
+# Layer C deterministic MILP search cap (branch-and-bound nodes, never wall-clock time)
+MILP_NODE_LIMIT: int = 800
+
+
+class CrossingStyle(StrEnum):
+    """Visual style for orthogonal non-connecting net crossings."""
+
+    PLAIN = "plain"  # Clean dotless orthogonal pass-through (native _audit.py compatibility)
+    BRIDGE = "bridge"  # Micro-polyline bridge hop using M/L segments
+
+
+@dataclass(frozen=True)
+class FlowConfig:
+    """Immutable configuration controlling all four layers of cktir-flow."""
+
+    grid_unit: int = GRID_UNIT
+    milp_node_limit: int = MILP_NODE_LIMIT
+    crossing_style: CrossingStyle = CrossingStyle.PLAIN
+    max_reroute_passes: int = 3
+    slot_search_max_k: int = 8
+    viewbox_margin: int = 40
+    aspect_ratio_ideal_max: float = 3.5
+    aspect_ratio_hard_max: float = 6.0
+
+    # MILP hierarchical objective weights: W_jog >> W_tee >> W_rail >> W_center >> W_stay
+    w_jog: float = 1000.0
+    w_tee: float = 100.0
+    w_rail: float = 20.0
+    w_center: float = 5.0
+    w_stay: float = 1.0
