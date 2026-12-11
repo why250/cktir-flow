@@ -54,11 +54,11 @@ Supported `solver` modes:
    - Explicit keepout boxes, outward pin normals, and eccentric conducting-channel `axis_anchor` alignment for MOSFET/BJT stacks.
    - Strict separation between geometric orientation group $D_4$ (pin-to-net bindings invariant) and electrical pin-swap group (permitted only on ideal symmetric 2-terminal passives).
 2. **Layer B (`cktir_flow.layer_b`) — 7-Stage Immutable Pipeline (`P1 -> P7`)**
-   - Monotonic `PassSnapshot` evolution: canonical ordering & symmetry-safe Tarjan SCC feedback cuts (`P1`), symmetry axes & `hints.flow` (`P2`), passive quotient boxing & multi-row differential array folding (`P3`), causal DAG column assignment, bit-slice matrix placement & 45° X-crossings (`P4`), local shunts & substrate ties (`P5`), feedback corridor closure, VDD-label-safe routing & full-extrema `viewBox` (`P6`), and audited SVG assembly (`P7`).
+   - Monotonic `PassSnapshot` evolution: canonical ordering & symmetry-safe Tarjan SCC feedback cuts (`P1`), symmetry axes & `hints.flow` (`P2`), passive quotient boxing & multi-row differential array folding (`P3`), causal DAG column assignment, bit-slice matrix, CMOS dual-row sequential cell, testbench & top-chip placement with 45° X-crossings (`P4`), local shunts & substrate ties (`P5`), feedback corridor closure, VDD-label-safe routing & full-extrema `viewBox` (`P6`), and audited SVG assembly (`P7`).
 3. **Layer C (`cktir_flow.layer_c`) — Discrete Optimization & Negotiated Routing**
    - L-BFGS-B continuous prior + zero-regression constrained slot search ($K \le 8$).
    - Deterministic `highspy` MILP vertical jog elimination bounded by `NODE_LIMIT = 800` (never wall-clock time) with locked MOSFET Y coordinates.
-   - State-aware orthogonal A\* `(gx, gy, incoming_dir)` with multi-pass congestion rip-up & reroute and multi-instance bus corridors.
+   - State-aware orthogonal A\* `(gx, gy, incoming_dir)` with multi-pass congestion rip-up & reroute and facing-channel / bottom multi-instance bus corridors.
 4. **Layer D (`cktir_flow.layer_d`) — 8-Dimensional Zero-Defect Scoring & 3-Tier Asymmetric Gating**
    - Non-negative defect rates (`wire`, `align`, `flow`, `power`, `struct`, `space`, `text`, `conv`) where zero defects = 100.0.
    - Zero-floor hard gates (opens, shorts, overlaps, label/VDD text crossings, inverted devices above VDD, floating ports, `viewBox` clipping).
@@ -69,12 +69,14 @@ Supported `solver` modes:
 | :--- | :--- | :--- | :--- |
 | `sar_adc/cdac_array_8b.ckt.json` | `score=0.0`, `ar=43.74` | `score=99.1`, `ar=2.47`, `stubs=0` | Multi-row differential matrix folding |
 | `sar_adc/sar_logic_8b.ckt.json` | `score=58.2`, `ar=6.04`, `stubs=52` | `score=91.9`, `ar=1.30`, `stubs=0` | 4×8 bit-slice matrix + vertical bus corridors |
-| `sar_adc/sar_adc_top.ckt.json` | `score=76.6`, `stubs=7` | `score=72.0`, `stubs=4`, `clip=0` | Multi-bit bottom bus corridor + 0 `viewBox` clipping |
+| `sar_adc/sar_adc_tb.ckt.json` | `score=70.3`, `ar=5.53` | `score=90.8`, `ar=1.83`, `stubs=0` | Stimulus-left / DUT-center / load-right testbench |
+| `sar_adc/sar_adc_top.ckt.json` | `score=76.6`, `stubs=7` | `score=87.2`, `ar=1.19`, `stubs=1`, `clip=0` | Inter-column pin alignment + facing-channel bus routing |
+| `sar_adc/sar_seq_stage.ckt.json` | `score=64.7`, `stubs=11` | `score=85.7`, `ar=2.34`, `stubs=0` | Dual-row CMOS latch/gate clustering + 45° X-crossings |
 | `analog_ip/04_folded_cascode_ota` | `score=85.3` | `score=89.7`, `vddx=0`, `clip=0` | Zero VDD label crossings & full-extrema `viewBox` |
 | `analog_ip/05_rrio_opamp` | `score=85.4` | `score=88.8`, `vddx=0`, `clip=0` | Zero VDD label crossings & full-extrema `viewBox` |
 | **Pillar 1 (`analog_ip`, 12)** | avg `89.03` | avg **`92.30`** (`12/12` 0 stubs) | `+3.27` avg, 100% hard gates |
-| **Pillar 2 (`sar_adc`, 11)** | avg `66.25` | avg **`82.99`** (`11/11` hard gates) | `+16.74` avg |
-| **All 23 Benchmarks** | avg `78.13` | avg **`87.85`** (`23/23` hard gates) | **`+9.72` avg**, 0 clipping, 0 VDD crossings |
+| **Pillar 2 (`sar_adc`, 11)** | avg `66.25` | avg **`88.15`** (`11/11` hard gates) | `+21.90` avg |
+| **All 23 Benchmarks** | avg `78.13` | avg **`90.31`** (`23/23` hard gates) | **`+12.18` avg**, 0 clipping, 0 VDD crossings |
 
 ## License
 

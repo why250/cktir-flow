@@ -55,11 +55,15 @@ def test_all_23_benchmarks_pass_hard_gates_and_outperform_builtin(
             assert m.layout_score >= 85.0
         elif rel == "sar_adc/sar_adc_top.ckt.json":
             assert clip == 0
-            assert m.distant_net_stubs < 7
+            assert m.distant_net_stubs <= 2
+            assert m.layout_score >= 85.0
+        elif rel == "sar_adc/sar_seq_stage.ckt.json" or rel == "sar_adc/sar_adc_tb.ckt.json":
+            assert m.distant_net_stubs == 0
+            assert m.layout_score >= 85.0
 
     assert len(p1_flow_scores) == 12
     assert sum(p1_flow_scores) / len(p1_flow_scores) > sum(p1_builtin_scores) / len(p1_builtin_scores) + 2.0
-    assert sum(all_flow_scores) / len(all_flow_scores) >= 87.0
+    assert sum(all_flow_scores) / len(all_flow_scores) >= 90.0
 
 
 def test_benchmarks_determinism_on_key_pain_points(cktir_benchmarks_dir: Path | None) -> None:
@@ -72,6 +76,8 @@ def test_benchmarks_determinism_on_key_pain_points(cktir_benchmarks_dir: Path | 
         "sar_adc/cdac_array_8b.ckt.json",
         "sar_adc/sar_logic_8b.ckt.json",
         "sar_adc/sar_adc_top.ckt.json",
+        "sar_adc/sar_seq_stage.ckt.json",
+        "sar_adc/sar_adc_tb.ckt.json",
     ):
         mod = load_design(cktir_benchmarks_dir / rel).root
         s1 = compile_schematic(mod, compiler="flow", solver="flow").svg

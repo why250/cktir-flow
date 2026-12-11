@@ -178,9 +178,12 @@ def run_p6_closure(
     vdd_label_boxes: list[tuple[float, float, float, float]] = []
 
     internal_box_pins: set[tuple[str, str, str]] = set()
-    for net, ref_a, ref_b in snap.box_routed_pairs:
-        internal_box_pins.add((net, ref_a, "D"))
-        internal_box_pins.add((net, ref_b, "G"))
+    for net, _ref_a, ref_b in snap.box_routed_pairs:
+        if ":" in ref_b:
+            tgt_ref, tgt_pin = ref_b.split(":", 1)
+            internal_box_pins.add((net, tgt_ref, tgt_pin))
+        else:
+            internal_box_pins.add((net, ref_b, "G"))
 
     for ref, sym in placed_devs.items():
         dev = module.devices[ref]
@@ -196,7 +199,7 @@ def run_p6_closure(
             else:
                 if net in folded_common_nets:
                     continue
-                if (net, ref, pin_name) in internal_box_pins and pin_name == "G":
+                if (net, ref, pin_name) in internal_box_pins:
                     continue
                 net_points[net].append((px, py))
 
@@ -379,7 +382,7 @@ def run_p6_closure(
             d_val = rline.split('d="', 1)[1].split('"', 1)[0]
             base_prior_segs.extend(_parse_svg_path_segments(d_val))
 
-    is_single_page_analog = len(module.devices) <= 25 and len(module.instances) == 0
+    is_single_page_analog = len(module.devices) <= 40 and len(module.instances) == 0
     if max_stub_span_x is not None:
         allow_stubs = True
         eff_stub_span = max_stub_span_x
