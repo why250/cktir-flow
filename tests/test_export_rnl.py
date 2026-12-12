@@ -81,3 +81,44 @@ def test_export_snapshot_rnl_invert_y_and_no_wires_options(cktir_benchmarks_dir:
     assert "*# @WIRE(" not in rnl_down
     assert "*# @WIRE(" not in rnl_up
     assert rnl_down != rnl_up
+
+
+def test_q4_flow_rnl_export_and_svs_across_all_23_benchmarks(
+    cktir_benchmarks_dir: Path | None,
+    tmp_path: Path,
+) -> None:
+    """Q4: verify FlowRnlBackend non-overlapping @PLACE and full-Design SVS across all 23 benchmarks."""
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+
+    files = sorted(
+        [
+            *(cktir_benchmarks_dir / "analog_ip").glob("*.ckt.json"),
+            *(cktir_benchmarks_dir / "sar_adc").glob("*.ckt.json"),
+        ]
+    )
+    assert len(files) == 23
+
+    backend = FlowRnlBackend(solver="fast")
+    for idx, path in enumerate(files):
+        rel = path.relative_to(cktir_benchmarks_dir).as_posix()
+        design = load_design(path)
+        assert design.ok, f"{rel}: {design.diagnostics}"
+
+        out_dir = tmp_path / f"rnl_{idx}"
+        written = backend.materialize(design, out_dir)
+        assert len(written) == 1
+        rnl_path = written[0]
+
+        reimp_files = import_spice_file(rnl_path, tmp_path / f"reimp_{idx}")
+        # Use emitted deck stem for top-level testbench imports, declared root name for subcircuits/modules
+        candidates = [
+            p
+            for p in reimp_files
+            if p.stem.upper() in {f"{design.root.name}.CKT".upper(), f"{rnl_path.stem}.CKT".upper()}
+        ]
+        root_json = candidates[0] if candidates else reimp_files[0]
+        reimported = load_design(root_json)
+        assert reimported.ok, f"{rel}: reimported diagnostics {reimported.diagnostics}"
+        svs = check_svs(design, reimported)
+        assert svs.equivalent is True, f"{rel}: SVS failed {svs.to_dict()}"

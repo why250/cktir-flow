@@ -7,7 +7,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from cktir.model import Module
-from cktir.schematic._routing import _segment_hits_box
+from cktir.schematic.api import segment_hits_box as _segment_hits_box
 from cktir.symbols import SymbolRender
 
 _BUS_NET_RE = re.compile(r"^([A-Za-z_]+?)(\d+)$")

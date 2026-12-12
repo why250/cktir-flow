@@ -45,4 +45,10 @@ jobs:
       - name: Run full test suite (including 23 benchmarks)
         env:
           CKTIR_BENCHMARKS_DIR: ${{ github.workspace }}/_cktir_host/benchmarks
-        run: pytest -v
+        run: |
+          test -d "$CKTIR_BENCHMARKS_DIR/analog_ip"
+          test -d "$CKTIR_BENCHMARKS_DIR/sar_adc"
+          pytest -v -rs
+
+      - name: Run paired host bridge integration tests
+        run: pytest -v -rs ./_cktir_host/tests/test_flow_bridge_integration.py

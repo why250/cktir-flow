@@ -115,3 +115,44 @@ def test_export_snapshot_canvas_json_custom_symbol_map_and_invert_y(cktir_benchm
     pos_down = {c["ref"]: c["position"] for c in doc_down["components"]}
     pos_up = {c["ref"]: c["position"] for c in doc_up["components"]}
     assert pos_down != pos_up
+
+
+def test_q4_flow_canvas_json_bindings_and_determinism_across_all_23_benchmarks(
+    cktir_benchmarks_dir: Path | None,
+) -> None:
+    """Q4: verify Canvas JSON determinism and exact component pin bindings across all 23 benchmarks."""
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+
+    files = sorted(
+        [
+            *(cktir_benchmarks_dir / "analog_ip").glob("*.ckt.json"),
+            *(cktir_benchmarks_dir / "sar_adc").glob("*.ckt.json"),
+        ]
+    )
+    assert len(files) == 23
+
+    backend = FlowCanvasJsonBackend(solver="fast")
+    for path in files:
+        rel = path.relative_to(cktir_benchmarks_dir).as_posix()
+        design = load_design(path)
+        assert design.ok, f"{rel}: {design.diagnostics}"
+
+        text_a = backend.emit_netlist(design)
+        text_b = backend.emit_netlist(design)
+        assert text_a == text_b, f"{rel}: non-deterministic Canvas JSON"
+
+        bundle = json.loads(text_a)
+        assert set(bundle["cells"]) == set(design.modules), f"{rel}: cell set mismatch"
+        for mod_name, mod in design.modules.items():
+            cell = bundle["cells"][mod_name]
+            comp_by_ref = {c["ref"]: c for c in cell["components"]}
+            assert set(comp_by_ref) == (set(mod.devices) | set(mod.instances)), f"{rel}/{mod_name}: ref mismatch"
+            for ref, dev in mod.devices.items():
+                assert set(comp_by_ref[ref]["pins"]) == set(dev.pins), f"{rel}/{mod_name}/{ref}: device pins mismatch"
+                for pname, net in dev.pins.items():
+                    assert comp_by_ref[ref]["pins"][pname]["net"] == net
+            for iname, inst in mod.instances.items():
+                assert set(comp_by_ref[iname]["pins"]) == set(inst.pin_bindings), f"{rel}/{mod_name}/{iname}: inst pins mismatch"
+                for pname, net in inst.pin_bindings.items():
+                    assert comp_by_ref[iname]["pins"][pname]["net"] == net

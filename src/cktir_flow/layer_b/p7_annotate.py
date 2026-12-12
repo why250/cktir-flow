@@ -5,13 +5,14 @@ from collections.abc import Mapping
 from html import escape
 
 from cktir.model import Module
-from cktir.schematic._metrics import (
+from cktir.schematic.api import (
     CompiledSchematic,
     LayoutMetrics,
-    _compute_compactness_metrics,
-    _count_overlaps,
+    compute_compactness_metrics,
+    count_overlaps,
+    count_wire_crossings,
+    segment_hits_box,
 )
-from cktir.schematic._routing import _count_wire_crossings, _segment_hits_box
 
 from ..config import FlowConfig
 from ..layer_d import apply_score_to_metrics, evaluate_compiled_schematic
@@ -126,7 +127,7 @@ def _build_dc_op_annotations(
                     continue
                 if any(_boxes_overlap(cand, lb, pad=3.0) for lb in placed_label_boxes):
                     continue
-                if any(_segment_hits_box(s[0], s[1], s[2], s[3], cand, inset=0.0) for s in wire_segs):
+                if any(segment_hits_box(s[0], s[1], s[2], s[3], cand, inset=0.0) for s in wire_segs):
                     continue
                 inline_svg.append(
                     f'    <rect x="{x0:.1f}" y="{y0:.1f}" width="{badge_w:.1f}" height="{badge_h:.1f}" '
@@ -206,14 +207,14 @@ def run_p7_annotate(
         viewbox=snap.viewbox,
     )
 
-    overlaps = _count_overlaps(all_bboxes)
-    crossings = _count_wire_crossings(
+    overlaps = count_overlaps(all_bboxes)
+    crossings = count_wire_crossings(
         list(snap.wire_segments),
         all_bboxes,
         aux_obstacles=list(snap.aux_obstacles),
     )
-    label_collisions = _count_overlaps([*snap.used_labels, *dc_op_boxes])
-    utilization, aspect_ratio = _compute_compactness_metrics(all_bboxes)
+    label_collisions = count_overlaps([*snap.used_labels, *dc_op_boxes])
+    utilization, aspect_ratio = compute_compactness_metrics(all_bboxes)
 
     vx, vy, vw, vh = final_vb
     motif_summary = ", ".join(sorted({m.kind for m in snap.motifs})) or (
@@ -267,6 +268,8 @@ def run_p7_annotate(
         metrics=prelim_metrics,
         boxes=list(snap.cktir_boxes),
         pin_coords=pin_coords,
+        solver_used=snap.placement_strategy or "flow",
+        fallback_reason=snap.fallback_reason,
     )
     report = evaluate_compiled_schematic(
         compiled,

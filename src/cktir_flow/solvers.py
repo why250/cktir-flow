@@ -7,7 +7,8 @@ from collections import defaultdict
 
 from cktir.model import Module
 from cktir.motifs import Motif, SchematicBox
-from cktir.schematic._placement import GridSlotPlacementSolver, PlacementResult, _render_device_symbol
+from cktir.schematic.api import GridSlotPlacementSolver, PlacementResult
+from cktir.schematic.api import render_device_symbol as _render_device_symbol
 from cktir.symbols import SymbolRender
 
 

@@ -6,7 +6,7 @@ import re
 from collections import defaultdict, deque
 
 from cktir.model import Module
-from cktir.schematic._placement import GridSlotPlacementSolver, HighsMilpPlacementSolver
+from cktir.schematic.api import GridSlotPlacementSolver, HighsMilpPlacementSolver
 from cktir.symbols import SymbolRender, draw_subckt_block
 
 from ..config import FlowConfig
@@ -896,6 +896,7 @@ def run_p4_placement(
             column_map=tuple(sorted(col_map.items())),
             placed_devs=tuple(sorted(placed_devs.items())),
             placed_insts=(),
+            placement_strategy="folded_array",
             local_left_ports=tuple(sorted(local_left.items())),
             local_right_ports=tuple(sorted(local_right.items())),
             box_internal_svg=tuple(box_svg),
@@ -924,6 +925,7 @@ def run_p4_placement(
             local_left_ports=tuple(sorted(local_left.items())),
             local_right_ports=tuple(sorted(local_right.items())),
             box_internal_svg=tuple(bus_svg),
+            placement_strategy="bit_slice_matrix",
             box_routed_pairs=frozenset(),
             internally_routed_nets=internal_nets,
         )
@@ -937,6 +939,7 @@ def run_p4_placement(
             placed_devs=tuple(sorted(placed_devs.items())),
             placed_insts=tuple(sorted(placed_insts.items())),
             local_left_ports=(),
+            placement_strategy="single_dut_tb",
             local_right_ports=(),
             box_internal_svg=(),
             box_routed_pairs=frozenset(),
@@ -950,6 +953,7 @@ def run_p4_placement(
         )
         return snap.evolve(
             "P4",
+            placement_strategy="hierarchical_top",
             column_map=tuple(sorted(col_map.items())),
             placed_devs=(),
             placed_insts=tuple(sorted(placed_insts.items())),
@@ -967,6 +971,7 @@ def run_p4_placement(
         )
         return snap.evolve(
             "P4",
+            placement_strategy="connectivity_hierarchical",
             column_map=tuple(sorted(col_map.items())),
             placed_devs=(),
             placed_insts=tuple(sorted(placed_insts.items())),
@@ -994,6 +999,7 @@ def run_p4_placement(
             local_left_ports=(),
             local_right_ports=(),
             box_internal_svg=tuple(box_svg),
+            placement_strategy="cmos_digital",
             box_routed_pairs=frozenset(box_pairs),
             internally_routed_nets=frozenset(),
         )

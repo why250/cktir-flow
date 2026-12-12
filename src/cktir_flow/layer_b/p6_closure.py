@@ -8,14 +8,32 @@ from collections.abc import Mapping
 from html import escape
 
 from cktir.model import Module
-from cktir.schematic._audit import _parse_svg_path_segments
-from cktir.schematic._metrics import _ground_flag_bbox, _port_badge_bbox, _power_flag_bbox
-from cktir.schematic._routing import (
-    _ASTAR_MAX_EXPANSIONS,
-    _count_wire_crossings,
-    _route_net_orthogonal,
-    _segment_hits_box,
-    _stagger_y,
+from cktir.schematic.api import (
+    ASTAR_MAX_EXPANSIONS as _ASTAR_MAX_EXPANSIONS,
+)
+from cktir.schematic.api import (
+    count_wire_crossings as _count_wire_crossings,
+)
+from cktir.schematic.api import (
+    ground_flag_bbox as _ground_flag_bbox,
+)
+from cktir.schematic.api import (
+    parse_svg_path_segments as _parse_svg_path_segments,
+)
+from cktir.schematic.api import (
+    port_badge_bbox as _port_badge_bbox,
+)
+from cktir.schematic.api import (
+    power_flag_bbox as _power_flag_bbox,
+)
+from cktir.schematic.api import (
+    route_net_orthogonal as _route_net_orthogonal,
+)
+from cktir.schematic.api import (
+    segment_hits_box as _segment_hits_box,
+)
+from cktir.schematic.api import (
+    stagger_y as _stagger_y,
 )
 from cktir.symbols import draw_ground_flag, draw_port_badge, draw_power_flag
 
