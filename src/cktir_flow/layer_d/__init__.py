@@ -6,8 +6,10 @@ from .defects import (
     HardGateViolations,
     audit_devices_above_vdd,
     audit_svg_viewbox_clipping,
+    audit_text_crossings,
     audit_vdd_label_crossings,
     extract_svg_device_bboxes,
+    extract_symbol_text_obstacles,
 )
 from .scorer import (
     AUDITED_METRICS,
@@ -28,9 +30,11 @@ __all__ = [
     "audit_devices_above_vdd",
     "audit_page",
     "audit_svg_viewbox_clipping",
+    "audit_text_crossings",
     "audit_vdd_label_crossings",
     "compute_tiered_score",
     "count_missing_visible_pins",
     "evaluate_compiled_schematic",
     "extract_svg_device_bboxes",
+    "extract_symbol_text_obstacles",
 ]

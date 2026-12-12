@@ -26,6 +26,7 @@ from ..layer_c import (
     straighten_u_detours_in_path,
     try_direct_orthogonal_route,
 )
+from ..layer_d import extract_symbol_text_obstacles
 from .snapshot import PassSnapshot
 
 _NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
@@ -139,7 +140,10 @@ def _compute_full_extrema_viewbox(
             ys.extend((ry, ry + rh))
 
     min_x = min(0.0, math.floor(min(xs) - margin))
-    min_y = min(0.0, math.floor(min(ys) - margin))
+    # Reserve the P7 header band (68px + 16px clearance = 84px) strictly above all routed content
+    content_ys = [y for y in ys[1:]] if len(ys) > 1 else ys
+    min_content_y = min(content_ys)
+    min_y = min(0.0, math.floor(min_content_y - max(margin, 84.0)))
     max_x = max(720.0, math.ceil(max(xs) + margin))
     max_y = max(340.0, math.ceil(max(ys) + margin))
     return (min_x, min_y, max_x - min_x, max_y - min_y)
@@ -372,8 +376,9 @@ def run_p6_closure(
         if _pname in module.ports and _pname not in all_rails and _ppts:
             all_pin_pts.append(_ppts[-1])
 
-    # Include VDD label boxes as hard routing obstacles so wires NEVER cross VDD text
-    aux_obstacles = flag_bboxes + port_badge_boxes + vdd_label_boxes
+    # Include VDD label boxes and instance-name text boxes as routing obstacles before routing
+    inst_name_boxes = extract_symbol_text_obstacles([s.svg for s in placed_insts.values()])
+    aux_obstacles = flag_bboxes + port_badge_boxes + vdd_label_boxes + inst_name_boxes
 
     routing_strategy = "corridor_bus" if (bus_res is not None and bus_res.routed_nets) else "default"
     port_bus_res = (

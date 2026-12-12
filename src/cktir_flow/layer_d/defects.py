@@ -303,3 +303,125 @@ def extract_svg_device_bboxes(svg: str) -> list[tuple[float, float, float, float
         if xs and ys:
             bboxes.append((min(xs), min(ys), max(xs), max(ys)))
     return bboxes
+
+
+def _estimate_text_bbox(el: ET.Element, *, pad_x: float = 2.0, pad_y: float = 1.5) -> tuple[float, float, float, float] | None:
+    """Estimate conservative text bounding box from font-size, text-anchor, and text length."""
+    txt = "".join(el.itertext()).strip()
+    if not txt:
+        return None
+    tx = float(el.attrib.get("x", "0"))
+    ty = float(el.attrib.get("y", "0"))
+    fs = float(el.attrib.get("font-size", "10"))
+    w = max(fs * 1.2, len(txt) * fs * 0.58)
+    anchor = el.attrib.get("text-anchor", "start")
+    if anchor == "middle":
+        x1, x2 = tx - w * 0.5, tx + w * 0.5
+    elif anchor == "end":
+        x1, x2 = tx - w, tx
+    else:
+        x1, x2 = tx, tx + w
+    return (x1 - pad_x, ty - fs - pad_y, x2 + pad_x, ty + fs * 0.25 + pad_y)
+
+
+def extract_symbol_text_obstacles(
+    svg_fragments: list[str],
+    *,
+    include_device_values: bool = False,
+) -> list[tuple[float, float, float, float]]:
+    """Extract conservative text bounding boxes for instance names (and optionally device values) from symbol SVGs."""
+    boxes: list[tuple[float, float, float, float]] = []
+    for frag in svg_fragments:
+        try:
+            el = ET.fromstring(frag.strip())
+        except ET.ParseError:
+            continue
+        cls = el.attrib.get("class", "")
+        ref = el.attrib.get("data-ref", "")
+        if cls.startswith("instance"):
+            for child in el.iter():
+                if _tag(child) == "text":
+                    txt = "".join(child.itertext()).strip()
+                    if (ref and txt == ref) or child.attrib.get("fill") == "#0f172a":
+                        tb = _estimate_text_bbox(child, pad_x=3.0, pad_y=2.0)
+                        if tb is not None:
+                            boxes.append(tb)
+                        break
+        elif include_device_values and cls.startswith("device"):
+            for child in el.iter():
+                if _tag(child) == "text" and child.attrib.get("fill") == "#2563eb":
+                    tb = _estimate_text_bbox(child, pad_x=2.0, pad_y=1.5)
+                    if tb is not None:
+                        boxes.append(tb)
+    return boxes
+
+
+def audit_text_crossings(svg: str) -> dict[str, int]:
+    """Count signal wire intersections with header, instance_name, device_value, and dc_op text boxes."""
+    root = ET.fromstring(svg)
+    wire_segs: list[tuple[float, float, float, float]] = []
+    buckets: dict[str, list[tuple[float, float, float, float]]] = {
+        "header": [],
+        "instance_name": [],
+        "device_value": [],
+        "dc_op": [],
+    }
+
+    for elem in root:
+        t = _tag(elem)
+        cls = elem.attrib.get("class", "")
+        if t == "g" and cls == "wires":
+            for child in elem:
+                if _tag(child) == "path":
+                    wire_segs.extend(_parse_path_segments(child.attrib.get("d", "")))
+        elif t == "text":
+            if cls.startswith("schematic-header") or (not cls and elem.attrib.get("fill") != "#dc2626"):
+                tb = _estimate_text_bbox(elem)
+                if tb is not None:
+                    buckets["header"].append(tb)
+            elif cls == "instance-name":
+                tb = _estimate_text_bbox(elem)
+                if tb is not None:
+                    buckets["instance_name"].append(tb)
+            elif cls == "device-value":
+                tb = _estimate_text_bbox(elem)
+                if tb is not None:
+                    buckets["device_value"].append(tb)
+            elif cls == "dc-op":
+                tb = _estimate_text_bbox(elem)
+                if tb is not None:
+                    buckets["dc_op"].append(tb)
+        elif t == "g" and cls.startswith("instance"):
+            ref = elem.attrib.get("data-ref", "")
+            found_name = False
+            for child in elem.iter():
+                if _tag(child) == "text":
+                    txt = "".join(child.itertext()).strip()
+                    c_cls = child.attrib.get("class", "")
+                    if c_cls == "instance-name" or (not found_name and ((ref and txt == ref) or child.attrib.get("fill") == "#0f172a")):
+                        tb = _estimate_text_bbox(child)
+                        if tb is not None:
+                            buckets["instance_name"].append(tb)
+                        found_name = True
+        elif t == "g" and cls.startswith("device"):
+            for child in elem.iter():
+                if _tag(child) == "text":
+                    c_cls = child.attrib.get("class", "")
+                    if c_cls == "device-value" or child.attrib.get("fill") == "#2563eb":
+                        tb = _estimate_text_bbox(child)
+                        if tb is not None:
+                            buckets["device_value"].append(tb)
+        elif t == "g" and cls == "dc-op-annotations":
+            for child in elem.iter():
+                if _tag(child) == "text":
+                    tb = _estimate_text_bbox(child)
+                    if tb is not None:
+                        buckets["dc_op"].append(tb)
+
+    counts: dict[str, int] = {k: 0 for k in buckets}
+    for key, boxes in buckets.items():
+        for seg in wire_segs:
+            for tb in boxes:
+                if _segment_intersects_bbox(*seg, tb):
+                    counts[key] += 1
+    return counts

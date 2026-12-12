@@ -259,3 +259,66 @@ def test_q1_audit_page_detects_three_mutations_and_projects_host_hard_gates(five
     proj_above = apply_score_to_metrics(compiled.metrics, above_rep)
     assert proj_above.inverted_above_vdd >= 1
     assert proj_above.hard_gates_passed is False
+
+
+def test_q3_audit_text_crossings_detects_all_four_classes() -> None:
+    """Q3: synthetic wires through header, instance_name, device_value, and dc_op text are each detected."""
+    from cktir_flow.layer_d import audit_text_crossings
+
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">\n'
+        '  <text class="schematic-header-title" x="24" y="34" font-size="17">TOP</text>\n'
+        '  <g class="instance subckt" data-ref="XCDAC">\n'
+        '    <text x="200" y="120" font-size="11.5" text-anchor="middle" fill="#0f172a">XCDAC</text>\n'
+        '  </g>\n'
+        '  <g class="device mosfet" data-ref="M1">\n'
+        '    <text x="100" y="200" font-size="11.5" fill="#0f172a">M1</text>\n'
+        '    <text x="100" y="215" font-size="9.5" fill="#2563eb">20u/500n</text>\n'
+        '  </g>\n'
+        '  <g class="dc-op-annotations">\n'
+        '    <text x="350" y="280" font-size="9.5" fill="#854d0e">v(out): 0.9V</text>\n'
+        '  </g>\n'
+        '  <g class="wires">\n'
+        '    <path d="M 10 26 L 120 26"/>\n'
+        '    <path d="M 170 115 L 230 115"/>\n'
+        '    <path d="M 95 210 L 160 210"/>\n'
+        '    <path d="M 340 275 L 420 275"/>\n'
+        '  </g>\n'
+        '</svg>'
+    )
+    res = audit_text_crossings(svg)
+    assert res["header"] >= 1
+    assert res["instance_name"] >= 1
+    assert res["device_value"] >= 1
+    assert res["dc_op"] >= 1
+
+
+def test_q3_three_key_fixtures_have_zero_header_and_instance_name_crossings(
+    cktir_benchmarks_dir,
+) -> None:
+    """Q3: sar_adc_top, 04_folded_cascode_ota, and 05_rrio_opamp have 0 header & instance_name crossings with/without dc_op."""
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+
+    from cktir import load_design
+    from cktir.schematic import compile_schematic
+
+    from cktir_flow.layer_d import audit_text_crossings
+
+    sample_dc = {"v(vout)": 0.9, "v(vinp)": 0.9, "v(vinn)": 0.9, "v(vdd)": 1.8, "v(vcm)": 0.9, "i(vdd)": 2.4e-4}
+    for rel in (
+        "sar_adc/sar_adc_top.ckt.json",
+        "analog_ip/04_folded_cascode_ota.ckt.json",
+        "analog_ip/05_rrio_opamp.ckt.json",
+    ):
+        mod = load_design(cktir_benchmarks_dir / rel).root
+        for dc in (None, sample_dc):
+            comp = compile_schematic(mod, compiler="flow", solver="flow", dc_op=dc)
+            assert 'class="schematic-header-title"' in comp.svg
+            assert 'class="schematic-header-subtitle"' in comp.svg
+            assert 'class="schematic-header-meta"' in comp.svg
+            assert comp.metrics.hard_gates_passed, f"{rel} (dc={bool(dc)}): hard gates failed"
+            tc = audit_text_crossings(comp.svg)
+            assert tc["header"] == 0, f"{rel} (dc={bool(dc)}): header crossings={tc}"
+            assert tc["instance_name"] == 0, f"{rel} (dc={bool(dc)}): instance_name crossings={tc}"
+            assert tc["dc_op"] == 0, f"{rel} (dc={bool(dc)}): dc_op crossings={tc}"

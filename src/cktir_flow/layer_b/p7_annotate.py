@@ -232,10 +232,10 @@ def run_p7_annotate(
             f'fill="#ffffff" stroke="#e2e8f0" stroke-width="1" rx="10"/>',
             f'  <line x1="{vx + 20:.1f}" y1="{vy + 68:.1f}" x2="{vx + vw - 20:.1f}" y2="{vy + 68:.1f}" '
             f'stroke="#f1f5f9" stroke-width="1.2"/>',
-            f'  <text x="{header_x:.1f}" y="{header_y:.1f}" font-size="17" font-weight="700" fill="#0f172a">'
+            f'  <text class="schematic-header-title" x="{header_x:.1f}" y="{header_y:.1f}" font-size="17" font-weight="700" fill="#0f172a">'
             f'{escape(module.name)} <tspan font-size="13" font-weight="500" fill="#64748b">({escape(module.kind)})</tspan></text>',
-            f'  <text x="{header_x:.1f}" y="{vy + 54:.1f}" font-size="11.5" fill="#475569">{escape(subtitle)}</text>',
-            f'  <text x="{vx + vw - 24:.1f}" y="{header_y:.1f}" text-anchor="end" font-size="10.5" fill="#64748b">'
+            f'  <text class="schematic-header-subtitle" x="{header_x:.1f}" y="{vy + 54:.1f}" font-size="11.5" fill="#475569">{escape(subtitle)}</text>',
+            f'  <text class="schematic-header-meta" x="{vx + vw - 24:.1f}" y="{header_y:.1f}" text-anchor="end" font-size="10.5" fill="#64748b">'
             f"flow · motifs: {escape(motif_summary)} · util: {utilization:.0%} · score: {score_val:.1f}</text>",
             *snap.wires_svg,
             *snap.rail_flags_svg,
