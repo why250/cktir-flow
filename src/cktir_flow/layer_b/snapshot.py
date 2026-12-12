@@ -86,6 +86,8 @@ class PassSnapshot:
     box_internal_svg: tuple[str, ...] = ()
     box_routed_pairs: frozenset[tuple[str, str, str]] = field(default_factory=frozenset)
     internally_routed_nets: frozenset[str] = field(default_factory=frozenset)
+    placement_strategy: str = ""
+    fallback_reason: str = ""
 
     # P5: Shunt/bypass corridor attachments & local substrate ties
     shunt_attachments: tuple[tuple[str, str], ...] = ()

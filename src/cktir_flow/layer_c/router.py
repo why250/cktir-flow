@@ -311,7 +311,7 @@ def _segment_is_clear(
     min_x, max_x = min(x1, x2), max(x1, x2)
     min_y, max_y = min(y1, y2), max(y1, y2)
 
-    from cktir.schematic._routing import _segment_hits_box
+    from cktir.schematic.api import segment_hits_box as _segment_hits_box
 
     for box in obstacles:
         if _segment_hits_box(x1, y1, x2, y2, box, inset=4.0):

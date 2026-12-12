@@ -32,3 +32,29 @@ def test_sa_and_milp_solvers_place_all_devices() -> None:
     milp_res = HighsMilpPlacementSolver(time_limit_s=1.0).solve(mod, motifs, boxes, set(), {"gnd"})
     assert set(sa_res.placed_devs.keys()) == {"R1", "R2", "C1", "C2"}
     assert set(milp_res.placed_devs.keys()) == {"R1", "R2", "C1", "C2"}
+
+
+def test_q4_zero_private_host_imports_and_placement_solver_entry_points() -> None:
+    """Q4: zero cktir.schematic._* imports in src/cktir_flow and sa/milp registered via entry points."""
+    from pathlib import Path
+
+    from cktir.schematic import compile_schematic
+    from cktir.schematic.api import API_VERSION, discover_placement_solvers
+
+    assert API_VERSION == 1
+    src_root = Path(__file__).resolve().parents[1] / "src" / "cktir_flow"
+    offenders = [
+        str(p.relative_to(src_root))
+        for p in sorted(src_root.rglob("*.py"))
+        if "cktir.schematic._" in p.read_text(encoding="utf-8")
+    ]
+    assert offenders == [], f"Private host imports remain in: {offenders}"
+
+    solvers = discover_placement_solvers()
+    assert "sa" in solvers and "milp" in solvers
+    assert solvers["sa"] is SimulatedAnnealingPlacementSolver
+    assert solvers["milp"] is HighsMilpPlacementSolver
+
+    comp = compile_schematic(_sample_module(), compiler="flow", solver="flow")
+    assert comp.solver_used in {"milp", "grid", "flow"}
+    assert comp.fallback_reason == ""
