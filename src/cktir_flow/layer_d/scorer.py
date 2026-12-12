@@ -17,6 +17,7 @@ from .defects import (
     audit_devices_above_vdd,
     audit_svg_viewbox_clipping,
     audit_vdd_label_crossings,
+    extract_svg_device_bboxes,
 )
 
 if TYPE_CHECKING:
@@ -24,6 +25,25 @@ if TYPE_CHECKING:
 
 _DRIVER_PINS = frozenset({"D", "OUT", "OUTP", "OUTN", "Q", "QB", "Y", "C", "E", "VOUT"})
 _RECEIVER_PINS = frozenset({"G", "IN", "INP", "INN", "B", "CLK", "D_IN", "VIN", "VIP", "VINN"})
+
+# 3-terminal schematic MOSFET symbols omit the implicit bulk/body pin from pin_coords.
+_IMPLICIT_BULK_PINS: dict[str, frozenset[str]] = {
+    "nmos": frozenset({"B"}),
+    "pmos": frozenset({"B"}),
+}
+
+AUDITED_METRICS: tuple[str, ...] = (
+    "connectivity_opens",
+    "connectivity_shorts",
+    "floating_ports",
+    "device_overlaps",
+    "wire_device_crossings",
+    "label_collisions",
+    "vdd_label_crossings",
+    "inverted_above_vdd",
+    "viewbox_clipping",
+    "missing_visible_pins",
+)
 
 
 @dataclass(frozen=True)
@@ -389,14 +409,59 @@ def evaluate_compiled_schematic(
     )
 
 
+def count_missing_visible_pins(compiled: CompiledSchematic, module: Module) -> int:
+    """Count expected visible device/instance terminals missing from compiled.pin_coords."""
+    pin_coords = compiled.pin_coords or {}
+    missing = 0
+    for ref, dev in module.devices.items():
+        implicit = _IMPLICIT_BULK_PINS.get(dev.kind.lower(), frozenset())
+        for pname, net in dev.pins.items():
+            if not net or pname.upper() in implicit:
+                continue
+            if (ref, pname) not in pin_coords:
+                missing += 1
+    for iname, inst in module.instances.items():
+        for pname, net in inst.pin_bindings.items():
+            if not net:
+                continue
+            if (f"inst:{iname}", pname) not in pin_coords:
+                missing += 1
+    return missing
+
+
+def audit_page(compiled: CompiledSchematic, module: Module) -> dict[str, int]:
+    """Run a single uniform SVG audit over any CompiledSchematic (builtin or flow)."""
+    missing_visible_pins = count_missing_visible_pins(compiled, module)
+    audit = audit_svg_connectivity(compiled, module)
+    outside_points = audit_svg_viewbox_clipping(compiled.svg)
+    vdd_cross = audit_vdd_label_crossings(compiled.svg)
+    svg_dev_bboxes = extract_svg_device_bboxes(compiled.svg)
+    above_vdd = audit_devices_above_vdd(compiled.svg, svg_dev_bboxes)
+    return {
+        "opens": len(audit.opens),
+        "shorts": len(audit.shorts),
+        "floating_ports": len(audit.floating_ports),
+        "outside_points": outside_points,
+        "vdd_label_crossings": vdd_cross,
+        "inverted_above_vdd": above_vdd,
+        "missing_visible_pins": missing_visible_pins,
+    }
+
+
 def apply_score_to_metrics(metrics: LayoutMetrics, report: TieredScoreReport) -> LayoutMetrics:
     """Project a Layer D TieredScoreReport back onto cktir.schematic.LayoutMetrics."""
     hg = report.hard_gates
-    return replace(
-        metrics,
-        layout_score=report.score,
-        connectivity_opens=hg.connectivity_opens,
-        connectivity_shorts=hg.connectivity_shorts,
-        floating_ports=hg.floating_ports,
-        label_collisions=hg.label_collisions + hg.vdd_label_crossings,
-    )
+    updates: dict[str, object] = {
+        "layout_score": report.score,
+        "connectivity_opens": hg.connectivity_opens,
+        "connectivity_shorts": hg.connectivity_shorts,
+        "floating_ports": hg.floating_ports,
+        "label_collisions": hg.label_collisions + hg.vdd_label_crossings,
+    }
+    if hasattr(metrics, "viewbox_clipping"):
+        updates["viewbox_clipping"] = hg.viewbox_clipping
+    if hasattr(metrics, "inverted_above_vdd"):
+        updates["inverted_above_vdd"] = hg.inverted_above_vdd
+    if hasattr(metrics, "audited_metrics"):
+        updates["audited_metrics"] = AUDITED_METRICS
+    return replace(metrics, **updates)

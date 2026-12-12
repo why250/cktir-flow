@@ -258,3 +258,48 @@ def audit_devices_above_vdd(
         return 0
     top_rail_y = min(rail_ys)
     return sum(1 for bbox in device_bboxes if bbox[1] < top_rail_y - tol)
+
+
+def extract_svg_device_bboxes(svg: str) -> list[tuple[float, float, float, float]]:
+    """Extract geometric bounding boxes of rendered device/instance groups from SVG."""
+    root = ET.fromstring(svg)
+    bboxes: list[tuple[float, float, float, float]] = []
+    for elem in root:
+        if _tag(elem) != "g":
+            continue
+        cls = elem.attrib.get("class", "")
+        if not (cls.startswith("device") or cls.startswith("instance")):
+            continue
+        xs: list[float] = []
+        ys: list[float] = []
+        for child in elem.iter():
+            ct = _tag(child)
+            if ct == "path":
+                for x1, y1, x2, y2 in _parse_path_segments(child.attrib.get("d", "")):
+                    xs.extend((x1, x2))
+                    ys.extend((y1, y2))
+            elif ct == "line":
+                xs.extend((float(child.attrib.get("x1", "0")), float(child.attrib.get("x2", "0"))))
+                ys.extend((float(child.attrib.get("y1", "0")), float(child.attrib.get("y2", "0"))))
+            elif ct == "rect":
+                rx = float(child.attrib.get("x", "0"))
+                ry = float(child.attrib.get("y", "0"))
+                rw = float(child.attrib.get("width", "0"))
+                rh = float(child.attrib.get("height", "0"))
+                xs.extend((rx, rx + rw))
+                ys.extend((ry, ry + rh))
+            elif ct == "circle":
+                cx = float(child.attrib.get("cx", "0"))
+                cy = float(child.attrib.get("cy", "0"))
+                r = float(child.attrib.get("r", "0"))
+                xs.extend((cx - r, cx + r))
+                ys.extend((cy - r, cy + r))
+            elif ct == "polygon":
+                for pair in child.attrib.get("points", "").split():
+                    if "," in pair:
+                        px_s, py_s = pair.split(",", 1)
+                        xs.append(float(px_s))
+                        ys.append(float(py_s))
+        if xs and ys:
+            bboxes.append((min(xs), min(ys), max(xs), max(ys)))
+    return bboxes

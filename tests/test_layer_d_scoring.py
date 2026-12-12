@@ -190,3 +190,72 @@ def test_all_eight_defect_dimensions_respond_monotonically_to_planted_defects() 
     fb_snap = bad_snap.evolve("P6", feedback_cuts=frozenset({"VOUT"}))
     fb_rep = evaluate_compiled_schematic(bad_comp, mod, snapshot=fb_snap)
     assert fb_rep.defects.flow == 0.0
+
+
+def test_q1_audit_page_detects_three_mutations_and_projects_host_hard_gates(five_t_ota_module) -> None:
+    """Q1: stripped pin, clipped wire, and device above VDD are independently detected and fail host gates."""
+    from dataclasses import replace
+
+    from cktir_flow import FlowSchematicCompiler
+    from cktir_flow.layer_d import (
+        AUDITED_METRICS,
+        HardGateViolations,
+        TieredScoreReport,
+        apply_score_to_metrics,
+        audit_page,
+        compute_tiered_score,
+    )
+
+    compiler = FlowSchematicCompiler()
+    snap, compiled = compiler.compile_with_snapshot(five_t_ota_module, solver="flow")
+    assert isinstance(snap.score_report, TieredScoreReport)
+    assert snap.score_report.score == compiled.metrics.layout_score
+    assert compiled.metrics.audited_metrics == AUDITED_METRICS
+    assert compiled.metrics.viewbox_clipping == 0
+    assert compiled.metrics.inverted_above_vdd == 0
+
+    clean = audit_page(compiled, five_t_ota_module)
+    assert set(clean) == {
+        "opens",
+        "shorts",
+        "floating_ports",
+        "outside_points",
+        "vdd_label_crossings",
+        "inverted_above_vdd",
+        "missing_visible_pins",
+    }
+    assert all(v == 0 for v in clean.values()), f"Expected clean Flow page, got {clean}"
+
+    # Mutation 1: stripped visible pin
+    stripped_coords = dict(compiled.pin_coords)
+    stripped_coords.pop(("M1", "G"))
+    stripped_comp = replace(compiled, pin_coords=stripped_coords)
+    m_pin = audit_page(stripped_comp, five_t_ota_module)
+    assert m_pin["missing_visible_pins"] == 1
+
+    # Mutation 2: clipped wire outside viewBox
+    clipped_svg = compiled.svg.replace(
+        "</svg>",
+        '  <g class="wires"><path d="M -5000 -5000 L -4900 -5000"/></g>\n</svg>',
+    )
+    clipped_comp = replace(compiled, svg=clipped_svg)
+    m_clip = audit_page(clipped_comp, five_t_ota_module)
+    assert m_clip["outside_points"] >= 1
+    clip_rep = compute_tiered_score(HardGateViolations(viewbox_clipping=m_clip["outside_points"]), DefectVector())
+    proj_clip = apply_score_to_metrics(compiled.metrics, clip_rep)
+    assert proj_clip.viewbox_clipping >= 1
+    assert proj_clip.hard_gates_passed is False
+
+    # Mutation 3: device placed above unified red VDD rail
+    above_svg = compiled.svg.replace(
+        "</svg>",
+        '  <path d="M 40 80 L 300 80" stroke="#dc2626"/>\n'
+        '  <g class="device mosfet" data-ref="M_BAD"><rect x="100" y="10" width="20" height="20"/></g>\n</svg>',
+    )
+    above_comp = replace(compiled, svg=above_svg)
+    m_above = audit_page(above_comp, five_t_ota_module)
+    assert m_above["inverted_above_vdd"] >= 1
+    above_rep = compute_tiered_score(HardGateViolations(inverted_above_vdd=m_above["inverted_above_vdd"]), DefectVector())
+    proj_above = apply_score_to_metrics(compiled.metrics, above_rep)
+    assert proj_above.inverted_above_vdd >= 1
+    assert proj_above.hard_gates_passed is False
