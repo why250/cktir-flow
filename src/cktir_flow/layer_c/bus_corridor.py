@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import math
-import re
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -10,7 +9,7 @@ from cktir.model import Module
 from cktir.schematic.api import segment_hits_box as _segment_hits_box
 from cktir.symbols import SymbolRender
 
-_BUS_NET_RE = re.compile(r"^([A-Za-z_]+?)(\d+)$")
+from ..layer_a.bus import split_bus_bit
 
 
 @dataclass(frozen=True)
@@ -140,22 +139,23 @@ def route_multi_instance_bus_corridors(
             if net and net not in all_rails:
                 net_endpoints[net].append((iname, px, py))
 
-    # Group 2-endpoint internal indexed nets by (inst_pair, prefix)
-    pair_bundles: dict[tuple[tuple[str, str], str], list[tuple[int, str, tuple[float, float], tuple[float, float]]]] = defaultdict(list)
-    internal_two_ep: list[tuple[str, int, str, tuple[str, float, float], tuple[str, float, float]]] = []
+    # Group 2-endpoint internal indexed nets by (inst_pair, stem, syntax)
+    pair_bundles: dict[tuple[tuple[str, str], tuple[str, str]], list[tuple[int, str, tuple[float, float], tuple[float, float]]]] = defaultdict(list)
+    internal_two_ep: list[tuple[tuple[str, str], int, str, tuple[str, float, float], tuple[str, float, float]]] = []
     for net in sorted(net_endpoints):
         if net in module.ports:
             continue
         eps = net_endpoints[net]
         if len(eps) != 2 or eps[0][0] == eps[1][0]:
             continue
-        m = _BUS_NET_RE.match(net)
-        if not m:
+        parsed = split_bus_bit(net)
+        if parsed is None:
             continue
-        prefix, bit_idx = m.group(1), int(m.group(2))
+        stem, bit_idx, syntax = parsed
+        group_key = (stem, syntax)
         e0, e1 = sorted(eps, key=lambda item: item[0])
-        pair_bundles[((e0[0], e1[0]), prefix)].append((bit_idx, net, (e0[1], e0[2]), (e1[1], e1[2])))
-        internal_two_ep.append((prefix, bit_idx, net, e0, e1))
+        pair_bundles[((e0[0], e1[0]), group_key)].append((bit_idx, net, (e0[1], e0[2]), (e1[1], e1[2])))
+        internal_two_ep.append((group_key, bit_idx, net, e0, e1))
 
     # Compute overall bounding box of all instances so the corridor runs cleanly outside them
     obstacles = [sym.bbox for sym in placed_insts.values()]
@@ -378,16 +378,17 @@ def route_port_bundles(
             if net:
                 net_inst_eps[net].append((iname, px, py))
 
-    # Group indexed port nets by prefix
-    port_bundles: dict[str, list[tuple[int, str]]] = defaultdict(list)
+    # Group indexed port nets by (stem, syntax) with numeric sorting
+    port_bundles: dict[tuple[str, str], list[tuple[int, str]]] = defaultdict(list)
     for pname in sorted(port_anchors):
-        m = _BUS_NET_RE.match(pname)
-        if not m:
+        parsed = split_bus_bit(pname)
+        if parsed is None:
             continue
+        stem, bit_idx, syntax = parsed
         eps = net_inst_eps.get(pname, [])
         # Distinguish compact bundles (1..3 instance pins + port) from high-fanout global control nets
         if 1 <= len(eps) <= 3:
-            port_bundles[m.group(1)].append((int(m.group(2)), pname))
+            port_bundles[(stem, syntax)].append((bit_idx, pname))
 
     obstacles = [sym.bbox for sym in placed_insts.values()]
     prior = list(prior_segments or [])
