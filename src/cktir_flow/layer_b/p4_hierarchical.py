@@ -173,7 +173,12 @@ def place_connectivity_hierarchical(
     local_right: dict[str, tuple[float, float]] = {}
 
     col_pitch = 420.0
-    start_x = snap_to_grid(260.0, g)
+    non_rail_ports = [pn for pn in module.ports if pn not in all_rails]
+    max_lbl_w = max((max(28.0, len(pn) * 6.0 + 8.0) for pn in non_rail_ports), default=0.0)
+    # Reserve clear left corridor between left port badges (x=82) and col-0 left pins (cx-79)
+    # so facing port & instance stub pills cannot collide when many left ports exist.
+    min_start_x = 209.0 + 2.0 * max_lbl_w if len(non_rail_ports) >= 8 else 260.0
+    start_x = snap_to_grid(max(260.0, min_start_x), g)
 
     for c_idx, names in enumerate(non_empty_cols):
         cx = snap_to_grid(start_x + c_idx * col_pitch, g)
