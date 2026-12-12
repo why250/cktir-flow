@@ -63,7 +63,9 @@ Supported `solver` modes:
    - Non-negative defect rates (`wire`, `align`, `flow`, `power`, `struct`, `space`, `text`, `conv`) where zero defects = 100.0.
    - Zero-floor hard gates (opens, shorts, overlaps, label/VDD text crossings, inverted devices above VDD, floating ports, `viewBox` clipping).
 
-## 23-Benchmark Comparison (`cktir v3.0.0 builtin` vs `cktir-flow v0.4.0`)
+## Historical 23-Benchmark Comparison (`cktir v3.0.0 builtin` vs `cktir-flow v0.4.0`)
+
+These scores come from different compiler-specific formulas. For the current baseline, compare the [measured stubs, bends and clipping counts](docs/schematic-quality-plan-v0.6.md#4-quantitative-acceptance-dashboard) on the same inputs.
 
 | Benchmark / Suite | `cktir builtin` | `cktir-flow` (`v0.4.0`) | Key Improvement |
 | :--- | :--- | :--- | :--- |
@@ -85,4 +87,5 @@ Apache-2.0
 
 ## Roadmap & Interactive Editor Bridge
 
-- **Analog Canvas Geometry Bridge (`v0.2.0 – v0.3.0`)**: See [`docs/analog-canvas-bridge-plan.md`](docs/analog-canvas-bridge-plan.md) for the planned `flow-rnl` (SPICE+RNL `0.4`/`0.6`) and clean-room Portable JSON exporters enabling *Auto-Layout (`cktir-flow`) → Interactive Polish (`analog-canvas`) → SVS Verification (`cktir`)* with zero `AGPL-3.0` dependency contamination.
+- The proposed [v0.6 schematic quality and compatibility plan](docs/schematic-quality-plan-v0.6.md) covers shared audits, routing on external designs, text clearance and the public host interface.
+- The [geometry bridge plan](docs/analog-canvas-bridge-plan.md) documents `flow-rnl` and `flow-canvas`. The exporters produce SPICE with RNL 0.4 annotations and Portable Canvas JSON. A full external editor save and re-extraction needs independent verification.
