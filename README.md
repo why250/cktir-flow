@@ -1,6 +1,6 @@
 # cktir-flow
 
-Official heavy deterministic schematic compiler plugin for [CktIR](https://github.com/why250/cktir) (`cktir>=3.0.0`).
+Official heavy deterministic schematic compiler plugin for [CktIR](https://github.com/why250/cktir).
 
 `cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (50–300+ device analog and mixed-signal pages) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture.
 
@@ -10,11 +10,12 @@ Official heavy deterministic schematic compiler plugin for [CktIR](https://githu
 pip install cktir-flow
 ```
 
-For local development alongside a checkout of `cktir`:
+Flow 0.6.0 imports `cktir.schematic.api` v1. The declared lower bound `cktir>=3.0.0` includes revisions that lack this module. The [compatibility plan](docs/sar12-routing-and-compatibility-plan.md) records a tested source pair. For local development alongside a checkout of `cktir`, verify the API after installation.
 
 ```bash
 pip install -e /path/to/cktir
 pip install -e ".[dev]"
+python -c "from cktir.schematic.api import API_VERSION; assert API_VERSION == 1"
 ```
 
 Verify plugin auto-discovery via `entry_points`:
@@ -63,7 +64,9 @@ Supported `solver` modes:
    - Non-negative defect rates (`wire`, `align`, `flow`, `power`, `struct`, `space`, `text`, `conv`) where zero defects = 100.0.
    - Zero-floor hard gates (opens, shorts, overlaps, label/VDD text crossings, inverted devices above VDD, floating ports, `viewBox` clipping).
 
-## 23-Benchmark Comparison (`cktir v3.0.0 builtin` vs `cktir-flow v0.4.0`)
+## Historical 23-Benchmark Comparison (`cktir v3.0.0 builtin` vs `cktir-flow v0.4.0`)
+
+For the current comparison, see the [shared connectivity checks and routing measurements](docs/sar12-routing-and-compatibility-plan.md#4-quantitative-acceptance-dashboard). The older scores below use compiler-specific formulas.
 
 | Benchmark / Suite | `cktir builtin` | `cktir-flow` (`v0.4.0`) | Key Improvement |
 | :--- | :--- | :--- | :--- |
@@ -85,4 +88,5 @@ Apache-2.0
 
 ## Roadmap & Interactive Editor Bridge
 
-- **Analog Canvas Geometry Bridge (`v0.2.0 – v0.3.0`)**: See [`docs/analog-canvas-bridge-plan.md`](docs/analog-canvas-bridge-plan.md) for the planned `flow-rnl` (SPICE+RNL `0.4`/`0.6`) and clean-room Portable JSON exporters enabling *Auto-Layout (`cktir-flow`) → Interactive Polish (`analog-canvas`) → SVS Verification (`cktir`)* with zero `AGPL-3.0` dependency contamination.
+- The proposed [SAR12 routing and host compatibility plan](docs/sar12-routing-and-compatibility-plan.md) includes a reproducible 11-instance top-level failure and four placement and routing experiments.
+- The [geometry bridge plan](docs/analog-canvas-bridge-plan.md) describes the `flow-rnl` and `flow-canvas` exporters and the clean-room boundary with the optional editor.
