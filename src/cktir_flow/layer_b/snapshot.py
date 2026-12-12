@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from cktir.motifs import Motif, SchematicBox
 from cktir.symbols import SymbolRender
+
+if TYPE_CHECKING:
+    from ..layer_d.scorer import TieredScoreReport
 
 
 @dataclass(frozen=True)
@@ -103,6 +106,7 @@ class PassSnapshot:
     # P7: Three-tier annotations & final SVG
     annotations_svg: tuple[str, ...] = ()
     svg: str = ""
+    score_report: TieredScoreReport | None = None
 
     def evolve(self, next_stage: str, **updates: Any) -> PassSnapshot:
         """Return a new immutable PassSnapshot advancing stage and appending to history."""

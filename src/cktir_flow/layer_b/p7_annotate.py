@@ -278,5 +278,5 @@ def run_p7_annotate(
     compiled.metrics = apply_score_to_metrics(compiled.metrics, report)
     compiled.svg = _build_svg(compiled.metrics.layout_score)
 
-    final_snap = snap.evolve("P7", viewbox=final_vb, svg=compiled.svg)
+    final_snap = snap.evolve("P7", viewbox=final_vb, svg=compiled.svg, score_report=report)
     return final_snap, compiled

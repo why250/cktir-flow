@@ -7,22 +7,30 @@ from .defects import (
     audit_devices_above_vdd,
     audit_svg_viewbox_clipping,
     audit_vdd_label_crossings,
+    extract_svg_device_bboxes,
 )
 from .scorer import (
+    AUDITED_METRICS,
     TieredScoreReport,
     apply_score_to_metrics,
+    audit_page,
     compute_tiered_score,
+    count_missing_visible_pins,
     evaluate_compiled_schematic,
 )
 
 __all__ = [
+    "AUDITED_METRICS",
     "DefectVector",
     "HardGateViolations",
     "TieredScoreReport",
     "apply_score_to_metrics",
     "audit_devices_above_vdd",
+    "audit_page",
     "audit_svg_viewbox_clipping",
     "audit_vdd_label_crossings",
     "compute_tiered_score",
+    "count_missing_visible_pins",
     "evaluate_compiled_schematic",
+    "extract_svg_device_bboxes",
 ]

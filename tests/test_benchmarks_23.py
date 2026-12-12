@@ -7,7 +7,7 @@ import pytest
 from cktir import load_design
 from cktir.schematic import audit_svg_connectivity, compile_schematic
 
-from cktir_flow.layer_d import audit_svg_viewbox_clipping, audit_vdd_label_crossings
+from cktir_flow.layer_d import audit_page, audit_svg_viewbox_clipping, audit_vdd_label_crossings
 
 
 def test_all_23_benchmarks_pass_hard_gates_and_outperform_builtin(
@@ -35,6 +35,8 @@ def test_all_23_benchmarks_pass_hard_gates_and_outperform_builtin(
 
         assert audit.passed, f"{rel}: connectivity audit failed {audit}"
         assert m.hard_gates_passed, f"{rel}: hard gates failed {m}"
+        page_audit = audit_page(res, mod)
+        assert all(v == 0 for v in page_audit.values()), f"{rel}: audit_page failed {page_audit}"
         assert clip == 0, f"{rel}: viewBox clipping={clip}"
         assert vdd_x == 0, f"{rel}: VDD label crossings={vdd_x}"
         assert m.layout_score >= 85.0, f"{rel}: score {m.layout_score} < 85.0"
@@ -84,3 +86,12 @@ def test_benchmarks_determinism_on_key_pain_points(cktir_benchmarks_dir: Path | 
         s1 = compile_schematic(mod, compiler="flow", solver="flow").svg
         s2 = compile_schematic(mod, compiler="flow", solver="flow").svg
         assert s1 == s2, f"Non-deterministic SVG output for {rel}"
+
+
+def test_q1_common_audit_surfaces_builtin_clipping(cktir_benchmarks_dir: Path | None) -> None:
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+    mod = load_design(cktir_benchmarks_dir / "sar_adc" / "sar_adc_top.ckt.json").root
+    builtin_res = compile_schematic(mod, compiler="builtin")
+    b_audit = audit_page(builtin_res, mod)
+    assert b_audit["outside_points"] > 0 or b_audit["vdd_label_crossings"] > 0
