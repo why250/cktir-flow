@@ -99,6 +99,7 @@ class PassSnapshot:
     total_wire_length: float = 0.0
     wire_bends: int = 0
     stubbed_nets: tuple[str, ...] = ()
+    routing_strategy: str = "default"
     used_labels: tuple[tuple[float, float, float, float], ...] = ()
     aux_obstacles: tuple[tuple[float, float, float, float], ...] = ()
     viewbox: tuple[float, float, float, float] = (0.0, 0.0, 720.0, 340.0)

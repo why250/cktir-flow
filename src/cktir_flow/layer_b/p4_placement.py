@@ -13,6 +13,7 @@ from ..config import FlowConfig
 from ..layer_a import D4_FLIP_X, D4_IDENTITY, D4_ROT90, build_device_box, render_device_box, snap_to_grid
 from ..layer_c import refine_slots_zero_regression, solve_vertical_jog_milp
 from .p1_topology import _build_directed_signal_graph
+from .p4_hierarchical import place_connectivity_hierarchical
 from .snapshot import FoldedArrayGroup, PassSnapshot
 
 _BIT_SUFFIX_RE = re.compile(r"^([A-Za-z_]+?)(\d+)$")
@@ -946,6 +947,23 @@ def run_p4_placement(
     if 2 <= len(module.instances) <= 12 and not module.devices:
         placed_insts, local_left, local_right = _place_hierarchical_top_chip(
             module, power_rails, ground_rails, cfg
+        )
+        return snap.evolve(
+            "P4",
+            column_map=tuple(sorted(col_map.items())),
+            placed_devs=(),
+            placed_insts=tuple(sorted(placed_insts.items())),
+            local_left_ports=tuple(sorted(local_left.items())),
+            local_right_ports=tuple(sorted(local_right.items())),
+            box_internal_svg=(),
+            box_routed_pairs=frozenset(),
+            internally_routed_nets=frozenset(),
+        )
+
+    # 4a. Medium pure-hierarchical module (13..24 instances) via connectivity columns
+    if 13 <= len(module.instances) <= 24 and not module.devices:
+        placed_insts, local_left, local_right = place_connectivity_hierarchical(
+            module, power_rails, ground_rails, cfg, _classify_instance_ports
         )
         return snap.evolve(
             "P4",

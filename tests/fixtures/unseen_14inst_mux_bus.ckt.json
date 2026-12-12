@@ -1,0 +1,38 @@
+{
+  "$schema": "cktir/v0.2",
+  "module": "UNSEEN_14INST_MUX_BUS",
+  "kind": "module",
+  "desc": "Unseen 14-instance hierarchical bus routing fixture (Q2)",
+  "ports": {
+    "VDD": "inout power v=1.8",
+    "VSS": "inout power v=0",
+    "CLK": "in signal",
+    "SEL": "in signal",
+    "IN_A": "in signal",
+    "IN_B": "in signal",
+    "Y_0": "out signal",
+    "Y_1": "out signal",
+    "Y_2": "out signal",
+    "Y_3": "out signal",
+    "Y_4": "out signal",
+    "Y_5": "out signal",
+    "Y_6": "out signal",
+    "Y_7": "out signal"
+  },
+  "instances": {
+    "XPRE0": "PRE_DRV (IN=IN_A CLK=CLK OUT=MID_A VDD=VDD VSS=VSS)",
+    "XPRE1": "PRE_DRV (IN=IN_B CLK=CLK OUT=MID_B VDD=VDD VSS=VSS)",
+    "XCTRL": "CTRL_GEN (CLK=CLK SEL=SEL EN=EN_BUS VDD=VDD VSS=VSS)",
+    "XHUB0": "SUM_HUB (IN=MID_A B0=TAP_0 B1=TAP_1 B2=TAP_2 B3=TAP_3 B4=TAP_4 B5=TAP_5 B6=TAP_6 B7=TAP_7 VDD=VDD VSS=VSS)",
+    "XHUB1": "SUM_HUB (IN=MID_B B0=Y_0 B1=Y_1 B2=Y_2 B3=Y_3 B4=Y_4 B5=Y_5 B6=Y_6 B7=Y_7 VDD=VDD VSS=VSS)",
+    "XSL0": "BIT_SLICE (EN=EN_BUS CIN=EN_BUS COUT=CH0 TAP=TAP_0 Y=Y_0 VDD=VDD VSS=VSS)",
+    "XSL1": "BIT_SLICE (EN=EN_BUS CIN=CH0 COUT=CH1 TAP=TAP_1 Y=Y_1 VDD=VDD VSS=VSS)",
+    "XSL2": "BIT_SLICE (EN=EN_BUS CIN=CH1 COUT=CH2 TAP=TAP_2 Y=Y_2 VDD=VDD VSS=VSS)",
+    "XSL3": "BIT_SLICE (EN=EN_BUS CIN=CH2 COUT=CH3 TAP=TAP_3 Y=Y_3 VDD=VDD VSS=VSS)",
+    "XSL4": "BIT_SLICE (EN=EN_BUS CIN=CH3 COUT=CH4 TAP=TAP_4 Y=Y_4 VDD=VDD VSS=VSS)",
+    "XSL5": "BIT_SLICE (EN=EN_BUS CIN=CH4 COUT=CH5 TAP=TAP_5 Y=Y_5 VDD=VDD VSS=VSS)",
+    "XSL6": "BIT_SLICE (EN=EN_BUS CIN=CH5 COUT=CH6 TAP=TAP_6 Y=Y_6 VDD=VDD VSS=VSS)",
+    "XSL7": "BIT_SLICE (EN=EN_BUS CIN=CH6 COUT=CH7 TAP=TAP_7 Y=Y_7 VDD=VDD VSS=VSS)",
+    "XEND": "TERM_BUF (IN=CH7 OUT=MID_B VDD=VDD VSS=VSS)"
+  }
+}

@@ -1,7 +1,7 @@
 """Layer C exports: L-BFGS-B + slot refinement, deterministic highspy MILP, state-aware A*, and bus corridors."""
 from __future__ import annotations
 
-from .bus_corridor import BusCorridorResult, route_multi_instance_bus_corridors
+from .bus_corridor import BusCorridorResult, route_multi_instance_bus_corridors, route_port_bundles
 from .lbfgs_refine import (
     RefinementResult,
     compute_lbfgs_continuous_prior,
@@ -26,6 +26,7 @@ __all__ = [
     "negotiate_ripup_reroute",
     "refine_slots_zero_regression",
     "route_multi_instance_bus_corridors",
+    "route_port_bundles",
     "route_point_to_point_state_astar",
     "straighten_u_detours_in_path",
     "try_direct_orthogonal_route",

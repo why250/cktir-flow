@@ -22,6 +22,7 @@ from cktir.symbols import draw_ground_flag, draw_port_badge, draw_power_flag
 from ..config import FlowConfig
 from ..layer_c import (
     route_multi_instance_bus_corridors,
+    route_port_bundles,
     straighten_u_detours_in_path,
     try_direct_orthogonal_route,
 )
@@ -257,6 +258,7 @@ def run_p6_closure(
     extra_direct_wires: list[str] = list(bus_res.svg_paths) if bus_res is not None else []
     extra_wire_segs: list[tuple[float, float, float, float]] = list(bus_res.segments) if bus_res is not None else []
     extra_wire_len = bus_res.total_length if bus_res is not None else 0.0
+    port_anchors: dict[str, tuple[float, float]] = {}
 
     for port in module.ports.values():
         if port.name in all_rails:
@@ -357,12 +359,14 @@ def run_p6_closure(
         port_badges_svg.append(draw_port_badge(bx, by, pname, side="left"))
         port_badge_boxes.append(_port_badge_bbox(bx, by, pname, side="left"))
         net_points[pname].append((bx, by))
+        port_anchors[pname] = (bx, by)
     for target_y, pname in sorted(pending_right, key=lambda item: item[0]):
         by = _stagger_y(target_y, used_right_y, min_gap=20.0)
         bx = prelim_width - 82.0
         port_badges_svg.append(draw_port_badge(bx, by, pname, side="right"))
         port_badge_boxes.append(_port_badge_bbox(bx, by, pname, side="right"))
         net_points[pname].append((bx, by))
+        port_anchors[pname] = (bx, by)
 
     for _pname, _ppts in net_points.items():
         if _pname in module.ports and _pname not in all_rails and _ppts:
@@ -370,6 +374,20 @@ def run_p6_closure(
 
     # Include VDD label boxes as hard routing obstacles so wires NEVER cross VDD text
     aux_obstacles = flag_bboxes + port_badge_boxes + vdd_label_boxes
+
+    routing_strategy = "corridor_bus" if (bus_res is not None and bus_res.routed_nets) else "default"
+    port_bus_res = (
+        route_port_bundles(
+            module,
+            placed_insts,
+            port_anchors,
+            min_bus_width=4,
+            prior_segments=extra_wire_segs,
+            aux_obstacles=aux_obstacles,
+        )
+        if placed_insts and not module.devices and port_anchors
+        else None
+    )
 
     dc_map: dict[str, float] = {}
     pref = instance_prefix.strip().lower().rstrip(".")
@@ -507,8 +525,35 @@ def run_p6_closure(
         p2 = _run_routing_pass(pass2_order, hist_cost=history_cost)
         p1_cross = _count_wire_crossings(all_segments, all_bboxes, aux_obstacles=aux_obstacles)
         p2_cross = _count_wire_crossings(p2[4], all_bboxes, aux_obstacles=aux_obstacles)
-        if (len(p2[3]), p2_cross, p2[1]) < (len(stubbed_nets), p1_cross, total_wire_len):
+        if (p2_cross, len(p2[3]), p2[1]) < (p1_cross, len(stubbed_nets), total_wire_len):
             wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = p2
+            routing_strategy = f"{routing_strategy}+ripup_pass2" 
+
+    # Bounded candidate comparison with port-bundle corridor routing when unresolved port-bundle stubs exist
+    if port_bus_res is not None and port_bus_res.routed_nets and (set(stubbed_nets) & set(port_bus_res.routed_nets)):
+        saved_extra_wires = list(extra_direct_wires)
+        saved_extra_segs = list(extra_wire_segs)
+        saved_extra_len = extra_wire_len
+        saved_base_prior = list(base_prior_segs)
+
+        extra_direct_wires.extend(port_bus_res.svg_paths)
+        extra_wire_segs.extend(port_bus_res.segments)
+        extra_wire_len += port_bus_res.total_length
+        base_prior_segs.extend(port_bus_res.segments)
+        rem_nets = [n for n in ordered_nets if n not in port_bus_res.routed_nets]
+        pb_pass = _run_routing_pass(rem_nets)
+
+        cur_cross = _count_wire_crossings(all_segments, all_bboxes, aux_obstacles=aux_obstacles)
+        pb_cross = _count_wire_crossings(pb_pass[4], all_bboxes, aux_obstacles=aux_obstacles)
+        if (pb_cross, len(pb_pass[3]), pb_pass[1]) < (cur_cross, len(stubbed_nets), total_wire_len):
+            wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = pb_pass
+            total_bends += port_bus_res.total_bends
+            routing_strategy = "corridor_port_bundle"
+        else:
+            extra_direct_wires[:] = saved_extra_wires
+            extra_wire_segs[:] = saved_extra_segs
+            extra_wire_len = saved_extra_len
+            base_prior_segs[:] = saved_base_prior
 
     # Force full-extrema viewBox enclosing ALL routed wires, rails, flags, badges, and symbols
     all_fragments = [
@@ -529,6 +574,7 @@ def run_p6_closure(
         total_wire_length=round(total_wire_len, 1),
         wire_bends=total_bends,
         stubbed_nets=tuple(stubbed_nets),
+        routing_strategy=routing_strategy,
         used_labels=tuple(used_labels),
         aux_obstacles=tuple(aux_obstacles),
         viewbox=viewbox,
