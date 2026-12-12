@@ -119,3 +119,58 @@ def test_q2_unseen_hierarchical_fixtures_clean_and_deterministic(fixture_name: s
     pa = audit_page(c1, mod)
     assert all(v == 0 for v in pa.values()), f"{fixture_name}: audit_page failed {pa}"
     assert c1.metrics.hard_gates_passed, f"{fixture_name}: hard gates failed {c1.metrics}"
+
+
+def test_high_port_count_long_names_zero_floating_ports() -> None:
+    """High-port-count hierarchical modules with long port names reserve a clear left stub corridor."""
+    from cktir.model import Instance, Module, Port
+
+    ports: dict[str, Port] = {
+        "VDD": Port(name="VDD", direction="inout", category="power"),
+        "VSS": Port(name="VSS", direction="inout", category="ground"),
+        "VCM": Port(name="VCM", direction="inout", category="signal"),
+        "VIN": Port(name="VIN", direction="inout", category="signal"),
+        "EN_VIN": Port(name="EN_VIN", direction="inout", category="signal"),
+        "EN_VCM_DUMMY": Port(name="EN_VCM_DUMMY", direction="inout", category="signal"),
+        "Cbtm_0_dummy": Port(name="Cbtm_0_dummy", direction="inout", category="signal"),
+    }
+    instances: dict[str, Instance] = {
+        "Xdummy": Instance(
+            name="Xdummy",
+            module_name="sw_dummy",
+            pin_bindings={
+                "VCM": "VCM",
+                "VIN": "VIN",
+                "EN_VCM": "EN_VCM_DUMMY",
+                "Cbtm": "Cbtm_0_dummy",
+                "EN_VIN": "EN_VIN",
+                "VDD": "VDD",
+                "VSS": "VSS",
+            },
+        )
+    }
+    for i in range(12):
+        for pfx in ("EN_VCM", "EN_VREF_Z", "EN_VSS", "Cbtm"):
+            pname = f"{pfx}[{i}]"
+            ports[pname] = Port(name=pname, direction="inout", category="signal")
+        instances[f"Xsw_{i}"] = Instance(
+            name=f"Xsw_{i}",
+            module_name="sw_unit",
+            pin_bindings={
+                "VCM": "VCM",
+                "VIN": "VIN",
+                "EN_VCM": f"EN_VCM[{i}]",
+                "EN_VREF_Z": f"EN_VREF_Z[{i}]",
+                "EN_VSS": f"EN_VSS[{i}]",
+                "Cbtm": f"Cbtm[{i}]",
+                "EN_VIN": "EN_VIN",
+                "VDD": "VDD",
+                "VSS": "VSS",
+            },
+        )
+
+    mod = Module(name="high_port_switches", ports=ports, devices={}, instances=instances)
+    comp = compile_schematic(mod, compiler="flow", solver="flow")
+    pa = audit_page(comp, mod)
+    assert pa["opens"] == 0 and pa["shorts"] == 0 and pa["floating_ports"] == 0, f"audit failed: {pa}"
+    assert comp.metrics.hard_gates_passed, f"hard gates failed: {comp.metrics}"
