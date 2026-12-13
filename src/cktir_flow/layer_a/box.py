@@ -126,7 +126,7 @@ def build_device_box(
     transform: D4Transform = D4_IDENTITY,
     pin_swapped: bool = False,
 ) -> GeometricBox:
-    """Construct a canonical GeometricBox matching cktir.symbols pin offsets and eccentric channel anchor."""
+    """Construct a canonical GeometricBox matching Layer A symbol pin offsets and eccentric channel anchor."""
     kind = device.kind.lower()
     if kind == "nmos":
         pins = (

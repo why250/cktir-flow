@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from cktir.model import Module
-from cktir.motifs import build_box_ir
 
+from ..layer_a.boxes import build_box_ir
 from .snapshot import PassSnapshot, SymmetryPair
 
 

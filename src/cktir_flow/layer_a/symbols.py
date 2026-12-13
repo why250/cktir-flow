@@ -1,10 +1,10 @@
-"""Layer A: Symbol rendering adapter bridging GeometricBox to cktir.symbols.SymbolRender."""
+"""Layer A: Symbol rendering adapter bridging GeometricBox to layer_a.primitives.SymbolRender."""
 from __future__ import annotations
 
 from cktir.model import Device, Instance
-from cktir.symbols import SymbolRender, draw_bjt, draw_mosfet, draw_subckt_block, draw_two_terminal
 
 from .box import GeometricBox
+from .primitives import SymbolRender, draw_bjt, draw_mosfet, draw_subckt_block, draw_two_terminal
 
 
 def _device_subtitle(device: Device) -> str:

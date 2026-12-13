@@ -7,9 +7,9 @@ from dataclasses import dataclass
 
 from cktir.model import Module
 from cktir.schematic.api import segment_hits_box as _segment_hits_box
-from cktir.symbols import SymbolRender
 
 from ..layer_a.bus import split_bus_bit
+from ..layer_a.primitives import SymbolRender
 
 
 @dataclass(frozen=True)

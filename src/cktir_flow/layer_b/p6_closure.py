@@ -15,16 +15,7 @@ from cktir.schematic.api import (
     count_wire_crossings as _count_wire_crossings,
 )
 from cktir.schematic.api import (
-    ground_flag_bbox as _ground_flag_bbox,
-)
-from cktir.schematic.api import (
     parse_svg_path_segments as _parse_svg_path_segments,
-)
-from cktir.schematic.api import (
-    port_badge_bbox as _port_badge_bbox,
-)
-from cktir.schematic.api import (
-    power_flag_bbox as _power_flag_bbox,
 )
 from cktir.schematic.api import (
     route_net_orthogonal as _route_net_orthogonal,
@@ -35,9 +26,22 @@ from cktir.schematic.api import (
 from cktir.schematic.api import (
     stagger_y as _stagger_y,
 )
-from cktir.symbols import draw_ground_flag, draw_port_badge, draw_power_flag
 
 from ..config import FlowConfig
+from ..layer_a.primitives import (
+    draw_ground_flag,
+    draw_port_badge,
+    draw_power_flag,
+)
+from ..layer_a.primitives import (
+    ground_flag_bbox as _ground_flag_bbox,
+)
+from ..layer_a.primitives import (
+    port_badge_bbox as _port_badge_bbox,
+)
+from ..layer_a.primitives import (
+    power_flag_bbox as _power_flag_bbox,
+)
 from ..layer_c import (
     route_multi_instance_bus_corridors,
     route_port_bundles,

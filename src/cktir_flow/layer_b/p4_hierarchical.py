@@ -4,11 +4,11 @@ from __future__ import annotations
 from collections import defaultdict
 
 from cktir.model import Module
-from cktir.symbols import SymbolRender, draw_subckt_block
 
 from ..config import FlowConfig
 from ..layer_a import snap_to_grid
 from ..layer_a.bus import split_bus_bit
+from ..layer_a.primitives import SymbolRender, draw_subckt_block
 
 
 def _indexed_bus_nets(module: Module, all_rails: set[str], *, min_bus_width: int = 4) -> set[str]:

@@ -6,10 +6,10 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from cktir.model import Module
-from cktir.symbols import SymbolRender
 
 from ..config import FlowConfig
 from ..layer_a import build_device_box, render_device_box, snap_to_grid
+from ..layer_a.primitives import SymbolRender
 
 
 @dataclass(frozen=True)

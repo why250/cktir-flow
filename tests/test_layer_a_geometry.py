@@ -109,3 +109,53 @@ def test_horizontal_passive_and_instance_box_rendering() -> None:
     assert ibox.bottom_ports == ("VSS",)
     isym = render_instance_box(ibox, inst, 300.0, 200.0)
     assert set(isym.pins) == {"INP", "INN", "OUT", "VDD", "VSS"}
+
+
+def test_layer_a_primitives_and_boxes_are_self_contained() -> None:
+    """Layer A owns symbol drawing, flag/badge bboxes, and SchematicBox/build_box_ir."""
+    from cktir.model import Device, Module, Port
+
+    from cktir_flow.layer_a.boxes import SchematicBox, build_box_ir
+    from cktir_flow.layer_a.primitives import (
+        SymbolRender,
+        draw_ground_flag,
+        draw_mosfet,
+        draw_port_badge,
+        draw_power_flag,
+        ground_flag_bbox,
+        port_badge_bbox,
+        power_flag_bbox,
+        render_device_symbol,
+    )
+
+    m = Module(name="DIFF_TEST")
+    m.ports["VDD"] = Port(name="VDD", direction="inout", category="power")
+    m.ports["VSS"] = Port(name="VSS", direction="inout", category="power", attrs={"v": "0"})
+    m.devices["M1"] = Device(
+        ref="M1",
+        kind="nmos",
+        variant="lv",
+        pins={"D": "outn", "G": "inp", "S": "tail", "B": "VSS"},
+        params={"w": "2u", "l": "180n"},
+    )
+    m.devices["M2"] = Device(
+        ref="M2",
+        kind="nmos",
+        variant="lv",
+        pins={"D": "outp", "G": "inn", "S": "tail", "B": "VSS"},
+        params={"w": "2u", "l": "180n"},
+    )
+
+    boxes = build_box_ir(m)
+    assert any(isinstance(b, SchematicBox) and b.kind == "diff_pair" for b in boxes)
+
+    sym = render_device_symbol(m.devices["M1"], 100.0, 200.0)
+    assert isinstance(sym, SymbolRender)
+    assert set(sym.pins) == {"G", "D", "S"}
+    assert "M1" in draw_mosfet(100.0, 200.0, kind="nmos", ref="M1", title="M1", subtitle="2u/180n").svg
+    assert "VDD" in draw_power_flag(100.0, 100.0, "VDD")
+    assert "VSS" in draw_ground_flag(100.0, 100.0, "VSS")
+    assert "INP" in draw_port_badge(100.0, 100.0, "INP", side="left")
+    assert power_flag_bbox(100.0, 100.0)[1] < 100.0
+    assert ground_flag_bbox(100.0, 100.0)[3] > 100.0
+    assert port_badge_bbox(100.0, 100.0, "INP", side="left")[2] < 100.0
