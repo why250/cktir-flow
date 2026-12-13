@@ -8,24 +8,7 @@ from collections.abc import Mapping
 from html import escape
 
 from cktir.model import Module
-from cktir.schematic.api import (
-    ASTAR_MAX_EXPANSIONS as _ASTAR_MAX_EXPANSIONS,
-)
-from cktir.schematic.api import (
-    count_wire_crossings as _count_wire_crossings,
-)
-from cktir.schematic.api import (
-    parse_svg_path_segments as _parse_svg_path_segments,
-)
-from cktir.schematic.api import (
-    route_net_orthogonal as _route_net_orthogonal,
-)
-from cktir.schematic.api import (
-    segment_hits_box as _segment_hits_box,
-)
-from cktir.schematic.api import (
-    stagger_y as _stagger_y,
-)
+from cktir.schematic.api import parse_svg_path_segments as _parse_svg_path_segments
 
 from ..config import FlowConfig
 from ..layer_a.primitives import (
@@ -47,6 +30,21 @@ from ..layer_c import (
     route_port_bundles,
     straighten_u_detours_in_path,
     try_direct_orthogonal_route,
+)
+from ..layer_c.ortho_router import (
+    ASTAR_MAX_EXPANSIONS as _ASTAR_MAX_EXPANSIONS,
+)
+from ..layer_c.ortho_router import (
+    count_wire_crossings as _count_wire_crossings,
+)
+from ..layer_c.ortho_router import (
+    route_net_orthogonal as _route_net_orthogonal,
+)
+from ..layer_c.ortho_router import (
+    segment_hits_box as _segment_hits_box,
+)
+from ..layer_c.ortho_router import (
+    stagger_y as _stagger_y,
 )
 from ..layer_d import extract_symbol_text_obstacles
 from .snapshot import PassSnapshot

@@ -7,11 +7,12 @@ from collections import defaultdict
 
 from cktir.model import Module
 from cktir.motifs import Motif
-from cktir.schematic.api import GridSlotPlacementSolver, PlacementResult
 
 from .layer_a.boxes import SchematicBox
 from .layer_a.primitives import SymbolRender
 from .layer_a.primitives import render_device_symbol as _render_device_symbol
+from .layer_c.dc_stratify import PlacementResult
+from .layer_c.grid_placer import GridSlotPlacementSolver
 
 
 class SimulatedAnnealingPlacementSolver:

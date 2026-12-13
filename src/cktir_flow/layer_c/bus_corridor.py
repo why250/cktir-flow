@@ -6,10 +6,10 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from cktir.model import Module
-from cktir.schematic.api import segment_hits_box as _segment_hits_box
 
 from ..layer_a.bus import split_bus_bit
 from ..layer_a.primitives import SymbolRender
+from .ortho_router import segment_hits_box as _segment_hits_box
 
 
 @dataclass(frozen=True)
