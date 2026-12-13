@@ -175,6 +175,7 @@ def run_p6_closure(
     instance_prefix: str = "",
     max_stub_span_x: float | None = None,
     config: FlowConfig | None = None,
+    enable_bus_corridors: bool = True,
 ) -> PassSnapshot:
     """Execute P6: close feedback corridors, route nets avoiding VDD labels, and compute full-extrema viewBox."""
     cfg = config or FlowConfig()
@@ -192,7 +193,7 @@ def run_p6_closure(
     # Layer C: bundle multi-bit inter-instance buses (e.g., B_P0..7, B_N0..7 on SAR_ADC_8B_TOP)
     bus_res = (
         route_multi_instance_bus_corridors(module, placed_insts, all_rails)
-        if placed_insts and not folded_common_nets
+        if enable_bus_corridors and placed_insts and not folded_common_nets
         else None
     )
     if bus_res is not None and bus_res.routed_nets:
@@ -416,7 +417,7 @@ def run_p6_closure(
             prior_segments=extra_wire_segs,
             aux_obstacles=aux_obstacles,
         )
-        if placed_insts and not module.devices and port_anchors
+        if enable_bus_corridors and placed_insts and not module.devices and port_anchors
         else None
     )
 

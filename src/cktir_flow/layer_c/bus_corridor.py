@@ -209,28 +209,66 @@ def route_multi_instance_bus_corridors(
             side_a = "L" if x1 <= (bbox_a[0] + bbox_a[2]) / 2.0 else "R"
             side_b = "L" if x2 <= (bbox_b[0] + bbox_b[2]) / 2.0 else "R"
             la = side_lane_count[(inst_a, side_a)]
-            side_lane_count[(inst_a, side_a)] += 1
             lb = side_lane_count[(inst_b, side_b)]
-            side_lane_count[(inst_b, side_b)] += 1
+            foreign_pins = [
+                pt
+                for pt in all_inst_pins
+                if math.hypot(pt[0] - x1, pt[1] - y1) > 1.2 and math.hypot(pt[0] - x2, pt[1] - y2) > 1.2
+            ]
 
+            pts: list[tuple[float, float]] | None = None
+            used_corridor_track = False
             if direct_channel:
                 lane_x = (
                     (bbox_a[2] + 18.0 + la * 6.0)
                     if facing_ab
                     else (bbox_b[2] + 18.0 + lb * 6.0)
                 )
-                if abs(y1 - y2) <= 1.0:
-                    pts = [(x1, y1), (x2, y2)]
-                    bends = 0
-                else:
-                    pts = [(x1, y1), (lane_x, y1), (lane_x, y2), (x2, y2)]
-                    bends = 2
-            else:
+                cand_pts = (
+                    [(x1, y1), (x2, y2)]
+                    if abs(y1 - y2) <= 1.0
+                    else [(x1, y1), (lane_x, y1), (lane_x, y2), (x2, y2)]
+                )
+                cand_segs = [
+                    (cand_pts[k][0], cand_pts[k][1], cand_pts[k + 1][0], cand_pts[k + 1][1])
+                    for k in range(len(cand_pts) - 1)
+                    if abs(cand_pts[k][0] - cand_pts[k + 1][0]) > 1e-6
+                    or abs(cand_pts[k][1] - cand_pts[k + 1][1]) > 1e-6
+                ]
+                if _validate_candidate_segments(
+                    cand_segs, obstacles=obstacles, foreign_pins=foreign_pins, prior_segs=segments
+                ):
+                    pts = cand_pts
+
+            if pts is None:
                 lane_y = base_corridor_y + track_idx * track_pitch
-                track_idx += 1
-                out_x1 = (bbox_a[0] - 14.0 - la * 6.0) if side_a == "L" else (bbox_a[2] + 14.0 + la * 6.0)
-                out_x2 = (bbox_b[0] - 14.0 - lb * 6.0) if side_b == "L" else (bbox_b[2] + 14.0 + lb * 6.0)
-                pts = [
+                start_xa = (bbox_a[0] - 14.0 - la * 6.0) if side_a == "L" else (bbox_a[2] + 14.0 + la * 6.0)
+                step_a = -6.0 if side_a == "L" else 6.0
+                out_x1 = _find_clear_vertical_x(
+                    (x1, y1),
+                    lane_y,
+                    start_xa,
+                    step_a,
+                    obstacles=obstacles,
+                    foreign_pins=foreign_pins,
+                    prior_segs=segments,
+                )
+                if out_x1 is None:
+                    continue
+                start_xb = (bbox_b[0] - 14.0 - lb * 6.0) if side_b == "L" else (bbox_b[2] + 14.0 + lb * 6.0)
+                step_b = -6.0 if side_b == "L" else 6.0
+                out_x2 = _find_clear_vertical_x(
+                    (x2, y2),
+                    lane_y,
+                    start_xb,
+                    step_b,
+                    obstacles=obstacles,
+                    foreign_pins=foreign_pins,
+                    prior_segs=segments,
+                )
+                if out_x2 is None:
+                    continue
+                cand_pts = [
                     (x1, y1),
                     (out_x1, y1),
                     (out_x1, lane_y),
@@ -238,20 +276,37 @@ def route_multi_instance_bus_corridors(
                     (out_x2, y2),
                     (x2, y2),
                 ]
-                bends = 4
+                cand_segs = [
+                    (cand_pts[k][0], cand_pts[k][1], cand_pts[k + 1][0], cand_pts[k + 1][1])
+                    for k in range(len(cand_pts) - 1)
+                    if abs(cand_pts[k][0] - cand_pts[k + 1][0]) > 1e-6
+                    or abs(cand_pts[k][1] - cand_pts[k + 1][1]) > 1e-6
+                ]
+                if not _validate_candidate_segments(
+                    cand_segs, obstacles=obstacles, foreign_pins=foreign_pins, prior_segs=segments
+                ):
+                    continue
+                pts = cand_pts
+                used_corridor_track = True
 
             d_str = f"M {pts[0][0]:.1f} {pts[0][1]:.1f} " + " ".join(f"L {px:.1f} {py:.1f}" for px, py in pts[1:])
             svg_paths.append(
                 f'    <path d="{d_str}" fill="none" stroke="#0369a1" stroke-width="1.4" '
                 f'stroke-linecap="butt" stroke-linejoin="miter"/>'
             )
+            seg_count = 0
             for k in range(len(pts) - 1):
                 p0, p1 = pts[k], pts[k + 1]
                 if abs(p0[0] - p1[0]) > 1e-6 or abs(p0[1] - p1[1]) > 1e-6:
                     segments.append((p0[0], p0[1], p1[0], p1[1]))
                     total_len += abs(p1[0] - p0[0]) + abs(p1[1] - p0[1])
-            total_bends += bends
+                    seg_count += 1
+            total_bends += max(0, seg_count - 1)
             routed_nets.add(net)
+            if used_corridor_track:
+                track_idx += 1
+            side_lane_count[(inst_a, side_a)] += 1
+            side_lane_count[(inst_b, side_b)] += 1
 
     # Also detect hub-to-family 2-terminal indexed buses (e.g., CN_0..CN_10 from one DAC hub to N bit-slices)
     hub_groups: dict[tuple[str, str], list[tuple[int, str, tuple[str, float, float], tuple[str, float, float]]]] = defaultdict(list)
