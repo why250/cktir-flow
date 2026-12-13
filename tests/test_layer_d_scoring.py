@@ -1,6 +1,8 @@
 """Tests for Layer D: 8-dimensional zero-defect vector and 3-tier asymmetric hard gates."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from cktir_flow.layer_d import (
@@ -322,3 +324,47 @@ def test_q3_three_key_fixtures_have_zero_header_and_instance_name_crossings(
             assert tc["header"] == 0, f"{rel} (dc={bool(dc)}): header crossings={tc}"
             assert tc["instance_name"] == 0, f"{rel} (dc={bool(dc)}): instance_name crossings={tc}"
             assert tc["dc_op"] == 0, f"{rel} (dc={bool(dc)}): dc_op crossings={tc}"
+
+
+def test_f3_text_crossing_details_consistency_and_23_page_budget(
+    cktir_benchmarks_dir: Path | None,
+) -> None:
+    from cktir.parser import load_design
+    from cktir.schematic import compile_schematic
+
+    from cktir_flow.layer_d import audit_text_crossings, text_crossing_details
+
+    # Synthetic negative & positive control for all required detail keys
+    svg_hit = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+        '<g class="wires"><path d="M 10.0 50.0 L 180.0 50.0" stroke="#0369a1"/></g>'
+        '<g class="device"><text x="60.0" y="54.0" font-size="10" fill="#2563eb">w=4u l=180n</text></g>'
+        '</svg>'
+    )
+    details = text_crossing_details(svg_hit)
+    assert len(details) == 1
+    hit = details[0]
+    for key in ("category", "text", "bbox", "wire_segment", "element_index"):
+        assert key in hit
+    assert hit["category"] == "device_value"
+    assert hit["text"] == "w=4u l=180n"
+    assert audit_text_crossings(svg_hit) == {"header": 0, "instance_name": 0, "device_value": 1, "dc_op": 0}
+
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+
+    paths = sorted((cktir_benchmarks_dir / "analog_ip").glob("*.ckt.json")) + sorted(
+        (cktir_benchmarks_dir / "sar_adc").glob("*.ckt.json")
+    )
+    assert len(paths) == 23
+    total_dev_val = 0
+    for p in paths:
+        mod = load_design(p).root
+        comp = compile_schematic(mod, compiler="flow", solver="flow")
+        counts = audit_text_crossings(comp.svg)
+        det = text_crossing_details(comp.svg)
+        assert sum(counts.values()) == len(det)
+        assert counts["header"] == 0, f"{p.name}: header crossings={counts}"
+        assert counts["instance_name"] == 0, f"{p.name}: instance_name crossings={counts}"
+        total_dev_val += counts["device_value"]
+    assert total_dev_val <= 13, f"Expected <=13 device_value candidates across 23 pages, got {total_dev_val}"

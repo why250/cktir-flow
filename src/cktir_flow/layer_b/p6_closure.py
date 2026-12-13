@@ -394,9 +394,17 @@ def run_p6_closure(
         if _pname in module.ports and _pname not in all_rails and _ppts:
             all_pin_pts.append(_ppts[-1])
 
-    # Include VDD label boxes and instance-name text boxes as routing obstacles before routing
+    # Include VDD label boxes, instance-name boxes, and pin-clear device-value boxes as routing obstacles
     inst_name_boxes = extract_symbol_text_obstacles([s.svg for s in placed_insts.values()])
-    aux_obstacles = flag_bboxes + port_badge_boxes + vdd_label_boxes + inst_name_boxes
+    raw_val_boxes = extract_symbol_text_obstacles(
+        [s.svg for s in placed_devs.values()], include_device_values=True
+    )
+    dev_val_boxes = [
+        b
+        for b in raw_val_boxes
+        if not any(b[0] - 2.0 <= px <= b[2] + 2.0 and b[1] - 2.0 <= py <= b[3] + 2.0 for px, py in all_pin_pts)
+    ]
+    aux_obstacles = flag_bboxes + port_badge_boxes + vdd_label_boxes + inst_name_boxes + dev_val_boxes
 
     routing_strategy = "corridor_bus" if (bus_res is not None and bus_res.routed_nets) else "default"
     port_bus_res = (

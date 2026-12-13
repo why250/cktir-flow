@@ -356,17 +356,13 @@ def extract_symbol_text_obstacles(
     return boxes
 
 
-def audit_text_crossings(svg: str) -> dict[str, int]:
-    """Count signal wire intersections with header, instance_name, device_value, and dc_op text boxes."""
+def text_crossing_details(svg: str) -> list[dict[str, object]]:
+    """Return detailed signal-wire intersections with header, instance_name, device_value, and dc_op text boxes."""
     root = ET.fromstring(svg)
     wire_segs: list[tuple[float, float, float, float]] = []
-    buckets: dict[str, list[tuple[float, float, float, float]]] = {
-        "header": [],
-        "instance_name": [],
-        "device_value": [],
-        "dc_op": [],
-    }
+    entries: list[tuple[str, str, tuple[float, float, float, float], int]] = []
 
+    elem_idx = 0
     for elem in root:
         t = _tag(elem)
         cls = elem.attrib.get("class", "")
@@ -375,22 +371,21 @@ def audit_text_crossings(svg: str) -> dict[str, int]:
                 if _tag(child) == "path":
                     wire_segs.extend(_parse_path_segments(child.attrib.get("d", "")))
         elif t == "text":
+            txt = "".join(elem.itertext()).strip()
+            cat: str | None = None
             if cls.startswith("schematic-header") or (not cls and elem.attrib.get("fill") != "#dc2626"):
-                tb = _estimate_text_bbox(elem)
-                if tb is not None:
-                    buckets["header"].append(tb)
+                cat = "header"
             elif cls == "instance-name":
-                tb = _estimate_text_bbox(elem)
-                if tb is not None:
-                    buckets["instance_name"].append(tb)
+                cat = "instance_name"
             elif cls == "device-value":
-                tb = _estimate_text_bbox(elem)
-                if tb is not None:
-                    buckets["device_value"].append(tb)
+                cat = "device_value"
             elif cls == "dc-op":
+                cat = "dc_op"
+            if cat is not None:
                 tb = _estimate_text_bbox(elem)
                 if tb is not None:
-                    buckets["dc_op"].append(tb)
+                    entries.append((cat, txt, tb, elem_idx))
+                    elem_idx += 1
         elif t == "g" and cls.startswith("instance"):
             ref = elem.attrib.get("data-ref", "")
             found_name = False
@@ -398,30 +393,59 @@ def audit_text_crossings(svg: str) -> dict[str, int]:
                 if _tag(child) == "text":
                     txt = "".join(child.itertext()).strip()
                     c_cls = child.attrib.get("class", "")
-                    if c_cls == "instance-name" or (not found_name and ((ref and txt == ref) or child.attrib.get("fill") == "#0f172a")):
+                    if c_cls == "instance-name" or (
+                        not found_name and ((ref and txt == ref) or child.attrib.get("fill") == "#0f172a")
+                    ):
                         tb = _estimate_text_bbox(child)
                         if tb is not None:
-                            buckets["instance_name"].append(tb)
+                            entries.append(("instance_name", txt, tb, elem_idx))
+                            elem_idx += 1
                         found_name = True
         elif t == "g" and cls.startswith("device"):
             for child in elem.iter():
                 if _tag(child) == "text":
+                    txt = "".join(child.itertext()).strip()
                     c_cls = child.attrib.get("class", "")
                     if c_cls == "device-value" or child.attrib.get("fill") == "#2563eb":
                         tb = _estimate_text_bbox(child)
                         if tb is not None:
-                            buckets["device_value"].append(tb)
+                            entries.append(("device_value", txt, tb, elem_idx))
+                            elem_idx += 1
         elif t == "g" and cls == "dc-op-annotations":
             for child in elem.iter():
                 if _tag(child) == "text":
+                    txt = "".join(child.itertext()).strip()
                     tb = _estimate_text_bbox(child)
                     if tb is not None:
-                        buckets["dc_op"].append(tb)
+                        entries.append(("dc_op", txt, tb, elem_idx))
+                        elem_idx += 1
 
-    counts: dict[str, int] = {k: 0 for k in buckets}
-    for key, boxes in buckets.items():
+    findings: list[dict[str, object]] = []
+    for cat, txt, tb, idx in entries:
         for seg in wire_segs:
-            for tb in boxes:
-                if _segment_intersects_bbox(*seg, tb):
-                    counts[key] += 1
+            if _segment_intersects_bbox(*seg, tb):
+                findings.append(
+                    {
+                        "category": cat,
+                        "text": txt,
+                        "bbox": tb,
+                        "wire_segment": seg,
+                        "element_index": idx,
+                    }
+                )
+    return findings
+
+
+def audit_text_crossings(svg: str) -> dict[str, int]:
+    """Count signal wire intersections with header, instance_name, device_value, and dc_op text boxes."""
+    counts: dict[str, int] = {
+        "header": 0,
+        "instance_name": 0,
+        "device_value": 0,
+        "dc_op": 0,
+    }
+    for finding in text_crossing_details(svg):
+        cat = str(finding["category"])
+        if cat in counts:
+            counts[cat] += 1
     return counts
