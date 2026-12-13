@@ -7,10 +7,10 @@ from collections import defaultdict, deque
 
 from cktir.model import Module
 from cktir.schematic.api import GridSlotPlacementSolver, HighsMilpPlacementSolver
-from cktir.symbols import SymbolRender, draw_subckt_block
 
 from ..config import FlowConfig
 from ..layer_a import D4_FLIP_X, D4_IDENTITY, D4_ROT90, build_device_box, render_device_box, snap_to_grid
+from ..layer_a.primitives import SymbolRender, draw_subckt_block
 from ..layer_c import refine_slots_zero_regression, solve_vertical_jog_milp
 from .p1_topology import _build_directed_signal_graph
 from .p4_hierarchical import place_connectivity_hierarchical

@@ -4,8 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
-from cktir.motifs import Motif, SchematicBox
-from cktir.symbols import SymbolRender
+from cktir.motifs import Motif
+
+from ..layer_a.boxes import SchematicBox
+from ..layer_a.primitives import SymbolRender
 
 if TYPE_CHECKING:
     from ..layer_d.scorer import TieredScoreReport

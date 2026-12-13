@@ -6,11 +6,11 @@ from dataclasses import dataclass
 
 import numpy as np
 from cktir.model import Module
-from cktir.symbols import SymbolRender
 from scipy.optimize import minimize
 
 from ..config import FlowConfig
 from ..layer_a import PinSwapGroup, snap_to_grid
+from ..layer_a.primitives import SymbolRender
 
 
 @dataclass(frozen=True)
