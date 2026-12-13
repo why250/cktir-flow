@@ -35,6 +35,30 @@ def canonicalize_module(module: Module) -> Module:
     )
 
 
+def _instance_dc_op(nodes: Mapping[str, float] | None, prefix: str) -> Mapping[str, float] | None:
+    """Resolve local aliases once so routing and badge placement see the same values."""
+    scope = prefix.strip().lower().rstrip(".")
+    if not scope or not nodes:
+        return nodes
+
+    fallback: dict[str, tuple[str, float]] = {}
+    selected: dict[str, tuple[str, float]] = {}
+    for key, value in nodes.items():
+        head, sep, tail = key.strip().partition("(")
+        wrapped = sep and tail.endswith(")") and head.lower() in {"v", "i", "id", "ib", "ic", "ie"}
+        path = tail[:-1] if wrapped else key.strip()
+        target = fallback
+        if path.lower().startswith(scope + "."):
+            path = path[len(scope) + 1 :]
+            target = selected
+        elif "." in path:
+            continue
+        local = f"{head}({path})" if wrapped else path
+        target[local.lower()] = (local, value)
+    fallback.update(selected)
+    return dict(fallback.values())
+
+
 def run_layer_b_pipeline(
     module: Module,
     *,
@@ -52,11 +76,11 @@ def run_layer_b_pipeline(
     s3 = run_p3_boxing(canon, s2)
     s4 = run_p4_placement(canon, s3, solver=solver, config=cfg)
     s5 = run_p5_shunts(canon, s4)
+    dc_op = _instance_dc_op(dc_op, instance_prefix)
     s6 = run_p6_closure(
         canon,
         s5,
         dc_op=dc_op,
-        instance_prefix=instance_prefix,
         max_stub_span_x=max_stub_span_x,
         config=cfg,
     )

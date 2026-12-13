@@ -1,4 +1,5 @@
 """Tests for cktir>=3.0.0 SchematicCompilerPlugin contract, entry_points, and CLI integration."""
+
 from __future__ import annotations
 
 import json
@@ -94,3 +95,52 @@ def test_cli_cktir_info_and_render_flow(tmp_path: Path) -> None:
     assert out_svg.is_file()
     svg_text = out_svg.read_text(encoding="utf-8")
     assert "<svg" in svg_text and "R1" in svg_text and "C1" in svg_text
+
+    sidecar = tmp_path / "rc.dc_op.json"
+    sidecar.write_text(json.dumps({"nodes": {"XT.X1.OUT": 0.321, "XT.X10.OUT": 0.789}}), encoding="utf-8")
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "cktir.cli",
+            "render",
+            str(ckt_file),
+            "--compiler",
+            "flow",
+            "--instance",
+            "xt.x1",
+            "--dc-op",
+            str(sidecar),
+            "-o",
+            str(out_svg),
+        ],
+        check=True,
+    )
+    scoped = out_svg.read_text(encoding="utf-8")
+    assert "321mV" in scoped and "789mV" not in scoped
+
+
+def test_instance_dc_annotations_follow_host_selection(five_t_ota_module: Module) -> None:
+    nodes = {
+        "X10.N1": 0.987,
+        "x1.N1": 0.421,
+        "N1": 0.654,
+        "V(X1.VOUT)": 0.713,
+        "I(X1.M1)": 19e-6,
+        "I(X2.M1)": 81e-6,
+        "VDD": 1.8,
+    }
+    original = nodes.copy()
+    first = compile_schematic(five_t_ota_module, compiler="flow", dc_op=nodes, instance_prefix="X1.")
+    second = compile_schematic(
+        five_t_ota_module, compiler="flow", dc_op=dict(reversed(nodes.items())), instance_prefix="x1"
+    )
+    assert "N1" in first.svg and "421mV" in first.svg
+    assert "V(VOUT)" in first.svg and "713mV" in first.svg
+    assert "I(M1)" in first.svg and "19uA" in first.svg
+    assert "VDD" in first.svg and "1.8V" in first.svg
+    assert all(value not in first.svg for value in ("987mV", "654mV", "81uA"))
+    assert first.svg == second.svg
+    assert nodes == original
+    assert first.metrics.hard_gates_passed
+    assert audit_svg_connectivity(first, five_t_ota_module).passed
