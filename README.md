@@ -10,7 +10,7 @@ Official heavy deterministic schematic compiler plugin for [CktIR](https://githu
 pip install cktir-flow
 ```
 
-Flow 0.6.0 imports `cktir.schematic.api` v1. The declared lower bound `cktir>=3.0.0` includes revisions that lack this module. The [compatibility plan](docs/sar12-routing-and-compatibility-plan.md) records a tested source pair. For local development alongside a checkout of `cktir`, verify the API after installation.
+Flow 0.7.0 requires **`cktir>=3.7.0`**, the first host release exposing `cktir.schematic.api` (`API_VERSION == 1`). For local development alongside a checkout of `cktir`, verify the API after installation.
 
 ```bash
 pip install -e /path/to/cktir

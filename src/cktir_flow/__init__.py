@@ -13,7 +13,7 @@ from .export import (
 )
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "CrossingStyle",
