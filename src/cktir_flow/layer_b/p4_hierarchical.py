@@ -1,7 +1,6 @@
 """Layer B — P4 helper: Connectivity-based hierarchical column placement for medium multi-instance modules."""
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 
 from cktir.model import Module
@@ -9,25 +8,26 @@ from cktir.symbols import SymbolRender, draw_subckt_block
 
 from ..config import FlowConfig
 from ..layer_a import snap_to_grid
-
-_BUS_NET_RE = re.compile(r"^([A-Za-z_]+?)(\d+)$")
+from ..layer_a.bus import split_bus_bit
 
 
 def _indexed_bus_nets(module: Module, all_rails: set[str], *, min_bus_width: int = 4) -> set[str]:
-    """Identify nets belonging to an indexed bus prefix with at least min_bus_width members."""
-    by_prefix: dict[str, list[str]] = defaultdict(list)
+    """Identify nets belonging to an indexed bus (stem, syntax) with at least min_bus_width distinct indices."""
+    by_group: dict[tuple[str, str], dict[int, list[str]]] = defaultdict(lambda: defaultdict(list))
     seen: set[str] = set()
     for inst in module.instances.values():
         for net in inst.pin_bindings.values():
             if net and net not in all_rails and net not in seen:
                 seen.add(net)
-                m = _BUS_NET_RE.match(net)
-                if m:
-                    by_prefix[m.group(1)].append(net)
+                parsed = split_bus_bit(net)
+                if parsed is not None:
+                    stem, bit_idx, syntax = parsed
+                    by_group[(stem, syntax)][bit_idx].append(net)
     out: set[str] = set()
-    for nets in by_prefix.values():
-        if len(nets) >= min_bus_width:
-            out.update(nets)
+    for idx_map in by_group.values():
+        unambiguous = {idx: names[0] for idx, names in idx_map.items() if len(names) == 1}
+        if len(unambiguous) >= min_bus_width:
+            out.update(unambiguous.values())
     return out
 
 
@@ -56,9 +56,9 @@ def _order_repetitive_family(
     def _bit_rank(iname: str) -> tuple[int, str]:
         bits: list[int] = []
         for net in module.instances[iname].pin_bindings.values():
-            m = _BUS_NET_RE.match(net or "")
-            if m:
-                bits.append(int(m.group(2)))
+            parsed = split_bus_bit(net or "")
+            if parsed is not None:
+                bits.append(parsed[1])
         return (min(bits) if bits else 10**6, iname)
 
     # Walk chain components starting from degree-1 endpoints when present

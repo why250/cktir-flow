@@ -174,3 +174,77 @@ def test_high_port_count_long_names_zero_floating_ports() -> None:
     pa = audit_page(comp, mod)
     assert pa["opens"] == 0 and pa["shorts"] == 0 and pa["floating_ports"] == 0, f"audit failed: {pa}"
     assert comp.metrics.hard_gates_passed, f"hard gates failed: {comp.metrics}"
+
+
+def _load_external_sar12_top(benchmarks_dir: Path, tmp_path: Path) -> Module:
+    from cktir import import_spice_file
+
+    src = benchmarks_dir / "external_pdk" / "netlists" / "sky130_sar12_top_sch.spice"
+    out = tmp_path / "sar12_top_import"
+    out.mkdir(parents=True, exist_ok=True)
+    import_spice_file(src, out, pdk_profile="sky130")
+    design = load_design(out / "sar_adc_12bit.ckt.json")
+    assert design.ok and len(design.root.instances) == 11
+    return design.root
+
+
+def test_f1_split_bus_bit_and_syntax_isolation() -> None:
+    from cktir.model import Instance, Module
+
+    from cktir_flow.layer_a.bus import split_bus_bit
+    from cktir_flow.layer_b.p4_hierarchical import _indexed_bus_nets
+
+    assert split_bus_bit("D_7") == ("D_", 7, "suffix")
+    assert split_bus_bit("EN_VSS_N[9]") == ("EN_VSS_N", 9, "bracket")
+    assert split_bus_bit("EN_VSS_N[10]") == ("EN_VSS_N", 10, "bracket")
+    assert split_bus_bit("Q<2>") == ("Q", 2, "angle")
+    # Leading zeros, malformed brackets, and plain scalars stay on the ordinary path
+    assert split_bus_bit("D[01]") is None
+    assert split_bus_bit("D[1") is None
+    assert split_bus_bit("D[]") is None
+    assert split_bus_bit("D[-1]") is None
+    assert split_bus_bit("VDD") is None
+
+    # Never merge D1, D[1], D[01], D<1> across syntaxes; preserve sparse numeric ordering
+    inst = Instance(
+        name="X0",
+        module_name="blk",
+        pin_bindings={
+            "p0": "D1",
+            "p1": "D[1]",
+            "p2": "D[01]",
+            "p3": "D<1>",
+            "p4": "A[0]",
+            "p5": "A[2]",
+            "p6": "A[9]",
+            "p7": "A[10]",
+            "p8": "VDD",
+        },
+    )
+    mod = Module(name="alias_check", ports={}, devices={}, instances={"X0": inst})
+    detected = _indexed_bus_nets(mod, {"VDD"})
+    assert detected == {"A[0]", "A[2]", "A[9]", "A[10]"}
+    assert sorted(detected, key=lambda n: (split_bus_bit(n) or ("", 0, ""))[1]) == ["A[0]", "A[2]", "A[9]", "A[10]"]
+
+
+def test_f1_sar12_top_detects_all_83_bracket_nets_and_preserves_138_identities(
+    cktir_benchmarks_dir: Path | None,
+    tmp_path: Path,
+) -> None:
+    from cktir_flow.layer_a.bus import split_bus_bit
+    from cktir_flow.layer_b.p4_hierarchical import _indexed_bus_nets
+
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+
+    mod = _load_external_sar12_top(cktir_benchmarks_dir, tmp_path)
+    all_nets = {n for inst in mod.instances.values() for n in inst.pin_bindings.values() if n}
+    assert len(all_nets) == 138
+
+    detected = _indexed_bus_nets(mod, set())
+    bracket_nets = {n for n in detected if (split_bus_bit(n) or ("", -1, ""))[2] == "bracket"}
+    assert len(bracket_nets) == 83
+
+    # Shuffled instance order detects the exact same 83 bracket nets
+    shuffled = _shuffle_module_order(mod, seed=2026)
+    assert _indexed_bus_nets(shuffled, set()) == detected
