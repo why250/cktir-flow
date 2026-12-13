@@ -164,3 +164,18 @@ def test_f4_package_version_and_host_dependency_floor() -> None:
     assert "flow" in eps["cktir.schematic_compilers"]
     assert {"flow-rnl", "flow-canvas"} <= set(eps["cktir.backends"])
     assert {"sa", "milp"} <= set(eps["cktir.placement_solvers"])
+
+
+def test_src_module_per_file_loc_ceiling() -> None:
+    """Every module in src/cktir_flow/ stays at or below 600 non-blank non-comment LOC (D3 guardrail)."""
+    src_root = Path(__file__).resolve().parents[1] / "src" / "cktir_flow"
+    offenders: list[tuple[str, int]] = []
+    for py_file in sorted(src_root.rglob("*.py")):
+        loc = sum(
+            1
+            for line in py_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        )
+        if loc > 600:
+            offenders.append((str(py_file.relative_to(src_root)), loc))
+    assert not offenders, f"Modules exceeding 600 LOC ceiling: {offenders}"
