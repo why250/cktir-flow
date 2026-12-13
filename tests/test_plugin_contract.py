@@ -144,3 +144,23 @@ def test_instance_dc_annotations_follow_host_selection(five_t_ota_module: Module
     assert nodes == original
     assert first.metrics.hard_gates_passed
     assert audit_svg_connectivity(first, five_t_ota_module).passed
+
+
+def test_f4_package_version_and_host_dependency_floor() -> None:
+    """cktir-flow 0.7.0 declares cktir>=3.7.0, aligns __version__, and exposes all 5 entry points."""
+    import tomllib
+    from pathlib import Path
+
+    from cktir.schematic.api import API_VERSION
+
+    import cktir_flow
+
+    pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
+    assert pyproject["project"]["version"] == cktir_flow.__version__
+    assert tuple(int(x) for x in cktir_flow.__version__.split(".")[:2]) >= (0, 7)
+    assert "cktir>=3.7.0" in pyproject["project"]["dependencies"]
+    assert API_VERSION == 1
+    eps = pyproject["project"]["entry-points"]
+    assert "flow" in eps["cktir.schematic_compilers"]
+    assert {"flow-rnl", "flow-canvas"} <= set(eps["cktir.backends"])
+    assert {"sa", "milp"} <= set(eps["cktir.placement_solvers"])

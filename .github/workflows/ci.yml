@@ -52,3 +52,75 @@ jobs:
 
       - name: Run paired host bridge integration tests
         run: pytest -v -rs ./_cktir_host/tests/test_flow_bridge_integration.py
+
+  wheel-install-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout cktir host & benchmarks
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir
+          path: _cktir_host
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build and verify isolated wheels, 5 entry points, and bridges
+        run: |
+          root="$PWD"
+          tmp="$(mktemp -d)"
+          python -m pip wheel --no-deps ./_cktir_host -w "$tmp/wheels"
+          python -m pip wheel --no-deps . -w "$tmp/wheels"
+          python -m venv "$tmp/env"
+          "$tmp/env/bin/python" -m pip install --find-links "$tmp/wheels" "$tmp/wheels"/cktir-*.whl "$tmp/wheels"/cktir_flow-*.whl "pytest>=8.0"
+          (
+            cd "$tmp"
+            env -u PYTHONPATH "$tmp/env/bin/python" -m pip check
+            env -u PYTHONPATH "$tmp/env/bin/python" -c '
+          import importlib.metadata as md
+          import cktir
+          import cktir_flow
+          from cktir.backend import discover_backends
+          from cktir.schematic import discover_schematic_compilers
+          from cktir.schematic.api import API_VERSION
+          assert API_VERSION == 1
+          assert cktir.__version__ == md.version("cktir")
+          assert cktir_flow.__version__ == md.version("cktir-flow")
+          assert "site-packages" in cktir.__file__ and "site-packages" in cktir_flow.__file__
+          comps = discover_schematic_compilers(force=True)
+          backs = discover_backends(force=True)
+          solvers = {ep.name for ep in md.entry_points(group="cktir.placement_solvers")}
+          assert "flow" in comps, comps
+          assert "flow-rnl" in backs and "flow-canvas" in backs, backs
+          assert {"sa", "milp"} <= solvers, solvers
+          '
+            env -u PYTHONPATH "$tmp/env/bin/cktir" info
+            CKTIR_BENCHMARKS_DIR="$root/_cktir_host/benchmarks" env -u PYTHONPATH "$tmp/env/bin/pytest" -q -rs               "$root/tests/test_plugin_contract.py"               "$root/tests/test_solvers.py"               "$root/tests/test_export_rnl.py"               "$root/tests/test_export_canvas_json.py"
+            CKTIR_REQUIRE_FLOW_BRIDGES=1 env -u PYTHONPATH "$tmp/env/bin/pytest" -q -rs               "$root/_cktir_host/tests/test_flow_bridge_integration.py"
+          )
+
+      - name: Verify unsupported host (<3.7.0) cannot resolve with cktir-flow 0.7.0
+        run: |
+          tmp="$(mktemp -d)"
+          python -m pip wheel --no-deps . -w "$tmp/wheels"
+          python -m venv "$tmp/env_bad"
+          mkdir -p "$tmp/fake_old_host/cktir"
+          cat > "$tmp/fake_old_host/pyproject.toml" <<'TOML'
+          [build-system]
+          requires = ["setuptools>=68.0"]
+          build-backend = "setuptools.build_meta"
+          [project]
+          name = "cktir"
+          version = "3.3.0"
+          TOML
+          touch "$tmp/fake_old_host/cktir/__init__.py"
+          python -m pip wheel --no-deps "$tmp/fake_old_host" -w "$tmp/old_wheels"
+          if "$tmp/env_bad/bin/python" -m pip install --no-index --find-links "$tmp/old_wheels" --find-links "$tmp/wheels" cktir==3.3.0 cktir-flow==0.7.0; then
+            echo "ERROR: cktir==3.3.0 unexpectedly resolved with cktir-flow==0.7.0"
+            exit 1
+          fi
+          echo "Verified: cktir==3.3.0 is rejected by cktir-flow==0.7.0 (requires cktir>=3.7.0)"
