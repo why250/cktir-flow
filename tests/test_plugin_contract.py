@@ -151,8 +151,9 @@ def test_f4_package_version_and_host_dependency_floor() -> None:
     import tomllib
     from pathlib import Path
 
-    import cktir_flow
     from cktir.schematic.api import API_VERSION
+
+    import cktir_flow
 
     pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
     assert pyproject["project"]["version"] == cktir_flow.__version__
