@@ -366,3 +366,34 @@ def render_device_symbol(
     if dev.kind in ("npn", "pnp"):
         return draw_bjt(cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, flip_x=flip_x)
     return draw_two_terminal(cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, horizontal=horizontal)
+
+
+def bboxes_overlap(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:
+    """Return True if two axis-aligned bounding boxes overlap with positive area."""
+    return not (a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1])
+
+
+def count_overlaps(bboxes: list[tuple[float, float, float, float]]) -> int:
+    """Count pairwise overlapping bounding boxes."""
+    overlaps = 0
+    for i in range(len(bboxes)):
+        for j in range(i + 1, len(bboxes)):
+            if bboxes_overlap(bboxes[i], bboxes[j]):
+                overlaps += 1
+    return overlaps
+
+
+def compute_compactness_metrics(bboxes: list[tuple[float, float, float, float]]) -> tuple[float, float]:
+    """Return (area_utilization, aspect_ratio) over the placed symbol envelope."""
+    if not bboxes:
+        return 0.0, 1.0
+    min_x = min(b[0] for b in bboxes)
+    min_y = min(b[1] for b in bboxes)
+    max_x = max(b[2] for b in bboxes)
+    max_y = max(b[3] for b in bboxes)
+    env_w = max(1.0, max_x - min_x)
+    env_h = max(1.0, max_y - min_y)
+    symbol_area = sum(max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1]) for b in bboxes)
+    utilization = min(1.0, symbol_area / (env_w * env_h))
+    aspect = max(env_w / env_h, env_h / env_w)
+    return round(utilization, 3), round(aspect, 2)

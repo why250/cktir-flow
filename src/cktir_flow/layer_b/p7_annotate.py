@@ -5,16 +5,11 @@ from collections.abc import Mapping
 from html import escape
 
 from cktir.model import Module
-from cktir.schematic.api import (
-    CompiledSchematic,
-    LayoutMetrics,
-    compute_compactness_metrics,
-    count_overlaps,
-    count_wire_crossings,
-    segment_hits_box,
-)
+from cktir.schematic import CompiledSchematic, LayoutMetrics
 
 from ..config import FlowConfig
+from ..layer_a.primitives import compute_compactness_metrics, count_overlaps
+from ..layer_c.ortho_router import count_wire_crossings, segment_hits_box
 from ..layer_d import apply_score_to_metrics, evaluate_compiled_schematic
 from .snapshot import PassSnapshot
 
