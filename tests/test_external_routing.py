@@ -248,3 +248,84 @@ def test_f1_sar12_top_detects_all_83_bracket_nets_and_preserves_138_identities(
     # Shuffled instance order detects the exact same 83 bracket nets
     shuffled = _shuffle_module_order(mod, seed=2026)
     assert _indexed_bus_nets(shuffled, set()) == detected
+
+
+def _rename_sar12_bracket_buses(mod: Module) -> Module:
+    def _map(net: str) -> str:
+        if "[" in net and net.endswith("]"):
+            stem, rest = net.split("[", 1)
+            return f"ALT_{stem}[{rest}"
+        return net
+
+    new_ports = {_map(pname): replace(p, name=_map(p.name)) for pname, p in mod.ports.items()}
+    new_insts = {
+        iname: replace(inst, pin_bindings={pk: _map(nv) for pk, nv in inst.pin_bindings.items()})
+        for iname, inst in mod.instances.items()
+    }
+    return Module(name=f"{mod.name}_RENAMED", kind=mod.kind, ports=new_ports, instances=new_insts)
+
+
+def test_f2_choose_candidate_prefers_clean_over_failing_lower_stubs() -> None:
+    """choose_candidate must reject a failing candidate even when it reports fewer stubs."""
+    from cktir_flow.layer_b.candidates import choose_candidate
+
+    mod = load_design(FIXTURES_DIR / "unseen_14inst_mux_bus.ckt.json").root
+    clean_snap, clean_page = FlowSchematicCompiler().compile_with_snapshot(mod, solver="grid")
+    assert all(v == 0 for v in audit_page(clean_page, mod).values())
+    assert clean_page.metrics.hard_gates_passed
+
+    # Create a failing candidate with artificially lower stubs and broken SVG wires
+    clean_higher_stubs = replace(
+        clean_page,
+        metrics=replace(clean_page.metrics, distant_net_stubs=12),
+    )
+    import re
+    broken_svg = re.sub(r'<path\s+d="M [^"]+"[^>]*/>', "", clean_page.svg, count=1)
+    assert broken_svg != clean_page.svg
+    failing_lower_stubs = replace(
+        clean_page,
+        svg=broken_svg,
+        metrics=replace(clean_page.metrics, distant_net_stubs=0),
+    )
+    assert sum(audit_page(failing_lower_stubs, mod).values()) > 0
+
+    winner_snap, winner_page = choose_candidate(
+        mod,
+        [
+            (replace(clean_snap, placement_strategy="failing_cand"), failing_lower_stubs),
+            (replace(clean_snap, placement_strategy="clean_cand"), clean_higher_stubs),
+        ],
+    )
+    assert winner_snap.placement_strategy == "clean_cand"
+    assert winner_page is clean_higher_stubs
+
+
+def test_f2_sar12_top_clean_deterministic_and_invariance(
+    cktir_benchmarks_dir: Path | None,
+    tmp_path: Path,
+) -> None:
+    """SAR12 top passes all 7 audit checks, hard gates, <105 stubs, determinism, and renamed/shuffled invariance."""
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+
+    base_mod = _load_external_sar12_top(cktir_benchmarks_dir, tmp_path)
+    renamed_mod = _rename_sar12_bracket_buses(base_mod)
+    shuffled_mod = _shuffle_module_order(base_mod, seed=2026)
+
+    compiler = FlowSchematicCompiler()
+    for label, mod in (
+        ("base", base_mod),
+        ("renamed", renamed_mod),
+        ("shuffled", shuffled_mod),
+    ):
+        snap1, comp1 = compiler.compile_with_snapshot(mod, solver="grid")
+        _, comp2 = compiler.compile_with_snapshot(mod, solver="grid")
+        assert comp1.svg == comp2.svg, f"{label}: non-deterministic SVG"
+        pa = audit_page(comp1, mod)
+        assert all(v == 0 for v in pa.values()), f"{label}: audit_page failed {pa}"
+        assert comp1.metrics.hard_gates_passed, f"{label}: hard gates failed {comp1.metrics}"
+        assert comp1.metrics.instance_count == 11, f"{label}: expected 11 instances"
+        assert comp1.metrics.distant_net_stubs < 105, (
+            f"{label}: stubs={comp1.metrics.distant_net_stubs} >= 105"
+        )
+        assert snap1.placement_strategy and snap1.routing_strategy

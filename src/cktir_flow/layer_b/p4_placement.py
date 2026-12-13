@@ -871,6 +871,7 @@ def run_p4_placement(
     *,
     solver: str = "default",
     config: FlowConfig | None = None,
+    hierarchical_mode: str | None = None,
 ) -> PassSnapshot:
     """Execute P4: causal DAG column assignment and structured motif/array/bit-slice/testbench/top-chip placement."""
     cfg = config or FlowConfig()
@@ -947,7 +948,13 @@ def run_p4_placement(
         )
 
     # 4. Small hierarchical top-level chip (2..12 instances, e.g., SAR_ADC_8B_TOP)
-    if 2 <= len(module.instances) <= 12 and not module.devices:
+    if (
+        not module.devices
+        and (
+            hierarchical_mode == "hierarchical_top"
+            or (hierarchical_mode is None and 2 <= len(module.instances) <= 12)
+        )
+    ):
         placed_insts, local_left, local_right = _place_hierarchical_top_chip(
             module, power_rails, ground_rails, cfg
         )
@@ -965,7 +972,13 @@ def run_p4_placement(
         )
 
     # 4a. Medium pure-hierarchical module (13..24 instances) via connectivity columns
-    if 13 <= len(module.instances) <= 24 and not module.devices:
+    if (
+        not module.devices
+        and (
+            hierarchical_mode == "connectivity_hierarchical"
+            or (hierarchical_mode is None and 13 <= len(module.instances) <= 24)
+        )
+    ):
         placed_insts, local_left, local_right = place_connectivity_hierarchical(
             module, power_rails, ground_rails, cfg, _classify_instance_ports
         )

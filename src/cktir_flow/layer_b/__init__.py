@@ -7,6 +7,8 @@ from cktir.model import Module
 from cktir.schematic import CompiledSchematic
 
 from ..config import FlowConfig
+from ..layer_d import audit_page
+from .candidates import choose_candidate
 from .p1_topology import run_p1_topology
 from .p2_symmetry import run_p2_symmetry
 from .p3_boxing import run_p3_boxing
@@ -59,6 +61,36 @@ def _instance_dc_op(nodes: Mapping[str, float] | None, prefix: str) -> Mapping[s
     return dict(fallback.values())
 
 
+def _run_p4_to_p7(
+    canon: Module,
+    s3: PassSnapshot,
+    *,
+    dc_op: Mapping[str, float] | None,
+    solver: str,
+    max_stub_span_x: float | None,
+    cfg: FlowConfig,
+    hierarchical_mode: str | None = None,
+    enable_bus_corridors: bool = True,
+) -> tuple[PassSnapshot, CompiledSchematic]:
+    s4 = run_p4_placement(
+        canon,
+        s3,
+        solver=solver,
+        config=cfg,
+        hierarchical_mode=hierarchical_mode,
+    )
+    s5 = run_p5_shunts(canon, s4)
+    s6 = run_p6_closure(
+        canon,
+        s5,
+        dc_op=dc_op,
+        max_stub_span_x=max_stub_span_x,
+        config=cfg,
+        enable_bus_corridors=enable_bus_corridors,
+    )
+    return run_p7_annotate(canon, s6, dc_op=dc_op, config=cfg)
+
+
 def run_layer_b_pipeline(
     module: Module,
     *,
@@ -74,17 +106,53 @@ def run_layer_b_pipeline(
     s1 = run_p1_topology(canon)
     s2 = run_p2_symmetry(canon, s1)
     s3 = run_p3_boxing(canon, s2)
-    s4 = run_p4_placement(canon, s3, solver=solver, config=cfg)
-    s5 = run_p5_shunts(canon, s4)
-    dc_op = _instance_dc_op(dc_op, instance_prefix)
-    s6 = run_p6_closure(
+    resolved_dc = _instance_dc_op(dc_op, instance_prefix)
+
+    primary = _run_p4_to_p7(
         canon,
-        s5,
-        dc_op=dc_op,
+        s3,
+        dc_op=resolved_dc,
+        solver=solver,
         max_stub_span_x=max_stub_span_x,
-        config=cfg,
+        cfg=cfg,
     )
-    return run_p7_annotate(canon, s6, dc_op=dc_op, config=cfg)
+    primary_snap, primary_page = primary
+
+    # Fast path for simple or already-clean low-stub pages
+    if not (len(canon.instances) >= 8 and not canon.devices):
+        return primary
+    if primary_snap.placement_strategy not in {"hierarchical_top", "connectivity_hierarchical"}:
+        return primary
+
+    primary_audit = audit_page(primary_page, canon)
+    primary_clean = all(v == 0 for v in primary_audit.values()) and bool(primary_page.metrics.hard_gates_passed)
+    if primary_clean and primary_page.metrics.distant_net_stubs <= 10:
+        return primary
+
+    alt_mode = (
+        "connectivity_hierarchical"
+        if primary_snap.placement_strategy == "hierarchical_top"
+        else "hierarchical_top"
+    )
+    candidates: list[tuple[PassSnapshot, CompiledSchematic]] = [primary]
+    for mode, corridors in (
+        (alt_mode, True),
+        (primary_snap.placement_strategy, False),
+        (alt_mode, False),
+    ):
+        candidates.append(
+            _run_p4_to_p7(
+                canon,
+                s3,
+                dc_op=resolved_dc,
+                solver=solver,
+                max_stub_span_x=max_stub_span_x,
+                cfg=cfg,
+                hierarchical_mode=mode,
+                enable_bus_corridors=corridors,
+            )
+        )
+    return choose_candidate(canon, candidates)
 
 
 __all__ = [
@@ -95,6 +163,7 @@ __all__ = [
     "SymmetryPair",
     "build_cross_coupled_x_svg",
     "canonicalize_module",
+    "choose_candidate",
     "run_layer_b_pipeline",
     "run_p1_topology",
     "run_p2_symmetry",

@@ -221,6 +221,6 @@ def place_connectivity_hierarchical(
                 bottom_ports=b_p,
             )
             placed_insts[iname] = sym
-            cur_y = snap_to_grid(sym.bbox[3] + 64.0, g)
+            cur_y = snap_to_grid(sym.bbox[3] + (88.0 if rows >= 12 else 64.0), g)
 
     return placed_insts, local_left, local_right
