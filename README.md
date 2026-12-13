@@ -47,6 +47,21 @@ Supported `solver` modes:
 - `"milp"`: Forces `highspy` MILP vertical alignment (fails fast if `highspy` is unavailable).
 - `"fast"`: Skips MILP and runs deterministic slot refinement + negotiated routing.
 
+### DC overlays for a single instance
+
+```bash
+cktir render ota.ckt.json --compiler flow --dc-op bench.dc_op.json --instance XT.X1 -o ota.svg
+```
+
+For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`,
+Flow shows local `N1` at 421 mV and keeps `VDD`. The sibling voltage is excluded.
+The prefix matches complete dot-separated segments, ignoring case and trailing dots.
+Flow strips the selected prefix once, including inside `V(...)`, `I(...)`, `Id(...)`,
+`Ib(...)`, `Ic(...)` and `Ie(...)`. Descendant paths remain relative to that instance.
+Selected keys override equivalent unqualified keys (case insensitive). Unqualified
+keys remain visible even if no path matches. With a prefix, dots denote hierarchy.
+Omit `--instance` to retain the complete overlay, including literal dotted names.
+
 ## Four-Layer Architecture
 
 1. **Layer A (`cktir_flow.layer_a`) — Well-Formed Geometric Box IR & Group Separation**
