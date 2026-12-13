@@ -10,6 +10,7 @@ from .defects import (
     audit_vdd_label_crossings,
     extract_svg_device_bboxes,
     extract_symbol_text_obstacles,
+    text_crossing_details,
 )
 from .scorer import (
     AUDITED_METRICS,
@@ -37,4 +38,5 @@ __all__ = [
     "evaluate_compiled_schematic",
     "extract_svg_device_bboxes",
     "extract_symbol_text_obstacles",
+    "text_crossing_details",
 ]
