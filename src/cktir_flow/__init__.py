@@ -12,8 +12,9 @@ from .export import (
     export_snapshot_rnl,
 )
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
+from .viewer import build_viewer_html, serve_web_viewer
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 __all__ = [
     "CrossingStyle",
@@ -27,7 +28,9 @@ __all__ = [
     "MILP_NODE_LIMIT",
     "SimulatedAnnealingPlacementSolver",
     "__version__",
+    "build_viewer_html",
     "export_design_canvas_json",
     "export_snapshot_canvas_json",
     "export_snapshot_rnl",
+    "serve_web_viewer",
 ]

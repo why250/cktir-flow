@@ -158,8 +158,8 @@ def test_f4_package_version_and_host_dependency_floor() -> None:
     pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
     assert pyproject["project"]["version"] == cktir_flow.__version__
     assert tuple(int(x) for x in cktir_flow.__version__.split(".")[:2]) >= (0, 7)
-    assert "cktir>=3.7.0" in pyproject["project"]["dependencies"]
-    assert API_VERSION == 1
+    assert "cktir>=3.8.0" in pyproject["project"]["dependencies"]
+    assert API_VERSION in (1, 2)
     eps = pyproject["project"]["entry-points"]
     assert "flow" in eps["cktir.schematic_compilers"]
     assert {"flow-rnl", "flow-canvas"} <= set(eps["cktir.backends"])
@@ -179,3 +179,57 @@ def test_src_module_per_file_loc_ceiling() -> None:
         if loc > 600:
             offenders.append((str(py_file.relative_to(src_root)), loc))
     assert not offenders, f"Modules exceeding 600 LOC ceiling: {offenders}"
+
+
+def test_ast_import_boundary_against_cktir_api_v2() -> None:
+    """src/cktir_flow/ may only import from the slim cktir API v2 surface (D4 guardrail)."""
+    import ast
+
+    allowed_modules: dict[str, set[str] | None] = {
+        "cktir.model": None,
+        "cktir.backend": {"SpiceBackend"},
+        "cktir.workbench": {"WorkbenchKernel"},
+        "cktir.parser": {"load_design"},
+        "cktir.sim": {"run_monte_carlo"},
+        "cktir.motifs": {"Motif", "classify_rails", "detect_motifs"},
+        "cktir.schematic": {
+            "CompiledSchematic",
+            "ConnectivityAuditReport",
+            "LayoutMetrics",
+            "SchematicCompilerPlugin",
+            "audit_svg_connectivity",
+            "compile_schematic",
+        },
+        "cktir.schematic.api": {
+            "API_VERSION",
+            "CompiledSchematic",
+            "ConnectivityAuditReport",
+            "LayoutMetrics",
+            "SchematicCompilerPlugin",
+            "audit_svg_connectivity",
+            "compile_schematic",
+            "parse_svg_path_segments",
+        },
+    }
+    src_root = Path(__file__).resolve().parents[1] / "src" / "cktir_flow"
+    violations: list[str] = []
+    for py_file in sorted(src_root.rglob("*.py")):
+        rel = str(py_file.relative_to(src_root))
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=rel)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "cktir" or alias.name.startswith("cktir."):
+                        violations.append(f"{rel}:{node.lineno}: disallowed bare import {alias.name}")
+            elif isinstance(node, ast.ImportFrom) and node.module and (node.module == "cktir" or node.module.startswith("cktir.")):
+                    if node.module not in allowed_modules:
+                        violations.append(f"{rel}:{node.lineno}: disallowed module {node.module}")
+                    else:
+                        allowed_names = allowed_modules[node.module]
+                        if allowed_names is not None:
+                            for alias in node.names:
+                                if alias.name not in allowed_names:
+                                    violations.append(
+                                        f"{rel}:{node.lineno}: disallowed symbol {node.module}.{alias.name}"
+                                    )
+    assert not violations, "cktir API v2 import boundary violations:\n" + "\n".join(violations)

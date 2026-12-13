@@ -87,7 +87,7 @@ jobs:
           from cktir.backend import discover_backends
           from cktir.schematic import discover_schematic_compilers
           from cktir.schematic.api import API_VERSION
-          assert API_VERSION == 1
+          assert API_VERSION in (1, 2)
           assert cktir.__version__ == md.version("cktir")
           assert cktir_flow.__version__ == md.version("cktir-flow")
           assert "site-packages" in cktir.__file__ and "site-packages" in cktir_flow.__file__
@@ -103,7 +103,7 @@ jobs:
             CKTIR_REQUIRE_FLOW_BRIDGES=1 env -u PYTHONPATH "$tmp/env/bin/pytest" -q -rs               "$root/_cktir_host/tests/test_flow_bridge_integration.py"
           )
 
-      - name: Verify unsupported host (<3.7.0) cannot resolve with cktir-flow 0.7.0
+      - name: Verify unsupported host (<3.8.0) cannot resolve with cktir-flow 0.8.0
         run: |
           tmp="$(mktemp -d)"
           python -m pip wheel --no-deps . -w "$tmp/wheels"
@@ -119,8 +119,8 @@ jobs:
           TOML
           touch "$tmp/fake_old_host/cktir/__init__.py"
           python -m pip wheel --no-deps "$tmp/fake_old_host" -w "$tmp/old_wheels"
-          if "$tmp/env_bad/bin/python" -m pip install --no-index --find-links "$tmp/old_wheels" --find-links "$tmp/wheels" cktir==3.3.0 cktir-flow==0.7.0; then
+          if "$tmp/env_bad/bin/python" -m pip install --no-index --find-links "$tmp/old_wheels" --find-links "$tmp/wheels" cktir==3.3.0 cktir-flow==0.8.0; then
             echo "ERROR: cktir==3.3.0 unexpectedly resolved with cktir-flow==0.7.0"
             exit 1
           fi
-          echo "Verified: cktir==3.3.0 is rejected by cktir-flow==0.7.0 (requires cktir>=3.7.0)"
+          echo "Verified: cktir==3.3.0 is rejected by cktir-flow==0.7.0 (requires cktir>=3.8.0)"
