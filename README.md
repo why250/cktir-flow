@@ -10,19 +10,19 @@ Official heavy deterministic schematic compiler plugin for [CktIR](https://githu
 pip install cktir-flow
 ```
 
-Flow 0.7.0 requires **`cktir>=3.7.0`**, the first host release exposing `cktir.schematic.api` (`API_VERSION == 1`). For local development alongside a checkout of `cktir`, verify the API after installation.
+Flow 0.8.0 declares `cktir>=3.8.0`. CktIR 3.8.x exposes API v1 and CktIR 4.x exposes API v2. The [paired test plan](docs/api-v2-regression-plan.md) tracks remaining test failures on v2. For local development, install both packages and verify the public interface.
 
 ```bash
 pip install -e /path/to/cktir
 pip install -e ".[dev]"
-python -c "from cktir.schematic.api import API_VERSION; assert API_VERSION == 1"
+python -c "from cktir.schematic.api import API_VERSION; assert API_VERSION in (1, 2)"
 ```
 
 Verify plugin auto-discovery via `entry_points`:
 
 ```bash
 cktir info
-# Registered schematic compilers: builtin, flow
+# Look for flow in the registered compilers. CktIR 4.x removed builtin.
 ```
 
 ## Usage
@@ -103,5 +103,6 @@ Apache-2.0
 
 ## Roadmap & Interactive Editor Bridge
 
-- The proposed [SAR12 routing and host compatibility plan](docs/sar12-routing-and-compatibility-plan.md) includes a reproducible 11-instance top-level failure and four placement and routing experiments.
+- The proposed [API v2 regression and paired CI plan](docs/api-v2-regression-plan.md) covers test imports, solver discovery, the 23-page gate and installed wheel checks after the [renderer migration](docs/v0.8-self-contained-renderer-plan.md).
+- The earlier [SAR12 routing and host compatibility plan](docs/sar12-routing-and-compatibility-plan.md) includes a reproducible 11-instance top-level failure and four placement and routing experiments.
 - The [geometry bridge plan](docs/analog-canvas-bridge-plan.md) describes the `flow-rnl` and `flow-canvas` exporters and the clean-room boundary with the optional editor.
