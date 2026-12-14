@@ -2,6 +2,11 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.9.1] - 2026-12-14
+- **EDA Geometry Handoff (`compile_geometry`)**: Added lightweight `compile_geometry` handoff on `FlowSchematicCompiler` so external EDA backends (`cktir-eda`) can reuse deterministic Flow placement and routing.
+- **Hierarchical Static HTML Fix (`src/cktir_flow/export/static_html.py`)**: Fixed `AttributeError` on hierarchical modules (`SAR_ADC_8B_TOP`) by reading `Instance.pin_bindings` with regression coverage in `tests/test_static_html_export.py`.
+- **Live Interactive GitHub Pages Demo (`demo/`, `.github/workflows/pages.yml`)**: Published zero-CDN interactive schematics (`STRONGARM_COMP`, `RRIO_OPAMP`, `SAR_ADC_8B_TOP`) at `https://why250.github.io/cktir-flow/`.
+
 ## [0.9.0] - 2026-12-13
 - **Standalone `cktir-flow` CLI (`src/cktir_flow/cli.py`, `pyproject.toml`)**: Added `[project.scripts] cktir-flow = "cktir_flow.cli:main"` with `cktir-flow render <input> [-o out.svg] [--html out.html] [--subckt NAME] [--pdk ...] [--solver flow|milp|fast] [--dc-op FILE] [--instance PATH] [--strict] [--json]`, auto-detecting `.sp`/`.spice`/`.cir`/`.net`/`.cdl` SPICE netlists (delegating to `cktir.import_spice:import_spice_file`) as well as `.ckt.json`/`.ckt.jsonc`/`.ckt.yaml` files.
 - **Offline Single-File HTML Exporter (`src/cktir_flow/export/static_html.py`)**: Added `build_static_html(module, page, *, title=None, source_label=None)` emitting a 100% offline, zero-CDN, zero-`fetch` interactive HTML viewer with inline SVG, pan/zoom/Reset controls, layout score & hard-gate badges, and client-side device/net highlight search.
