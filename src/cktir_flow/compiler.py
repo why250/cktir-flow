@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 from collections.abc import Mapping
+from types import SimpleNamespace
 
 from cktir.model import Module
 from cktir.motifs import classify_rails
@@ -96,3 +97,16 @@ class FlowSchematicCompiler:
             max_stub_span_x=max_stub_span_x,
         )
         return compiled
+
+    def compile_geometry(self, module: Module, *, solver: str = "default") -> SimpleNamespace:
+        """Return lightweight module placement geometry for downstream EDA backends."""
+        snap, _ = self.compile_with_snapshot(module, solver=solver)
+        placements: dict[str, SimpleNamespace] = {}
+        for ref, sym_r in snap.placed_devs:
+            x1, y1, x2, y2 = sym_r.bbox
+            cx, cy = round((x1 + x2) * 0.5, 4), round((y1 + y2) * 0.5, 4)
+            orient = "R0"
+            if "G" in sym_r.pins and "D" in sym_r.pins and sym_r.pins["G"][0] > sym_r.pins["D"][0]:
+                orient = "MY"
+            placements[ref] = SimpleNamespace(ref=ref, x=cx, y=cy, orient=orient)
+        return SimpleNamespace(module_name=module.name, grid_step=20.0, placements=placements, wires={})
