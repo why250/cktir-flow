@@ -2,6 +2,8 @@
 
 Official heavy deterministic schematic compiler plugin for [CktIR](https://github.com/why250/cktir).
 
+> **Live Interactive Demo (zero-install):** [Explore StrongARM, RRIO OpAmp & 8-Bit SAR ADC schematics in your browser](https://why250.github.io/cktir-flow/) (zoom, pan, and search nets — generated via `cktir-flow render --html`).
+
 `cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (50–300+ device analog and mixed-signal pages) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture.
 
 ## Installation

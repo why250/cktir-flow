@@ -15,7 +15,7 @@ def _collect_topology_index(module: Module) -> tuple[list[str], list[str]]:
     for dev in module.devices.values():
         nets.update(dev.pins.values())
     for inst in module.instances.values():
-        nets.update(inst.pins.values())
+        nets.update(inst.pin_bindings.values())
     return devices, sorted(nets)
 
 

@@ -83,3 +83,32 @@ def test_static_html_escapes_xss_in_title_and_source_label(tmp_path: Path) -> No
     assert m is not None
     meta = json.loads(m.group(1).replace("<\\/", "</"))
     assert meta["source_label"] == payload
+
+
+def test_static_html_supports_hierarchical_instances() -> None:
+    from cktir.model import Instance, Module, Port
+    from cktir.schematic import compile_schematic
+
+    top = Module(
+        name="HIER_TOP",
+        ports={
+            "VIN": Port(name="VIN", direction="in"),
+            "VOUT": Port(name="VOUT", direction="out"),
+            "VDD": Port(name="VDD", direction="power"),
+            "VSS": Port(name="VSS", direction="ground"),
+        },
+        instances={
+            "X1": Instance(
+                name="X1",
+                module_name="AMP_STAGE",
+                pin_bindings={"IN": "VIN", "OUT": "VOUT", "VDD": "VDD", "VSS": "VSS"},
+            ),
+        },
+    )
+    page = compile_schematic(top, compiler="flow", solver="flow")
+    doc = build_static_html(top, page, source_label="hier_top.ckt.json")
+    m = re.search(r'<script id="cktir-meta" type="application/json">(.*?)</script>', doc, re.DOTALL)
+    assert m is not None
+    meta = json.loads(m.group(1))
+    assert "X1" in meta["devices"]
+    assert {"VIN", "VOUT", "VDD", "VSS"} <= set(meta["nets"])
