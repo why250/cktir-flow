@@ -52,6 +52,18 @@ jobs:
           assert {"sa", "milp"} <= solvers, f"Missing solver entry points: {solvers}"
           print(f"Verified wheel cktir-flow=={cktir_flow.__version__} and all 5 entry points")
           EOF
+          /tmp/flow_wheel_smoke/bin/python - << 'PY'
+          from pathlib import Path
+          Path("/tmp/flow_smoke.sp").write_text(
+              ".subckt INV IN OUT VDD VSS\n"
+              "M1 OUT IN VDD VDD pmos W=2u L=180n\n"
+              "M2 OUT IN VSS VSS nmos W=1u L=180n\n"
+              ".ends INV\n",
+              encoding="utf-8",
+          )
+          PY
+          /tmp/flow_wheel_smoke/bin/cktir-flow render /tmp/flow_smoke.sp -o /tmp/flow_smoke.svg --html /tmp/flow_smoke.html --strict
+          test -s /tmp/flow_smoke.svg && test -s /tmp/flow_smoke.html
 
       - name: Upload distribution artifacts
         uses: actions/upload-artifact@v4

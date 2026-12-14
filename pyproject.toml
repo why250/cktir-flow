@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cktir-flow"
-version = "0.8.2"
+version = "0.9.0"
 description = "Industrial-grade deterministic schematic compiler plugin for CktIR (Box IR, P1–P7 pipeline, MILP alignment, negotiated orthogonal routing)"
 readme = "README.md"
 license = "Apache-2.0"
@@ -40,6 +40,9 @@ dev = [
 Homepage = "https://github.com/why250/cktir-flow"
 Repository = "https://github.com/why250/cktir-flow"
 "Bug Tracker" = "https://github.com/why250/cktir-flow/issues"
+
+[project.scripts]
+cktir-flow = "cktir_flow.cli:main"
 
 [project.entry-points."cktir.schematic_compilers"]
 flow = "cktir_flow:FlowSchematicCompiler"

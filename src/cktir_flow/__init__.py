@@ -7,6 +7,7 @@ from .export import (
     DEFAULT_SYMBOL_MAP,
     FlowCanvasJsonBackend,
     FlowRnlBackend,
+    build_static_html,
     export_design_canvas_json,
     export_snapshot_canvas_json,
     export_snapshot_rnl,
@@ -14,7 +15,7 @@ from .export import (
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 from .viewer import build_viewer_html, serve_web_viewer
 
-__version__ = "0.8.2"
+__version__ = "0.9.0"
 
 __all__ = [
     "CrossingStyle",
@@ -28,6 +29,7 @@ __all__ = [
     "MILP_NODE_LIMIT",
     "SimulatedAnnealingPlacementSolver",
     "__version__",
+    "build_static_html",
     "build_viewer_html",
     "export_design_canvas_json",
     "export_snapshot_canvas_json",

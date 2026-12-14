@@ -32,7 +32,11 @@ cktir info
 ## Usage
 
 ```bash
-# Render any .ckt.json file with the flow compiler
+# Standalone CLI: compile SPICE (.sp/.spice/.cir/.net/.cdl) or .ckt.json directly to SVG & offline HTML
+cktir-flow render path/to/netlist.sp -o out.svg --html out.html --strict
+cktir-flow render path/to/circuit.ckt.json -o out.svg --html out.html
+
+# Or invoke through the host cktir CLI
 cktir render path/to/circuit.ckt.json --compiler flow -o out.svg
 ```
 
@@ -107,7 +111,8 @@ Apache-2.0
 
 ## Roadmap & Interactive Editor Bridge
 
-- The active [PyPI sync, release gate & docs hygiene plan (`v0.8.2`)](docs/pypi-sync-and-docs-hygiene-plan.md) synchronizes PyPI distribution with `cktir==4.3.2`, adds an isolated wheel smoke test to `.github/workflows/publish.yml`, and enforces packaging/docs hygiene.
+- The completed [Standalone SPICE-to-SVG/HTML CLI plan (`v0.9.0`)](docs/standalone-spice-cli-and-html-export-plan.md) adds the standalone `cktir-flow render` CLI (supporting direct `.sp`/`.spice`/`.cir`/`.net`/`.cdl` and `.ckt.json` inputs) and zero-CDN offline single-file HTML export (`build_static_html`).
+- The completed [PyPI sync, release gate & docs hygiene plan (`v0.8.2`)](docs/pypi-sync-and-docs-hygiene-plan.md) synchronizes PyPI distribution with `cktir==4.3.2`, adds an isolated wheel smoke test to `.github/workflows/publish.yml`, and enforces packaging/docs hygiene.
 - The completed [API v2 regression and paired CI plan (`v0.8.1`)](docs/api-v2-regression-plan.md) migrated all tests to `cktir.schematic.api`, verified solver discovery and the 23-page gate, and added pinned API v1/v2 host wheel CI matrix checks following the [renderer migration (`v0.8.0`)](docs/v0.8-self-contained-renderer-plan.md).
 - The earlier [SAR12 routing and host compatibility plan](docs/sar12-routing-and-compatibility-plan.md) covers the 11-instance `SAR_ADC_12bit` top-level routing gate and placement/routing improvements.
 - The [geometry bridge plan](docs/analog-canvas-bridge-plan.md) describes the `flow-rnl` and `flow-canvas` exporters and the clean-room boundary with the optional editor.

@@ -190,6 +190,7 @@ def test_ast_import_boundary_against_cktir_api_v2() -> None:
         "cktir.backend": {"SpiceBackend"},
         "cktir.workbench": {"WorkbenchKernel"},
         "cktir.parser": {"load_design"},
+        "cktir.import_spice": {"import_spice_file"},
         "cktir.sim": {"run_monte_carlo"},
         "cktir.motifs": {"Motif", "classify_rails", "detect_motifs"},
         "cktir.schematic": {

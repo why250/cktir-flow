@@ -2,6 +2,11 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.9.0] - 2026-12-13
+- **Standalone `cktir-flow` CLI (`src/cktir_flow/cli.py`, `pyproject.toml`)**: Added `[project.scripts] cktir-flow = "cktir_flow.cli:main"` with `cktir-flow render <input> [-o out.svg] [--html out.html] [--subckt NAME] [--pdk ...] [--solver flow|milp|fast] [--dc-op FILE] [--instance PATH] [--strict] [--json]`, auto-detecting `.sp`/`.spice`/`.cir`/`.net`/`.cdl` SPICE netlists (delegating to `cktir.import_spice:import_spice_file`) as well as `.ckt.json`/`.ckt.jsonc`/`.ckt.yaml` files.
+- **Offline Single-File HTML Exporter (`src/cktir_flow/export/static_html.py`)**: Added `build_static_html(module, page, *, title=None, source_label=None)` emitting a 100% offline, zero-CDN, zero-`fetch` interactive HTML viewer with inline SVG, pan/zoom/Reset controls, layout score & hard-gate badges, and client-side device/net highlight search.
+- **Contract & Release Gate (`tests/test_cli_standalone.py`, `tests/test_static_html_export.py`, `tests/test_plugin_contract.py`, `.github/workflows/publish.yml`)**: Added standalone CLI and HTML exporter regression tests, allowlisted public `cktir.import_spice:import_spice_file` in the AST boundary test, and added a `cktir-flow render` SPICE-to-SVG/HTML smoke check to the wheel publish workflow.
+
 ## [0.8.2] - 2026-12-13
 - **Release Pipeline Wheel Smoke Test (`.github/workflows/publish.yml`)**: Added an isolated clean-venv wheel installation check (`pip check`, all 5 registered entry points `flow`, `flow-rnl`, `flow-canvas`, `sa`, `milp`, and `cktir info | grep -q flow`) prior to PyPI Trusted Publishing.
 - **Docs & Packaging Hygiene (`README.md`, `CHANGELOG.md`, `tests/test_packaging_hygiene.py`)**: Synchronized `README.md` to reflect completed `v0.8.1` API v1/v2 compatibility and `pip install "cktir[schematic]"` / `pip install cktir-flow` installation, added `CHANGELOG.md`, and added packaging/link hygiene tests.
