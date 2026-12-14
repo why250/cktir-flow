@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>cktir-flow — Live Interactive Schematic Demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      padding: 18px 24px;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: #0b1120;
+    }
+    .brand h1 { margin: 0; font-size: 20px; font-weight: 700; color: #f8fafc; letter-spacing: -0.01em; }
+    .brand p { margin: 4px 0 0; font-size: 13px; color: #94a3b8; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .cmd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: #1e293b;
+      color: #38bdf8;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      user-select: all;
+    }
+    .btn {
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: #f8fafc;
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 7px 12px;
+      border-radius: 8px;
+    }
+    .btn:hover { background: #334155; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      padding: 14px 24px;
+      background: #0f172a;
+      border-bottom: 1px solid #1e293b;
+    }
+    .card {
+      text-align: left;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .card:hover { border-color: #60a5fa; }
+    .card.active { border-color: #38bdf8; background: #172554; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .card-title { font-size: 14px; font-weight: 700; color: #f8fafc; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #14532d;
+      color: #86efac;
+      white-space: nowrap;
+    }
+    .card-desc { margin: 6px 0 8px; font-size: 12px; color: #94a3b8; line-height: 1.4; }
+    .card-foot { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #cbd5e1; }
+    .card-foot a { color: #38bdf8; text-decoration: none; font-weight: 600; }
+    .card-foot a:hover { text-decoration: underline; }
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 68vh;
+      background: #f8fafc;
+    }
+    iframe {
+      width: 100%;
+      flex: 1;
+      min-height: 68vh;
+      border: none;
+      background: #ffffff;
+    }
+    footer {
+      padding: 10px 24px;
+      font-size: 12px;
+      color: #94a3b8;
+      background: #0b1120;
+      border-top: 1px solid #1e293b;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    footer a { color: #38bdf8; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>cktir-flow — Live Zero-Defect Schematic Demo</h1>
+      <p>Compiled deterministically from coordinate-free <code>.ckt.json</code> / SPICE netlists with 0 overlaps, 0 opens, and 0 shorts. Zoom, pan, and search nets directly below.</p>
+    </div>
+    <div class="actions">
+      <span class="cmd" title="Click to select">pip install "cktir[schematic]"</span>
+      <a class="btn" href="https://github.com/why250/cktir-flow" target="_blank" rel="noopener">GitHub: cktir-flow</a>
+      <a class="btn" href="https://github.com/why250/cktir" target="_blank" rel="noopener">GitHub: cktir</a>
+    </div>
+  </header>
+
+  <section class="cards" aria-label="Benchmark Schematics">
+    <button class="card active" data-src="strongarm_comp.html" type="button">
+      <div class="card-top">
+        <span class="card-title">1. StrongARM Dynamic Comparator</span>
+        <span class="badge">93.1 · PASS</span>
+      </div>
+      <p class="card-desc">45° cross-coupled differential latch with symmetric precharge wings and zero-stub solid routing.</p>
+      <div class="card-foot">
+        <span><code>STRONGARM_COMP</code> · solver: flow</span>
+        <a href="strongarm_comp.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open fullscreen ↗</a>
+      </div>
+    </button>
+
+    <button class="card" data-src="rrio_opamp.html" type="button">
+      <div class="card-top">
+        <span class="card-title">2. Rail-to-Rail I/O OpAmp</span>
+        <span class="badge">92.0 · PASS</span>
+      </div>
+      <p class="card-desc">Complementary NMOS/PMOS rail-to-rail input stage and folded-cascode summing stage with 0 VDD label crossings.</p>
+      <div class="card-foot">
+        <span><code>RRIO_OPAMP</code> · solver: flow</span>
+        <a href="rrio_opamp.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open fullscreen ↗</a>
+      </div>
+    </button>
+
+    <button class="card" data-src="sar_adc_top.html" type="button">
+      <div class="card-top">
+        <span class="card-title">3. 8-Bit Differential SAR ADC Top</span>
+        <span class="badge">91.2 · PASS</span>
+      </div>
+      <p class="card-desc">Hierarchical multi-instance top-level schematic with aligned <code>D0..D7</code> bus corridors and directional ports.</p>
+      <div class="card-foot">
+        <span><code>SAR_ADC_8B_TOP</code> · solver: hierarchical_top</span>
+        <a href="sar_adc_top.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open fullscreen ↗</a>
+      </div>
+    </button>
+  </section>
+
+  <main class="stage">
+    <iframe id="viewer" src="strongarm_comp.html" title="Interactive CktIR Schematic Viewer"></iframe>
+  </main>
+
+  <footer>
+    <span>Generated via <code>cktir-flow render &lt;input&gt; --html out.html --strict</code> (zero CDN, 100% offline HTML).</span>
+    <span>Apache-2.0 · <a href="https://pypi.org/project/cktir-flow/" target="_blank" rel="noopener">PyPI: cktir-flow</a> · <a href="https://pypi.org/project/cktir/" target="_blank" rel="noopener">PyPI: cktir</a></span>
+  </footer>
+
+  <script>
+    const frame = document.getElementById("viewer");
+    const cards = Array.from(document.querySelectorAll(".card"));
+    cards.forEach((card) => {
+      card.addEventListener("click", () => {
+        cards.forEach((c) => c.classList.remove("active"));
+        card.classList.add("active");
+        frame.src = card.dataset.src;
+      });
+    });
+  </script>
+</body>
+</html>
