@@ -5,22 +5,40 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
+        include:
+          - python-version: "3.11"
+            host_ref: "main"
+            expected_api: "2"
+            install_mode: "source"
+          - python-version: "3.12"
+            host_ref: "main"
+            expected_api: "2"
+            install_mode: "source"
+          - python-version: "3.13"
+            host_ref: "main"
+            expected_api: "2"
+            install_mode: "source"
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Checkout cktir host & 23 benchmarks
+      - name: Checkout cktir host (${{ matrix.host_ref }})
         uses: actions/checkout@v4
         with:
           repository: why250/cktir
+          ref: ${{ matrix.host_ref }}
           path: _cktir_host
 
       - name: Set up Python ${{ matrix.python-version }}
@@ -34,34 +52,66 @@ jobs:
           pip install -e ./_cktir_host
           pip install -e ".[dev]"
 
-      - name: Verify entry_points registration
+      - name: Record pair metadata & verify API + 5 entry points
+        env:
+          EXPECTED_API: ${{ matrix.expected_api }}
         run: |
-          cktir info
+          echo "flow_sha=$(git rev-parse HEAD)"
+          echo "host_sha=$(git -C _cktir_host rev-parse HEAD)"
+          python -c '
+          import importlib.metadata as md, os, sys
+          import cktir, cktir_flow
+          from cktir.backend import discover_backends
+          from cktir.schematic import discover_schematic_compilers
+          from cktir.schematic.api import API_VERSION
+          print("python:", sys.version.split()[0], "cktir:", cktir.__version__, "flow:", cktir_flow.__version__, "api:", API_VERSION)
+          assert API_VERSION == int(os.environ["EXPECTED_API"]), (API_VERSION, os.environ["EXPECTED_API"])
+          assert "flow" in discover_schematic_compilers(force=True)
+          backs = discover_backends(force=True)
+          assert "flow-rnl" in backs and "flow-canvas" in backs, backs
+          solvers = {ep.name for ep in md.entry_points(group="cktir.placement_solvers")}
+          assert {"sa", "milp"} <= solvers, solvers
+          '
           cktir info | grep -q "flow"
 
       - name: Lint with ruff
         run: ruff check src tests
 
-      - name: Run full test suite (including 23 benchmarks)
+      - name: Run full plugin suite, bridges, 37 benchmarks, and SAR12 strict audit
         env:
           CKTIR_BENCHMARKS_DIR: ${{ github.workspace }}/_cktir_host/benchmarks
         run: |
           test -d "$CKTIR_BENCHMARKS_DIR/analog_ip"
           test -d "$CKTIR_BENCHMARKS_DIR/sar_adc"
-          pytest -v -rs
-
-      - name: Run paired host bridge integration tests
-        run: pytest -v -rs ./_cktir_host/tests/test_flow_bridge_integration.py
+          pytest -q -rs
+          CKTIR_REQUIRE_FLOW_BRIDGES=1 pytest -q -rs ./_cktir_host/tests/test_flow_bridge_integration.py
+          cktir bench --suite all --compiler flow --benchmarks-root "$CKTIR_BENCHMARKS_DIR"
+          python ./_cktir_host/benchmarks/external_pdk/audit_sar12_top.py --compiler flow --strict --out "$(mktemp -d)"
 
   wheel-install-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: "host-3.8.0-api-v1"
+            host_ref: "d5a817bd3e90d8f793872375a9d34e2d09b18fda"
+            expected_api: "1"
+            install_mode: "wheel"
+          - label: "host-4.1.0-api-v2"
+            host_ref: "baf0c41b1d46405c7f9c4927d84d5a5acd272483"
+            expected_api: "2"
+            install_mode: "wheel"
+
     steps:
       - uses: actions/checkout@v4
 
-      - name: Checkout cktir host & benchmarks
+      - name: Checkout pinned cktir host (${{ matrix.label }})
         uses: actions/checkout@v4
         with:
           repository: why250/cktir
+          ref: ${{ matrix.host_ref }}
           path: _cktir_host
 
       - name: Set up Python 3.12
@@ -69,41 +119,54 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build and verify isolated wheels, 5 entry points, and bridges
+      - name: Build and verify isolated wheels, API ${{ matrix.expected_api }}, 5 entry points, suite & audits
+        env:
+          EXPECTED_API: ${{ matrix.expected_api }}
         run: |
+          set -e
+          echo "flow_sha=$(git rev-parse HEAD)"
+          echo "host_sha=$(git -C _cktir_host rev-parse HEAD)"
           root="$PWD"
+          host_root="$root/_cktir_host"
+          export CKTIR_BENCHMARKS_DIR="$host_root/benchmarks"
+          test -d "$CKTIR_BENCHMARKS_DIR/analog_ip"
+          test -d "$CKTIR_BENCHMARKS_DIR/sar_adc"
           tmp="$(mktemp -d)"
-          python -m pip wheel --no-deps ./_cktir_host -w "$tmp/wheels"
-          python -m pip wheel --no-deps . -w "$tmp/wheels"
+          python -m pip wheel --no-deps "$host_root" -w "$tmp/wheels"
+          python -m pip wheel --no-deps "$root" -w "$tmp/wheels"
           python -m venv "$tmp/env"
           "$tmp/env/bin/python" -m pip install --find-links "$tmp/wheels" "$tmp/wheels"/cktir-*.whl "$tmp/wheels"/cktir_flow-*.whl "pytest>=8.0"
           (
+            set -e
             cd "$tmp"
-            env -u PYTHONPATH "$tmp/env/bin/python" -m pip check
-            env -u PYTHONPATH "$tmp/env/bin/python" -c '
-          import importlib.metadata as md
-          import cktir
-          import cktir_flow
+            unset PYTHONPATH
+            "$tmp/env/bin/python" -m pip check
+            "$tmp/env/bin/python" -c '
+          import importlib.metadata as md, os, sys
+          import cktir, cktir_flow
           from cktir.backend import discover_backends
           from cktir.schematic import discover_schematic_compilers
           from cktir.schematic.api import API_VERSION
-          assert API_VERSION in (1, 2)
+          print("python:", sys.version.split()[0], "cktir:", cktir.__version__, "flow:", cktir_flow.__version__, "api:", API_VERSION)
+          assert API_VERSION == int(os.environ["EXPECTED_API"]), (API_VERSION, os.environ["EXPECTED_API"])
           assert cktir.__version__ == md.version("cktir")
           assert cktir_flow.__version__ == md.version("cktir-flow")
           assert "site-packages" in cktir.__file__ and "site-packages" in cktir_flow.__file__
-          comps = discover_schematic_compilers(force=True)
+          assert "flow" in discover_schematic_compilers(force=True)
           backs = discover_backends(force=True)
-          solvers = {ep.name for ep in md.entry_points(group="cktir.placement_solvers")}
-          assert "flow" in comps, comps
           assert "flow-rnl" in backs and "flow-canvas" in backs, backs
+          solvers = {ep.name for ep in md.entry_points(group="cktir.placement_solvers")}
           assert {"sa", "milp"} <= solvers, solvers
           '
-            env -u PYTHONPATH "$tmp/env/bin/cktir" info
-            CKTIR_BENCHMARKS_DIR="$root/_cktir_host/benchmarks" env -u PYTHONPATH "$tmp/env/bin/pytest" -q -rs               "$root/tests/test_plugin_contract.py"               "$root/tests/test_solvers.py"               "$root/tests/test_export_rnl.py"               "$root/tests/test_export_canvas_json.py"
-            CKTIR_REQUIRE_FLOW_BRIDGES=1 env -u PYTHONPATH "$tmp/env/bin/pytest" -q -rs               "$root/_cktir_host/tests/test_flow_bridge_integration.py"
+            "$tmp/env/bin/cktir" info
+            "$tmp/env/bin/pytest" -q -rs "$root/tests"
+            CKTIR_REQUIRE_FLOW_BRIDGES=1 "$tmp/env/bin/pytest" -q -rs "$host_root/tests/test_flow_bridge_integration.py"
+            "$tmp/env/bin/cktir" bench --suite all --compiler flow --benchmarks-root "$CKTIR_BENCHMARKS_DIR"
+            "$tmp/env/bin/python" "$host_root/benchmarks/external_pdk/audit_sar12_top.py" --compiler flow --strict --out "$tmp/top"
           )
 
-      - name: Verify unsupported host (<3.8.0) cannot resolve with cktir-flow 0.8.0
+      - name: Verify unsupported host (<3.8.0) cannot resolve with cktir-flow 0.8.1
+        if: matrix.expected_api == '2'
         run: |
           tmp="$(mktemp -d)"
           python -m pip wheel --no-deps . -w "$tmp/wheels"
@@ -119,8 +182,8 @@ jobs:
           TOML
           touch "$tmp/fake_old_host/cktir/__init__.py"
           python -m pip wheel --no-deps "$tmp/fake_old_host" -w "$tmp/old_wheels"
-          if "$tmp/env_bad/bin/python" -m pip install --no-index --find-links "$tmp/old_wheels" --find-links "$tmp/wheels" cktir==3.3.0 cktir-flow==0.8.0; then
-            echo "ERROR: cktir==3.3.0 unexpectedly resolved with cktir-flow==0.7.0"
+          if "$tmp/env_bad/bin/python" -m pip install --no-index --find-links "$tmp/old_wheels" --find-links "$tmp/wheels" cktir==3.3.0 cktir-flow==0.8.1; then
+            echo "ERROR: cktir==3.3.0 unexpectedly resolved with cktir-flow==0.8.1"
             exit 1
           fi
-          echo "Verified: cktir==3.3.0 is rejected by cktir-flow==0.7.0 (requires cktir>=3.8.0)"
+          echo "Verified: cktir==3.3.0 is rejected by cktir-flow==0.8.1 (requires cktir>=3.8.0)"
