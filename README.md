@@ -7,10 +7,14 @@ Official heavy deterministic schematic compiler plugin for [CktIR](https://githu
 ## Installation
 
 ```bash
+# Install with CktIR via the official schematic extra
+pip install "cktir[schematic]"
+
+# Or install the plugin directly (pulls cktir>=3.8.0)
 pip install cktir-flow
 ```
 
-Flow 0.8.0 declares `cktir>=3.8.0`. CktIR 3.8.x exposes API v1 and CktIR 4.x exposes API v2. The [paired test plan](docs/api-v2-regression-plan.md) tracks remaining test failures on v2. For local development, install both packages and verify the public interface.
+`cktir-flow>=0.8.1` declares `cktir>=3.8.0` and supports both CktIR API v1 (`3.8.x`) and API v2 (`4.x`) with paired CI verification across pinned host wheels and host `main` ([API v2 regression plan](docs/api-v2-regression-plan.md), completed in `v0.8.1`). For local development, install both packages in editable mode and verify the public interface:
 
 ```bash
 pip install -e /path/to/cktir
@@ -103,6 +107,7 @@ Apache-2.0
 
 ## Roadmap & Interactive Editor Bridge
 
-- The proposed [API v2 regression and paired CI plan](docs/api-v2-regression-plan.md) covers test imports, solver discovery, the 23-page gate and installed wheel checks after the [renderer migration](docs/v0.8-self-contained-renderer-plan.md).
-- The earlier [SAR12 routing and host compatibility plan](docs/sar12-routing-and-compatibility-plan.md) includes a reproducible 11-instance top-level failure and four placement and routing experiments.
+- The active [PyPI sync, release gate & docs hygiene plan (`v0.8.2`)](docs/pypi-sync-and-docs-hygiene-plan.md) synchronizes PyPI distribution with `cktir==4.3.2`, adds an isolated wheel smoke test to `.github/workflows/publish.yml`, and enforces packaging/docs hygiene.
+- The completed [API v2 regression and paired CI plan (`v0.8.1`)](docs/api-v2-regression-plan.md) migrated all tests to `cktir.schematic.api`, verified solver discovery and the 23-page gate, and added pinned API v1/v2 host wheel CI matrix checks following the [renderer migration (`v0.8.0`)](docs/v0.8-self-contained-renderer-plan.md).
+- The earlier [SAR12 routing and host compatibility plan](docs/sar12-routing-and-compatibility-plan.md) covers the 11-instance `SAR_ADC_12bit` top-level routing gate and placement/routing improvements.
 - The [geometry bridge plan](docs/analog-canvas-bridge-plan.md) describes the `flow-rnl` and `flow-canvas` exporters and the clean-room boundary with the optional editor.

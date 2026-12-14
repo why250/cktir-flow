@@ -1,0 +1,56 @@
+"""Packaging metadata and documentation hygiene tests (v0.8.2 plan F1)."""
+from __future__ import annotations
+
+import importlib.metadata
+import re
+import tomllib
+from pathlib import Path
+
+import pytest
+
+import cktir_flow
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+_MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+
+
+def test_package_version_matches_metadata_and_pyproject() -> None:
+    try:
+        dist_version = importlib.metadata.version("cktir-flow")
+    except importlib.metadata.PackageNotFoundError:
+        dist_version = None
+    if dist_version is not None:
+        assert cktir_flow.__version__ == dist_version
+
+    pyproject_path = REPO_ROOT / "pyproject.toml"
+    if not pyproject_path.is_file():
+        return
+    pyproject = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+    assert cktir_flow.__version__ == pyproject["project"]["version"]
+
+
+def test_readme_links_and_status_hygiene() -> None:
+    readme_path = REPO_ROOT / "README.md"
+    pyproject_path = REPO_ROOT / "pyproject.toml"
+    if not (readme_path.is_file() and pyproject_path.is_file()):
+        pytest.skip("Running outside source checkout (installed wheel)")
+
+    readme = readme_path.read_text(encoding="utf-8")
+    assert "remaining test failures on v2" not in readme.lower()
+
+    stripped = re.sub(r"```.*?```", "", readme, flags=re.DOTALL)
+    broken: list[str] = []
+    for match in _MD_LINK_RE.finditer(stripped):
+        raw_target = match.group(1).strip().split()[0]
+        if raw_target.startswith(("http://", "https://", "mailto:")):
+            continue
+        path_part, _, _ = raw_target.partition("#")
+        target = (readme_path.parent / path_part).resolve() if path_part else readme_path.resolve()
+        if not target.exists():
+            broken.append(raw_target)
+    assert not broken, f"Broken relative links in README.md: {broken}"
+
+    changelog_path = REPO_ROOT / "CHANGELOG.md"
+    assert changelog_path.is_file(), "CHANGELOG.md is missing"
+    changelog = changelog_path.read_text(encoding="utf-8")
+    assert f"## [{cktir_flow.__version__}]" in changelog or "## [0.8.2]" in changelog
