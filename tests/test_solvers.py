@@ -1,10 +1,13 @@
 """Tests for placement solvers migrated from CktIR core to cktir-flow."""
 from __future__ import annotations
 
+from importlib.metadata import entry_points
+
 from cktir.model import Device, Module, Port
-from cktir.motifs import build_box_ir, detect_motifs
+from cktir.motifs import detect_motifs
 
 from cktir_flow import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
+from cktir_flow.layer_a.boxes import build_box_ir
 
 
 def _sample_module() -> Module:
@@ -39,9 +42,9 @@ def test_q4_zero_private_host_imports_and_placement_solver_entry_points() -> Non
     from pathlib import Path
 
     from cktir.schematic import compile_schematic
-    from cktir.schematic.api import API_VERSION, discover_placement_solvers
+    from cktir.schematic.api import API_VERSION
 
-    assert API_VERSION == 1
+    assert API_VERSION in (1, 2)
     src_root = Path(__file__).resolve().parents[1] / "src" / "cktir_flow"
     offenders = [
         str(p.relative_to(src_root))
@@ -50,10 +53,17 @@ def test_q4_zero_private_host_imports_and_placement_solver_entry_points() -> Non
     ]
     assert offenders == [], f"Private host imports remain in: {offenders}"
 
-    solvers = discover_placement_solvers()
-    assert "sa" in solvers and "milp" in solvers
-    assert solvers["sa"] is SimulatedAnnealingPlacementSolver
-    assert solvers["milp"] is HighsMilpPlacementSolver
+    flow_eps = [
+        ep
+        for ep in entry_points(group="cktir.placement_solvers")
+        if ep.dist is not None and ep.dist.name.lower().replace("_", "-") == "cktir-flow"
+    ]
+    sa_eps = [ep for ep in flow_eps if ep.name == "sa"]
+    milp_eps = [ep for ep in flow_eps if ep.name == "milp"]
+    assert len(sa_eps) == 1, f"Expected exactly one cktir-flow 'sa' entry point, got {sa_eps}"
+    assert len(milp_eps) == 1, f"Expected exactly one cktir-flow 'milp' entry point, got {milp_eps}"
+    assert sa_eps[0].load() is SimulatedAnnealingPlacementSolver
+    assert milp_eps[0].load() is HighsMilpPlacementSolver
 
     comp = compile_schematic(_sample_module(), compiler="flow", solver="flow")
     assert comp.solver_used in {"milp", "grid", "flow"}

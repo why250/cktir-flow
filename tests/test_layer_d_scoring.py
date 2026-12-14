@@ -79,8 +79,8 @@ def test_svg_viewbox_clipping_and_vdd_label_crossing_audits() -> None:
 def test_all_eight_defect_dimensions_respond_monotonically_to_planted_defects() -> None:
     from cktir.model import Device, Module, Port
     from cktir.schematic import CompiledSchematic, LayoutMetrics
-    from cktir.symbols import SymbolRender
 
+    from cktir_flow.layer_a.primitives import SymbolRender
     from cktir_flow.layer_b.snapshot import PassSnapshot, SymmetryPair
     from cktir_flow.layer_d import evaluate_compiled_schematic
 
