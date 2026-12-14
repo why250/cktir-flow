@@ -27,6 +27,32 @@ jobs:
       - name: Validate distributions
         run: twine check dist/*
 
+      - name: Smoke test wheel in clean venv
+        run: |
+          python -m venv /tmp/flow_wheel_smoke
+          /tmp/flow_wheel_smoke/bin/pip install --upgrade pip
+          /tmp/flow_wheel_smoke/bin/pip install dist/*.whl
+          /tmp/flow_wheel_smoke/bin/pip check
+          /tmp/flow_wheel_smoke/bin/cktir info | grep -q flow
+          /tmp/flow_wheel_smoke/bin/python - << 'EOF'
+          import importlib.metadata
+          import tomllib
+          from pathlib import Path
+          import cktir_flow
+
+          expected = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          assert cktir_flow.__version__ == expected, f"{cktir_flow.__version__} != {expected}"
+
+          eps = importlib.metadata.entry_points()
+          compilers = {ep.name for ep in eps.select(group="cktir.schematic_compilers")}
+          backends = {ep.name for ep in eps.select(group="cktir.backends")}
+          solvers = {ep.name for ep in eps.select(group="cktir.placement_solvers")}
+          assert "flow" in compilers, f"Missing flow compiler entry point: {compilers}"
+          assert {"flow-rnl", "flow-canvas"} <= backends, f"Missing backend entry points: {backends}"
+          assert {"sa", "milp"} <= solvers, f"Missing solver entry points: {solvers}"
+          print(f"Verified wheel cktir-flow=={cktir_flow.__version__} and all 5 entry points")
+          EOF
+
       - name: Upload distribution artifacts
         uses: actions/upload-artifact@v4
         with:
