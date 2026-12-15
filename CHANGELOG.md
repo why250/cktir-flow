@@ -2,6 +2,9 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.10.2] - 2026-12-15
+- **SKY130 SerDes 5G Live GitHub Pages Demo Upgrade (`M3`, `demo/cross_eda_migration.html`, `demo/index.html`, `tests/test_static_html_export.py`)**: Upgraded the 4th zero-CDN showcase card from `FIVE_T_OTA` to flagship **`SERDES_TCOIL_CTLE_TOP`** (`14 devs · K/S/Hierarchy · <0.1 dB`), embedding interactive Top (`90.3`) / `CTLE_STAGE` (`92.2`) Flow schematics, live `ngspice` CTLE + T-Coil AC peaking Bode parity (`+3.74 dB @ 1.97 GHz`, `max |ΔGain| = 0.000 dB`), and the 16/16 4×4 SerDes migration scoreboard (`cktir-eda v0.4.0`).
+
 ## [0.10.1] - 2026-12-15
 - **Live GitHub Pages Cross-EDA Demo Upgrade (`demo/cross_eda_migration.html`, `demo/index.html`, `tests/test_static_html_export.py`)**: Added a 4th zero-CDN showcase card (`Cross-EDA Migration: Xschem ↔ KiCad ↔ LTspice`) combining the compiled `FIVE_T_OTA` schematic, overlaid live `ngspice` DC OP & AC Bode parity SVG, verified 4×4 bidirectional compatibility matrix (`16/16` SVS), and 1-click CLI copy bar.
 

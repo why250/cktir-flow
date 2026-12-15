@@ -138,3 +138,5 @@ def test_demo_index_references_all_four_offline_pages() -> None:
     assert "http://" not in mig_no_xmlns and "https://" not in mig_no_xmlns
     assert "Cross-EDA Migration Waveform Parity" in mig_html
     assert "16/16" in mig_html
+    assert "SERDES_TCOIL_CTLE_TOP" in mig_html
+    assert "CTLE_STAGE" in mig_html
