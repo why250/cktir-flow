@@ -127,7 +127,19 @@
   </header>
 
   <section class="cards" aria-label="Benchmark Schematics">
-    <button class="card active" data-src="strongarm_comp.html" type="button">
+    <button class="card active" data-src="serdes_xschem_12x12.html" type="button">
+      <div class="card-top">
+        <span class="card-title">★ SKY130 SerDes 5G (12/12) → Xschem</span>
+        <span class="badge">12/12 SVS · 2,043 Devices · 32-Level Hierarchy</span>
+      </div>
+      <p class="card-desc">All 12 real 5 Gb/s <code>why250/serdes_sky130</code> SPICE blocks converted into drillable Xschem projects (<code>122 .sch</code>, <code>114 .sym</code>) with zoom/search previews &amp; 1-click <code>.zip</code> download.</p>
+      <div class="card-foot">
+        <span><code>serdes_sky130</code> · 12/12 SVS PASS</span>
+        <a href="serdes_xschem_12x12.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open fullscreen ↗</a>
+      </div>
+    </button>
+
+    <button class="card" data-src="strongarm_comp.html" type="button">
       <div class="card-top">
         <span class="card-title">1. StrongARM Dynamic Comparator</span>
         <span class="badge">93.1 · PASS</span>
@@ -177,7 +189,7 @@
   </section>
 
   <main class="stage">
-    <iframe id="viewer" src="strongarm_comp.html" title="Interactive CktIR Schematic Viewer"></iframe>
+    <iframe id="viewer" src="serdes_xschem_12x12.html" title="Interactive CktIR Schematic Viewer"></iframe>
   </main>
 
   <footer>
