@@ -129,6 +129,13 @@ def _snap_grid_unique(nx: int, ny: int, grid_scale: float, occupied: set[tuple[i
         radius += 1
 
 
+def _reserve_grid_near(gx: int, gy: int, occupied: set[tuple[int, int]]) -> tuple[int, int]:
+    if (gx, gy) not in occupied:
+        occupied.add((gx, gy))
+        return gx, gy
+    return _snap_grid_unique(gx, gy, 1.0, occupied)
+
+
 def _emit_rnl04_cell(
     module: Module,
     design: Design,
@@ -140,20 +147,42 @@ def _emit_rnl04_cell(
 ) -> list[str]:
     lines: list[str] = [f'* @RNL(cell="{module.name}") {{']
     occupied: set[tuple[int, int]] = set()
+    ref_grid: dict[str, tuple[int, int]] = {}
     for ref, (nx, ny, orient, _role) in placements.items():
         gx, gy = _snap_grid_unique(nx, ny, grid_scale, occupied)
+        ref_grid[ref] = (gx, gy)
         lines.append(f'*   #{ref} @PLACE({gx}, {gy}) => @ORIENT("{orient}");')
 
     if include_wires:
         net_terms = _collect_net_terminals(module, design)
         power_rails, ground_rails = set(snapshot.power_rails), set(snapshot.ground_rails)
+        supply_idx = 0
         for rail in sorted(power_rails):
             if rail in net_terms:
                 lines.append(f"*   &{rail} @ADD-TO $SUPPLY_NET_SET;")
-                lines.extend(f"*   &{rail} @ATTACH $SUPPLY {term};" for term in net_terms[rail])
+                for term in net_terms[rail]:
+                    supply_idx += 1
+                    ref_name = term[1:].split(":", 1)[0]
+                    bx, by = ref_grid.get(ref_name, (0, 0))
+                    sx, sy = _reserve_grid_near(bx, by + 2, occupied)
+                    sym = f"%s{supply_idx}"
+                    lines.append(
+                        f"*   {sym} = $SUPPLY @ATTACH {term}::net => @PLACE({sx}, {sy}); "
+                        f"{term}::net @WIRE {{{term} {sym}:p}};"
+                    )
+        ground_idx = 0
         for rail in sorted(ground_rails - power_rails):
             if rail in net_terms:
-                lines.extend(f"*   &{rail} @ATTACH $GROUND {term};" for term in net_terms[rail])
+                for term in net_terms[rail]:
+                    ground_idx += 1
+                    ref_name = term[1:].split(":", 1)[0]
+                    bx, by = ref_grid.get(ref_name, (0, 0))
+                    gx_pos, gy_pos = _reserve_grid_near(bx, by - 2, occupied)
+                    sym = f"%g{ground_idx}"
+                    lines.append(
+                        f"*   {sym} = $GROUND @ATTACH {term}::net => @PLACE({gx_pos}, {gy_pos}); "
+                        f"{term}::net @WIRE {{{term} {sym}:p}};"
+                    )
         for net, terms in sorted(net_terms.items()):
             if net not in power_rails and net not in ground_rails and len(terms) >= 2:
                 lines.append(f"*   &{net} @WIRE {{ {' '.join(terms)} }};")
