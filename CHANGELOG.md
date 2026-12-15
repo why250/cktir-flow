@@ -2,6 +2,9 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.10.1] - 2026-12-15
+- **Live GitHub Pages Cross-EDA Demo Upgrade (`demo/cross_eda_migration.html`, `demo/index.html`, `tests/test_static_html_export.py`)**: Added a 4th zero-CDN showcase card (`Cross-EDA Migration: Xschem ↔ KiCad ↔ LTspice`) combining the compiled `FIVE_T_OTA` schematic, overlaid live `ngspice` DC OP & AC Bode parity SVG, verified 4×4 bidirectional compatibility matrix (`16/16` SVS), and 1-click CLI copy bar.
+
 ## [0.10.0] - 2026-12-14
 - **Complete Geometry Handoff (`src/cktir_flow/compiler.py`, `tests/test_compile_geometry.py`)**: Upgraded `FlowSchematicCompiler.compile_geometry` to return typed `ModuleGeometryPlan` / `PlacedSymbolPlan` (`geometry_plan_version=1`) covering both leaf devices (`snap.placed_devs`) and hierarchical instances (`snap.placed_insts`), serializing per-net orthogonal wire segments (including stub segments) from `PassSnapshot.wire_segments`, and reading `grid_step` from `FlowConfig.grid_unit`. Verified flat OTA (`5/5` devices, 6 wire nets), hierarchical `SAR_ADC_8B_TOP` (`7/7` instances, 38 wire nets, 123 segments), and mixed device+instance modules with deterministic output.
 - **Version-Compat & Current-Pair Wheel CI (`.github/workflows/ci.yml`)**: Fixed the unsupported-host (`<3.8.0`) check to derive the current `cktir-flow` version from `pyproject.toml` and assert that pip fails specifically due to `cktir>=3.8.0`. Added a pinned current-pair wheel job (`cktir@5.3.0` + `cktir-eda@0.3.0` + `cktir-flow`) with `pip check`, entry-point verification, hierarchical `SAR_ADC_8B_TOP` `compile_geometry` probe (`7/7` placements), and zero-skip bridge tests.

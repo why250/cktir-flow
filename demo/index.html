@@ -37,6 +37,7 @@
       border-radius: 8px;
       border: 1px solid #334155;
       user-select: all;
+      cursor: pointer;
     }
     .btn {
       text-decoration: none;
@@ -51,7 +52,7 @@
     .btn:hover { background: #334155; }
     .cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 12px;
       padding: 14px 24px;
       background: #0f172a;
@@ -115,11 +116,11 @@
 <body>
   <header>
     <div class="brand">
-      <h1>cktir-flow — Live Zero-Defect Schematic Demo</h1>
-      <p>Compiled deterministically from coordinate-free <code>.ckt.json</code> / SPICE netlists with 0 overlaps, 0 opens, and 0 shorts. Zoom, pan, and search nets directly below.</p>
+      <h1>cktir-flow — Live Zero-Defect Schematic &amp; Cross-EDA Demo</h1>
+      <p>Compiled deterministically from coordinate-free <code>.ckt.json</code> / SPICE netlists with 0 overlaps, 0 opens, and 0 shorts — plus live <code>Xschem ↔ KiCad ↔ LTspice</code> waveform parity.</p>
     </div>
     <div class="actions">
-      <span class="cmd" title="Click to select">pip install "cktir[schematic]"</span>
+      <span class="cmd" id="install-cmd" title="Click to copy" onclick="navigator.clipboard && navigator.clipboard.writeText(this.textContent)">pip install "cktir[eda,schematic]"</span>
       <a class="btn" href="https://github.com/why250/cktir-flow" target="_blank" rel="noopener">GitHub: cktir-flow</a>
       <a class="btn" href="https://github.com/why250/cktir" target="_blank" rel="noopener">GitHub: cktir</a>
     </div>
@@ -159,6 +160,18 @@
       <div class="card-foot">
         <span><code>SAR_ADC_8B_TOP</code> · solver: hierarchical_top</span>
         <a href="sar_adc_top.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open fullscreen ↗</a>
+      </div>
+    </button>
+
+    <button class="card" data-src="cross_eda_migration.html" type="button">
+      <div class="card-top">
+        <span class="card-title">4. Cross-EDA Migration (Xschem ↔ KiCad ↔ LTspice)</span>
+        <span class="badge">16/16 SVS · &lt;0.1% DC</span>
+      </div>
+      <p class="card-desc">Lossless 3-EDA multi-hop schematic + overlaid live <code>ngspice</code> DC OP &amp; AC Bode parity and 4×4 compatibility matrix.</p>
+      <div class="card-foot">
+        <span><code>FIVE_T_OTA</code> · cktir-eda v0.3.0</span>
+        <a href="cross_eda_migration.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open fullscreen ↗</a>
       </div>
     </button>
   </section>

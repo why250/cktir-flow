@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>CktIR Cross-EDA Migration Showcase (Xschem ↔ KiCad ↔ LTspice)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 20px 24px 36px;
+    }
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .top h1 { margin: 0; font-size: 19px; color: #f8fafc; }
+    .top p { margin: 4px 0 0; font-size: 13px; color: #94a3b8; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #14532d;
+      color: #86efac;
+      border: 1px solid #22c55e;
+    }
+    .cmd-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 18px;
+    }
+    .cmd-bar code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #38bdf8;
+      user-select: all;
+      flex: 1;
+    }
+    .copy-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #334155; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .panel {
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel h2 { margin: 0; font-size: 15px; color: #f8fafc; }
+    .panel .sub { font-size: 12px; color: #94a3b8; margin: 0; }
+    .svg-box {
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 8px;
+      overflow: auto;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 320px;
+    }
+    .svg-box.dark { background: #0f172a; padding: 4px; }
+    .svg-box svg { max-width: 100%; height: auto; display: block; }
+    .matrix-panel {
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .matrix-panel h2 { margin: 0 0 8px; font-size: 15px; color: #f8fafc; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #1e293b; text-align: center; }
+    th:first-child, td:first-child { text-align: left; font-weight: 700; color: #f8fafc; }
+    .pass { color: #86efac; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <h1>Cross-EDA One-Click Migration: Xschem ↔ CktIR ↔ KiCad ↔ LTspice</h1>
+      <p>Lossless 3-EDA multi-hop migration on <code>FIVE_T_OTA</code> with formal <code>1-WL SVS</code> equivalence and live <code>ngspice</code> DC OP + AC Bode parity.</p>
+    </div>
+    <div class="pills">
+      <span class="pill">16/16 4×4 Matrix PASS</span>
+      <span class="pill">max |ΔV_DC| = 0.000 mV</span>
+      <span class="pill">max |ΔGain| = 0.000 dB</span>
+      <span class="pill">Flow Score: 98.7 · PASS</span>
+    </div>
+  </div>
+
+  <div class="cmd-bar">
+    <code id="cli-cmd">pip install "cktir[eda,schematic]" &amp;&amp; python examples/cross_eda_migration_showcase/run_showcase.py</code>
+    <button class="copy-btn" type="button" onclick="navigator.clipboard &amp;&amp; navigator.clipboard.writeText(document.getElementById('cli-cmd').textContent)">Copy CLI</button>
+  </div>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>1. Auto-Compiled Schematic (<code>FIVE_T_OTA</code>)</h2>
+      <p class="sub">Compiled deterministically by <code>cktir-flow v0.10.1</code> from the migrated coordinate-free <code>.ckt.json</code> IR (0 overlaps, 0 opens, 0 shorts).</p>
+      <div class="svg-box"><svg xmlns="http://www.w3.org/2000/svg" width="773" height="508" viewBox="-40 0 773 508" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
+  <rect x="-39.5" y="0.5" width="772.0" height="507.0" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" rx="10"/>
+  <line x1="-20.0" y1="68.0" x2="713.0" y2="68.0" stroke="#f1f5f9" stroke-width="1.2"/>
+  <text class="schematic-header-title" x="-16.0" y="34.0" font-size="17" font-weight="700" fill="#0f172a">FIVE_T_OTA <tspan font-size="13" font-weight="500" fill="#64748b">(module)</tspan></text>
+  <text class="schematic-header-subtitle" x="-16.0" y="54.0" font-size="11.5" fill="#475569">Classic 5-transistor NMOS-input OTA with PMOS current-mirror load</text>
+  <text class="schematic-header-meta" x="709.0" y="34.0" text-anchor="end" font-size="10.5" fill="#64748b">flow · motifs: current_mirror, diff_pair, tail_source · util: 32% · score: 98.7</text>
+  <g class="wires">
+    <path d="M 225.0 170.0 L 305.0 170.0 M 225.0 170.0 L 225.0 204.0 L 175.0 204.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <circle cx="225.0" cy="170.0" r="3.2" fill="#0369a1"/>
+    <circle cx="175.0" cy="204.0" r="3.2" fill="#0369a1"/>
+    <path d="M 405.0 285.0 L 441.0 285.0" fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <path d="M 82.0 285.0 L 125.0 285.0" fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <path d="M 175.0 204.0 L 175.0 251.0" fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <path d="M 82.0 400.0 L 215.0 400.0" fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <path d="M 175.0 319.0 L 355.0 319.0 M 265.0 366.0 L 265.0 319.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <circle cx="265.0" cy="319.0" r="3.2" fill="#0369a1"/>
+    <text x="265.0" y="313.0" text-anchor="middle" font-size="9" fill="#0f766e">TAIL</text>
+    <path d="M 355.0 251.0 L 638.0 251.0 M 355.0 204.0 L 355.0 251.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <text x="496.5" y="245.0" text-anchor="middle" font-size="9" fill="#0f766e">OUT</text>
+  </g>
+  <g class="rail ground">
+    <line x1="265.0" y1="434.0" x2="265.0" y2="446.0" stroke="#334155" stroke-width="2"/>
+    <line x1="254.0" y1="446.0" x2="276.0" y2="446.0" stroke="#334155" stroke-width="2.2"/>
+    <line x1="258.0" y1="451.0" x2="272.0" y2="451.0" stroke="#334155" stroke-width="2"/>
+    <line x1="262.0" y1="456.0" x2="268.0" y2="456.0" stroke="#334155" stroke-width="1.8"/>
+    <text x="265.0" y="468.0" text-anchor="middle" font-size="9" fill="#475569">VSS</text>
+  </g>
+    <path d="M 157.0 112.0 L 373.0 112.0 M 175.0 136.0 L 175.0 112.0 M 355.0 136.0 L 355.0 112.0" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <text x="265.0" y="105.0" text-anchor="middle" font-size="11" font-weight="bold" fill="#dc2626">VDD</text>
+  <g class="port-badge">
+    <polygon points="441.0,285.0 450.0,276.0 496.0,276.0 496.0,294.0 450.0,294.0" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5" stroke-linejoin="round"/>
+    <text x="473.0" y="288.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0369a1">INP</text>
+  </g>
+  <g class="port-badge">
+    <polygon points="82.0,285.0 73.0,276.0 27.0,276.0 27.0,294.0 73.0,294.0" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5" stroke-linejoin="round"/>
+    <text x="50.0" y="288.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0369a1">INM</text>
+  </g>
+  <g class="port-badge">
+    <polygon points="82.0,400.0 73.0,391.0 22.0,391.0 22.0,409.0 73.0,409.0" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5" stroke-linejoin="round"/>
+    <text x="47.5" y="403.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0369a1">VBIAS</text>
+  </g>
+  <g class="port-badge">
+    <polygon points="638.0,251.0 647.0,242.0 693.0,242.0 693.0,260.0 647.0,260.0" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5" stroke-linejoin="round"/>
+    <text x="670.0" y="254.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0369a1">OUT</text>
+  </g>
+  <g class="device mosfet" data-ref="M1">
+    <title>M1 (nmos.svt)</title>
+    <line x1="125.0" y1="285.0" x2="149.0" y2="285.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="149.0" y1="268.0" x2="149.0" y2="302.0" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>
+    <line x1="155.0" y1="266.0" x2="155.0" y2="273.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="155.0" y1="281.0" x2="155.0" y2="289.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="155.0" y1="297.0" x2="155.0" y2="304.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="155.0" y1="269.0" x2="175.0" y2="269.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="175.0" y1="269.0" x2="175.0" y2="251.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="155.0" y1="301.0" x2="175.0" y2="301.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="175.0" y1="301.0" x2="175.0" y2="319.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="155.0" y1="285.0" x2="175.0" y2="285.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="175.0" y1="285.0" x2="175.0" y2="301.0" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="171.5,301.0 164.0,297.4 164.0,304.6" fill="#0f172a"/>
+    <text x="182.0" y="281.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">M1</text>
+    <text x="182.0" y="296.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">{W_IN}/{L_IN}</text>
+  </g>
+  <g class="device mosfet" data-ref="M2">
+    <title>M2 (nmos.svt)</title>
+    <line x1="405.0" y1="285.0" x2="381.0" y2="285.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="381.0" y1="268.0" x2="381.0" y2="302.0" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>
+    <line x1="375.0" y1="266.0" x2="375.0" y2="273.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="375.0" y1="281.0" x2="375.0" y2="289.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="375.0" y1="297.0" x2="375.0" y2="304.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="375.0" y1="269.0" x2="355.0" y2="269.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="355.0" y1="269.0" x2="355.0" y2="251.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="375.0" y1="301.0" x2="355.0" y2="301.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="355.0" y1="301.0" x2="355.0" y2="319.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="375.0" y1="285.0" x2="355.0" y2="285.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="355.0" y1="285.0" x2="355.0" y2="301.0" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="358.5,301.0 366.0,297.4 366.0,304.6" fill="#0f172a"/>
+    <text x="348.0" y="281.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">M2</text>
+    <text x="348.0" y="296.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">{W_IN}/{L_IN}</text>
+  </g>
+  <g class="device mosfet" data-ref="M3">
+    <title>M3 (pmos.svt)</title>
+    <line x1="225.0" y1="170.0" x2="208.8" y2="170.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <circle cx="205.2" cy="170.0" r="3.6" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
+    <line x1="201.0" y1="153.0" x2="201.0" y2="187.0" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>
+    <line x1="195.0" y1="151.0" x2="195.0" y2="158.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="195.0" y1="166.0" x2="195.0" y2="174.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="195.0" y1="182.0" x2="195.0" y2="189.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="195.0" y1="154.0" x2="175.0" y2="154.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="175.0" y1="154.0" x2="175.0" y2="136.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="195.0" y1="186.0" x2="175.0" y2="186.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="175.0" y1="186.0" x2="175.0" y2="204.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="195.0" y1="170.0" x2="175.0" y2="170.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="175.0" y1="170.0" x2="175.0" y2="154.0" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="190.5,154.0 183.5,150.4 183.5,157.6" fill="#0f172a"/>
+    <text x="168.0" y="166.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">M3</text>
+    <text x="168.0" y="181.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">{W_LD}/{L_LD}</text>
+  </g>
+  <g class="device mosfet" data-ref="M4">
+    <title>M4 (pmos.svt)</title>
+    <line x1="305.0" y1="170.0" x2="321.2" y2="170.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <circle cx="324.8" cy="170.0" r="3.6" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
+    <line x1="329.0" y1="153.0" x2="329.0" y2="187.0" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>
+    <line x1="335.0" y1="151.0" x2="335.0" y2="158.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="335.0" y1="166.0" x2="335.0" y2="174.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="335.0" y1="182.0" x2="335.0" y2="189.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="335.0" y1="154.0" x2="355.0" y2="154.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="355.0" y1="154.0" x2="355.0" y2="136.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="335.0" y1="186.0" x2="355.0" y2="186.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="355.0" y1="186.0" x2="355.0" y2="204.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="335.0" y1="170.0" x2="355.0" y2="170.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="355.0" y1="170.0" x2="355.0" y2="154.0" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="339.5,154.0 346.5,150.4 346.5,157.6" fill="#0f172a"/>
+    <text x="362.0" y="166.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">M4</text>
+    <text x="362.0" y="181.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">{W_LD}/{L_LD}</text>
+  </g>
+  <g class="device mosfet" data-ref="M5">
+    <title>M5 (nmos.svt)</title>
+    <line x1="215.0" y1="400.0" x2="239.0" y2="400.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="239.0" y1="383.0" x2="239.0" y2="417.0" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>
+    <line x1="245.0" y1="381.0" x2="245.0" y2="388.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="245.0" y1="396.0" x2="245.0" y2="404.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="245.0" y1="412.0" x2="245.0" y2="419.0" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="245.0" y1="384.0" x2="265.0" y2="384.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="265.0" y1="384.0" x2="265.0" y2="366.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="245.0" y1="416.0" x2="265.0" y2="416.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="265.0" y1="416.0" x2="265.0" y2="434.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="245.0" y1="400.0" x2="265.0" y2="400.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="265.0" y1="400.0" x2="265.0" y2="416.0" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="261.5,416.0 254.0,412.4 254.0,419.6" fill="#0f172a"/>
+    <text x="272.0" y="396.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">M5</text>
+    <text x="272.0" y="411.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">{W_TAIL}/{L_TAIL}</text>
+  </g>
+</svg>
+</div>
+    </section>
+
+    <section class="panel">
+      <h2>2. Before vs. After Waveform Parity (<code>ngspice</code>)</h2>
+      <p class="sub">Overlaid DC OP + AC Bode (1 Hz – 1 GHz, 181 pts) before migration vs. after the full <code>Xschem → KiCad → LTspice</code> roundtrip.</p>
+      <div class="svg-box dark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 540" width="880" height="540" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+  <rect width="880" height="540" rx="12" fill="#0f172a"/>
+  <text x="24" y="34" fill="#f8fafc" font-size="17" font-weight="700">Cross-EDA Migration Waveform Parity (CktIR -&gt; XSCHEM -> KICAD -> LTSPICE -&gt; CktIR)</text>
+  <text x="24" y="55" fill="#94a3b8" font-size="12">Live ngspice DC OP + AC Bode (1 Hz – 1 GHz) on FIVE_T_OTA · 1-WL SVS EQUIVALENT at every hop</text>
+  <rect x="615" y="18" width="235" height="38" rx="8" fill="#14532d" stroke="#22c55e" stroke-width="1"/>
+  <text x="732" y="34" fill="#bbf7d0" font-size="11" font-weight="700" text-anchor="middle">PASS · DC0=43.0 dB · max|ΔGain|=0.0000 dB</text>
+  <text x="732" y="49" fill="#86efac" font-size="10.5" text-anchor="middle">max |ΔV_DC| = 0.0000 mV (&lt; 1% gate)</text>
+
+  <!-- Magnitude Plot -->
+  <rect x="74" y="82" width="771" height="180" fill="#0b1120" stroke="#334155" stroke-width="1"/>
+  <line x1="74.0" y1="82" x2="74.0" y2="262" stroke="#1e293b" stroke-width="1"/><line x1="159.7" y1="82" x2="159.7" y2="262" stroke="#1e293b" stroke-width="1"/><line x1="245.3" y1="82" x2="245.3" y2="262" stroke="#1e293b" stroke-width="1"/><line x1="331.0" y1="82" x2="331.0" y2="262" stroke="#1e293b" stroke-width="1"/><line x1="416.7" y1="82" x2="416.7" y2="262" stroke="#1e293b" stroke-width="1"/><line x1="502.3" y1="82" x2="502.3" y2="262" stroke="#1e293b" stroke-width="1"/><line x1="588.0" y1="82" x2="588.0" y2="262" stroke="#1e293b" stroke-width="1"/><line x1="673.7" y1="82" x2="673.7" y2="262" stroke="#1e293b" stroke-width="1"/><line x1="759.3" y1="82" x2="759.3" y2="262" stroke="#1e293b" stroke-width="1"/><line x1="845.0" y1="82" x2="845.0" y2="262" stroke="#1e293b" stroke-width="1"/>
+  <line x1="74" y1="262.0" x2="845" y2="262.0" stroke="#1e293b" stroke-width="1"/><text x="66" y="266.0" fill="#94a3b8" font-size="11" text-anchor="end">-20</text><line x1="74" y1="210.6" x2="845" y2="210.6" stroke="#1e293b" stroke-width="1"/><text x="66" y="214.6" fill="#94a3b8" font-size="11" text-anchor="end">0</text><line x1="74" y1="159.1" x2="845" y2="159.1" stroke="#1e293b" stroke-width="1"/><text x="66" y="163.1" fill="#94a3b8" font-size="11" text-anchor="end">20</text><line x1="74" y1="107.7" x2="845" y2="107.7" stroke="#1e293b" stroke-width="1"/><text x="66" y="111.7" fill="#94a3b8" font-size="11" text-anchor="end">40</text>
+  <polyline fill="none" stroke="#38bdf8" stroke-width="2.6" points="74.0,99.9 78.3,99.9 82.6,99.9 86.8,99.9 91.1,99.9 95.4,99.9 99.7,99.9 104.0,99.9 108.3,99.9 112.6,99.9 116.8,99.9 121.1,99.9 125.4,99.9 129.7,99.9 134.0,99.9 138.2,99.9 142.5,99.9 146.8,99.9 151.1,99.9 155.4,99.9 159.7,99.9 163.9,99.9 168.2,99.9 172.5,99.9 176.8,99.9 181.1,99.9 185.4,99.9 189.6,99.9 193.9,99.9 198.2,99.9 202.5,99.9 206.8,99.9 211.1,99.9 215.3,99.9 219.6,99.9 223.9,99.9 228.2,99.9 232.5,99.9 236.8,99.9 241.0,99.9 245.3,99.9 249.6,99.9 253.9,99.9 258.2,99.9 262.5,99.9 266.8,99.9 271.0,99.9 275.3,99.9 279.6,99.9 283.9,99.9 288.2,99.9 292.4,99.9 296.7,99.9 301.0,99.9 305.3,99.9 309.6,99.9 313.9,99.9 318.1,99.9 322.4,99.9 326.7,99.9 331.0,99.9 335.3,99.9 339.6,99.9 343.8,99.9 348.1,99.9 352.4,99.9 356.7,99.9 361.0,99.9 365.3,99.9 369.5,99.9 373.8,99.9 378.1,99.9 382.4,99.9 386.7,99.9 391.0,99.9 395.2,99.9 399.5,99.9 403.8,99.9 408.1,99.9 412.4,99.9 416.7,99.9 420.9,99.9 425.2,99.9 429.5,99.9 433.8,99.9 438.1,99.9 442.4,99.9 446.6,99.9 450.9,99.9 455.2,99.9 459.5,99.9 463.8,99.9 468.1,99.9 472.3,99.9 476.6,99.9 480.9,99.9 485.2,99.9 489.5,99.9 493.8,99.9 498.0,99.9 502.3,99.9 506.6,100.0 510.9,100.0 515.2,100.0 519.5,100.0 523.8,100.0 528.0,100.0 532.3,100.0 536.6,100.0 540.9,100.0 545.2,100.1 549.4,100.1 553.7,100.1 558.0,100.2 562.3,100.2 566.6,100.3 570.9,100.4 575.1,100.6 579.4,100.7 583.7,100.9 588.0,101.1 592.3,101.4 596.6,101.8 600.8,102.2 605.1,102.7 609.4,103.3 613.7,104.1 618.0,104.9 622.3,105.9 626.5,107.1 630.8,108.4 635.1,109.8 639.4,111.4 643.7,113.1 648.0,114.9 652.2,116.9 656.5,119.0 660.8,121.1 665.1,123.3 669.4,125.6 673.7,127.9 678.0,130.3 682.2,132.7 686.5,135.2 690.8,137.7 695.1,140.2 699.4,142.7 703.6,145.2 707.9,147.7 712.2,150.3 716.5,152.8 720.8,155.4 725.1,157.9 729.4,160.5 733.6,163.0 737.9,165.6 742.2,168.2 746.5,170.7 750.8,173.3 755.0,175.9 759.3,178.4 763.6,181.0 767.9,183.6 772.2,186.1 776.5,188.7 780.8,191.3 785.0,193.9 789.3,196.4 793.6,199.0 797.9,201.6 802.2,204.1 806.4,206.7 810.7,209.3 815.0,211.9 819.3,214.4 823.6,217.0 827.9,219.6 832.1,222.1 836.4,224.7 840.7,227.3 845.0,229.9"/>
+  <polyline fill="none" stroke="#34d399" stroke-width="2.2" stroke-dasharray="6,4" points="74.0,99.9 78.3,99.9 82.6,99.9 86.8,99.9 91.1,99.9 95.4,99.9 99.7,99.9 104.0,99.9 108.3,99.9 112.6,99.9 116.8,99.9 121.1,99.9 125.4,99.9 129.7,99.9 134.0,99.9 138.2,99.9 142.5,99.9 146.8,99.9 151.1,99.9 155.4,99.9 159.7,99.9 163.9,99.9 168.2,99.9 172.5,99.9 176.8,99.9 181.1,99.9 185.4,99.9 189.6,99.9 193.9,99.9 198.2,99.9 202.5,99.9 206.8,99.9 211.1,99.9 215.3,99.9 219.6,99.9 223.9,99.9 228.2,99.9 232.5,99.9 236.8,99.9 241.0,99.9 245.3,99.9 249.6,99.9 253.9,99.9 258.2,99.9 262.5,99.9 266.8,99.9 271.0,99.9 275.3,99.9 279.6,99.9 283.9,99.9 288.2,99.9 292.4,99.9 296.7,99.9 301.0,99.9 305.3,99.9 309.6,99.9 313.9,99.9 318.1,99.9 322.4,99.9 326.7,99.9 331.0,99.9 335.3,99.9 339.6,99.9 343.8,99.9 348.1,99.9 352.4,99.9 356.7,99.9 361.0,99.9 365.3,99.9 369.5,99.9 373.8,99.9 378.1,99.9 382.4,99.9 386.7,99.9 391.0,99.9 395.2,99.9 399.5,99.9 403.8,99.9 408.1,99.9 412.4,99.9 416.7,99.9 420.9,99.9 425.2,99.9 429.5,99.9 433.8,99.9 438.1,99.9 442.4,99.9 446.6,99.9 450.9,99.9 455.2,99.9 459.5,99.9 463.8,99.9 468.1,99.9 472.3,99.9 476.6,99.9 480.9,99.9 485.2,99.9 489.5,99.9 493.8,99.9 498.0,99.9 502.3,99.9 506.6,100.0 510.9,100.0 515.2,100.0 519.5,100.0 523.8,100.0 528.0,100.0 532.3,100.0 536.6,100.0 540.9,100.0 545.2,100.1 549.4,100.1 553.7,100.1 558.0,100.2 562.3,100.2 566.6,100.3 570.9,100.4 575.1,100.6 579.4,100.7 583.7,100.9 588.0,101.1 592.3,101.4 596.6,101.8 600.8,102.2 605.1,102.7 609.4,103.3 613.7,104.1 618.0,104.9 622.3,105.9 626.5,107.1 630.8,108.4 635.1,109.8 639.4,111.4 643.7,113.1 648.0,114.9 652.2,116.9 656.5,119.0 660.8,121.1 665.1,123.3 669.4,125.6 673.7,127.9 678.0,130.3 682.2,132.7 686.5,135.2 690.8,137.7 695.1,140.2 699.4,142.7 703.6,145.2 707.9,147.7 712.2,150.3 716.5,152.8 720.8,155.4 725.1,157.9 729.4,160.5 733.6,163.0 737.9,165.6 742.2,168.2 746.5,170.7 750.8,173.3 755.0,175.9 759.3,178.4 763.6,181.0 767.9,183.6 772.2,186.1 776.5,188.7 780.8,191.3 785.0,193.9 789.3,196.4 793.6,199.0 797.9,201.6 802.2,204.1 806.4,206.7 810.7,209.3 815.0,211.9 819.3,214.4 823.6,217.0 827.9,219.6 832.1,222.1 836.4,224.7 840.7,227.3 845.0,229.9"/>
+  <text x="22" y="172" fill="#cbd5e1" font-size="11" text-anchor="middle" transform="rotate(-90 22 172)">Gain (dB)</text>
+
+  <!-- Legend -->
+  <rect x="575" y="92" width="260" height="44" rx="6" fill="#0f172a" fill-opacity="0.92" stroke="#334155"/>
+  <line x1="588" y1="108" x2="616" y2="108" stroke="#38bdf8" stroke-width="2.6"/>
+  <text x="624" y="112" fill="#e2e8f0" font-size="11">Original CktIR (before migration)</text>
+  <line x1="588" y1="126" x2="616" y2="126" stroke="#34d399" stroke-width="2.2" stroke-dasharray="6,4"/>
+  <text x="624" y="130" fill="#e2e8f0" font-size="11">After XSCHEM -> KICAD -> LTSPICE loop</text>
+
+  <!-- Phase Plot -->
+  <rect x="74" y="304" width="466" height="152" fill="#0b1120" stroke="#334155" stroke-width="1"/>
+  <line x1="74.0" y1="304" x2="74.0" y2="456" stroke="#1e293b" stroke-width="1"/><line x1="125.8" y1="304" x2="125.8" y2="456" stroke="#1e293b" stroke-width="1"/><line x1="177.6" y1="304" x2="177.6" y2="456" stroke="#1e293b" stroke-width="1"/><line x1="229.3" y1="304" x2="229.3" y2="456" stroke="#1e293b" stroke-width="1"/><line x1="281.1" y1="304" x2="281.1" y2="456" stroke="#1e293b" stroke-width="1"/><line x1="332.9" y1="304" x2="332.9" y2="456" stroke="#1e293b" stroke-width="1"/><line x1="384.7" y1="304" x2="384.7" y2="456" stroke="#1e293b" stroke-width="1"/><line x1="436.4" y1="304" x2="436.4" y2="456" stroke="#1e293b" stroke-width="1"/><line x1="488.2" y1="304" x2="488.2" y2="456" stroke="#1e293b" stroke-width="1"/><line x1="540.0" y1="304" x2="540.0" y2="456" stroke="#1e293b" stroke-width="1"/>
+  <line x1="74" y1="456.0" x2="540" y2="456.0" stroke="#1e293b" stroke-width="1"/><text x="66" y="460.0" fill="#94a3b8" font-size="11" text-anchor="end">-180°</text><line x1="74" y1="418.0" x2="540" y2="418.0" stroke="#1e293b" stroke-width="1"/><text x="66" y="422.0" fill="#94a3b8" font-size="11" text-anchor="end">-90°</text><line x1="74" y1="380.0" x2="540" y2="380.0" stroke="#1e293b" stroke-width="1"/><text x="66" y="384.0" fill="#94a3b8" font-size="11" text-anchor="end">0°</text><line x1="74" y1="342.0" x2="540" y2="342.0" stroke="#1e293b" stroke-width="1"/><text x="66" y="346.0" fill="#94a3b8" font-size="11" text-anchor="end">90°</text><line x1="74" y1="304.0" x2="540" y2="304.0" stroke="#1e293b" stroke-width="1"/><text x="66" y="308.0" fill="#94a3b8" font-size="11" text-anchor="end">180°</text>
+  <polyline fill="none" stroke="#38bdf8" stroke-width="2.4" points="74.0,304.0 76.6,304.0 79.2,304.0 81.8,304.0 84.4,304.0 86.9,304.0 89.5,304.0 92.1,304.0 94.7,304.0 97.3,304.0 99.9,304.0 102.5,304.0 105.1,304.0 107.7,304.0 110.2,304.0 112.8,304.0 115.4,304.0 118.0,304.0 120.6,304.0 123.2,304.0 125.8,304.0 128.4,304.0 131.0,304.0 133.5,304.0 136.1,304.0 138.7,304.0 141.3,304.0 143.9,304.0 146.5,304.0 149.1,304.0 151.7,304.0 154.3,304.0 156.8,304.0 159.4,304.0 162.0,304.0 164.6,304.0 167.2,304.0 169.8,304.0 172.4,304.0 175.0,304.0 177.6,304.0 180.1,304.0 182.7,304.0 185.3,304.0 187.9,304.0 190.5,304.0 193.1,304.0 195.7,304.0 198.3,304.0 200.9,304.0 203.4,304.0 206.0,304.0 208.6,304.0 211.2,304.0 213.8,304.0 216.4,304.0 219.0,304.0 221.6,304.0 224.2,304.0 226.7,304.0 229.3,304.0 231.9,304.0 234.5,304.0 237.1,304.0 239.7,304.0 242.3,304.0 244.9,304.0 247.5,304.0 250.0,304.0 252.6,304.0 255.2,304.0 257.8,304.0 260.4,304.0 263.0,304.0 265.6,304.0 268.2,304.0 270.8,304.1 273.3,304.1 275.9,304.1 278.5,304.1 281.1,304.1 283.7,304.1 286.3,304.1 288.9,304.1 291.5,304.1 294.1,304.1 296.6,304.2 299.2,304.2 301.8,304.2 304.4,304.2 307.0,304.3 309.6,304.3 312.2,304.3 314.8,304.4 317.4,304.4 319.9,304.5 322.5,304.5 325.1,304.6 327.7,304.6 330.3,304.7 332.9,304.8 335.5,304.9 338.1,305.0 340.7,305.1 343.2,305.3 345.8,305.4 348.4,305.6 351.0,305.8 353.6,306.0 356.2,306.3 358.8,306.6 361.4,306.9 364.0,307.2 366.5,307.6 369.1,308.0 371.7,308.5 374.3,309.1 376.9,309.6 379.5,310.3 382.1,311.0 384.7,311.8 387.3,312.7 389.8,313.7 392.4,314.7 395.0,315.8 397.6,317.0 400.2,318.3 402.8,319.6 405.4,321.0 408.0,322.3 410.6,323.7 413.1,325.1 415.7,326.5 418.3,327.8 420.9,329.0 423.5,330.2 426.1,331.3 428.7,332.4 431.3,333.3 433.9,334.2 436.4,335.0 439.0,335.7 441.6,336.4 444.2,337.0 446.8,337.5 449.4,338.0 452.0,338.4 454.6,338.8 457.2,339.1 459.7,339.5 462.3,339.7 464.9,340.0 467.5,340.2 470.1,340.4 472.7,340.6 475.3,340.7 477.9,340.9 480.5,341.0 483.0,341.1 485.6,341.2 488.2,341.3 490.8,341.4 493.4,341.4 496.0,341.5 498.6,341.5 501.2,341.6 503.8,341.6 506.3,341.7 508.9,341.7 511.5,341.7 514.1,341.8 516.7,341.8 519.3,341.8 521.9,341.8 524.5,341.9 527.1,341.9 529.6,341.9 532.2,341.9 534.8,341.9 537.4,341.9 540.0,341.9"/>
+  <polyline fill="none" stroke="#34d399" stroke-width="2.0" stroke-dasharray="6,4" points="74.0,304.0 76.6,304.0 79.2,304.0 81.8,304.0 84.4,304.0 86.9,304.0 89.5,304.0 92.1,304.0 94.7,304.0 97.3,304.0 99.9,304.0 102.5,304.0 105.1,304.0 107.7,304.0 110.2,304.0 112.8,304.0 115.4,304.0 118.0,304.0 120.6,304.0 123.2,304.0 125.8,304.0 128.4,304.0 131.0,304.0 133.5,304.0 136.1,304.0 138.7,304.0 141.3,304.0 143.9,304.0 146.5,304.0 149.1,304.0 151.7,304.0 154.3,304.0 156.8,304.0 159.4,304.0 162.0,304.0 164.6,304.0 167.2,304.0 169.8,304.0 172.4,304.0 175.0,304.0 177.6,304.0 180.1,304.0 182.7,304.0 185.3,304.0 187.9,304.0 190.5,304.0 193.1,304.0 195.7,304.0 198.3,304.0 200.9,304.0 203.4,304.0 206.0,304.0 208.6,304.0 211.2,304.0 213.8,304.0 216.4,304.0 219.0,304.0 221.6,304.0 224.2,304.0 226.7,304.0 229.3,304.0 231.9,304.0 234.5,304.0 237.1,304.0 239.7,304.0 242.3,304.0 244.9,304.0 247.5,304.0 250.0,304.0 252.6,304.0 255.2,304.0 257.8,304.0 260.4,304.0 263.0,304.0 265.6,304.0 268.2,304.0 270.8,304.1 273.3,304.1 275.9,304.1 278.5,304.1 281.1,304.1 283.7,304.1 286.3,304.1 288.9,304.1 291.5,304.1 294.1,304.1 296.6,304.2 299.2,304.2 301.8,304.2 304.4,304.2 307.0,304.3 309.6,304.3 312.2,304.3 314.8,304.4 317.4,304.4 319.9,304.5 322.5,304.5 325.1,304.6 327.7,304.6 330.3,304.7 332.9,304.8 335.5,304.9 338.1,305.0 340.7,305.1 343.2,305.3 345.8,305.4 348.4,305.6 351.0,305.8 353.6,306.0 356.2,306.3 358.8,306.6 361.4,306.9 364.0,307.2 366.5,307.6 369.1,308.0 371.7,308.5 374.3,309.1 376.9,309.6 379.5,310.3 382.1,311.0 384.7,311.8 387.3,312.7 389.8,313.7 392.4,314.7 395.0,315.8 397.6,317.0 400.2,318.3 402.8,319.6 405.4,321.0 408.0,322.3 410.6,323.7 413.1,325.1 415.7,326.5 418.3,327.8 420.9,329.0 423.5,330.2 426.1,331.3 428.7,332.4 431.3,333.3 433.9,334.2 436.4,335.0 439.0,335.7 441.6,336.4 444.2,337.0 446.8,337.5 449.4,338.0 452.0,338.4 454.6,338.8 457.2,339.1 459.7,339.5 462.3,339.7 464.9,340.0 467.5,340.2 470.1,340.4 472.7,340.6 475.3,340.7 477.9,340.9 480.5,341.0 483.0,341.1 485.6,341.2 488.2,341.3 490.8,341.4 493.4,341.4 496.0,341.5 498.6,341.5 501.2,341.6 503.8,341.6 506.3,341.7 508.9,341.7 511.5,341.7 514.1,341.8 516.7,341.8 519.3,341.8 521.9,341.8 524.5,341.9 527.1,341.9 529.6,341.9 532.2,341.9 534.8,341.9 537.4,341.9 540.0,341.9"/>
+  <text x="22" y="380" fill="#cbd5e1" font-size="11" text-anchor="middle" transform="rotate(-90 22 380)">Phase (deg)</text>
+  <text x="74.0" y="278" fill="#94a3b8" font-size="11" text-anchor="middle">1Hz</text><text x="74.0" y="472" fill="#94a3b8" font-size="11" text-anchor="middle">1Hz</text><text x="331.0" y="278" fill="#94a3b8" font-size="11" text-anchor="middle">1kHz</text><text x="229.3" y="472" fill="#94a3b8" font-size="11" text-anchor="middle">1kHz</text><text x="588.0" y="278" fill="#94a3b8" font-size="11" text-anchor="middle">1MHz</text><text x="384.7" y="472" fill="#94a3b8" font-size="11" text-anchor="middle">1MHz</text><text x="845.0" y="278" fill="#94a3b8" font-size="11" text-anchor="middle">1GHz</text><text x="540.0" y="472" fill="#94a3b8" font-size="11" text-anchor="middle">1GHz</text>
+
+  <!-- DC OP Parity Table -->
+  <rect x="566" y="304" width="279" height="152" rx="8" fill="#0b1120" stroke="#334155" stroke-width="1"/>
+  <text x="580" y="322" fill="#f8fafc" font-size="12" font-weight="700">DC OP Parity (ngspice)</text>
+  <text x="692" y="322" fill="#38bdf8" font-size="10.5" text-anchor="end">Orig</text>
+  <text x="768" y="322" fill="#34d399" font-size="10.5" text-anchor="end">Migrated</text>
+  <text x="835" y="322" fill="#94a3b8" font-size="10.5" text-anchor="end">|ΔV|</text>
+  <line x1="576" y1="328" x2="836" y2="328" stroke="#334155" stroke-width="1"/>
+  <text x="580" y="342" fill="#e2e8f0" font-size="11" font-family="ui-monospace,monospace">out</text><text x="692" y="342" fill="#38bdf8" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.9379V</text><text x="768" y="342" fill="#34d399" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.9379V</text><text x="835" y="342" fill="#86efac" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.000mV</text><text x="580" y="364" fill="#e2e8f0" font-size="11" font-family="ui-monospace,monospace">x_dut.n1</text><text x="692" y="364" fill="#38bdf8" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.9379V</text><text x="768" y="364" fill="#34d399" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.9379V</text><text x="835" y="364" fill="#86efac" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.000mV</text><text x="580" y="386" fill="#e2e8f0" font-size="11" font-family="ui-monospace,monospace">x_dut.tail</text><text x="692" y="386" fill="#38bdf8" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.3042V</text><text x="768" y="386" fill="#34d399" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.3042V</text><text x="835" y="386" fill="#86efac" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.000mV</text><text x="580" y="408" fill="#e2e8f0" font-size="11" font-family="ui-monospace,monospace">vdd</text><text x="692" y="408" fill="#38bdf8" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">1.8000V</text><text x="768" y="408" fill="#34d399" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">1.8000V</text><text x="835" y="408" fill="#86efac" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.000mV</text><text x="580" y="430" fill="#e2e8f0" font-size="11" font-family="ui-monospace,monospace">vbias</text><text x="692" y="430" fill="#38bdf8" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.6500V</text><text x="768" y="430" fill="#34d399" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.6500V</text><text x="835" y="430" fill="#86efac" font-size="11" font-family="ui-monospace,monospace" text-anchor="end">0.000mV</text>
+
+  <text x="24" y="520" fill="#64748b" font-size="11">Generated by examples/cross_eda_migration_showcase/run_showcase.py (pure Python stdlib SVG · 0 third-party plotting deps)</text>
+</svg>
+</div>
+    </section>
+  </div>
+
+  <section class="matrix-panel">
+    <h2>3. Verified 4×4 Bidirectional EDA Compatibility Matrix (<code>cktir-eda v0.3.0</code>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Source \ Target</th>
+          <th>SPICE</th>
+          <th>Xschem (<code>.sch</code>)</th>
+          <th>KiCad (<code>.kicad_sch</code>)</th>
+          <th>LTspice (<code>.asc</code>)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>SPICE</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td></tr>
+        <tr><td>Xschem</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td></tr>
+        <tr><td>KiCad</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td></tr>
+        <tr><td>LTspice</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td><td class="pass">PASS (1-WL SVS)</td></tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>
