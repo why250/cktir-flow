@@ -1,7 +1,8 @@
-"""Tests for PR-F2 FlowCanvasJsonBackend (flow-canvas) Portable Canvas JSON exporter."""
+"""Tests for FlowCanvasJsonBackend (flow-canvas) and strict analog-canvas-eda-source-v3 exporter."""
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from cktir_flow import (
     DEFAULT_SYMBOL_MAP,
     FlowCanvasJsonBackend,
     FlowSchematicCompiler,
+    export_eda_source_v3,
     export_snapshot_canvas_json,
 )
 
@@ -57,7 +59,6 @@ def test_flow_canvas_json_completeness_and_determinism(
     assert root_cell["coordinate_system"]["y_axis"] == "down"
     assert len(root_cell["wires"]) > 0
 
-    # Zero dropped devices, instances, or pins
     comp_by_ref = {c["ref"]: c for c in root_cell["components"]}
     expected_refs = set(design.root.devices) | set(design.root.instances)
     assert set(comp_by_ref) == expected_refs
@@ -79,16 +80,11 @@ def test_flow_canvas_json_completeness_and_determinism(
         for pin_name, net_name in inst.pin_bindings.items():
             assert comp["pins"][pin_name]["net"] == net_name
 
-    # Ports and nets consistency
     assert {p["name"] for p in root_cell["ports"]} == set(design.root.ports)
     expected_nets = {
-        net
-        for dev in design.root.devices.values()
-        for net in dev.pins.values()
+        net for dev in design.root.devices.values() for net in dev.pins.values()
     } | {
-        net
-        for inst in design.root.instances.values()
-        for net in inst.pin_bindings.values()
+        net for inst in design.root.instances.values() for net in inst.pin_bindings.values()
     }
     assert {n["name"] for n in root_cell["nets"]} == expected_nets
 
@@ -158,14 +154,109 @@ def test_q4_flow_canvas_json_bindings_and_determinism_across_all_23_benchmarks(
                     assert comp_by_ref[iname]["pins"][pname]["net"] == net
 
 
+@pytest.mark.parametrize(
+    "rel_path",
+    [
+        "analog_ip/01_five_t_ota.ckt.json",
+        "sar_adc/cdac_array_8b.ckt.json",
+        "sar_adc/sar_adc_top.ckt.json",
+    ],
+)
+def test_export_eda_source_v3_strict_schema_contract(
+    cktir_benchmarks_dir: Path | None,
+    rel_path: str,
+) -> None:
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available")
+
+    design = load_design(cktir_benchmarks_dir / rel_path)
+    assert design.ok, design.diagnostics
+
+    payload = export_eda_source_v3(design, solver="fast")
+    assert set(payload.keys()) == {"schema", "circuits"}
+    assert payload["schema"] == "analog-canvas-eda-source-v3"
+    assert len(payload["circuits"]) == len(design.modules)
+
+    required_circuit_keys = {
+        "cellName",
+        "sourceDocumentId",
+        "nets",
+        "ports",
+        "instances",
+        "instanceGroups",
+        "sourceGeometry",
+        "extractionDiagnostics",
+    }
+    for circuit in payload["circuits"]:
+        assert set(circuit.keys()) == required_circuit_keys
+        mod = design.modules[circuit["cellName"]]
+        assert circuit["sourceDocumentId"] == f"cktir-flow:{mod.name}"
+
+        net_ids = {n["id"] for n in circuit["nets"]}
+        for net in circuit["nets"]:
+            assert set(net.keys()) == {"id", "name", "netlistName", "scope", "aliases"}
+            assert net["scope"] in {"local", "global"}
+            assert isinstance(net["aliases"], list)
+
+        assert {p["name"] for p in circuit["ports"]} == set(mod.ports)
+        for port in circuit["ports"]:
+            assert set(port.keys()) == {"id", "name", "direction", "sourceDirection", "members"}
+            assert port["direction"] in {"input", "output", "inout"}
+            assert len(port["members"]) == 1
+            member = port["members"][0]
+            assert set(member.keys()) == {"id", "name", "netId"}
+            assert member["netId"] in net_ids
+
+        expected_refs = set(mod.devices) | set(mod.instances)
+        assert {inst["reference"] for inst in circuit["instances"]} == expected_refs
+        for inst in circuit["instances"]:
+            assert set(inst.keys()) == {
+                "id",
+                "reference",
+                "deviceClass",
+                "sourceTarget",
+                "sourceInvocationKind",
+                "sourcePosition",
+                "sourceTransform",
+                "pins",
+            }
+            assert inst["sourceInvocationKind"] in {"primitive", "subcircuit"}
+            assert isinstance(inst["sourcePosition"]["x"], int)
+            assert isinstance(inst["sourcePosition"]["y"], int)
+            tr = inst["sourceTransform"]
+            assert set(tr.keys()) == {"rotation", "mirror"}
+            assert tr["rotation"] in {0, 90, 180, 270}
+            assert tr["mirror"] in {"none", "x", "y"}
+            assert isinstance(inst["pins"], list) and len(inst["pins"]) > 0
+            for pin in inst["pins"]:
+                assert set(pin.keys()) == {"pinName", "sourcePinName", "netId", "sourcePoint"}
+                assert pin["netId"] in net_ids
+                assert isinstance(pin["sourcePoint"]["x"], int)
+                assert isinstance(pin["sourcePoint"]["y"], int)
+
+        geom = circuit["sourceGeometry"]
+        assert set(geom.keys()) == {"wires", "junctions", "labels"}
+        for wire in geom["wires"]:
+            assert set(wire.keys()) == {"id", "netId", "points"}
+            assert wire["netId"] in net_ids
+            assert len(wire["points"]) >= 2
+
+    # Optional external Draft-2020-12 schema check when jsonschema & local fixture are provided
+    schema_path = os.environ.get("ANALOG_CANVAS_EDA_SOURCE_V3_SCHEMA")
+    if schema_path and Path(schema_path).is_file():
+        jsonschema = pytest.importorskip("jsonschema")
+        schema = json.loads(Path(schema_path).read_text(encoding="utf-8"))
+        validator = jsonschema.Draft202012Validator(schema)
+        errors = list(validator.iter_errors(payload))
+        assert errors == [], f"Schema validation errors for {rel_path}: {errors[:5]}"
+
+
 def test_export_eda_source_v3_and_cli_handoff(
     cktir_benchmarks_dir: Path | None,
     tmp_path: Path,
 ) -> None:
     import subprocess
     import sys
-
-    from cktir_flow import export_eda_source_v3
 
     if cktir_benchmarks_dir is None:
         pytest.skip("cktir benchmarks directory not available")
@@ -175,16 +266,9 @@ def test_export_eda_source_v3_and_cli_handoff(
     payload_a = export_eda_source_v3(design, solver="flow")
     payload_b = export_eda_source_v3(design, solver="flow")
     assert payload_a == payload_b
+    assert set(payload_a.keys()) == {"schema", "circuits"}
     assert payload_a["schema"] == "analog-canvas-eda-source-v3"
-    assert payload_a["version"] == 3
-    assert payload_a["rootCell"] == design.root.name
     assert len(payload_a["circuits"]) == len(design.modules)
-    root_c = next(c for c in payload_a["circuits"] if c["cellName"] == design.root.name)
-    assert root_c["sourceDocumentId"] == f"cktir-flow:{design.root.name}"
-    assert {i["ref"] for i in root_c["instances"]} == set(design.root.devices)
-    for inst in root_c["instances"]:
-        assert "x" in inst["sourcePosition"] and "y" in inst["sourcePosition"]
-        assert "orient" in inst["sourceTransform"] and "mirrorX" in inst["sourceTransform"]
 
     svg_out = tmp_path / "ota_paper.svg"
     rnl_out = tmp_path / "ota.rnl.sp"
@@ -215,4 +299,22 @@ def test_export_eda_source_v3_and_cli_handoff(
     assert svg_out.is_file() and 'data-theme="paper"' in svg_out.read_text(encoding="utf-8")
     assert rnl_out.is_file() and '@RNL(type="header")' in rnl_out.read_text(encoding="utf-8")
     eda_disk = json.loads(eda_out.read_text(encoding="utf-8"))
+    assert set(eda_disk.keys()) == {"schema", "circuits"}
     assert eda_disk["schema"] == "analog-canvas-eda-source-v3"
+
+
+@pytest.mark.parametrize(
+    ("orient", "expected"),
+    [
+        ("R0", {"rotation": 0, "mirror": "none"}),
+        ("MY", {"rotation": 0, "mirror": "y"}),
+        ("MX", {"rotation": 0, "mirror": "x"}),
+        ("R90", {"rotation": 90, "mirror": "none"}),
+        ("R180", {"rotation": 180, "mirror": "none"}),
+        ("R270", {"rotation": 270, "mirror": "none"}),
+    ],
+)
+def test_eda_source_v3_orient_to_transform(orient: str, expected: dict[str, object]) -> None:
+    from cktir_flow.export.eda_source_v3 import _orient_to_transform
+
+    assert _orient_to_transform(orient) == expected

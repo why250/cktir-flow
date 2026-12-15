@@ -2,6 +2,11 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.13.1] - 2026-12-15
+- **Strict `analog-canvas-eda-source-v3` Schema Compliance (`src/cktir_flow/export/eda_source_v3.py`, `src/cktir_flow/export/canvas_json.py`)**: Extracted clean-room Apache-2.0 `export_eda_source_v3` into `eda_source_v3.py` (re-exported from `canvas_json.py` and `export/__init__.py`), emitting strict top-level `{"schema", "circuits"}`, all 8 required circuit keys (`cellName`, `sourceDocumentId`, `nets`, `ports`, `instances`, `instanceGroups`, `sourceGeometry`, `extractionDiagnostics`), `sourceTransform.mirror` (`none`/`x`/`y`), structured `pins` arrays with `netId`/`sourcePoint`, and verified `netId` referential integrity.
+- **Strict RNL 0.4 Grammar Alignment (`src/cktir_flow/export/rnl.py`)**: Updated `export_snapshot_rnl` (`dialect="rnl04"`, `grid_scale=GRID_UNIT`) to emit quoted `@ORIENT("...")`, logical grid coordinates (`round(px / grid_scale)` with deterministic collision resolution), SPICE positional pin indices (`#M1:1`/`#M1:2`/`#M1:3`), and `$SUPPLY_NET_SET` / `$SUPPLY` / `$GROUND` rail attachments while maintaining 23/23 SVS round-trip equivalence and `dialect="legacy"`.
+- **`bus_corridor.py` Headroom Refactor (`src/cktir_flow/layer_c/bus_corridor.py`, `src/cktir_flow/layer_c/port_bundles.py`)**: Extracted `route_port_bundles` into `port_bundles.py` (re-exported from `bus_corridor.py` for zero caller churn), reducing `bus_corridor.py` from 593 to 406 raw lines and max file size repo-wide to 552 raw lines (`<= 555`).
+
 ## [0.13.0] - 2026-12-15
 - **Standard RNL 0.4 & `analog-canvas-eda-source-v3` Interop (`src/cktir_flow/export/rnl.py`, `src/cktir_flow/export/canvas_json.py`, `src/cktir_flow/cli.py`)**: Aligned `export_snapshot_rnl` (`dialect="rnl04"` default, `"legacy"` opt-in) to standard RNL 0.4 block syntax (`* @RNL(type="header") { @USE-PACKAGE(name="rnl-std-all", version="0.4"); @VERSION("0.4") }`, `#ref @PLACE(gx, gy) => @ORIENT(...)`, `&net @WIRE { ... }`) verified with 23/23 SVS round-trips; added clean-room Apache-2.0 `export_eda_source_v3` (`"schema": "analog-canvas-eda-source-v3"`) and CLI `--rnl` / `--eda-source` flags.
 

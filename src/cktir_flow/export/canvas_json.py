@@ -268,94 +268,6 @@ def export_design_canvas_json(
     }
 
 
-
-def _orient_to_transform(orient: str) -> dict[str, Any]:
-    if orient == "MY":
-        return {"rotation": 0, "mirrorX": True, "orient": "MY"}
-    if orient == "MX":
-        return {"rotation": 180, "mirrorX": True, "orient": "MX"}
-    if orient == "R90":
-        return {"rotation": 90, "mirrorX": False, "orient": "R90"}
-    if orient == "R180":
-        return {"rotation": 180, "mirrorX": False, "orient": "R180"}
-    if orient == "R270":
-        return {"rotation": 270, "mirrorX": False, "orient": "R270"}
-    return {"rotation": 0, "mirrorX": False, "orient": "R0"}
-
-
-def export_eda_source_v3(
-    design: Design,
-    *,
-    solver: str = "flow",
-    config: FlowConfig | None = None,
-) -> dict[str, Any]:
-    """Clean-room Apache-2.0 serializer emitting the ``analog-canvas-eda-source-v3`` handoff schema."""
-    if not design.ok:
-        raise ValueError("Cannot export analog-canvas-eda-source-v3 for an invalid CktIR Design.")
-
-    compiler = FlowSchematicCompiler(config=config)
-    ordered_names = [m for m in sorted(design.modules) if m != design.root.name]
-    ordered_names.append(design.root.name)
-
-    circuits: list[dict[str, Any]] = []
-    for mod_name in ordered_names:
-        mod = design.modules[mod_name]
-        snapshot, _compiled = compiler.compile_with_snapshot(mod, solver=solver)
-        cell_doc = export_snapshot_canvas_json(mod, snapshot, invert_y=True)
-
-        instances_v3: list[dict[str, Any]] = []
-        for comp in cell_doc["components"]:
-            pos = comp["position"]
-            instances_v3.append(
-                {
-                    "ref": comp["ref"],
-                    "cellName": comp.get("module") if comp["category"] == "instance" else comp["symbol_id"],
-                    "category": comp["category"],
-                    "kind": comp["kind"],
-                    "sourcePosition": {"x": int(pos[0]), "y": int(pos[1])},
-                    "sourceTransform": _orient_to_transform(str(comp.get("orient", "R0"))),
-                    "pins": {pname: pinfo["net"] for pname, pinfo in comp["pins"].items()},
-                    "params": dict(comp.get("params", {})),
-                    **({"value": comp["value"]} if "value" in comp else {}),
-                }
-            )
-
-        circuits.append(
-            {
-                "cellName": mod.name,
-                "sourceDocumentId": f"cktir-flow:{mod.name}",
-                "nets": [
-                    {
-                        "name": n["name"],
-                        "isPower": bool(n["is_power"]),
-                        "isGround": bool(n["is_ground"]),
-                        "connections": n["connections"],
-                    }
-                    for n in cell_doc["nets"]
-                ],
-                "ports": [
-                    {
-                        "name": p["name"],
-                        "direction": p["direction"],
-                        "category": p["category"],
-                        "side": p["side"],
-                        "sourcePosition": {"x": int(p["position"][0]), "y": int(p["position"][1])},
-                    }
-                    for p in cell_doc["ports"]
-                ],
-                "instances": instances_v3,
-            }
-        )
-
-    return {
-        "schema": "analog-canvas-eda-source-v3",
-        "version": 3,
-        "generator": "cktir-flow",
-        "rootCell": design.root.name,
-        "circuits": circuits,
-    }
-
-
 class FlowCanvasJsonBackend:
     """CktIR backend plugin (`flow-canvas`) exporting cktir-flow geometry as Portable Canvas JSON (.canvas.json)."""
 
@@ -391,3 +303,6 @@ class FlowCanvasJsonBackend:
         out_path = out_dir / f"{design.root.name}.canvas.json"
         out_path.write_text(self.emit_netlist(design), encoding="utf-8")
         return [out_path]
+
+
+from .eda_source_v3 import export_eda_source_v3  # noqa: E402, F401

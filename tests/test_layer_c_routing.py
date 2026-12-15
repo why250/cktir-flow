@@ -74,3 +74,13 @@ def test_crossing_style_plain_and_bridge_pass_connectivity_and_hard_gates(
         assert compiled.metrics.connectivity_shorts == 0
         assert compiled.metrics.wire_device_crossings == 0
         assert compiled.metrics.hard_gates_passed
+
+
+def test_port_bundles_reexport_and_bus_corridor_headroom() -> None:
+    from cktir_flow.layer_c import bus_corridor, port_bundles
+
+    assert bus_corridor.route_port_bundles is port_bundles.route_port_bundles
+    bc_lines = len(Path(bus_corridor.__file__).read_text(encoding="utf-8").splitlines())
+    pb_lines = len(Path(port_bundles.__file__).read_text(encoding="utf-8").splitlines())
+    assert bc_lines <= 450, f"bus_corridor.py expected <= 450 raw lines, got {bc_lines}"
+    assert pb_lines <= 250, f"port_bundles.py expected <= 250 raw lines, got {pb_lines}"

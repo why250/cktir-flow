@@ -8,10 +8,31 @@ from cktir.backend import SpiceBackend
 from cktir.model import Design, Module
 
 from ..compiler import FlowSchematicCompiler
-from ..config import FlowConfig
+from ..config import GRID_UNIT, FlowConfig
 from ..layer_b.snapshot import PassSnapshot
 
 RnlDialect = Literal["rnl04", "legacy"]
+
+_TWO_PIN = {"P": 1, "A": 1, "+": 1, "POS": 1, "1": 1, "N": 2, "K": 2, "-": 2, "NEG": 2, "2": 2}
+_FOUR_PIN_CTL = {"P": 1, "N": 2, "CP": 3, "CN": 4}
+_SPICE_PIN_ORDER: dict[str, dict[str, int]] = {
+    "nmos": {"D": 1, "G": 2, "S": 3, "B": 4},
+    "pmos": {"D": 1, "G": 2, "S": 3, "B": 4},
+    "res": _TWO_PIN,
+    "cap": _TWO_PIN,
+    "ind": _TWO_PIN,
+    "diode": _TWO_PIN,
+    "vsrc": _TWO_PIN,
+    "isrc": _TWO_PIN,
+    "npn": {"C": 1, "B": 2, "E": 3, "S": 4},
+    "pnp": {"C": 1, "B": 2, "E": 3, "S": 4},
+    "vcvs": _FOUR_PIN_CTL,
+    "vccs": _FOUR_PIN_CTL,
+    "ccvs": {"P": 1, "N": 2},
+    "cccs": {"P": 1, "N": 2},
+    "switch": _FOUR_PIN_CTL,
+    "tcoil": {"P1": 1, "P2": 2, "TAP": 3, "C": 3},
+}
 
 
 def extract_snapshot_geometry(
@@ -40,23 +61,15 @@ def extract_snapshot_geometry(
     y_max = vb_y + vb_h
 
     def _norm_xy(x: float, y: float) -> tuple[int, int]:
-        nx = round(x - vb_x)
-        ny = round((y_max - y) if invert_y else (y - vb_y))
-        return nx, ny
+        return round(x - vb_x), round((y_max - y) if invert_y else (y - vb_y))
 
     placements: dict[str, tuple[int, int, str, str]] = {}
     for ref, sym in sorted(snapshot.placed_devs, key=lambda kv: kv[0]):
-        cx = (sym.bbox[0] + sym.bbox[2]) / 2.0
-        cy = (sym.bbox[1] + sym.bbox[3]) / 2.0
-        nx, ny = _norm_xy(cx, cy)
-        orient = "MY" if ref in right_refs else "R0"
-        role = role_map.get(ref, "general")
-        placements[ref] = (nx, ny, orient, role)
+        nx, ny = _norm_xy((sym.bbox[0] + sym.bbox[2]) / 2.0, (sym.bbox[1] + sym.bbox[3]) / 2.0)
+        placements[ref] = (nx, ny, "MY" if ref in right_refs else "R0", role_map.get(ref, "general"))
 
     for iname, sym in sorted(snapshot.placed_insts, key=lambda kv: kv[0]):
-        cx = (sym.bbox[0] + sym.bbox[2]) / 2.0
-        cy = (sym.bbox[1] + sym.bbox[3]) / 2.0
-        nx, ny = _norm_xy(cx, cy)
+        nx, ny = _norm_xy((sym.bbox[0] + sym.bbox[2]) / 2.0, (sym.bbox[1] + sym.bbox[3]) / 2.0)
         placements[iname] = (nx, ny, "R0", "instance")
 
     wires: list[tuple[int, int, int, int]] = []
@@ -64,45 +77,87 @@ def extract_snapshot_geometry(
     for x1, y1, x2, y2 in snapshot.wire_segments:
         nx1, ny1 = _norm_xy(x1, y1)
         nx2, ny2 = _norm_xy(x2, y2)
-        if (nx1, ny1) == (nx2, ny2):
-            continue
         seg = (nx1, ny1, nx2, ny2)
-        if seg not in seen:
+        if (nx1, ny1) != (nx2, ny2) and seg not in seen:
             seen.add(seg)
             wires.append(seg)
-
     return placements, wires
 
 
-def _collect_net_terminals(module: Module) -> dict[str, list[str]]:
+def _device_pin_index(kind: str, pin_name: str, sorted_pins: list[str]) -> int:
+    table = _SPICE_PIN_ORDER.get(kind.lower())
+    if table is not None and pin_name.upper() in table:
+        return table[pin_name.upper()]
+    return sorted_pins.index(pin_name) + 1
+
+
+def _collect_net_terminals(module: Module, design: Design) -> dict[str, list[str]]:
     net_terms: dict[str, list[str]] = {}
     for ref in sorted(module.devices):
         dev = module.devices[ref]
-        for pin_name in sorted(dev.pins):
-            net = dev.pins[pin_name]
-            net_terms.setdefault(net, []).append(f"#{ref}:{pin_name}")
+        sorted_pins = sorted(dev.pins)
+        for pin_name in sorted_pins:
+            pin_idx = _device_pin_index(dev.kind, pin_name, sorted_pins)
+            net_terms.setdefault(dev.pins[pin_name], []).append(f"#{ref}:{pin_idx}")
     for iname in sorted(module.instances):
         inst = module.instances[iname]
-        for pin_name in sorted(inst.pin_bindings):
-            net = inst.pin_bindings[pin_name]
-            net_terms.setdefault(net, []).append(f"#{iname}:{pin_name}")
+        target_mod = design.modules.get(inst.module_name)
+        port_order = list(target_mod.ports) if target_mod is not None else sorted(inst.pin_bindings)
+        port_idx = {pname: idx + 1 for idx, pname in enumerate(port_order)}
+        fallback_pins = sorted(inst.pin_bindings)
+        for pin_name in fallback_pins:
+            pin_idx = port_idx.get(pin_name, fallback_pins.index(pin_name) + 1)
+            net_terms.setdefault(inst.pin_bindings[pin_name], []).append(f"#{iname}:{pin_idx}")
     return net_terms
+
+
+def _snap_grid_unique(nx: int, ny: int, grid_scale: float, occupied: set[tuple[int, int]]) -> tuple[int, int]:
+    gx, gy = round(nx / grid_scale), round(ny / grid_scale)
+    if (gx, gy) not in occupied:
+        occupied.add((gx, gy))
+        return gx, gy
+    radius = 1
+    while True:
+        for dx in range(-radius, radius + 1):
+            for dy in range(-radius, radius + 1):
+                if abs(dx) != radius and abs(dy) != radius:
+                    continue
+                cand = (gx + dx, gy + dy)
+                if cand not in occupied:
+                    occupied.add(cand)
+                    return cand
+        radius += 1
 
 
 def _emit_rnl04_cell(
     module: Module,
+    design: Design,
+    snapshot: PassSnapshot,
     placements: dict[str, tuple[int, int, str, str]],
     *,
     include_wires: bool,
+    grid_scale: float,
 ) -> list[str]:
     lines: list[str] = [f'* @RNL(cell="{module.name}") {{']
-    for ref, (gx, gy, orient, _role) in placements.items():
-        lines.append(f"*   #{ref} @PLACE({gx}, {gy}) => @ORIENT({orient});")
+    occupied: set[tuple[int, int]] = set()
+    for ref, (nx, ny, orient, _role) in placements.items():
+        gx, gy = _snap_grid_unique(nx, ny, grid_scale, occupied)
+        lines.append(f'*   #{ref} @PLACE({gx}, {gy}) => @ORIENT("{orient}");')
+
     if include_wires:
-        for net, terms in sorted(_collect_net_terminals(module).items()):
-            if len(terms) >= 2:
-                joined = " ".join(terms)
-                lines.append(f"*   &{net} @WIRE {{ {joined} }};")
+        net_terms = _collect_net_terminals(module, design)
+        power_rails, ground_rails = set(snapshot.power_rails), set(snapshot.ground_rails)
+        for rail in sorted(power_rails):
+            if rail in net_terms:
+                lines.append(f"*   &{rail} @ADD-TO $SUPPLY_NET_SET;")
+                lines.extend(f"*   &{rail} @ATTACH $SUPPLY {term};" for term in net_terms[rail])
+        for rail in sorted(ground_rails - power_rails):
+            if rail in net_terms:
+                lines.extend(f"*   &{rail} @ATTACH $GROUND {term};" for term in net_terms[rail])
+        for net, terms in sorted(net_terms.items()):
+            if net not in power_rails and net not in ground_rails and len(terms) >= 2:
+                lines.append(f"*   &{net} @WIRE {{ {' '.join(terms)} }};")
+
     lines.append("* }")
     return lines
 
@@ -114,6 +169,7 @@ def export_snapshot_rnl(
     include_wires: bool = True,
     invert_y: bool = True,
     dialect: RnlDialect = "rnl04",
+    grid_scale: float = GRID_UNIT,
     config: FlowConfig | None = None,
 ) -> str:
     """Compile every module in a CktIR Design with cktir-flow and emit SPICE+RNL."""
@@ -121,18 +177,15 @@ def export_snapshot_rnl(
         raise ValueError("Cannot export SPICE+RNL for an invalid CktIR Design.")
     if dialect not in ("rnl04", "legacy"):
         raise ValueError(f"Unknown RNL dialect {dialect!r}. Expected 'rnl04' or 'legacy'.")
+    if grid_scale <= 0:
+        raise ValueError(f"grid_scale must be positive, got {grid_scale!r}.")
 
     compiler = FlowSchematicCompiler(config=config)
     spice_text = SpiceBackend().emit_netlist(design)
-
-    ordered_names = [m for m in sorted(design.modules) if m != design.root.name]
-    ordered_names.append(design.root.name)
+    ordered_names = [m for m in sorted(design.modules) if m != design.root.name] + [design.root.name]
 
     if dialect == "legacy":
-        header = [
-            '*# @VERSION("0.4")',
-            '*# @GENERATOR("cktir-flow")',
-        ]
+        header = ['*# @VERSION("0.4")', '*# @GENERATOR("cktir-flow")']
         rnl_blocks: list[str] = []
         for mod_name in ordered_names:
             mod = design.modules[mod_name]
@@ -142,19 +195,18 @@ def export_snapshot_rnl(
             for ref, (x, y, orient, role) in placements.items():
                 rnl_blocks.append(f'*# @PLACE("{ref}", x={x}, y={y}, orient="{orient}", role="{role}")')
             if include_wires:
-                for x1, y1, x2, y2 in wires:
-                    rnl_blocks.append(f"*# @WIRE(x1={x1}, y1={y1}, x2={x2}, y2={y2})")
+                rnl_blocks.extend(f"*# @WIRE(x1={x1}, y1={y1}, x2={x2}, y2={y2})" for x1, y1, x2, y2 in wires)
         return "\n".join(header) + "\n" + spice_text + "\n" + "\n".join(rnl_blocks) + "\n"
 
-    header = [
-        '* @RNL(type="header") { @USE-PACKAGE(name="rnl-std-all", version="0.4"); @VERSION("0.4") }',
-    ]
+    header = ['* @RNL(type="header") { @USE-PACKAGE(name="rnl-std-all", version="0.4"); @VERSION("0.4") }']
     rnl_blocks = []
     for mod_name in ordered_names:
         mod = design.modules[mod_name]
         snapshot, _compiled = compiler.compile_with_snapshot(mod, solver=solver)
         placements, _wires = extract_snapshot_geometry(snapshot, invert_y=invert_y)
-        rnl_blocks.extend(_emit_rnl04_cell(mod, placements, include_wires=include_wires))
+        rnl_blocks.extend(
+            _emit_rnl04_cell(mod, design, snapshot, placements, include_wires=include_wires, grid_scale=grid_scale)
+        )
     return "\n".join(header) + "\n" + spice_text + "\n" + "\n".join(rnl_blocks) + "\n"
 
 
@@ -170,12 +222,14 @@ class FlowRnlBackend:
         include_wires: bool = True,
         invert_y: bool = True,
         dialect: RnlDialect = "rnl04",
+        grid_scale: float = GRID_UNIT,
         config: FlowConfig | None = None,
     ) -> None:
         self.solver = solver
         self.include_wires = include_wires
         self.invert_y = invert_y
         self.dialect: RnlDialect = dialect
+        self.grid_scale = grid_scale
         self.config = config
 
     def emit_netlist(self, design: Design) -> str:
@@ -185,6 +239,7 @@ class FlowRnlBackend:
             include_wires=self.include_wires,
             invert_y=self.invert_y,
             dialect=self.dialect,
+            grid_scale=self.grid_scale,
             config=self.config,
         )
 
