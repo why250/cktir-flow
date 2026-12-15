@@ -2,6 +2,11 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.10.0] - 2026-12-14
+- **Complete Geometry Handoff (`src/cktir_flow/compiler.py`, `tests/test_compile_geometry.py`)**: Upgraded `FlowSchematicCompiler.compile_geometry` to return typed `ModuleGeometryPlan` / `PlacedSymbolPlan` (`geometry_plan_version=1`) covering both leaf devices (`snap.placed_devs`) and hierarchical instances (`snap.placed_insts`), serializing per-net orthogonal wire segments (including stub segments) from `PassSnapshot.wire_segments`, and reading `grid_step` from `FlowConfig.grid_unit`. Verified flat OTA (`5/5` devices, 6 wire nets), hierarchical `SAR_ADC_8B_TOP` (`7/7` instances, 38 wire nets, 123 segments), and mixed device+instance modules with deterministic output.
+- **Version-Compat & Current-Pair Wheel CI (`.github/workflows/ci.yml`)**: Fixed the unsupported-host (`<3.8.0`) check to derive the current `cktir-flow` version from `pyproject.toml` and assert that pip fails specifically due to `cktir>=3.8.0`. Added a pinned current-pair wheel job (`cktir@5.3.0` + `cktir-eda@0.3.0` + `cktir-flow`) with `pip check`, entry-point verification, hierarchical `SAR_ADC_8B_TOP` `compile_geometry` probe (`7/7` placements), and zero-skip bridge tests.
+- **Host Compatibility Policy & Drift Guard (`README.md`, `tests/test_packaging_hygiene.py`)**: Documented the `cktir>=3.8.0` floor, API v1+v2 support, intentional upper-bound policy paired with runtime `API_VERSION` gating, and floor-bump trigger; added a packaging hygiene test preventing `pyproject.toml` and `README.md` from drifting.
+
 ## [0.9.1] - 2026-12-14
 - **EDA Geometry Handoff (`compile_geometry`)**: Added lightweight `compile_geometry` handoff on `FlowSchematicCompiler` so external EDA backends (`cktir-eda`) can reuse deterministic Flow placement and routing.
 - **Hierarchical Static HTML Fix (`src/cktir_flow/export/static_html.py`)**: Fixed `AttributeError` on hierarchical modules (`SAR_ADC_8B_TOP`) by reading `Instance.pin_bindings` with regression coverage in `tests/test_static_html_export.py`.

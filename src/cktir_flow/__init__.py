@@ -1,7 +1,7 @@
 """cktir-flow: Industrial-grade deterministic schematic compiler plugin for CktIR."""
 from __future__ import annotations
 
-from .compiler import FlowSchematicCompiler
+from .compiler import FlowSchematicCompiler, ModuleGeometryPlan, PlacedSymbolPlan
 from .config import GRID_UNIT, MILP_NODE_LIMIT, CrossingStyle, FlowConfig
 from .export import (
     DEFAULT_SYMBOL_MAP,
@@ -15,7 +15,7 @@ from .export import (
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 from .viewer import build_viewer_html, serve_web_viewer
 
-__version__ = "0.9.1"
+__version__ = "0.10.0"
 
 __all__ = [
     "CrossingStyle",
@@ -24,6 +24,8 @@ __all__ = [
     "FlowConfig",
     "FlowRnlBackend",
     "FlowSchematicCompiler",
+    "ModuleGeometryPlan",
+    "PlacedSymbolPlan",
     "GRID_UNIT",
     "HighsMilpPlacementSolver",
     "MILP_NODE_LIMIT",

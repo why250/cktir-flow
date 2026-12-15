@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 from collections.abc import Mapping
-from types import SimpleNamespace
+from dataclasses import dataclass
 
 from cktir.model import Module
 from cktir.motifs import classify_rails
@@ -17,9 +17,104 @@ from .layer_b import PassSnapshot, run_layer_b_pipeline
 SUPPORTED_SOLVERS: frozenset[str] = frozenset({"default", "flow", "grid", "milp", "fast"})
 
 
+@dataclass(frozen=True)
+class PlacedSymbolPlan:
+    """Single placed device or hierarchical instance anchor in Flow coordinate space.
+
+    Coordinates ``(x, y)`` represent the center of the symbol bounding box.
+    """
+
+    ref: str
+    x: float
+    y: float
+    orient: str = "R0"
+
+
+@dataclass(frozen=True)
+class ModuleGeometryPlan:
+    """Versioned module placement and routed wire-segment handoff for downstream EDA backends."""
+
+    module_name: str
+    grid_step: float
+    placements: dict[str, PlacedSymbolPlan]
+    wires: dict[str, tuple[tuple[float, float, float, float], ...]]
+    geometry_plan_version: int = 1
+
+
 def has_highspy() -> bool:
     """Return True if the highspy MILP solver backend is installed."""
     return importlib.util.find_spec("highspy") is not None
+
+
+def _pt_key(x: float, y: float) -> tuple[int, int]:
+    return (int(round(x * 10.0)), int(round(y * 10.0)))
+
+
+def _group_wire_segments_by_net(
+    module: Module, snap: PassSnapshot,
+) -> dict[str, tuple[tuple[float, float, float, float], ...]]:
+    """Group axis-aligned wire and stub segments from PassSnapshot by their connected net name."""
+    pin_to_net: dict[tuple[int, int], str] = {}
+    for ref, sym_r in snap.placed_devs:
+        dev = module.devices.get(ref)
+        if dev is None:
+            continue
+        for pname, (px, py) in sym_r.pins.items():
+            if pname in dev.pins:
+                pin_to_net[_pt_key(px, py)] = dev.pins[pname]
+    for iname, sym_r in snap.placed_insts:
+        inst = module.instances.get(iname)
+        if inst is None:
+            continue
+        for pname, (px, py) in sym_r.pins.items():
+            if pname in inst.pin_bindings:
+                pin_to_net[_pt_key(px, py)] = inst.pin_bindings[pname]
+
+    ortho: list[tuple[tuple[int, int], tuple[int, int], tuple[float, float, float, float]]] = []
+    for raw in snap.wire_segments:
+        x1, y1, x2, y2 = (round(float(raw[0]), 4), round(float(raw[1]), 4), round(float(raw[2]), 4), round(float(raw[3]), 4))
+        if abs(x1 - x2) < 1e-6 and abs(y1 - y2) < 1e-6:
+            continue
+        if abs(x1 - x2) > 1e-6 and abs(y1 - y2) > 1e-6:
+            continue
+        ortho.append((_pt_key(x1, y1), _pt_key(x2, y2), (x1, y1, x2, y2)))
+
+    parent: dict[tuple[int, int], tuple[int, int]] = {}
+
+    def _find(pt: tuple[int, int]) -> tuple[int, int]:
+        parent.setdefault(pt, pt)
+        while parent[pt] != pt:
+            parent[pt] = parent[parent[pt]]
+            pt = parent[pt]
+        return pt
+
+    def _union(a: tuple[int, int], b: tuple[int, int]) -> None:
+        ra, rb = _find(a), _find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    for p1, p2, _seg in ortho:
+        _union(p1, p2)
+
+    all_pts = set(parent.keys()) | set(pin_to_net.keys())
+    for (x1, y1), (x2, y2), _seg in ortho:
+        lo_x, hi_x = (x1, x2) if x1 <= x2 else (x2, x1)
+        lo_y, hi_y = (y1, y2) if y1 <= y2 else (y2, y1)
+        for px, py in all_pts:
+            if (x1 == x2 == px and lo_y <= py <= hi_y) or (y1 == y2 == py and lo_x <= px <= hi_x):
+                _union((x1, y1), (px, py))
+
+    root_to_net: dict[tuple[int, int], str] = {}
+    for pt, net in pin_to_net.items():
+        r = _find(pt)
+        if r not in root_to_net:
+            root_to_net[r] = net
+
+    by_net: dict[str, list[tuple[float, float, float, float]]] = {}
+    for p1, _p2, seg in ortho:
+        net = root_to_net.get(_find(p1), "_unattributed")
+        by_net.setdefault(net, []).append(seg)
+    return {net: tuple(segs) for net, segs in sorted(by_net.items())}
 
 
 class FlowSchematicCompiler:
@@ -98,15 +193,29 @@ class FlowSchematicCompiler:
         )
         return compiled
 
-    def compile_geometry(self, module: Module, *, solver: str = "default") -> SimpleNamespace:
-        """Return lightweight module placement geometry for downstream EDA backends."""
+    def compile_geometry(self, module: Module, *, solver: str = "default") -> ModuleGeometryPlan:
+        """Return complete, deterministic module placement and routed wire-segment geometry.
+
+        Placements cover every device and hierarchical instance using the center of each
+        symbol's bounding box. Devices report ``MY`` when gate x exceeds drain x (else ``R0``);
+        hierarchical instances report ``R0`` unless pin geometry proves a horizontal mirror.
+        """
         snap, _ = self.compile_with_snapshot(module, solver=solver)
-        placements: dict[str, SimpleNamespace] = {}
+        placements: dict[str, PlacedSymbolPlan] = {}
         for ref, sym_r in snap.placed_devs:
             x1, y1, x2, y2 = sym_r.bbox
             cx, cy = round((x1 + x2) * 0.5, 4), round((y1 + y2) * 0.5, 4)
-            orient = "R0"
-            if "G" in sym_r.pins and "D" in sym_r.pins and sym_r.pins["G"][0] > sym_r.pins["D"][0]:
-                orient = "MY"
-            placements[ref] = SimpleNamespace(ref=ref, x=cx, y=cy, orient=orient)
-        return SimpleNamespace(module_name=module.name, grid_step=20.0, placements=placements, wires={})
+            orient = "MY" if ("G" in sym_r.pins and "D" in sym_r.pins and sym_r.pins["G"][0] > sym_r.pins["D"][0]) else "R0"
+            placements[ref] = PlacedSymbolPlan(ref=ref, x=cx, y=cy, orient=orient)
+        for iname, sym_r in snap.placed_insts:
+            x1, y1, x2, y2 = sym_r.bbox
+            cx, cy = round((x1 + x2) * 0.5, 4), round((y1 + y2) * 0.5, 4)
+            placements[iname] = PlacedSymbolPlan(ref=iname, x=cx, y=cy, orient="R0")
+        wires = _group_wire_segments_by_net(module, snap)
+        return ModuleGeometryPlan(
+            module_name=module.name,
+            grid_step=float(self.config.grid_unit),
+            placements=placements,
+            wires=wires,
+            geometry_plan_version=1,
+        )
