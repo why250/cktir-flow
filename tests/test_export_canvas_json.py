@@ -175,7 +175,7 @@ def test_export_eda_source_v3_strict_schema_contract(
     payload = export_eda_source_v3(design, solver="fast")
     assert set(payload.keys()) == {"schema", "circuits"}
     assert payload["schema"] == "analog-canvas-eda-source-v3"
-    assert len(payload["circuits"]) == len(design.modules)
+    assert len(payload["circuits"]) == 1
 
     required_circuit_keys = {
         "cellName",
@@ -187,9 +187,19 @@ def test_export_eda_source_v3_strict_schema_contract(
         "sourceGeometry",
         "extractionDiagnostics",
     }
+    valid_device_classes = {
+        "mos",
+        "resistor",
+        "capacitor",
+        "inductor",
+        "voltage-source",
+        "current-source",
+        "subcircuit",
+    }
     for circuit in payload["circuits"]:
         assert set(circuit.keys()) == required_circuit_keys
         mod = design.modules[circuit["cellName"]]
+        assert circuit["cellName"] == design.root.name
         assert circuit["sourceDocumentId"] == f"cktir-flow:{mod.name}"
 
         net_ids = {n["id"] for n in circuit["nets"]}
@@ -202,6 +212,7 @@ def test_export_eda_source_v3_strict_schema_contract(
         for port in circuit["ports"]:
             assert set(port.keys()) == {"id", "name", "direction", "sourceDirection", "members"}
             assert port["direction"] in {"input", "output", "inout"}
+            assert port["sourceDirection"] in {"input", "output", "inout", "passive", "generated-supply"}
             assert len(port["members"]) == 1
             member = port["members"][0]
             assert set(member.keys()) == {"id", "name", "netId"}
@@ -209,37 +220,59 @@ def test_export_eda_source_v3_strict_schema_contract(
 
         expected_refs = set(mod.devices) | set(mod.instances)
         assert {inst["reference"] for inst in circuit["instances"]} == expected_refs
+        required_inst_keys = {
+            "id",
+            "reference",
+            "deviceClass",
+            "sourceTarget",
+            "sourceInvocationKind",
+            "sourcePosition",
+            "sourceTransform",
+            "nodes",
+            "sourceParameters",
+            "sourceLengthUnit",
+            "sourceReviewedBinding",
+        }
         for inst in circuit["instances"]:
-            assert set(inst.keys()) == {
-                "id",
-                "reference",
-                "deviceClass",
-                "sourceTarget",
-                "sourceInvocationKind",
-                "sourcePosition",
-                "sourceTransform",
-                "pins",
-            }
+            assert required_inst_keys.issubset(inst.keys())
+            assert inst["deviceClass"] in valid_device_classes
+            if inst["deviceClass"] == "mos":
+                assert inst.get("kind") in {"nmos", "pmos"}
             assert inst["sourceInvocationKind"] in {"primitive", "subcircuit"}
+            assert inst["sourceLengthUnit"] in {"m", "um"}
+            assert isinstance(inst["sourceParameters"], dict)
             assert isinstance(inst["sourcePosition"]["x"], int)
             assert isinstance(inst["sourcePosition"]["y"], int)
             tr = inst["sourceTransform"]
             assert set(tr.keys()) == {"rotation", "mirror"}
-            assert tr["rotation"] in {0, 90, 180, 270}
-            assert tr["mirror"] in {"none", "x", "y"}
-            assert isinstance(inst["pins"], list) and len(inst["pins"]) > 0
-            for pin in inst["pins"]:
-                assert set(pin.keys()) == {"pinName", "sourcePinName", "netId", "sourcePoint"}
-                assert pin["netId"] in net_ids
-                assert isinstance(pin["sourcePoint"]["x"], int)
-                assert isinstance(pin["sourcePoint"]["y"], int)
+            assert tr["rotation"] in {0, 45, 90, 135, 180, 225, 270, 315}
+            assert tr["mirror"] in {"none", "horizontal", "vertical", "both"}
+            assert isinstance(inst["nodes"], list) and len(inst["nodes"]) > 0
+            for node in inst["nodes"]:
+                assert set(node.keys()) == {"pinName", "sourcePinName", "netId", "sourcePoint"}
+                assert node["netId"] in net_ids
+                assert isinstance(node["sourcePoint"]["x"], int)
+                assert isinstance(node["sourcePoint"]["y"], int)
 
         geom = circuit["sourceGeometry"]
-        assert set(geom.keys()) == {"wires", "junctions", "labels"}
-        for wire in geom["wires"]:
-            assert set(wire.keys()) == {"id", "netId", "points"}
-            assert wire["netId"] in net_ids
-            assert len(wire["points"]) >= 2
+        assert set(geom.keys()) == {
+            "coordinateSystem",
+            "bounds",
+            "portOccurrences",
+            "internalNetMarkers",
+            "junctions",
+            "routes",
+            "contacts",
+            "unrouted",
+            "omittedDrawing",
+        }
+        assert geom["coordinateSystem"] == "Analog Canvas source coordinates (x right, y down)"
+        assert set(geom["bounds"].keys()) == {"minX", "minY", "maxX", "maxY"}
+        for route in geom["routes"]:
+            assert set(route.keys()) == {"id", "presentation", "start", "steps", "netId"}
+            assert route["presentation"] in {"wire", "bulk-dashed", "power-rail"}
+            assert route["netId"] in net_ids
+            assert len(route["steps"]) >= 1
 
     # Optional external Draft-2020-12 schema check when jsonschema & local fixture are provided
     schema_path = os.environ.get("ANALOG_CANVAS_EDA_SOURCE_V3_SCHEMA")
@@ -268,7 +301,7 @@ def test_export_eda_source_v3_and_cli_handoff(
     assert payload_a == payload_b
     assert set(payload_a.keys()) == {"schema", "circuits"}
     assert payload_a["schema"] == "analog-canvas-eda-source-v3"
-    assert len(payload_a["circuits"]) == len(design.modules)
+    assert len(payload_a["circuits"]) == 1
 
     svg_out = tmp_path / "ota_paper.svg"
     rnl_out = tmp_path / "ota.rnl.sp"
@@ -307,8 +340,8 @@ def test_export_eda_source_v3_and_cli_handoff(
     ("orient", "expected"),
     [
         ("R0", {"rotation": 0, "mirror": "none"}),
-        ("MY", {"rotation": 0, "mirror": "y"}),
-        ("MX", {"rotation": 0, "mirror": "x"}),
+        ("MY", {"rotation": 0, "mirror": "horizontal"}),
+        ("MX", {"rotation": 0, "mirror": "vertical"}),
         ("R90", {"rotation": 90, "mirror": "none"}),
         ("R180", {"rotation": 180, "mirror": "none"}),
         ("R270", {"rotation": 270, "mirror": "none"}),
@@ -318,3 +351,18 @@ def test_eda_source_v3_orient_to_transform(orient: str, expected: dict[str, obje
     from cktir_flow.export.eda_source_v3 import _orient_to_transform
 
     assert _orient_to_transform(orient) == expected
+
+
+def test_export_eda_source_v3_module_name_selection(cktir_benchmarks_dir: Path | None) -> None:
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available")
+
+    design = load_design(cktir_benchmarks_dir / "sar_adc/sar_adc_top.ckt.json")
+    assert design.ok
+    sub_name = next(m for m in sorted(design.modules) if m != design.root.name)
+    sub_payload = export_eda_source_v3(design, module_name=sub_name, solver="fast")
+    assert len(sub_payload["circuits"]) == 1
+    assert sub_payload["circuits"][0]["cellName"] == sub_name
+
+    with pytest.raises(KeyError, match="not found in design"):
+        export_eda_source_v3(design, module_name="NON_EXISTENT_CELL", solver="fast")

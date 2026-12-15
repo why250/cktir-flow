@@ -110,8 +110,8 @@ def test_rnl04_strict_grammar_quoted_orient_grid_coords_pin_indices_and_rails(ck
 
     # 4. Supply/ground rail attachments instead of monolithic rail @WIRE
     assert "@ADD-TO $SUPPLY_NET_SET;" in rnl_grid
-    assert "@ATTACH $SUPPLY #" in rnl_grid
-    assert "@ATTACH $GROUND #" in rnl_grid
+    assert re.search(r"%s\d+ = \$SUPPLY @ATTACH #\w+:\d+::net => @PLACE\(-?\d+, -?\d+\); #\w+:\d+::net @WIRE \{#\w+:\d+ %s\d+:p\};", rnl_grid)
+    assert re.search(r"%g\d+ = \$GROUND @ATTACH #\w+:\d+::net => @PLACE\(-?\d+, -?\d+\); #\w+:\d+::net @WIRE \{#\w+:\d+ %g\d+:p\};", rnl_grid)
     assert "&VDD @WIRE" not in rnl_grid
     assert "&VSS @WIRE" not in rnl_grid
 

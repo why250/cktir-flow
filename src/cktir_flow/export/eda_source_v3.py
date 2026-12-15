@@ -13,35 +13,27 @@ from ..layer_b.snapshot import PassSnapshot
 from .canvas_json import export_snapshot_canvas_json
 
 _DEVICE_CLASS_MAP: dict[str, str] = {
-    "nmos": "nmos",
-    "pmos": "pmos",
+    "nmos": "mos",
+    "pmos": "mos",
     "res": "resistor",
     "cap": "capacitor",
     "ind": "inductor",
-    "diode": "diode",
-    "npn": "npn",
-    "pnp": "pnp",
-    "vsrc": "voltage_source",
-    "isrc": "current_source",
-    "vcvs": "vcvs",
-    "vccs": "vccs",
-    "ccvs": "ccvs",
-    "cccs": "cccs",
-    "switch": "switch",
-    "tline": "tline",
     "tcoil": "inductor",
+    "vsrc": "voltage-source",
+    "isrc": "current-source",
     "subckt": "subcircuit",
 }
 
 _WIRE_PATH_RE = re.compile(r'<path\b[^>]*\bd="([^"]+)"[^>]*\bdata-net="([^"]+)"')
 _COORD_TOKEN_RE = re.compile(r"[ML]\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)")
+_COORDINATE_SYSTEM = "Analog Canvas source coordinates (x right, y down)"
 
 
 def _orient_to_transform(orient: str) -> dict[str, Any]:
     if orient == "MY":
-        return {"rotation": 0, "mirror": "y"}
+        return {"rotation": 0, "mirror": "horizontal"}
     if orient == "MX":
-        return {"rotation": 0, "mirror": "x"}
+        return {"rotation": 0, "mirror": "vertical"}
     if orient == "R90":
         return {"rotation": 90, "mirror": "none"}
     if orient == "R180":
@@ -60,16 +52,67 @@ def _normalize_port_direction(raw_dir: str | None) -> str:
     return "inout"
 
 
-def _extract_tagged_wires(
+def _normalize_source_direction(raw_dir: str | None) -> str:
+    lowered = (raw_dir or "").strip().lower()
+    if lowered in ("in", "input"):
+        return "input"
+    if lowered in ("out", "output"):
+        return "output"
+    if lowered in ("passive", "generated-supply"):
+        return lowered
+    return "inout"
+
+
+def _extract_source_parameters(mod: Module, ref: str, is_subckt: bool) -> dict[str, str]:
+    obj = mod.instances.get(ref) if is_subckt else mod.devices.get(ref)
+    raw_params = getattr(obj, "params", None) if obj is not None else None
+    if not isinstance(raw_params, dict):
+        return {}
+    return {str(k): str(v) for k, v in sorted(raw_params.items())}
+
+
+def _extract_routes_and_junctions(
     snapshot: PassSnapshot,
     net_id_map: dict[str, str],
-) -> list[dict[str, Any]]:
-    """Extract normalized orthogonal wire polylines tagged with valid ``netId`` references."""
-    vb_x, _vb_y, _vb_w, vb_h = snapshot.viewbox
-    y_max = snapshot.viewbox[1] + vb_h
+    terminal_lookup: dict[tuple[str, int, int], tuple[str, str]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Extract schema-compliant ``routes`` and route-anchor ``junctions`` (y-down coords)."""
+    vb_x, vb_y, _vb_w, _vb_h = snapshot.viewbox
+    rail_nets = set(snapshot.power_rails) | set(snapshot.ground_rails)
 
-    wires: list[dict[str, Any]] = []
-    seen: set[tuple[str, tuple[tuple[int, int], ...]]] = set()
+    junctions: list[dict[str, Any]] = []
+    junction_ids: dict[tuple[str, int, int], str] = {}
+    routes: list[dict[str, Any]] = []
+    seen_paths: set[tuple[str, tuple[tuple[int, int], ...]]] = set()
+
+    def _endpoint_for(net_id: str, pt: tuple[int, int]) -> dict[str, Any]:
+        key = (net_id, pt[0], pt[1])
+        point_obj = {"x": pt[0], "y": pt[1]}
+        term = terminal_lookup.get(key)
+        if term is not None:
+            return {
+                "kind": "terminal",
+                "instanceId": term[0],
+                "pinName": term[1],
+                "sourcePoint": point_obj,
+            }
+        junc_id = junction_ids.get(key)
+        if junc_id is None:
+            junc_id = f"junc:{len(junctions)}"
+            junction_ids[key] = junc_id
+            junctions.append(
+                {
+                    "id": junc_id,
+                    "sourcePoint": point_obj,
+                    "role": "route-anchor",
+                    "netId": net_id,
+                }
+            )
+        return {
+            "kind": "junction",
+            "junctionId": junc_id,
+            "sourcePoint": point_obj,
+        }
 
     for line in snapshot.wires_svg:
         match = _WIRE_PATH_RE.search(line)
@@ -82,30 +125,45 @@ def _extract_tagged_wires(
         pts: list[tuple[int, int]] = []
         for m_pt in _COORD_TOKEN_RE.finditer(d_attr):
             nx = round(float(m_pt.group(1)) - vb_x)
-            ny = round(y_max - float(m_pt.group(2)))
+            ny = round(float(m_pt.group(2)) - vb_y)
             pt = (nx, ny)
             if not pts or pts[-1] != pt:
                 pts.append(pt)
         if len(pts) < 2:
             continue
         sig = (net_id, tuple(pts))
-        if sig in seen:
+        if sig in seen_paths:
             continue
-        seen.add(sig)
-        wires.append(
+        seen_paths.add(sig)
+
+        route_idx = len(routes)
+        start_ep = _endpoint_for(net_id, pts[0])
+        steps: list[dict[str, Any]] = [
             {
-                "id": f"wire:{len(wires)}",
+                "kind": "bend",
+                "bendId": f"bend:{route_idx}:{b_idx}",
+                "position": {"x": bx, "y": by},
+            }
+            for b_idx, (bx, by) in enumerate(pts[1:-1])
+        ]
+        steps.append(_endpoint_for(net_id, pts[-1]))
+
+        routes.append(
+            {
+                "id": f"route:{route_idx}",
+                "presentation": "power-rail" if raw_net in rail_nets else "wire",
+                "start": start_ep,
+                "steps": steps,
                 "netId": net_id,
-                "points": [{"x": x, "y": y} for x, y in pts],
             }
         )
-    return wires
+
+    return routes, junctions
 
 
 def _build_circuit_v3(mod: Module, snapshot: PassSnapshot) -> dict[str, Any]:
-    cell_doc = export_snapshot_canvas_json(mod, snapshot, invert_y=True)
+    cell_doc = export_snapshot_canvas_json(mod, snapshot, invert_y=False)
 
-    # Build canonical net catalog covering all connected nets and module ports
     net_meta: dict[str, tuple[bool, bool]] = {}
     for net in cell_doc["nets"]:
         net_meta[net["name"]] = (bool(net["is_power"]), bool(net["is_ground"]))
@@ -141,7 +199,7 @@ def _build_circuit_v3(mod: Module, snapshot: PassSnapshot) -> dict[str, Any]:
                 "id": f"port:{port_name}",
                 "name": port_name,
                 "direction": _normalize_port_direction(raw_dir),
-                "sourceDirection": raw_dir,
+                "sourceDirection": _normalize_source_direction(raw_dir),
                 "members": [
                     {
                         "id": f"port:{port_name}:0",
@@ -153,37 +211,45 @@ def _build_circuit_v3(mod: Module, snapshot: PassSnapshot) -> dict[str, Any]:
         )
 
     instances_v3: list[dict[str, Any]] = []
+    terminal_lookup: dict[tuple[str, int, int], tuple[str, str]] = {}
     for comp in cell_doc["components"]:
         ref = str(comp["ref"])
+        inst_id = f"inst:{ref}"
         is_subckt = comp["category"] == "instance"
-        kind = str(comp["kind"])
+        kind = str(comp["kind"]).lower()
         pos = comp["position"]
-        pins_v3 = [
-            {
-                "pinName": pin_name,
-                "sourcePinName": pin_name,
-                "netId": net_id_map[pinfo["net"]],
-                "sourcePoint": {
-                    "x": int(pinfo["position"][0]),
-                    "y": int(pinfo["position"][1]),
-                },
-            }
-            for pin_name, pinfo in sorted(comp["pins"].items())
-        ]
-        instances_v3.append(
-            {
-                "id": f"inst:{ref}",
-                "reference": ref,
-                "deviceClass": _DEVICE_CLASS_MAP.get(kind, kind),
-                "sourceTarget": str(comp["module"]) if is_subckt else str(comp["symbol_id"]),
-                "sourceInvocationKind": "subcircuit" if is_subckt else "primitive",
-                "sourcePosition": {"x": int(pos[0]), "y": int(pos[1])},
-                "sourceTransform": _orient_to_transform(str(comp.get("orient", "R0"))),
-                "pins": pins_v3,
-            }
-        )
+        nodes_v3: list[dict[str, Any]] = []
+        for pin_name, pinfo in sorted(comp["pins"].items()):
+            net_id = net_id_map[pinfo["net"]]
+            px, py = int(pinfo["position"][0]), int(pinfo["position"][1])
+            terminal_lookup.setdefault((net_id, px, py), (inst_id, pin_name))
+            nodes_v3.append(
+                {
+                    "pinName": pin_name,
+                    "sourcePinName": pin_name,
+                    "netId": net_id,
+                    "sourcePoint": {"x": px, "y": py},
+                }
+            )
+        inst_entry: dict[str, Any] = {
+            "id": inst_id,
+            "reference": ref,
+            "deviceClass": _DEVICE_CLASS_MAP.get(kind, "subcircuit"),
+            "sourceTarget": str(comp["module"]) if is_subckt else str(comp["symbol_id"]),
+            "sourceInvocationKind": "subcircuit" if is_subckt else "primitive",
+            "sourcePosition": {"x": int(pos[0]), "y": int(pos[1])},
+            "sourceTransform": _orient_to_transform(str(comp.get("orient", "R0"))),
+            "nodes": nodes_v3,
+            "sourceParameters": _extract_source_parameters(mod, ref, is_subckt),
+            "sourceLengthUnit": "m",
+            "sourceReviewedBinding": None,
+        }
+        if kind in ("nmos", "pmos"):
+            inst_entry["kind"] = kind
+        instances_v3.append(inst_entry)
 
-    wires_v3 = _extract_tagged_wires(snapshot, net_id_map)
+    routes_v3, junctions_v3 = _extract_routes_and_junctions(snapshot, net_id_map, terminal_lookup)
+    _vb_x, _vb_y, vb_w, vb_h = snapshot.viewbox
 
     return {
         "cellName": mod.name,
@@ -193,9 +259,20 @@ def _build_circuit_v3(mod: Module, snapshot: PassSnapshot) -> dict[str, Any]:
         "instances": instances_v3,
         "instanceGroups": [],
         "sourceGeometry": {
-            "wires": wires_v3,
-            "junctions": [],
-            "labels": [],
+            "coordinateSystem": _COORDINATE_SYSTEM,
+            "bounds": {
+                "minX": 0,
+                "minY": 0,
+                "maxX": round(vb_w),
+                "maxY": round(vb_h),
+            },
+            "portOccurrences": [],
+            "internalNetMarkers": [],
+            "junctions": junctions_v3,
+            "routes": routes_v3,
+            "contacts": [],
+            "unrouted": [],
+            "omittedDrawing": [],
         },
         "extractionDiagnostics": [],
     }
@@ -204,24 +281,30 @@ def _build_circuit_v3(mod: Module, snapshot: PassSnapshot) -> dict[str, Any]:
 def export_eda_source_v3(
     design: Design,
     *,
+    module_name: str | None = None,
     solver: str = "flow",
     config: FlowConfig | None = None,
 ) -> dict[str, Any]:
-    """Clean-room Apache-2.0 serializer emitting the ``analog-canvas-eda-source-v3`` handoff schema."""
+    """Clean-room Apache-2.0 serializer emitting the ``analog-canvas-eda-source-v3`` handoff schema.
+
+    The ``analog-canvas-eda-source-v3`` specification is a single-cell contract
+    (``circuits`` has ``minItems: 1, maxItems: 1``). By default this exports
+    ``design.root``; pass ``module_name`` to export a specific subcircuit cell.
+    """
     if not design.ok:
         raise ValueError("Cannot export analog-canvas-eda-source-v3 for an invalid CktIR Design.")
 
-    compiler = FlowSchematicCompiler(config=config)
-    ordered_names = [m for m in sorted(design.modules) if m != design.root.name]
-    ordered_names.append(design.root.name)
+    if module_name is None:
+        target_mod = design.root
+    elif module_name in design.modules:
+        target_mod = design.modules[module_name]
+    else:
+        raise KeyError(f"Module {module_name!r} not found in design (available: {sorted(design.modules)}).")
 
-    circuits: list[dict[str, Any]] = []
-    for mod_name in ordered_names:
-        mod = design.modules[mod_name]
-        snapshot, _compiled = compiler.compile_with_snapshot(mod, solver=solver)
-        circuits.append(_build_circuit_v3(mod, snapshot))
+    compiler = FlowSchematicCompiler(config=config)
+    snapshot, _compiled = compiler.compile_with_snapshot(target_mod, solver=solver)
 
     return {
         "schema": "analog-canvas-eda-source-v3",
-        "circuits": circuits,
+        "circuits": [_build_circuit_v3(target_mod, snapshot)],
     }
