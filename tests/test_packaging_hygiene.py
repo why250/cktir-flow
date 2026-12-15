@@ -1,4 +1,4 @@
-"""Packaging metadata and documentation hygiene tests (v0.8.2 plan F1)."""
+"""Packaging metadata and documentation hygiene tests (v0.8.2 plan F1, v0.10.0 plan F2)."""
 from __future__ import annotations
 
 import importlib.metadata
@@ -54,3 +54,22 @@ def test_readme_links_and_status_hygiene() -> None:
     assert changelog_path.is_file(), "CHANGELOG.md is missing"
     changelog = changelog_path.read_text(encoding="utf-8")
     assert f"## [{cktir_flow.__version__}]" in changelog or "## [0.8.2]" in changelog
+
+
+def test_host_compatibility_policy_matches_pyproject() -> None:
+    """Prevent pyproject.toml cktir dependency spec and README compatibility policy from drifting."""
+    readme_path = REPO_ROOT / "README.md"
+    pyproject_path = REPO_ROOT / "pyproject.toml"
+    if not (readme_path.is_file() and pyproject_path.is_file()):
+        pytest.skip("Running outside source checkout (installed wheel)")
+
+    pyproject = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+    deps = pyproject["project"]["dependencies"]
+    cktir_specs = [d.strip() for d in deps if re.match(r"^cktir\b", d.strip())]
+    assert len(cktir_specs) == 1, f"Expected single cktir dependency spec, got: {cktir_specs}"
+    cktir_spec = cktir_specs[0]
+
+    readme = readme_path.read_text(encoding="utf-8")
+    assert "## Host Compatibility Policy" in readme
+    assert cktir_spec in readme, f"README.md does not mention declared host dependency {cktir_spec!r}"
+    assert "API_VERSION" in readme

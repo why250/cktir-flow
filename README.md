@@ -16,7 +16,7 @@ pip install "cktir[schematic]"
 pip install cktir-flow
 ```
 
-`cktir-flow>=0.8.1` declares `cktir>=3.8.0` and supports both CktIR API v1 (`3.8.x`) and API v2 (`4.x`) with paired CI verification across pinned host wheels and host `main` ([API v2 regression plan](docs/api-v2-regression-plan.md), completed in `v0.8.1`). For local development, install both packages in editable mode and verify the public interface:
+For local development, install both packages in editable mode and verify the public interface:
 
 ```bash
 pip install -e /path/to/cktir
@@ -28,8 +28,15 @@ Verify plugin auto-discovery via `entry_points`:
 
 ```bash
 cktir info
-# Look for flow in the registered compilers. CktIR 4.x removed builtin.
+# Look for flow in the registered compilers. CktIR 4.x+ removed builtin.
 ```
+
+## Host Compatibility Policy
+
+- **Declared floor (`pyproject.toml`):** `cktir>=3.8.0`, covering both CktIR schematic API v1 (`3.8.x`) and API v2 (`4.x`, `5.x`).
+- **Upper-bound decision:** `pyproject.toml` deliberately omits a hard upper bound on `cktir` so patch and minor host releases install cleanly without artificial resolver conflicts. Instead, `cktir-flow` relies on the explicit runtime `API_VERSION` contract check (`API_VERSION in (1, 2)`) and CI matrix gating so any future incompatible `API_VERSION` bump (e.g., API v3) fails fast and visibly.
+- **CI verification:** Paired wheel CI tests pinned host wheels for API v1 (`3.8.0`), API v2 (`4.1.0`), and the current released host pair (`5.3.0`), plus moving host `main` and a negative resolver test verifying that `cktir<3.8.0` is rejected because of `cktir>=3.8.0`.
+- **When the floor moves:** The `cktir>=3.8.0` floor is raised only when `cktir-flow` drops API v1 support or adopts a required host API introduced in a newer `cktir` release; `pyproject.toml`, this policy section, and the unsupported-host CI check are updated together (enforced by `tests/test_packaging_hygiene.py`).
 
 ## Usage
 
@@ -57,6 +64,23 @@ Supported `solver` modes:
 - `"default"` / `"flow"` / `"grid"`: Full deterministic flow pipeline (L-BFGS-B + slot refinement + `highspy` MILP jog elimination + negotiated routing).
 - `"milp"`: Forces `highspy` MILP vertical alignment (fails fast if `highspy` is unavailable).
 - `"fast"`: Skips MILP and runs deterministic slot refinement + negotiated routing.
+
+### Geometry Handoff (`compile_geometry`)
+
+External EDA backends (such as `cktir-eda` via `cktir materialize --layout-compiler flow`) consume deterministic Flow placement and routing through `FlowSchematicCompiler.compile_geometry`:
+
+```python
+from cktir import load_design
+from cktir_flow import FlowSchematicCompiler
+
+design = load_design("benchmarks/sar_adc/sar_adc_top.ckt.json")
+plan = FlowSchematicCompiler().compile_geometry(design.root)
+assert plan.geometry_plan_version == 1
+assert len(plan.placements) == len(design.root.devices) + len(design.root.instances)
+```
+
+- `PlacedSymbolPlan(ref, x, y, orient="R0")`: Covers both leaf devices (`snap.placed_devs`) and hierarchical instances (`snap.placed_insts`) using center-of-bbox coordinates in Flow's grid space (`grid_step` from `FlowConfig.grid_unit`). Devices report `R0` or `MY`; instances report `R0` unless pin geometry indicates a mirror.
+- `ModuleGeometryPlan(module_name, grid_step, placements, wires, geometry_plan_version=1)`: `wires` maps each net name to deterministic orthogonal `(x1, y1, x2, y2)` segments sourced from `PassSnapshot.wire_segments` (including stub segments for labeled/stubbed nets).
 
 ### DC overlays for a single instance
 
@@ -113,6 +137,7 @@ Apache-2.0
 
 ## Roadmap & Interactive Editor Bridge
 
+- The completed [Geometry handoff completeness & version-compat CI plan (`v0.10.0`)](docs/geometry-handoff-and-compat-ci-plan.md) completes `compile_geometry` across devices, hierarchical instances, and routed orthogonal wires (`ModuleGeometryPlan`/`PlacedSymbolPlan`), adds the pinned `cktir@5.3.0` current-pair wheel CI job, fixes the unsupported-host (`<3.8.0`) resolver check, and codifies the Host Compatibility Policy.
 - The completed [Standalone SPICE-to-SVG/HTML CLI plan (`v0.9.0`)](docs/standalone-spice-cli-and-html-export-plan.md) adds the standalone `cktir-flow render` CLI (supporting direct `.sp`/`.spice`/`.cir`/`.net`/`.cdl` and `.ckt.json` inputs) and zero-CDN offline single-file HTML export (`build_static_html`).
 - The completed [PyPI sync, release gate & docs hygiene plan (`v0.8.2`)](docs/pypi-sync-and-docs-hygiene-plan.md) synchronizes PyPI distribution with `cktir==4.3.2`, adds an isolated wheel smoke test to `.github/workflows/publish.yml`, and enforces packaging/docs hygiene.
 - The completed [API v2 regression and paired CI plan (`v0.8.1`)](docs/api-v2-regression-plan.md) migrated all tests to `cktir.schematic.api`, verified solver discovery and the 23-page gate, and added pinned API v1/v2 host wheel CI matrix checks following the [renderer migration (`v0.8.0`)](docs/v0.8-self-contained-renderer-plan.md).

@@ -41,15 +41,24 @@ jobs:
           ref: ${{ matrix.host_ref }}
           path: _cktir_host
 
+      # Release checklist: bump pinned cktir-eda SHA when cutting a new paired release.
+      - name: Checkout pinned cktir-eda plugin (v0.3.0)
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir-eda
+          ref: d8c82594785fc7b975ae1ab10fb4a68cc246acb1
+          path: _cktir_eda
+
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install cktir (host) and cktir-flow[dev]
+      - name: Install cktir (host), cktir-eda, and cktir-flow[dev]
         run: |
           python -m pip install --upgrade pip
           pip install -e ./_cktir_host
+          pip install -e ./_cktir_eda
           pip install -e ".[dev]"
 
       - name: Record pair metadata & verify API + 5 entry points
@@ -58,6 +67,7 @@ jobs:
         run: |
           echo "flow_sha=$(git rev-parse HEAD)"
           echo "host_sha=$(git -C _cktir_host rev-parse HEAD)"
+          echo "eda_sha=$(git -C _cktir_eda rev-parse HEAD)"
           python -c '
           import importlib.metadata as md, os, sys
           import cktir, cktir_flow
@@ -99,10 +109,19 @@ jobs:
             host_ref: "d5a817bd3e90d8f793872375a9d34e2d09b18fda"
             expected_api: "1"
             install_mode: "wheel"
+            is_current_pair: "false"
           - label: "host-4.1.0-api-v2"
             host_ref: "baf0c41b1d46405c7f9c4927d84d5a5acd272483"
             expected_api: "2"
             install_mode: "wheel"
+            is_current_pair: "false"
+          # Release checklist: update host_ref (and cktir-eda ref below) to the latest
+          # released host SHA whenever cutting a new cktir-flow release.
+          - label: "host-5.3.0-current-pair"
+            host_ref: "4d06bf9e8656a68717aac53656211cb147c0b3c2"
+            expected_api: "2"
+            install_mode: "wheel"
+            is_current_pair: "true"
 
     steps:
       - uses: actions/checkout@v4
@@ -114,18 +133,31 @@ jobs:
           ref: ${{ matrix.host_ref }}
           path: _cktir_host
 
+      # Release checklist: keep pinned cktir-eda SHA aligned with current-pair host release.
+      - name: Checkout pinned cktir-eda plugin (current-pair)
+        if: matrix.is_current_pair == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir-eda
+          ref: d8c82594785fc7b975ae1ab10fb4a68cc246acb1
+          path: _cktir_eda
+
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Build and verify isolated wheels, API ${{ matrix.expected_api }}, 5 entry points, suite & audits
+      - name: Build and verify isolated wheels, API ${{ matrix.expected_api }}, 5 entry points, geometry probe, suite & audits
         env:
           EXPECTED_API: ${{ matrix.expected_api }}
+          IS_CURRENT_PAIR: ${{ matrix.is_current_pair }}
         run: |
           set -e
           echo "flow_sha=$(git rev-parse HEAD)"
           echo "host_sha=$(git -C _cktir_host rev-parse HEAD)"
+          if [ "$IS_CURRENT_PAIR" = "true" ]; then
+            echo "eda_sha=$(git -C _cktir_eda rev-parse HEAD)"
+          fi
           root="$PWD"
           host_root="$root/_cktir_host"
           export CKTIR_BENCHMARKS_DIR="$host_root/benchmarks"
@@ -134,8 +166,11 @@ jobs:
           tmp="$(mktemp -d)"
           python -m pip wheel --no-deps "$host_root" -w "$tmp/wheels"
           python -m pip wheel --no-deps "$root" -w "$tmp/wheels"
+          if [ "$IS_CURRENT_PAIR" = "true" ]; then
+            python -m pip wheel --no-deps "$root/_cktir_eda" -w "$tmp/wheels"
+          fi
           python -m venv "$tmp/env"
-          "$tmp/env/bin/python" -m pip install --find-links "$tmp/wheels" "$tmp/wheels"/cktir-*.whl "$tmp/wheels"/cktir_flow-*.whl "pytest>=8.0"
+          "$tmp/env/bin/python" -m pip install --find-links "$tmp/wheels" "$tmp/wheels"/*.whl "pytest>=8.0"
           (
             set -e
             cd "$tmp"
@@ -144,9 +179,11 @@ jobs:
             "$tmp/env/bin/python" -c '
           import importlib.metadata as md, os, sys
           import cktir, cktir_flow
+          from cktir import load_design
           from cktir.backend import discover_backends
           from cktir.schematic import discover_schematic_compilers
           from cktir.schematic.api import API_VERSION
+          from cktir_flow import FlowSchematicCompiler
           print("python:", sys.version.split()[0], "cktir:", cktir.__version__, "flow:", cktir_flow.__version__, "api:", API_VERSION)
           assert API_VERSION == int(os.environ["EXPECTED_API"]), (API_VERSION, os.environ["EXPECTED_API"])
           assert cktir.__version__ == md.version("cktir")
@@ -157,6 +194,14 @@ jobs:
           assert "flow-rnl" in backs and "flow-canvas" in backs, backs
           solvers = {ep.name for ep in md.entry_points(group="cktir.placement_solvers")}
           assert {"sa", "milp"} <= solvers, solvers
+          sar = load_design(os.path.join(os.environ["CKTIR_BENCHMARKS_DIR"], "sar_adc", "sar_adc_top.ckt.json"))
+          plan = FlowSchematicCompiler().compile_geometry(sar.root)
+          assert len(plan.placements) == 7, f"expected 7 placements, got {len(plan.placements)}"
+          assert len(plan.wires) > 0, "expected routed wire nets on SAR_ADC_8B_TOP"
+          for net, segs in plan.wires.items():
+              for x1, y1, x2, y2 in segs:
+                  assert abs(x1 - x2) < 1e-6 or abs(y1 - y2) < 1e-6, (net, (x1, y1, x2, y2))
+          print("sar_geometry_probe: placements=", len(plan.placements), "wire_nets=", len(plan.wires))
           '
             "$tmp/env/bin/cktir" info
             "$tmp/env/bin/pytest" -q -rs "$root/tests"
@@ -165,9 +210,12 @@ jobs:
             "$tmp/env/bin/python" "$host_root/benchmarks/external_pdk/audit_sar12_top.py" --compiler flow --strict --out "$tmp/top"
           )
 
-      - name: Verify unsupported host (<3.8.0) cannot resolve with cktir-flow 0.8.1
-        if: matrix.expected_api == '2'
+      - name: Verify unsupported host (<3.8.0) is rejected by cktir-flow
+        if: matrix.is_current_pair == 'true'
         run: |
+          set -euo pipefail
+          FLOW_VER="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          echo "Testing unsupported host cktir==3.3.0 against cktir-flow==$FLOW_VER"
           tmp="$(mktemp -d)"
           python -m pip wheel --no-deps . -w "$tmp/wheels"
           python -m venv "$tmp/env_bad"
@@ -182,8 +230,20 @@ jobs:
           TOML
           touch "$tmp/fake_old_host/cktir/__init__.py"
           python -m pip wheel --no-deps "$tmp/fake_old_host" -w "$tmp/old_wheels"
-          if "$tmp/env_bad/bin/python" -m pip install --no-index --find-links "$tmp/old_wheels" --find-links "$tmp/wheels" cktir==3.3.0 cktir-flow==0.8.1; then
-            echo "ERROR: cktir==3.3.0 unexpectedly resolved with cktir-flow==0.8.1"
+          set +e
+          "$tmp/env_bad/bin/python" -m pip install --no-index \
+            --find-links "$tmp/old_wheels" \
+            --find-links "$tmp/wheels" \
+            "cktir==3.3.0" "cktir-flow==$FLOW_VER" > "$tmp/pip.log" 2>&1
+          rc=$?
+          set -e
+          cat "$tmp/pip.log"
+          if [ "$rc" -eq 0 ]; then
+            echo "ERROR: cktir==3.3.0 unexpectedly resolved with cktir-flow==$FLOW_VER"
             exit 1
           fi
-          echo "Verified: cktir==3.3.0 is rejected by cktir-flow==0.8.1 (requires cktir>=3.8.0)"
+          if ! grep -q "cktir>=3.8.0" "$tmp/pip.log"; then
+            echo "ERROR: pip install failed for an unrelated reason (expected cktir>=3.8.0 conflict in resolver output)"
+            exit 1
+          fi
+          echo "Verified: cktir==3.3.0 is rejected by cktir-flow==$FLOW_VER due to cktir>=3.8.0"
