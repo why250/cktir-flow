@@ -1,4 +1,4 @@
-"""Unit tests for the offline single-file HTML schematic exporter (v0.9.0 C1)."""
+"""Unit tests for the offline single-file HTML schematic exporter (v0.9.0 C1, v0.10.1 S3)."""
 from __future__ import annotations
 
 import json
@@ -9,6 +9,8 @@ from cktir.parser import load_design
 from cktir.schematic import compile_schematic
 
 from cktir_flow.export import build_static_html
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 _SAMPLE_DIFF_STAGE = {
     "$schema": "cktir/v0.2",
@@ -112,3 +114,27 @@ def test_static_html_supports_hierarchical_instances() -> None:
     meta = json.loads(m.group(1))
     assert "X1" in meta["devices"]
     assert {"VIN", "VOUT", "VDD", "VSS"} <= set(meta["nets"])
+
+
+def test_demo_index_references_all_four_offline_pages() -> None:
+    demo_dir = REPO_ROOT / "demo"
+    index_path = demo_dir / "index.html"
+    if not index_path.is_file():
+        return
+    index_html = index_path.read_text(encoding="utf-8")
+    expected_pages = [
+        "strongarm_comp.html",
+        "rrio_opamp.html",
+        "sar_adc_top.html",
+        "cross_eda_migration.html",
+    ]
+    for page_name in expected_pages:
+        assert f'data-src="{page_name}"' in index_html, f"Missing card for {page_name} in demo/index.html"
+        page_file = demo_dir / page_name
+        assert page_file.is_file(), f"Referenced demo page missing: {page_file}"
+
+    mig_html = (demo_dir / "cross_eda_migration.html").read_text(encoding="utf-8")
+    mig_no_xmlns = mig_html.replace("http://www.w3.org/2000/svg", "")
+    assert "http://" not in mig_no_xmlns and "https://" not in mig_no_xmlns
+    assert "Cross-EDA Migration Waveform Parity" in mig_html
+    assert "16/16" in mig_html
