@@ -1,4 +1,4 @@
-"""Unit tests for the offline single-file HTML schematic exporter (v0.9.0 C1, v0.10.1 S3)."""
+"""Unit tests for the offline single-file HTML schematic exporter (v0.9.0 C1, v0.10.1 S3, L2)."""
 from __future__ import annotations
 
 import json
@@ -116,13 +116,14 @@ def test_static_html_supports_hierarchical_instances() -> None:
     assert {"VIN", "VOUT", "VDD", "VSS"} <= set(meta["nets"])
 
 
-def test_demo_index_references_all_four_offline_pages() -> None:
+def test_demo_index_references_all_offline_pages() -> None:
     demo_dir = REPO_ROOT / "demo"
     index_path = demo_dir / "index.html"
     if not index_path.is_file():
         return
     index_html = index_path.read_text(encoding="utf-8")
     expected_pages = [
+        "serdes_xschem_12x12.html",
         "strongarm_comp.html",
         "rrio_opamp.html",
         "sar_adc_top.html",
@@ -140,3 +141,18 @@ def test_demo_index_references_all_four_offline_pages() -> None:
     assert "16/16" in mig_html
     assert "SERDES_TCOIL_CTLE_TOP" in mig_html
     assert "CTLE_STAGE" in mig_html
+
+    serdes_html = (demo_dir / "serdes_xschem_12x12.html").read_text(encoding="utf-8")
+    assert serdes_html.lstrip().startswith("<!DOCTYPE html>")
+    assert "<svg" in serdes_html
+    assert "12/12" in serdes_html
+    assert "2,043" in serdes_html
+    assert "serdes_sky130_xschem.zip" in serdes_html
+    assert "filter-input" in serdes_html
+    assert "hs_tcoil_m5m4_em" in serdes_html
+    assert "serdes_rx_ctle_shunt_5g_w3_pdk" in serdes_html
+    assert "vco5g_lc_div2_oct_pdk" in serdes_html
+    # Zero external CDN scripts, stylesheets, or font imports.
+    assert re.search(r'<script[^>]+src=["\']https?://', serdes_html, re.IGNORECASE) is None
+    assert re.search(r'<link[^>]+href=["\']https?://', serdes_html, re.IGNORECASE) is None
+    assert "@import" not in serdes_html
