@@ -73,3 +73,16 @@ def test_host_compatibility_policy_matches_pyproject() -> None:
     assert "## Host Compatibility Policy" in readme
     assert cktir_spec in readme, f"README.md does not mention declared host dependency {cktir_spec!r}"
     assert "API_VERSION" in readme
+
+
+def test_src_modules_raw_line_ceiling() -> None:
+    """Every Python module in src/cktir_flow/ stays at or below 600 raw lines (v0.11.2 headroom)."""
+    src_root = REPO_ROOT / "src" / "cktir_flow"
+    if not src_root.is_dir():
+        pytest.skip("Running outside source checkout")
+    offenders = [
+        (str(p.relative_to(src_root)), len(p.read_text(encoding="utf-8").splitlines()))
+        for p in sorted(src_root.rglob("*.py"))
+        if len(p.read_text(encoding="utf-8").splitlines()) > 600
+    ]
+    assert not offenders, f"Modules exceeding 600 raw lines: {offenders}"

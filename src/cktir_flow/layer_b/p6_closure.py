@@ -1,8 +1,6 @@
 """Layer B — P6: Feedback corridor closure, VDD-safe rail trimming, routing, and full-extrema viewBox."""
 from __future__ import annotations
 
-import math
-import re
 from collections import defaultdict
 from collections.abc import Mapping
 from html import escape
@@ -10,20 +8,16 @@ from html import escape
 from cktir.model import Module
 from cktir.schematic.api import parse_svg_path_segments as _parse_svg_path_segments
 
-from ..config import FlowConfig
+from ..config import CrossingStyle, FlowConfig
 from ..layer_a.primitives import (
     draw_ground_flag,
     draw_port_badge,
-    draw_power_flag,
 )
 from ..layer_a.primitives import (
     ground_flag_bbox as _ground_flag_bbox,
 )
 from ..layer_a.primitives import (
     port_badge_bbox as _port_badge_bbox,
-)
-from ..layer_a.primitives import (
-    power_flag_bbox as _power_flag_bbox,
 )
 from ..layer_c import (
     route_multi_instance_bus_corridors,
@@ -41,132 +35,17 @@ from ..layer_c.ortho_router import (
     route_net_orthogonal as _route_net_orthogonal,
 )
 from ..layer_c.ortho_router import (
-    segment_hits_box as _segment_hits_box,
-)
-from ..layer_c.ortho_router import (
     stagger_y as _stagger_y,
 )
 from ..layer_d import extract_symbol_text_obstacles
+from .p6_svg_emit import (
+    apply_bridge_hops_to_wires,
+    classify_net_role,
+    compute_full_extrema_viewbox,
+    render_vdd_safe_power_rails,
+    tag_wire_svg_lines,
+)
 from .snapshot import PassSnapshot
-
-_NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
-_ATTR_NUM_RE = re.compile(r'\b(x|y|x1|y1|x2|y2|cx|cy|width|height)="(-?\d+(?:\.\d+)?)"')
-_POINTS_RE = re.compile(r'\bpoints="([^"]+)"')
-_PATH_D_RE = re.compile(r'\bd="([^"]+)"')
-
-
-def _render_vdd_safe_power_rails(
-    power_pins: dict[str, list[tuple[float, float]]],
-    *,
-    obstacles: list[tuple[float, float, float, float]],
-    other_pins: list[tuple[float, float]],
-    flag_bboxes: list[tuple[float, float, float, float]],
-    vdd_label_boxes: list[tuple[float, float, float, float]],
-    min_active_y: float | None,
-) -> list[str]:
-    """Render unified power rails and record red VDD label text boxes as routing obstacles."""
-    lines: list[str] = []
-    for net, pts in sorted(power_pins.items()):
-        uniq = list(dict.fromkeys(pts))
-        if len(uniq) >= 2:
-            rail_y = min(p[1] for p in uniq) - 24.0
-            if min_active_y is not None:
-                rail_y = max(86.0, min(rail_y, min_active_y - 16.0))
-            bus_pts: list[tuple[float, float]] = []
-            flag_pts: list[tuple[float, float]] = []
-            for px, py in uniq:
-                hits_obs = any(_segment_hits_box(px, py, px, rail_y, b) for b in obstacles)
-                hits_pin = any(
-                    abs(ox - px) <= 1.5
-                    and (min(py, rail_y) - 1.5 <= oy <= max(py, rail_y) + 1.5)
-                    and math.hypot(ox - px, oy - py) > 1.5
-                    for ox, oy in other_pins
-                )
-                if hits_obs or hits_pin:
-                    flag_pts.append((px, py))
-                else:
-                    bus_pts.append((px, py))
-            if len(bus_pts) >= 2:
-                min_x = min(p[0] for p in bus_pts) - 18.0
-                max_x = max(p[0] for p in bus_pts) + 18.0
-                mid_x = (min_x + max_x) / 2.0
-                subpaths = [f"M {min_x:.1f} {rail_y:.1f} L {max_x:.1f} {rail_y:.1f}"]
-                for px, py in bus_pts:
-                    subpaths.append(f"M {px:.1f} {py:.1f} L {px:.1f} {rail_y:.1f}")
-                lines.append(
-                    f'    <path d="{" ".join(subpaths)}" fill="none" stroke="#dc2626" '
-                    f'stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="miter"/>'
-                )
-                text_y = rail_y - 7.0
-                lines.append(
-                    f'    <text x="{mid_x:.1f}" y="{text_y:.1f}" text-anchor="middle" '
-                    f'font-size="11" font-weight="bold" fill="#dc2626">{escape(net)}</text>'
-                )
-                half_w = max(18.0, len(net) * 4.5 + 8.0)
-                vdd_label_boxes.append((mid_x - half_w, text_y - 14.0, mid_x + half_w, rail_y + 2.0))
-            else:
-                flag_pts.extend(bus_pts)
-            for px, py in flag_pts:
-                lines.append(draw_power_flag(px, py, net))
-                fb = _power_flag_bbox(px, py)
-                flag_bboxes.append(fb)
-                vdd_label_boxes.append((fb[0] - 8.0, fb[1] - 8.0, fb[2] + 8.0, fb[3] + 4.0))
-        elif uniq:
-            px, py = uniq[0]
-            lines.append(draw_power_flag(px, py, net))
-            fb = _power_flag_bbox(px, py)
-            flag_bboxes.append(fb)
-            vdd_label_boxes.append((fb[0] - 8.0, fb[1] - 8.0, fb[2] + 8.0, fb[3] + 4.0))
-    return lines
-
-
-def _compute_full_extrema_viewbox(
-    svg_fragments: list[str],
-    bboxes: list[tuple[float, float, float, float]],
-    *,
-    margin: float = 40.0,
-) -> tuple[float, float, float, float]:
-    """Scan every emitted SVG path/line/rect/polygon/symbol bbox to guarantee 0 canvas clipping."""
-    xs: list[float] = [0.0]
-    ys: list[float] = [0.0]
-    for b in bboxes:
-        xs.extend((b[0], b[2]))
-        ys.extend((b[1], b[3]))
-
-    for frag in svg_fragments:
-        for d_match in _PATH_D_RE.finditer(frag):
-            for x1, y1, x2, y2 in _parse_svg_path_segments(d_match.group(1)):
-                xs.extend((x1, x2))
-                ys.extend((y1, y2))
-        for p_match in _POINTS_RE.finditer(frag):
-            for pair in p_match.group(1).split():
-                if "," in pair:
-                    px_s, py_s = pair.split(",", 1)
-                    xs.append(float(px_s))
-                    ys.append(float(py_s))
-        attrs = dict(_ATTR_NUM_RE.findall(frag))
-        if "x1" in attrs and "y1" in attrs:
-            xs.append(float(attrs["x1"]))
-            ys.append(float(attrs["y1"]))
-        if "x2" in attrs and "y2" in attrs:
-            xs.append(float(attrs["x2"]))
-            ys.append(float(attrs["y2"]))
-        if "x" in attrs and "y" in attrs:
-            rx = float(attrs["x"])
-            ry = float(attrs["y"])
-            rw = float(attrs.get("width", "0"))
-            rh = float(attrs.get("height", "0"))
-            xs.extend((rx, rx + rw))
-            ys.extend((ry, ry + rh))
-
-    min_x = min(0.0, math.floor(min(xs) - margin))
-    # Reserve the P7 header band (68px + 16px clearance = 84px) strictly above all routed content
-    content_ys = [y for y in ys[1:]] if len(ys) > 1 else ys
-    min_content_y = min(content_ys)
-    min_y = min(0.0, math.floor(min_content_y - max(margin, 84.0)))
-    max_x = max(720.0, math.ceil(max(xs) + margin))
-    max_y = max(340.0, math.ceil(max(ys) + margin))
-    return (min_x, min_y, max_x - min_x, max_y - min_y)
 
 
 def run_p6_closure(
@@ -189,17 +68,17 @@ def run_p6_closure(
     local_left = dict(snap.local_left_ports)
     local_right = dict(snap.local_right_ports)
 
-    # Only skip common nets that P4 actually routed internally via a folded-array comb bus
     folded_common_nets = set(snap.internally_routed_nets)
 
-    # Layer C: bundle multi-bit inter-instance buses (e.g., B_P0..7, B_N0..7 on SAR_ADC_8B_TOP)
     bus_res = (
         route_multi_instance_bus_corridors(module, placed_insts, all_rails)
         if enable_bus_corridors and placed_insts and not folded_common_nets
         else None
     )
+    bus_nets: set[str] = set()
     if bus_res is not None and bus_res.routed_nets:
         folded_common_nets |= set(bus_res.routed_nets)
+        bus_nets |= set(bus_res.routed_nets)
 
     net_points: dict[str, list[tuple[float, float]]] = defaultdict(list)
     power_pins: dict[str, list[tuple[float, float]]] = defaultdict(list)
@@ -227,9 +106,7 @@ def run_p6_closure(
                 rail_flags_svg.append(draw_ground_flag(px, py, net))
                 flag_bboxes.append(_ground_flag_bbox(px, py))
             else:
-                if net in folded_common_nets:
-                    continue
-                if (net, ref, pin_name) in internal_box_pins:
+                if net in folded_common_nets or (net, ref, pin_name) in internal_box_pins:
                     continue
                 net_points[net].append((px, py))
 
@@ -261,7 +138,7 @@ def run_p6_closure(
     min_active_y = min(active_ys) if active_ys else None
 
     rail_flags_svg.extend(
-        _render_vdd_safe_power_rails(
+        render_vdd_safe_power_rails(
             power_pins,
             obstacles=all_bboxes,
             other_pins=all_pin_pts,
@@ -273,7 +150,6 @@ def run_p6_closure(
 
     prelim_width = max(720.0, max((b[2] for b in all_bboxes), default=500.0) + 140.0)
 
-    # Port badges (local folded-array ports + directional boundary ports)
     port_badges_svg: list[str] = []
     port_badge_boxes: list[tuple[float, float, float, float]] = []
     used_left_y: list[float] = []
@@ -288,6 +164,8 @@ def run_p6_closure(
     for port in module.ports.values():
         if port.name in all_rails:
             continue
+        p_cls = classify_net_role(port.name, power_rails=power_rails, ground_rails=ground_rails, bus_nets=bus_nets)
+        p_attr = f'data-net="{escape(port.name)}" data-net-class="{escape(p_cls)}"'
         if port.name in folded_common_nets:
             if port.name in local_left:
                 sx, sy = local_left[port.name]
@@ -298,14 +176,14 @@ def run_p6_closure(
                 if abs(by - sy) < 0.5:
                     extra_direct_wires.append(
                         f'    <path d="M {bx:.1f} {sy:.1f} L {sx:.1f} {sy:.1f}" '
-                        f'fill="none" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
+                        f'fill="none" {p_attr} stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
                     )
                     extra_wire_segs.append((bx, sy, sx, sy))
                     extra_wire_len += abs(sx - bx)
                 else:
                     extra_direct_wires.append(
                         f'    <path d="M {bx:.1f} {by:.1f} L {sx:.1f} {by:.1f} L {sx:.1f} {sy:.1f}" '
-                        f'fill="none" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
+                        f'fill="none" {p_attr} stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
                     )
                     extra_wire_segs.extend([(bx, by, sx, by), (sx, by, sx, sy)])
                     extra_wire_len += abs(sx - bx) + abs(sy - by)
@@ -316,7 +194,7 @@ def run_p6_closure(
                 port_badge_boxes.append(_port_badge_bbox(bx, sy, port.name, side="right"))
                 extra_direct_wires.append(
                     f'    <path d="M {sx:.1f} {sy:.1f} L {bx:.1f} {sy:.1f}" '
-                    f'fill="none" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
+                    f'fill="none" {p_attr} stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
                 )
                 extra_wire_segs.append((sx, sy, bx, sy))
                 extra_wire_len += abs(bx - sx)
@@ -328,14 +206,13 @@ def run_p6_closure(
         if port.name in local_left:
             gx, gy = local_left[port.name]
             if snap.folded_arrays and len(pts) == 1:
-                # Compact drop-and-side local badge directly under folded-array capacitor pin
                 drop_y = gy + 16.0
                 bx = gx - 16.0
                 port_badges_svg.append(draw_port_badge(bx, drop_y, port.name, side="left"))
                 port_badge_boxes.append(_port_badge_bbox(bx, drop_y, port.name, side="left"))
                 extra_direct_wires.append(
                     f'    <path d="M {gx:.1f} {gy:.1f} L {gx:.1f} {drop_y:.1f} L {bx:.1f} {drop_y:.1f}" '
-                    f'fill="none" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
+                    f'fill="none" {p_attr} stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
                 )
                 extra_wire_segs.extend([(gx, gy, gx, drop_y), (gx, drop_y, bx, drop_y)])
                 extra_wire_len += abs(drop_y - gy) + abs(gx - bx)
@@ -356,7 +233,7 @@ def run_p6_closure(
                 port_badge_boxes.append(_port_badge_bbox(bx, drop_y, port.name, side="right"))
                 extra_direct_wires.append(
                     f'    <path d="M {gx:.1f} {gy:.1f} L {gx:.1f} {drop_y:.1f} L {bx:.1f} {drop_y:.1f}" '
-                    f'fill="none" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
+                    f'fill="none" {p_attr} stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
                 )
                 extra_wire_segs.extend([(gx, gy, gx, drop_y), (gx, drop_y, bx, drop_y)])
                 extra_wire_len += abs(drop_y - gy) + abs(bx - gx)
@@ -397,7 +274,6 @@ def run_p6_closure(
         if _pname in module.ports and _pname not in all_rails and _ppts:
             all_pin_pts.append(_ppts[-1])
 
-    # Include VDD label boxes, instance-name boxes, and pin-clear device-value boxes as routing obstacles
     inst_name_boxes = extract_symbol_text_obstacles([s.svg for s in placed_insts.values()])
     raw_val_boxes = extract_symbol_text_obstacles(
         [s.svg for s in placed_devs.values()], include_device_values=True
@@ -434,7 +310,7 @@ def run_p6_closure(
 
     base_prior_segs: list[tuple[float, float, float, float]] = list(extra_wire_segs)
     for rline in rail_flags_svg:
-        if 'stroke="#dc2626"' in rline and 'd="' in rline:
+        if ('data-net-class="power"' in rline or 'stroke="#dc2626"' in rline) and 'd="' in rline:
             d_val = rline.split('d="', 1)[1].split('"', 1)[0]
             base_prior_segs.extend(_parse_svg_path_segments(d_val))
 
@@ -535,7 +411,8 @@ def run_p6_closure(
                     )
                     if simplified is not None and simplified[2] < w_bends:
                         w_lines, w_len, w_bends, segs = simplified
-            p_wires.extend(w_lines)
+            net_cls = classify_net_role(net, power_rails=power_rails, ground_rails=ground_rails, bus_nets=bus_nets)
+            p_wires.extend(tag_wire_svg_lines(w_lines, net, net_cls))
             p_len += w_len
             p_bends += w_bends
             p_segs.extend(segs)
@@ -561,9 +438,8 @@ def run_p6_closure(
         p2_cross = _count_wire_crossings(p2[4], all_bboxes, aux_obstacles=aux_obstacles)
         if (p2_cross, len(p2[3]), p2[1]) < (p1_cross, len(stubbed_nets), total_wire_len):
             wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = p2
-            routing_strategy = f"{routing_strategy}+ripup_pass2" 
+            routing_strategy = f"{routing_strategy}+ripup_pass2"
 
-    # Bounded candidate comparison with port-bundle corridor routing when unresolved port-bundle stubs exist
     if port_bus_res is not None and port_bus_res.routed_nets and (set(stubbed_nets) & set(port_bus_res.routed_nets)):
         saved_extra_wires = list(extra_direct_wires)
         saved_extra_segs = list(extra_wire_segs)
@@ -589,7 +465,9 @@ def run_p6_closure(
             extra_wire_len = saved_extra_len
             base_prior_segs[:] = saved_base_prior
 
-    # Force full-extrema viewBox enclosing ALL routed wires, rails, flags, badges, and symbols
+    if cfg.crossing_style == CrossingStyle.BRIDGE:
+        wires_svg = apply_bridge_hops_to_wires(wires_svg, obstacles=all_bboxes)
+
     all_fragments = [
         *wires_svg,
         *rail_flags_svg,
@@ -597,7 +475,7 @@ def run_p6_closure(
         *(s.svg for s in placed_devs.values()),
         *(s.svg for s in placed_insts.values()),
     ]
-    viewbox = _compute_full_extrema_viewbox(all_fragments, all_bboxes, margin=float(cfg.viewbox_margin))
+    viewbox = compute_full_extrema_viewbox(all_fragments, all_bboxes, margin=float(cfg.viewbox_margin))
 
     return snap.evolve(
         "P6",

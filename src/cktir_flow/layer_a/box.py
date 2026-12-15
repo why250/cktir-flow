@@ -188,6 +188,21 @@ def build_device_box(
             axis_anchor=(16.0, 0.0),
             transform=transform,
         )
+    if kind == "tcoil":
+        pins = (
+            PinPort("P1", -34.0, 0.0, Direction.LEFT),
+            PinPort("P2", 34.0, 0.0, Direction.RIGHT),
+            PinPort("CT", 0.0, 34.0, Direction.DOWN),
+        )
+        return GeometricBox(
+            box_id=device.ref,
+            kind=kind,
+            half_w=36.0,
+            half_h=36.0,
+            pins=pins,
+            axis_anchor=(0.0, 0.0),
+            transform=transform,
+        )
     if kind == "diode":
         pins = (
             PinPort("A", 0.0, -34.0, Direction.UP),

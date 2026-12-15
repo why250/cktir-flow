@@ -80,7 +80,7 @@ def build_viewer_html(file_path: str | Path, kernel: WorkbenchKernel | None = No
             </label>
             <span style="font-size:12px;color:#64748b;margin-left:auto;">Click any device or block to inspect</span>
           </div>
-          <div class="svg-wrap" id="svg-container">{ren["svg"]}</div>
+          <div class="svg-wrap" id="svg-container"><div class="svg-stage" id="svg-stage">{ren["svg"]}</div></div>
         </div>
         <aside class="card" id="inspector">
           <h4 style="margin-top:0;">Inspector</h4>
@@ -124,12 +124,61 @@ def build_viewer_html(file_path: str | Path, kernel: WorkbenchKernel | None = No
     </section>
   </main>
   <script>
-    let zoom = 1.0;
-    function setZoom(z) {{
-      zoom = z;
-      const svg = document.querySelector('#svg-container svg');
-      if (svg) svg.style.transform = `scale(${{zoom}})`;
+    let zoom = 1.0, tx = 0, ty = 0, dragging = false, sx = 0, sy = 0, activeNet = null;
+    const svgWrap = document.getElementById('svg-container');
+    const svgStage = document.getElementById('svg-stage');
+    function applyTransform() {{
+      if (svgStage) svgStage.style.transform = `translate(${{tx}}px, ${{ty}}px) scale(${{zoom}})`;
     }}
+    function setZoom(z) {{
+      zoom = Math.min(8.0, Math.max(0.2, z));
+      if (z === 1.0) {{ tx = 0; ty = 0; }}
+      applyTransform();
+    }}
+    function zoomAt(factor, cx, cy) {{
+      const next = Math.min(8.0, Math.max(0.2, zoom * factor));
+      const ratio = next / zoom;
+      tx = cx - (cx - tx) * ratio;
+      ty = cy - (cy - ty) * ratio;
+      zoom = next;
+      applyTransform();
+    }}
+    if (svgWrap) {{
+      svgWrap.addEventListener('wheel', (e) => {{
+        e.preventDefault();
+        const r = svgWrap.getBoundingClientRect();
+        zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
+      }}, {{ passive: false }});
+      svgWrap.addEventListener('pointerdown', (e) => {{
+        dragging = true; sx = e.clientX - tx; sy = e.clientY - ty;
+        svgWrap.classList.add('dragging'); svgWrap.setPointerCapture(e.pointerId);
+      }});
+      svgWrap.addEventListener('pointermove', (e) => {{
+        if (!dragging) return;
+        tx = e.clientX - sx; ty = e.clientY - sy; applyTransform();
+      }});
+      const endDrag = () => {{ dragging = false; svgWrap.classList.remove('dragging'); }};
+      svgWrap.addEventListener('pointerup', endDrag);
+      svgWrap.addEventListener('pointercancel', endDrag);
+    }}
+    document.querySelectorAll('#svg-stage [data-net]').forEach(el => {{
+      el.addEventListener('click', (e) => {{
+        e.stopPropagation();
+        const net = el.getAttribute('data-net');
+        const all = document.querySelectorAll('#svg-stage [data-net]');
+        if (activeNet === net) {{
+          activeNet = null;
+          all.forEach(n => n.classList.remove('net-hl', 'net-dim'));
+          return;
+        }}
+        activeNet = net;
+        all.forEach(n => {{
+          n.classList.toggle('net-hl', n.getAttribute('data-net') === net);
+          n.classList.toggle('net-dim', n.getAttribute('data-net') !== net);
+        }});
+        document.getElementById('sel-detail').innerHTML = `<strong>Net:</strong> ${{net}}`;
+      }});
+    }});
     function showTab(name, btn) {{
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));

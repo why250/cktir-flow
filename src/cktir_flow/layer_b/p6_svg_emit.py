@@ -1,0 +1,285 @@
+"""Layer B — P6 SVG emission helpers: semantic net tagging, power rails, CrossingStyle.BRIDGE, and viewBox."""
+from __future__ import annotations
+
+import math
+import re
+from html import escape
+
+from cktir.schematic.api import parse_svg_path_segments as _parse_svg_path_segments
+
+from ..layer_a.primitives import draw_power_flag
+from ..layer_a.primitives import power_flag_bbox as _power_flag_bbox
+from ..layer_c.ortho_router import segment_hits_box as _segment_hits_box
+
+_ATTR_NUM_RE = re.compile(r'\b(x|y|x1|y1|x2|y2|cx|cy|width|height)="(-?\d+(?:\.\d+)?)"')
+_POINTS_RE = re.compile(r'\bpoints="([^"]+)"')
+_PATH_D_RE = re.compile(r'\bd="([^"]+)"')
+_DATA_NET_RE = re.compile(r'\bdata-net="([^"]+)"')
+_CLOCK_NET_RE = re.compile(r"^(?:clk|clock|phi\d*|rst|reset|en_clk|clkp|clkn|clkb)(?:_|\d|$)", re.IGNORECASE)
+_BUS_NET_RE = re.compile(r"(?:\[\d+\]|<\d+>|_\d+$|[a-zA-Z]\d+$)")
+
+
+def classify_net_role(
+    net: str,
+    *,
+    power_rails: set[str],
+    ground_rails: set[str],
+    bus_nets: set[str] | None = None,
+) -> str:
+    """Classify a net name into one of: power, ground, clock, bus, or signal."""
+    if net in power_rails:
+        return "power"
+    if net in ground_rails:
+        return "ground"
+    if _CLOCK_NET_RE.match(net):
+        return "clock"
+    if bus_nets and net in bus_nets:
+        return "bus"
+    if len(net) >= 3 and _BUS_NET_RE.search(net) and not net.lower().startswith(("n", "net", "node")):
+        return "bus"
+    return "signal"
+
+
+def tag_wire_svg_lines(svg_lines: list[str], net: str, net_class: str) -> list[str]:
+    """Attach semantic data-net and data-net-class attributes to emitted wire SVG elements."""
+    attr = f' data-net="{escape(net)}" data-net-class="{escape(net_class)}"'
+    tagged: list[str] = []
+    for line in svg_lines:
+        if "data-net=" in line:
+            tagged.append(line)
+        elif ("<path " in line or "<circle " in line) and "/>" in line:
+            tagged.append(line.replace("/>", f"{attr}/>", 1))
+        elif "<text " in line:
+            tagged.append(line.replace("<text ", f"<text{attr} ", 1))
+        else:
+            tagged.append(line)
+    return tagged
+
+
+def _box_intersects_any(
+    box: tuple[float, float, float, float],
+    obstacles: list[tuple[float, float, float, float]],
+) -> bool:
+    bx1, by1, bx2, by2 = box
+    return any(not (bx2 <= ox1 or ox2 <= bx1 or by2 <= oy1 or oy2 <= by1) for ox1, oy1, ox2, oy2 in obstacles)
+
+
+def _rebuild_path_with_hops(
+    segs: list[tuple[float, float, float, float]],
+    hops_by_seg: dict[int, list[float]],
+    *,
+    hop_radius: float = 4.0,
+) -> str:
+    parts: list[str] = []
+    r = hop_radius
+    hr = hop_radius * 0.5
+    for idx, (x1, y1, x2, y2) in enumerate(segs):
+        xs = hops_by_seg.get(idx)
+        if not xs or abs(y1 - y2) > 1e-6:
+            parts.append(f"M {x1:.1f} {y1:.1f} L {x2:.1f} {y2:.1f}")
+            continue
+        forward = x2 >= x1
+        ordered = sorted(xs) if forward else sorted(xs, reverse=True)
+        pts: list[tuple[float, float]] = [(x1, y1)]
+        for cx in ordered:
+            if forward:
+                pts.extend(
+                    [
+                        (cx - r, y1),
+                        (cx - hr, y1 - r),
+                        (cx + hr, y1 - r),
+                        (cx + r, y1),
+                    ]
+                )
+            else:
+                pts.extend(
+                    [
+                        (cx + r, y1),
+                        (cx + hr, y1 - r),
+                        (cx - hr, y1 - r),
+                        (cx - r, y1),
+                    ]
+                )
+        pts.append((x2, y2))
+        seg_str = f"M {pts[0][0]:.1f} {pts[0][1]:.1f}" + "".join(
+            f" L {px:.1f} {py:.1f}" for px, py in pts[1:]
+        )
+        parts.append(seg_str)
+    return " ".join(parts)
+
+
+def apply_bridge_hops_to_wires(
+    wires_svg: list[str],
+    *,
+    obstacles: list[tuple[float, float, float, float]],
+    clearance: float = 10.0,
+    hop_radius: float = 4.0,
+) -> list[str]:
+    """Rewrite safe orthogonal non-connecting wire crossings into M/L micro-bridge hops."""
+    parsed: list[tuple[int, str, list[tuple[float, float, float, float]]]] = []
+    vert_segs: list[tuple[str, float, float, float]] = []
+
+    for line_idx, line in enumerate(wires_svg):
+        if "<path " not in line:
+            continue
+        d_m = _PATH_D_RE.search(line)
+        if not d_m:
+            continue
+        n_m = _DATA_NET_RE.search(line)
+        net = n_m.group(1) if n_m else f"__anon_{line_idx}"
+        segs = _parse_svg_path_segments(d_m.group(1))
+        parsed.append((line_idx, net, segs))
+        for x1, y1, x2, y2 in segs:
+            if abs(x1 - x2) < 1e-6 and abs(y1 - y2) >= 2.0 * clearance:
+                lo_y, hi_y = (y1, y2) if y1 <= y2 else (y2, y1)
+                vert_segs.append((net, x1, lo_y, hi_y))
+
+    if not vert_segs:
+        return wires_svg
+
+    out = list(wires_svg)
+    for line_idx, net, segs in parsed:
+        hops_by_seg: dict[int, list[float]] = {}
+        for s_idx, (x1, y1, x2, y2) in enumerate(segs):
+            if abs(y1 - y2) > 1e-6:
+                continue
+            lo_x, hi_x = (x1, x2) if x1 <= x2 else (x2, x1)
+            if hi_x - lo_x < 2.0 * clearance:
+                continue
+            cand_xs: list[float] = []
+            for v_net, vx, vy1, vy2 in vert_segs:
+                if v_net == net:
+                    continue
+                if not (lo_x + clearance <= vx <= hi_x - clearance):
+                    continue
+                if not (vy1 + clearance <= y1 <= vy2 - clearance):
+                    continue
+                hop_box = (vx - hop_radius - 1.5, y1 - hop_radius - 1.5, vx + hop_radius + 1.5, y1 + 1.5)
+                if _box_intersects_any(hop_box, obstacles):
+                    continue
+                cand_xs.append(vx)
+            if cand_xs:
+                # Filter out crossings too close to each other to avoid overlapping hops
+                accepted: list[float] = []
+                for vx in sorted(set(round(x, 2) for x in cand_xs)):
+                    if not accepted or vx - accepted[-1] >= 2.0 * hop_radius + 4.0:
+                        accepted.append(vx)
+                if accepted:
+                    hops_by_seg[s_idx] = accepted
+        if hops_by_seg:
+            new_d = _rebuild_path_with_hops(segs, hops_by_seg, hop_radius=hop_radius)
+            out[line_idx] = _PATH_D_RE.sub(f'd="{new_d}"', out[line_idx], count=1)
+    return out
+
+
+def render_vdd_safe_power_rails(
+    power_pins: dict[str, list[tuple[float, float]]],
+    *,
+    obstacles: list[tuple[float, float, float, float]],
+    other_pins: list[tuple[float, float]],
+    flag_bboxes: list[tuple[float, float, float, float]],
+    vdd_label_boxes: list[tuple[float, float, float, float]],
+    min_active_y: float | None,
+) -> list[str]:
+    """Render unified power rails with semantic data-net/data-net-class tags and record label obstacles."""
+    lines: list[str] = []
+    for net, pts in sorted(power_pins.items()):
+        uniq = list(dict.fromkeys(pts))
+        if len(uniq) >= 2:
+            rail_y = min(p[1] for p in uniq) - 24.0
+            if min_active_y is not None:
+                rail_y = max(86.0, min(rail_y, min_active_y - 16.0))
+            bus_pts: list[tuple[float, float]] = []
+            flag_pts: list[tuple[float, float]] = []
+            for px, py in uniq:
+                hits_obs = any(_segment_hits_box(px, py, px, rail_y, b) for b in obstacles)
+                hits_pin = any(
+                    abs(ox - px) <= 1.5
+                    and (min(py, rail_y) - 1.5 <= oy <= max(py, rail_y) + 1.5)
+                    and math.hypot(ox - px, oy - py) > 1.5
+                    for ox, oy in other_pins
+                )
+                if hits_obs or hits_pin:
+                    flag_pts.append((px, py))
+                else:
+                    bus_pts.append((px, py))
+            if len(bus_pts) >= 2:
+                min_x = min(p[0] for p in bus_pts) - 18.0
+                max_x = max(p[0] for p in bus_pts) + 18.0
+                mid_x = (min_x + max_x) / 2.0
+                subpaths = [f"M {min_x:.1f} {rail_y:.1f} L {max_x:.1f} {rail_y:.1f}"]
+                for px, py in bus_pts:
+                    subpaths.append(f"M {px:.1f} {py:.1f} L {px:.1f} {rail_y:.1f}")
+                lines.append(
+                    f'    <path d="{" ".join(subpaths)}" data-net="{escape(net)}" data-net-class="power" '
+                    f'fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="miter"/>'
+                )
+                text_y = rail_y - 7.0
+                lines.append(
+                    f'    <text data-net="{escape(net)}" data-net-class="power" x="{mid_x:.1f}" y="{text_y:.1f}" '
+                    f'text-anchor="middle" font-size="11" font-weight="bold" fill="#dc2626">{escape(net)}</text>'
+                )
+                half_w = max(18.0, len(net) * 4.5 + 8.0)
+                vdd_label_boxes.append((mid_x - half_w, text_y - 14.0, mid_x + half_w, rail_y + 2.0))
+            else:
+                flag_pts.extend(bus_pts)
+            for px, py in flag_pts:
+                lines.append(draw_power_flag(px, py, net))
+                fb = _power_flag_bbox(px, py)
+                flag_bboxes.append(fb)
+                vdd_label_boxes.append((fb[0] - 8.0, fb[1] - 8.0, fb[2] + 8.0, fb[3] + 4.0))
+        elif uniq:
+            px, py = uniq[0]
+            lines.append(draw_power_flag(px, py, net))
+            fb = _power_flag_bbox(px, py)
+            flag_bboxes.append(fb)
+            vdd_label_boxes.append((fb[0] - 8.0, fb[1] - 8.0, fb[2] + 8.0, fb[3] + 4.0))
+    return lines
+
+
+def compute_full_extrema_viewbox(
+    svg_fragments: list[str],
+    bboxes: list[tuple[float, float, float, float]],
+    *,
+    margin: float = 40.0,
+) -> tuple[float, float, float, float]:
+    """Scan every emitted SVG path/line/rect/polygon/symbol bbox to guarantee 0 canvas clipping."""
+    xs: list[float] = [0.0]
+    ys: list[float] = [0.0]
+    for b in bboxes:
+        xs.extend((b[0], b[2]))
+        ys.extend((b[1], b[3]))
+
+    for frag in svg_fragments:
+        for d_match in _PATH_D_RE.finditer(frag):
+            for x1, y1, x2, y2 in _parse_svg_path_segments(d_match.group(1)):
+                xs.extend((x1, x2))
+                ys.extend((y1, y2))
+        for p_match in _POINTS_RE.finditer(frag):
+            for pair in p_match.group(1).split():
+                if "," in pair:
+                    px_s, py_s = pair.split(",", 1)
+                    xs.append(float(px_s))
+                    ys.append(float(py_s))
+        attrs = dict(_ATTR_NUM_RE.findall(frag))
+        if "x1" in attrs and "y1" in attrs:
+            xs.append(float(attrs["x1"]))
+            ys.append(float(attrs["y1"]))
+        if "x2" in attrs and "y2" in attrs:
+            xs.append(float(attrs["x2"]))
+            ys.append(float(attrs["y2"]))
+        if "x" in attrs and "y" in attrs:
+            rx = float(attrs["x"])
+            ry = float(attrs["y"])
+            rw = float(attrs.get("width", "0"))
+            rh = float(attrs.get("height", "0"))
+            xs.extend((rx, rx + rw))
+            ys.extend((ry, ry + rh))
+
+    min_x = min(0.0, math.floor(min(xs) - margin))
+    content_ys = [y for y in ys[1:]] if len(ys) > 1 else ys
+    min_content_y = min(content_ys)
+    min_y = min(0.0, math.floor(min_content_y - max(margin, 84.0)))
+    max_x = max(720.0, math.ceil(max(xs) + margin))
+    max_y = max(340.0, math.ceil(max(ys) + margin))
+    return (min_x, min_y, max_x - min_x, max_y - min_y)

@@ -1,4 +1,4 @@
-"""Layer A exports: discrete integer lattice, D4/pin-swap groups, GeometricBox IR, and symbol adapters."""
+"""Layer A exports: discrete integer lattice, D4/pin-swap groups, GeometricBox IR, themes, and symbol adapters."""
 from __future__ import annotations
 
 from .box import GeometricBox, PinPort, build_device_box, build_instance_box
@@ -18,6 +18,7 @@ from .symmetry import (
     D4Transform,
     PinSwapGroup,
 )
+from .theme import THEMES, VALID_THEMES, SchematicTheme, get_theme
 
 __all__ = [
     "ALL_D4",
@@ -37,8 +38,12 @@ __all__ = [
     "PinPort",
     "PinSwapGroup",
     "SYMMETRIC_TWO_TERMINAL_KINDS",
+    "SchematicTheme",
+    "THEMES",
+    "VALID_THEMES",
     "build_device_box",
     "build_instance_box",
+    "get_theme",
     "is_on_grid",
     "render_device_box",
     "render_instance_box",

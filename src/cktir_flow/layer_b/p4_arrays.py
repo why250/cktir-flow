@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from html import escape
 
 from cktir.model import Module
 
@@ -84,13 +85,13 @@ def _place_folded_passive_array_module(
             x_min = min(spine_x, pts[0][1])
             x_max = max(spine_x, pts[-1][1])
             internal_svg.append(
-                f'    <path d="M {x_min:.1f} {bus_y:.1f} L {x_max:.1f} {bus_y:.1f}" '
+                f'    <path d="M {x_min:.1f} {bus_y:.1f} L {x_max:.1f} {bus_y:.1f}" data-net="{escape(bank.common_net)}" data-net-class="bus" '
                 f'fill="none" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
             )
             for ref, px, py in pts:
                 all_bank_refs.append(ref)
                 internal_svg.append(
-                    f'    <path d="M {px:.1f} {py:.1f} L {px:.1f} {bus_y:.1f}" '
+                    f'    <path d="M {px:.1f} {py:.1f} L {px:.1f} {bus_y:.1f}" data-net="{escape(bank.common_net)}" data-net-class="bus" '
                     f'fill="none" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
                 )
                 if x_min + 1.0 < px < x_max - 1.0:
@@ -98,7 +99,7 @@ def _place_folded_passive_array_module(
 
         if len(bus_ys) >= 2:
             internal_svg.append(
-                f'    <path d="M {spine_x:.1f} {min(bus_ys):.1f} L {spine_x:.1f} {max(bus_ys):.1f}" '
+                f'    <path d="M {spine_x:.1f} {min(bus_ys):.1f} L {spine_x:.1f} {max(bus_ys):.1f}" data-net="{escape(bank.common_net)}" data-net-class="bus" '
                 f'fill="none" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>'
             )
             for by in bus_ys[1:-1]:
@@ -255,12 +256,12 @@ def _place_bit_slice_instance_array(
             min_y = pts[0][1]
             max_y = pts[-1][1]
             internal_svg.append(
-                f'    <path d="M {trunk_x:.1f} {min_y:.1f} L {trunk_x:.1f} {max_y:.1f}" '
+                f'    <path d="M {trunk_x:.1f} {min_y:.1f} L {trunk_x:.1f} {max_y:.1f}" data-net="{escape(net)}" data-net-class="bus" '
                 f'fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="round"/>'
             )
             for idx_p, (px, py) in enumerate(pts):
                 internal_svg.append(
-                    f'    <path d="M {trunk_x:.1f} {py:.1f} L {px:.1f} {py:.1f}" '
+                    f'    <path d="M {trunk_x:.1f} {py:.1f} L {px:.1f} {py:.1f}" data-net="{escape(net)}" data-net-class="bus" '
                     f'fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="round"/>'
                 )
                 if 0 < idx_p < len(pts) - 1:
@@ -271,12 +272,12 @@ def _place_bit_slice_instance_array(
             bottom_lane_y = snap_to_grid(start_y + len(bits) * row_pitch + 20.0 + len(internally_routed) * 16.0, g)
             xs_t = [t[0] for t in trunk_xs]
             internal_svg.append(
-                f'    <path d="M {min(xs_t):.1f} {bottom_lane_y:.1f} L {max(xs_t):.1f} {bottom_lane_y:.1f}" '
+                f'    <path d="M {min(xs_t):.1f} {bottom_lane_y:.1f} L {max(xs_t):.1f} {bottom_lane_y:.1f}" data-net="{escape(net)}" data-net-class="bus" '
                 f'fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="round"/>'
             )
             for tx, _, max_y in trunk_xs:
                 internal_svg.append(
-                    f'    <path d="M {tx:.1f} {max_y:.1f} L {tx:.1f} {bottom_lane_y:.1f}" '
+                    f'    <path d="M {tx:.1f} {max_y:.1f} L {tx:.1f} {bottom_lane_y:.1f}" data-net="{escape(net)}" data-net-class="bus" '
                     f'fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="round"/>'
                 )
 

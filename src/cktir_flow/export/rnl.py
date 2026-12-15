@@ -1,14 +1,17 @@
-"""Export cktir-flow PassSnapshot geometry to RNL 0.4-compatible SPICE+RNL (.rnl.sp)."""
+"""Export cktir-flow PassSnapshot geometry to standard RNL 0.4 SPICE+RNL (.rnl.sp)."""
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from cktir.backend import SpiceBackend
-from cktir.model import Design
+from cktir.model import Design, Module
 
 from ..compiler import FlowSchematicCompiler
 from ..config import FlowConfig
 from ..layer_b.snapshot import PassSnapshot
+
+RnlDialect = Literal["rnl04", "legacy"]
 
 
 def extract_snapshot_geometry(
@@ -71,40 +74,87 @@ def extract_snapshot_geometry(
     return placements, wires
 
 
+def _collect_net_terminals(module: Module) -> dict[str, list[str]]:
+    net_terms: dict[str, list[str]] = {}
+    for ref in sorted(module.devices):
+        dev = module.devices[ref]
+        for pin_name in sorted(dev.pins):
+            net = dev.pins[pin_name]
+            net_terms.setdefault(net, []).append(f"#{ref}:{pin_name}")
+    for iname in sorted(module.instances):
+        inst = module.instances[iname]
+        for pin_name in sorted(inst.pin_bindings):
+            net = inst.pin_bindings[pin_name]
+            net_terms.setdefault(net, []).append(f"#{iname}:{pin_name}")
+    return net_terms
+
+
+def _emit_rnl04_cell(
+    module: Module,
+    placements: dict[str, tuple[int, int, str, str]],
+    *,
+    include_wires: bool,
+) -> list[str]:
+    lines: list[str] = [f'* @RNL(cell="{module.name}") {{']
+    for ref, (gx, gy, orient, _role) in placements.items():
+        lines.append(f"*   #{ref} @PLACE({gx}, {gy}) => @ORIENT({orient});")
+    if include_wires:
+        for net, terms in sorted(_collect_net_terminals(module).items()):
+            if len(terms) >= 2:
+                joined = " ".join(terms)
+                lines.append(f"*   &{net} @WIRE {{ {joined} }};")
+    lines.append("* }")
+    return lines
+
+
 def export_snapshot_rnl(
     design: Design,
     *,
     solver: str = "flow",
     include_wires: bool = True,
-    invert_y: bool = False,
+    invert_y: bool = True,
+    dialect: RnlDialect = "rnl04",
     config: FlowConfig | None = None,
 ) -> str:
-    """Compile every module in a CktIR Design with cktir-flow and emit RNL 0.4-compatible SPICE+RNL."""
+    """Compile every module in a CktIR Design with cktir-flow and emit SPICE+RNL."""
     if not design.ok:
         raise ValueError("Cannot export SPICE+RNL for an invalid CktIR Design.")
+    if dialect not in ("rnl04", "legacy"):
+        raise ValueError(f"Unknown RNL dialect {dialect!r}. Expected 'rnl04' or 'legacy'.")
 
     compiler = FlowSchematicCompiler(config=config)
     spice_text = SpiceBackend().emit_netlist(design)
-    header = [
-        '*# @VERSION("0.4")',
-        '*# @GENERATOR("cktir-flow")',
-    ]
 
-    rnl_blocks: list[str] = []
     ordered_names = [m for m in sorted(design.modules) if m != design.root.name]
     ordered_names.append(design.root.name)
 
+    if dialect == "legacy":
+        header = [
+            '*# @VERSION("0.4")',
+            '*# @GENERATOR("cktir-flow")',
+        ]
+        rnl_blocks: list[str] = []
+        for mod_name in ordered_names:
+            mod = design.modules[mod_name]
+            snapshot, _compiled = compiler.compile_with_snapshot(mod, solver=solver)
+            placements, wires = extract_snapshot_geometry(snapshot, invert_y=invert_y)
+            rnl_blocks.append(f'*# @CELL("{mod.name}")')
+            for ref, (x, y, orient, role) in placements.items():
+                rnl_blocks.append(f'*# @PLACE("{ref}", x={x}, y={y}, orient="{orient}", role="{role}")')
+            if include_wires:
+                for x1, y1, x2, y2 in wires:
+                    rnl_blocks.append(f"*# @WIRE(x1={x1}, y1={y1}, x2={x2}, y2={y2})")
+        return "\n".join(header) + "\n" + spice_text + "\n" + "\n".join(rnl_blocks) + "\n"
+
+    header = [
+        '* @RNL(type="header") { @USE-PACKAGE(name="rnl-std-all", version="0.4"); @VERSION("0.4") }',
+    ]
+    rnl_blocks = []
     for mod_name in ordered_names:
         mod = design.modules[mod_name]
         snapshot, _compiled = compiler.compile_with_snapshot(mod, solver=solver)
-        placements, wires = extract_snapshot_geometry(snapshot, invert_y=invert_y)
-        rnl_blocks.append(f'*# @CELL("{mod.name}")')
-        for ref, (x, y, orient, role) in placements.items():
-            rnl_blocks.append(f'*# @PLACE("{ref}", x={x}, y={y}, orient="{orient}", role="{role}")')
-        if include_wires:
-            for x1, y1, x2, y2 in wires:
-                rnl_blocks.append(f"*# @WIRE(x1={x1}, y1={y1}, x2={x2}, y2={y2})")
-
+        placements, _wires = extract_snapshot_geometry(snapshot, invert_y=invert_y)
+        rnl_blocks.extend(_emit_rnl04_cell(mod, placements, include_wires=include_wires))
     return "\n".join(header) + "\n" + spice_text + "\n" + "\n".join(rnl_blocks) + "\n"
 
 
@@ -118,12 +168,14 @@ class FlowRnlBackend:
         *,
         solver: str = "flow",
         include_wires: bool = True,
-        invert_y: bool = False,
+        invert_y: bool = True,
+        dialect: RnlDialect = "rnl04",
         config: FlowConfig | None = None,
     ) -> None:
         self.solver = solver
         self.include_wires = include_wires
         self.invert_y = invert_y
+        self.dialect: RnlDialect = dialect
         self.config = config
 
     def emit_netlist(self, design: Design) -> str:
@@ -132,6 +184,7 @@ class FlowRnlBackend:
             solver=self.solver,
             include_wires=self.include_wires,
             invert_y=self.invert_y,
+            dialect=self.dialect,
             config=self.config,
         )
 

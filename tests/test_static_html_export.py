@@ -156,3 +156,65 @@ def test_demo_index_references_all_offline_pages() -> None:
     assert re.search(r'<script[^>]+src=["\']https?://', serdes_html, re.IGNORECASE) is None
     assert re.search(r'<link[^>]+href=["\']https?://', serdes_html, re.IGNORECASE) is None
     assert "@import" not in serdes_html
+
+
+def test_static_html_recursive_submodules_and_readonly_controls(
+    tmp_path: Path, cktir_benchmarks_dir: Path | None
+) -> None:
+    import subprocess
+    import sys
+
+    if cktir_benchmarks_dir is None:
+        return
+    src = cktir_benchmarks_dir / "sar_adc/sar_adc_top.ckt.json"
+    out_html = tmp_path / "sar_top_recursive.html"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "cktir_flow.cli",
+            "render",
+            str(src),
+            "--html",
+            str(out_html),
+            "--recursive",
+            "--strict",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert proc.returncode == 0
+    doc = out_html.read_text(encoding="utf-8")
+    assert 'id="breadcrumbs"' in doc
+    assert 'id="theme-toggle"' in doc
+    assert 'id="download-svg"' in doc
+    assert "highlightNet" in doc
+
+    doc_no_xmlns = doc.replace("http://www.w3.org/2000/svg", "")
+    assert "http://" not in doc_no_xmlns and "https://" not in doc_no_xmlns
+    assert 'fetch("/api/' not in doc and "fetch('/api/" not in doc
+
+    m_meta = re.search(r'<script id="cktir-meta" type="application/json">(.*?)</script>', doc, re.DOTALL)
+    m_mods = re.search(r'<script id="cktir-modules" type="application/json">(.*?)</script>', doc, re.DOTALL)
+    assert m_meta is not None and m_mods is not None
+    meta = json.loads(m_meta.group(1))
+    mods = json.loads(m_mods.group(1))
+    assert "SAR_ADC_8B_TOP" in mods
+    assert len(meta["submodules"]) >= 1
+    assert len(mods) == 1 + len(meta["submodules"])
+    # Deduplicated by canonical module name (no duplicate keys)
+    for sub in meta["submodules"]:
+        assert sub in mods and "<svg" in mods[sub]["svg"]
+
+
+def test_viewer_html_has_wheel_zoom_pan_and_net_highlight(tmp_path: Path) -> None:
+    from cktir_flow.viewer import build_viewer_html
+
+    ckt_path = tmp_path / "diff_stage.ckt.json"
+    ckt_path.write_text(json.dumps(_SAMPLE_DIFF_STAGE), encoding="utf-8")
+    html_doc = build_viewer_html(ckt_path)
+    assert "zoomAt(" in html_doc
+    assert "pointerdown" in html_doc
+    assert "data-net" in html_doc
+    assert "net-hl" in html_doc

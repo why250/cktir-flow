@@ -9,6 +9,7 @@ from cktir.schematic import CompiledSchematic, LayoutMetrics
 
 from ..config import FlowConfig
 from ..layer_a.primitives import compute_compactness_metrics, count_overlaps
+from ..layer_a.theme import get_theme
 from ..layer_c.ortho_router import count_wire_crossings, segment_hits_box
 from ..layer_d import apply_score_to_metrics, evaluate_compiled_schematic
 from .snapshot import PassSnapshot
@@ -212,6 +213,20 @@ def run_p7_annotate(
     utilization, aspect_ratio = compute_compactness_metrics(all_bboxes)
 
     vx, vy, vw, vh = final_vb
+    theme = get_theme(cfg.theme)
+    if cfg.minimal_frame:
+        ys_top: list[float] = [b[1] for b in all_bboxes]
+        ys_top.extend(ob[1] for ob in snap.aux_obstacles)
+        ys_top.extend(b[1] for b in dc_op_boxes)
+        for seg in snap.wire_segments:
+            ys_top.extend((seg[1], seg[3]))
+        if ys_top:
+            tight_vy = max(vy, min(ys_top) - 28.0)
+            if tight_vy > vy:
+                vh = max(120.0, vh - (tight_vy - vy))
+                vy = tight_vy
+                final_vb = (vx, vy, vw, vh)
+
     motif_summary = ", ".join(sorted({m.kind for m in snap.motifs})) or (
         "folded_array" if snap.folded_arrays else "general"
     )
@@ -221,26 +236,43 @@ def run_p7_annotate(
         header_x = vx + 24.0
         header_y = vy + 34.0
         svg_lines: list[str] = [
-            f'<svg xmlns="http://www.w3.org/2000/svg" width="{int(vw)}" height="{int(vh)}" '
+            f'<svg xmlns="http://www.w3.org/2000/svg" data-theme="{escape(theme.name)}" '
+            f'width="{int(vw)}" height="{int(vh)}" '
             f'viewBox="{int(vx)} {int(vy)} {int(vw)} {int(vh)}" '
-            f'font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">',
-            f'  <rect x="{vx + 0.5:.1f}" y="{vy + 0.5:.1f}" width="{vw - 1:.1f}" height="{vh - 1:.1f}" '
-            f'fill="#ffffff" stroke="#e2e8f0" stroke-width="1" rx="10"/>',
-            f'  <line x1="{vx + 20:.1f}" y1="{vy + 68:.1f}" x2="{vx + vw - 20:.1f}" y2="{vy + 68:.1f}" '
-            f'stroke="#f1f5f9" stroke-width="1.2"/>',
-            f'  <text class="schematic-header-title" x="{header_x:.1f}" y="{header_y:.1f}" font-size="17" font-weight="700" fill="#0f172a">'
-            f'{escape(module.name)} <tspan font-size="13" font-weight="500" fill="#64748b">({escape(module.kind)})</tspan></text>',
-            f'  <text class="schematic-header-subtitle" x="{header_x:.1f}" y="{vy + 54:.1f}" font-size="11.5" fill="#475569">{escape(subtitle)}</text>',
-            f'  <text class="schematic-header-meta" x="{vx + vw - 24:.1f}" y="{header_y:.1f}" text-anchor="end" font-size="10.5" fill="#64748b">'
-            f"flow · motifs: {escape(motif_summary)} · util: {utilization:.0%} · score: {score_val:.1f}</text>",
-            *snap.wires_svg,
-            *snap.rail_flags_svg,
-            *snap.port_badges_svg,
-            *(sym.svg for sym in placed_devs.values()),
-            *(sym.svg for sym in placed_insts.values()),
-            *dc_op_svg,
-            "</svg>",
+            f'font-family="{escape(theme.font_family)}">',
         ]
+        if theme.name != "classic":
+            svg_lines.append(theme.to_svg_style_block())
+        if cfg.minimal_frame:
+            svg_lines.append(
+                f'  <rect class="schematic-bg" x="{vx:.1f}" y="{vy:.1f}" width="{vw:.1f}" height="{vh:.1f}" '
+                f'fill="{theme.canvas_bg}" stroke="none"/>'
+            )
+        else:
+            svg_lines.extend(
+                [
+                    f'  <rect class="schematic-bg" x="{vx + 0.5:.1f}" y="{vy + 0.5:.1f}" width="{vw - 1:.1f}" height="{vh - 1:.1f}" '
+                    f'fill="{theme.canvas_bg}" stroke="{theme.canvas_border}" stroke-width="1" rx="10"/>',
+                    f'  <line class="schematic-header-divider" x1="{vx + 20:.1f}" y1="{vy + 68:.1f}" x2="{vx + vw - 20:.1f}" y2="{vy + 68:.1f}" '
+                    f'stroke="{theme.header_divider}" stroke-width="1.2"/>',
+                    f'  <text class="schematic-header-title" x="{header_x:.1f}" y="{header_y:.1f}" font-size="17" font-weight="700" fill="{theme.header_title}">'
+                    f'{escape(module.name)} <tspan font-size="13" font-weight="500" fill="{theme.header_kind}">({escape(module.kind)})</tspan></text>',
+                    f'  <text class="schematic-header-subtitle" x="{header_x:.1f}" y="{vy + 54:.1f}" font-size="11.5" fill="{theme.header_subtitle}">{escape(subtitle)}</text>',
+                    f'  <text class="schematic-header-meta" x="{vx + vw - 24:.1f}" y="{header_y:.1f}" text-anchor="end" font-size="10.5" fill="{theme.header_meta}">'
+                    f"flow · motifs: {escape(motif_summary)} · util: {utilization:.0%} · score: {score_val:.1f}</text>",
+                ]
+            )
+        svg_lines.extend(
+            [
+                *snap.wires_svg,
+                *snap.rail_flags_svg,
+                *snap.port_badges_svg,
+                *(sym.svg for sym in placed_devs.values()),
+                *(sym.svg for sym in placed_insts.values()),
+                *dc_op_svg,
+                "</svg>",
+            ]
+        )
         return "\n".join(svg_lines) + "\n"
 
     prelim_metrics = LayoutMetrics(

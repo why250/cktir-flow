@@ -4,7 +4,8 @@ from __future__ import annotations
 from cktir.model import Device, Instance
 
 from .box import GeometricBox
-from .primitives import SymbolRender, draw_bjt, draw_mosfet, draw_subckt_block, draw_two_terminal
+from .primitives import SymbolRender, draw_mosfet, draw_subckt_block, draw_two_terminal
+from .symbols_rf import draw_bjt, draw_tcoil
 
 
 def _device_subtitle(device: Device) -> str:
@@ -30,6 +31,8 @@ def render_device_box(box: GeometricBox, device: Device, cx: float, cy: float) -
         return draw_mosfet(cx, cy, kind=kind, ref=device.ref, title=title, subtitle=subtitle, flip_x=flip_x)
     if kind in ("npn", "pnp"):
         return draw_bjt(cx, cy, kind=kind, ref=device.ref, title=title, subtitle=subtitle, flip_x=flip_x)
+    if kind == "tcoil":
+        return draw_tcoil(cx, cy, ref=device.ref, title=title, subtitle=subtitle)
 
     horizontal = box.transform.rot90 % 2 == 1
     sym = draw_two_terminal(

@@ -61,26 +61,26 @@ def draw_mosfet(
     lines.append(f'    <line x1="{lead_x:.1f}" y1="{ch_bot:.1f}" x2="{lead_x:.1f}" y2="{bot_y:.1f}" stroke="{stroke}" stroke-width="1.9" stroke-linecap="round"/>')
 
     if is_pmos:
-        lines.append(f'    <line x1="{chan_x:.1f}" y1="{cy:.1f}" x2="{lead_x:.1f}" y2="{cy:.1f}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>')
-        lines.append(f'    <line x1="{lead_x:.1f}" y1="{cy:.1f}" x2="{lead_x:.1f}" y2="{ch_top:.1f}" stroke="#64748b" stroke-width="1.2"/>')
+        lines.append(f'    <line x1="{chan_x:.1f}" y1="{cy:.1f}" x2="{lead_x:.1f}" y2="{cy:.1f}" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>')
+        lines.append(f'    <line x1="{lead_x:.1f}" y1="{cy:.1f}" x2="{lead_x:.1f}" y2="{ch_top:.1f}" class="bulk" stroke="#64748b" stroke-width="1.2"/>')
         ax = _tx(cx, 7.5, flip_x)
         a_tip = _tx(cx, 0.5, flip_x)
         lines.append(
-            f'    <polygon points="{a_tip:.1f},{ch_top:.1f} {ax:.1f},{ch_top - 3.6:.1f} {ax:.1f},{ch_top + 3.6:.1f}" fill="{stroke}"/>'
+            f'    <polygon points="{a_tip:.1f},{ch_top:.1f} {ax:.1f},{ch_top - 3.6:.1f} {ax:.1f},{ch_top + 3.6:.1f}" class="arrow" fill="{stroke}"/>'
         )
     else:
-        lines.append(f'    <line x1="{chan_x:.1f}" y1="{cy:.1f}" x2="{lead_x:.1f}" y2="{cy:.1f}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>')
-        lines.append(f'    <line x1="{lead_x:.1f}" y1="{cy:.1f}" x2="{lead_x:.1f}" y2="{ch_bot:.1f}" stroke="#64748b" stroke-width="1.2"/>')
+        lines.append(f'    <line x1="{chan_x:.1f}" y1="{cy:.1f}" x2="{lead_x:.1f}" y2="{cy:.1f}" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>')
+        lines.append(f'    <line x1="{lead_x:.1f}" y1="{cy:.1f}" x2="{lead_x:.1f}" y2="{ch_bot:.1f}" class="bulk" stroke="#64748b" stroke-width="1.2"/>')
         ax = _tx(cx, 5.0, flip_x)
         a_tip = _tx(cx, 12.5, flip_x)
         lines.append(
-            f'    <polygon points="{a_tip:.1f},{ch_bot:.1f} {ax:.1f},{ch_bot - 3.6:.1f} {ax:.1f},{ch_bot + 3.6:.1f}" fill="{stroke}"/>'
+            f'    <polygon points="{a_tip:.1f},{ch_bot:.1f} {ax:.1f},{ch_bot - 3.6:.1f} {ax:.1f},{ch_bot + 3.6:.1f}" class="arrow" fill="{stroke}"/>'
         )
 
     lbl_x = _tx(cx, 23, flip_x)
     anchor = "end" if flip_x else "start"
-    lines.append(f'    <text x="{lbl_x:.1f}" y="{cy - 4:.1f}" text-anchor="{anchor}" font-size="11.5" font-weight="700" fill="#0f172a">{escape(ref)}</text>')
-    lines.append(f'    <text x="{lbl_x:.1f}" y="{cy + 11:.1f}" text-anchor="{anchor}" font-size="9.5" font-weight="500" fill="#2563eb">{escape(subtitle)}</text>')
+    lines.append(f'    <text class="device-ref" x="{lbl_x:.1f}" y="{cy - 4:.1f}" text-anchor="{anchor}" font-size="11.5" font-weight="700" fill="#0f172a">{escape(ref)}</text>')
+    lines.append(f'    <text class="device-value" x="{lbl_x:.1f}" y="{cy + 11:.1f}" text-anchor="{anchor}" font-size="9.5" font-weight="500" fill="#2563eb">{escape(subtitle)}</text>')
     lines.append("  </g>")
 
     pins = {
@@ -113,13 +113,36 @@ def draw_two_terminal(
             lines.append(f'    <line x1="{cx - 5:.1f}" y1="{cy - 14:.1f}" x2="{cx - 5:.1f}" y2="{cy + 14:.1f}" stroke="{stroke}" stroke-width="2.4"/>')
             lines.append(f'    <line x1="{cx + 5:.1f}" y1="{cy - 14:.1f}" x2="{cx + 5:.1f}" y2="{cy + 14:.1f}" stroke="{stroke}" stroke-width="2.4"/>')
             lines.append(f'    <line x1="{cx + 5:.1f}" y1="{cy:.1f}" x2="{cx + 34:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2"/>')
+        elif kind == "ind":
+            lines.append(f'    <line x1="{cx - 34:.1f}" y1="{cy:.1f}" x2="{cx - 18:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2"/>')
+            lines.append(
+                f'    <path d="M {cx - 18:.1f},{cy:.1f} A 6,6 0 0,1 {cx - 6:.1f},{cy:.1f} '
+                f'A 6,6 0 0,1 {cx + 6:.1f},{cy:.1f} A 6,6 0 0,1 {cx + 18:.1f},{cy:.1f}" '
+                f'fill="none" stroke="{stroke}" stroke-width="2"/>'
+            )
+            lines.append(f'    <line x1="{cx + 18:.1f}" y1="{cy:.1f}" x2="{cx + 34:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2"/>')
+        elif kind == "diode":
+            lines.append(f'    <line x1="{cx - 34:.1f}" y1="{cy:.1f}" x2="{cx - 10:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2"/>')
+            lines.append(f'    <polygon points="{cx - 10:.1f},{cy - 10:.1f} {cx - 10:.1f},{cy + 10:.1f} {cx + 10:.1f},{cy:.1f}" fill="#ffffff" stroke="{stroke}" stroke-width="2"/>')
+            lines.append(f'    <line x1="{cx + 10:.1f}" y1="{cy - 11:.1f}" x2="{cx + 10:.1f}" y2="{cy + 11:.1f}" stroke="{stroke}" stroke-width="2.4"/>')
+            lines.append(f'    <line x1="{cx + 10:.1f}" y1="{cy:.1f}" x2="{cx + 34:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2"/>')
+        elif kind in ("vsrc", "isrc", "vcvs", "vccs", "ccvs", "cccs"):
+            lines.append(f'    <line x1="{cx - 34:.1f}" y1="{cy:.1f}" x2="{cx - 16:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2"/>')
+            lines.append(f'    <circle cx="{cx:.1f}" cy="{cy:.1f}" r="16" fill="#ffffff" stroke="{stroke}" stroke-width="2"/>')
+            if kind in ("vsrc", "vcvs", "ccvs"):
+                lines.append(f'    <text x="{cx - 7:.1f}" y="{cy + 4:.1f}" text-anchor="middle" font-size="12" font-weight="bold" fill="{stroke}">+</text>')
+                lines.append(f'    <text x="{cx + 7:.1f}" y="{cy + 4:.1f}" text-anchor="middle" font-size="12" font-weight="bold" fill="{stroke}">-</text>')
+            else:
+                lines.append(f'    <line x1="{cx - 8:.1f}" y1="{cy:.1f}" x2="{cx + 7:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="1.8"/>')
+                lines.append(f'    <polygon class="arrow" points="{cx + 10:.1f},{cy:.1f} {cx + 3:.1f},{cy - 4:.1f} {cx + 3:.1f},{cy + 4:.1f}" fill="{stroke}"/>')
+            lines.append(f'    <line x1="{cx + 16:.1f}" y1="{cy:.1f}" x2="{cx + 34:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2"/>')
         else:
             lines.append(f'    <line x1="{cx - 34:.1f}" y1="{cy:.1f}" x2="{cx - 16:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2"/>')
             lines.append(f'    <rect x="{cx - 16:.1f}" y="{cy - 10:.1f}" width="32" height="20" rx="3" fill="#ffffff" stroke="{stroke}" stroke-width="2"/>')
             lines.append(f'    <line x1="{cx + 16:.1f}" y1="{cy:.1f}" x2="{cx + 34:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2"/>')
 
-        lines.append(f'    <text x="{cx:.1f}" y="{cy - 16:.1f}" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">{escape(ref)}</text>')
-        lines.append(f'    <text x="{cx:.1f}" y="{cy + 26:.1f}" text-anchor="middle" font-size="10" fill="#2563eb">{escape(subtitle)}</text>')
+        lines.append(f'    <text class="device-ref" x="{cx:.1f}" y="{cy - 16:.1f}" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">{escape(ref)}</text>')
+        lines.append(f'    <text class="device-value" x="{cx:.1f}" y="{cy + 26:.1f}" text-anchor="middle" font-size="10" fill="#2563eb">{escape(subtitle)}</text>')
         lines.append("  </g>")
         pin_names = ("A", "K") if kind == "diode" else ("P", "N")
         return SymbolRender(svg="\n".join(lines), pins={pin_names[0]: p1, pin_names[1]: p2}, bbox=(cx - 36, cy - 28, cx + 36, cy + 30))
@@ -159,15 +182,15 @@ def draw_two_terminal(
             lines.append(f'    <text x="{cx:.1f}" y="{cy + 12:.1f}" text-anchor="middle" font-size="12" font-weight="bold" fill="{stroke}">-</text>')
         else:
             lines.append(f'    <line x1="{cx:.1f}" y1="{cy - 8:.1f}" x2="{cx:.1f}" y2="{cy + 8:.1f}" stroke="{stroke}" stroke-width="1.8"/>')
-            lines.append(f'    <polygon points="{cx:.1f},{cy + 10:.1f} {cx - 4:.1f},{cy + 3:.1f} {cx + 4:.1f},{cy + 3:.1f}" fill="{stroke}"/>')
+            lines.append(f'    <polygon points="{cx:.1f},{cy + 10:.1f} {cx - 4:.1f},{cy + 3:.1f} {cx + 4:.1f},{cy + 3:.1f}" class="arrow" fill="{stroke}"/>')
         lines.append(f'    <line x1="{cx:.1f}" y1="{cy + 16:.1f}" x2="{cx:.1f}" y2="{cy + 34:.1f}" stroke="{stroke}" stroke-width="2"/>')
     else:
         lines.append(f'    <line x1="{cx:.1f}" y1="{cy - 34:.1f}" x2="{cx:.1f}" y2="{cy - 14:.1f}" stroke="{stroke}" stroke-width="2"/>')
         lines.append(f'    <rect x="{cx - 12:.1f}" y="{cy - 14:.1f}" width="24" height="28" rx="3" fill="#ffffff" stroke="{stroke}" stroke-width="2"/>')
         lines.append(f'    <line x1="{cx:.1f}" y1="{cy + 14:.1f}" x2="{cx:.1f}" y2="{cy + 34:.1f}" stroke="{stroke}" stroke-width="2"/>')
 
-    lines.append(f'    <text x="{cx + 20:.1f}" y="{cy - 3:.1f}" font-size="12" font-weight="bold" fill="#0f172a">{escape(ref)}</text>')
-    lines.append(f'    <text x="{cx + 20:.1f}" y="{cy + 12:.1f}" font-size="10" fill="#2563eb">{escape(subtitle)}</text>')
+    lines.append(f'    <text class="device-ref" x="{cx + 20:.1f}" y="{cy - 3:.1f}" font-size="12" font-weight="bold" fill="#0f172a">{escape(ref)}</text>')
+    lines.append(f'    <text class="device-value" x="{cx + 20:.1f}" y="{cy + 12:.1f}" font-size="10" fill="#2563eb">{escape(subtitle)}</text>')
     lines.append("  </g>")
     pin_names = ("A", "K") if kind == "diode" else ("P", "N")
     return SymbolRender(svg="\n".join(lines), pins={pin_names[0]: p1, pin_names[1]: p2}, bbox=(cx - 22, cy - 36, cx + 68, cy + 36))
@@ -194,12 +217,12 @@ def draw_bjt(
         f'    <line x1="{bar_x:.1f}" y1="{cy + 8:.1f}" x2="{lead_x:.1f}" y2="{cy + 20:.1f}" stroke="{stroke}" stroke-width="2"/>',
         f'    <line x1="{lead_x:.1f}" y1="{cy + 20:.1f}" x2="{lead_x:.1f}" y2="{bot_y:.1f}" stroke="{stroke}" stroke-width="2"/>',
         (
-            f'    <polygon points="{_tx(cx, -1, flip_x):.1f},{cy - 12:.1f} {_tx(cx, 7, flip_x):.1f},{cy - 19:.1f} {_tx(cx, 9, flip_x):.1f},{cy - 12:.1f}" fill="{stroke}"/>'
+            f'    <polygon points="{_tx(cx, -1, flip_x):.1f},{cy - 12:.1f} {_tx(cx, 7, flip_x):.1f},{cy - 19:.1f} {_tx(cx, 9, flip_x):.1f},{cy - 12:.1f}" class="arrow" fill="{stroke}"/>'
             if kind == "pnp"
-            else f'    <polygon points="{_tx(cx, 12, flip_x):.1f},{cy + 18:.1f} {_tx(cx, 3, flip_x):.1f},{cy + 17:.1f} {_tx(cx, 6, flip_x):.1f},{cy + 11:.1f}" fill="{stroke}"/>'
+            else f'    <polygon points="{_tx(cx, 12, flip_x):.1f},{cy + 18:.1f} {_tx(cx, 3, flip_x):.1f},{cy + 17:.1f} {_tx(cx, 6, flip_x):.1f},{cy + 11:.1f}" class="arrow" fill="{stroke}"/>'
         ),
-        f'    <text x="{_tx(cx, 23, flip_x):.1f}" y="{cy - 4:.1f}" text-anchor="{"end" if flip_x else "start"}" font-size="11.5" font-weight="700" fill="#0f172a">{escape(ref)}</text>',
-        f'    <text x="{_tx(cx, 24, flip_x):.1f}" y="{cy + 12:.1f}" text-anchor="{"end" if flip_x else "start"}" font-size="10" fill="#2563eb">{escape(subtitle)}</text>',
+        f'    <text class="device-ref" x="{_tx(cx, 23, flip_x):.1f}" y="{cy - 4:.1f}" text-anchor="{"end" if flip_x else "start"}" font-size="11.5" font-weight="700" fill="#0f172a">{escape(ref)}</text>',
+        f'    <text class="device-value" x="{_tx(cx, 24, flip_x):.1f}" y="{cy + 12:.1f}" text-anchor="{"end" if flip_x else "start"}" font-size="10" fill="#2563eb">{escape(subtitle)}</text>',
         "  </g>",
     ]
     is_pnp = kind == "pnp"
@@ -236,22 +259,22 @@ def draw_subckt_block(
     lines = [
         f'  <g class="instance subckt" data-ref="{escape(name)}">',
         f"    <title>{escape(name)} [{escape(module_name)}]</title>",
-        f'    <rect x="{x1:.1f}" y="{y1:.1f}" width="{w:.1f}" height="{h:.1f}" rx="6" fill="#f8fafc" stroke="#1d4ed8" stroke-width="1.8"/>',
-        f'    <rect x="{x1 + 1:.1f}" y="{y1 + 1:.1f}" width="{w - 2:.1f}" height="22.0" rx="5" fill="#dbeafe"/>',
-        f'    <line x1="{x1:.1f}" y1="{y1 + 23:.1f}" x2="{x2:.1f}" y2="{y1 + 23:.1f}" stroke="#93c5fd" stroke-width="1"/>',
-        f'    <text x="{title_x:.1f}" y="{y1 - 7:.1f}" text-anchor="{title_anchor}" font-size="11.5" font-weight="700" fill="#0f172a">{escape(name)}</text>',
-        f'    <text x="{cx:.1f}" y="{y1 + 16:.1f}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">{escape(module_name)}</text>',
+        f'    <rect x="{x1:.1f}" y="{y1:.1f}" width="{w:.1f}" height="{h:.1f}" rx="6" class="subckt-body" fill="#f8fafc" stroke="#1d4ed8" stroke-width="1.8"/>',
+        f'    <rect x="{x1 + 1:.1f}" y="{y1 + 1:.1f}" width="{w - 2:.1f}" class="subckt-header" height="22.0" rx="5" fill="#dbeafe"/>',
+        f'    <line x1="{x1:.1f}" y1="{y1 + 23:.1f}" x2="{x2:.1f}" y2="{y1 + 23:.1f}" class="subckt-divider" stroke="#93c5fd" stroke-width="1"/>',
+        f'    <text x="{title_x:.1f}" y="{y1 - 7:.1f}" class="instance-name" text-anchor="{title_anchor}" font-size="11.5" font-weight="700" fill="#0f172a">{escape(name)}</text>',
+        f'    <text x="{cx:.1f}" y="{y1 + 16:.1f}" class="subckt-module" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">{escape(module_name)}</text>',
     ]
     pins: dict[str, tuple[float, float]] = {}
     for idx, p in enumerate(l_ports):
         py = y1 + 32.0 + idx * 20.0
-        lines.append(f'    <line x1="{x1 - 14:.1f}" y1="{py:.1f}" x2="{x1:.1f}" y2="{py:.1f}" stroke="#0f172a" stroke-width="1.8"/>')
-        lines.append(f'    <text x="{x1 + 6:.1f}" y="{py + 3:.1f}" font-size="9" fill="#334155">{escape(p)}</text>')
+        lines.append(f'    <line x1="{x1 - 14:.1f}" y1="{py:.1f}" x2="{x1:.1f}" y2="{py:.1f}" class="subckt-pin-lead" stroke="#0f172a" stroke-width="1.8"/>')
+        lines.append(f'    <text x="{x1 + 6:.1f}" y="{py + 3:.1f}" class="subckt-pin" font-size="9" fill="#334155">{escape(p)}</text>')
         pins[p] = (x1 - 14.0, py)
     for idx, p in enumerate(r_ports):
         py = y1 + 32.0 + idx * 20.0
-        lines.append(f'    <line x1="{x2:.1f}" y1="{py:.1f}" x2="{x2 + 14:.1f}" y2="{py:.1f}" stroke="#0f172a" stroke-width="1.8"/>')
-        lines.append(f'    <text x="{x2 - 6:.1f}" y="{py + 3:.1f}" text-anchor="end" font-size="9" fill="#334155">{escape(p)}</text>')
+        lines.append(f'    <line x1="{x2:.1f}" y1="{py:.1f}" x2="{x2 + 14:.1f}" y2="{py:.1f}" class="subckt-pin-lead" stroke="#0f172a" stroke-width="1.8"/>')
+        lines.append(f'    <text x="{x2 - 6:.1f}" y="{py + 3:.1f}" text-anchor="end" class="subckt-pin" font-size="9" fill="#334155">{escape(p)}</text>')
         pins[p] = (x2 + 14.0, py)
     for idx, p in enumerate(t_ports):
         px = x2 - 22.0 - idx * 28.0
@@ -364,7 +387,13 @@ def render_device_symbol(
     if dev.kind in ("nmos", "pmos"):
         return draw_mosfet(cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, flip_x=flip_x)
     if dev.kind in ("npn", "pnp"):
-        return draw_bjt(cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, flip_x=flip_x)
+        from .symbols_rf import draw_bjt as _draw_bjt
+
+        return _draw_bjt(cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, flip_x=flip_x)
+    if dev.kind == "tcoil":
+        from .symbols_rf import draw_tcoil as _draw_tcoil
+
+        return _draw_tcoil(cx, cy, ref=dev.ref, title=title, subtitle=sub)
     return draw_two_terminal(cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, horizontal=horizontal)
 
 

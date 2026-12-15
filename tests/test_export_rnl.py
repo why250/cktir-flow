@@ -1,4 +1,4 @@
-"""Tests for PR-F1 FlowRnlBackend (flow-rnl) and SPICE+RNL SVS roundtrip."""
+"""Tests for FlowRnlBackend (flow-rnl), RNL 0.4 syntax compliance, legacy dialect, and SPICE+RNL SVS roundtrip."""
 from __future__ import annotations
 
 import re
@@ -9,7 +9,8 @@ from cktir import check_svs, import_spice_file, load_design
 
 from cktir_flow import FlowRnlBackend, export_snapshot_rnl
 
-_PLACE_RE = re.compile(r'^\*# @PLACE\("([^"]+)", x=(-?\d+), y=(-?\d+), orient="([^"]+)", role="([^"]+)"\)$')
+_RNL04_PLACE_RE = re.compile(r"^\*\s+#([^\s]+)\s+@PLACE\((-?\d+),\s*(-?\d+)\)\s*=>\s*@ORIENT\(([^)]+)\);$")
+_LEGACY_PLACE_RE = re.compile(r'^\*# @PLACE\("([^"]+)", x=(-?\d+), y=(-?\d+), orient="([^"]+)", role="([^"]+)"\)$')
 
 
 @pytest.mark.parametrize(
@@ -38,24 +39,25 @@ def test_flow_rnl_export_non_overlapping_places_and_svs_roundtrip(
     assert rnl_path.name == f"{design.root.name}.rnl.sp"
 
     text = rnl_path.read_text(encoding="utf-8")
-    assert '*# @VERSION("0.4")' in text
-    assert '*# @GENERATOR("cktir-flow")' in text
-    assert f'*# @CELL("{design.root.name}")' in text
+    assert '* @RNL(type="header") { @USE-PACKAGE(name="rnl-std-all", version="0.4"); @VERSION("0.4") }' in text
+    assert f'* @RNL(cell="{design.root.name}") {{' in text
 
-    # Parse @PLACE coordinates for root cell and verify every device/instance has a unique anchor
     in_root = False
     coords: dict[str, tuple[int, int]] = {}
     wire_count = 0
     for line in text.splitlines():
-        if line.startswith("*# @CELL("):
-            in_root = line == f'*# @CELL("{design.root.name}")'
+        if line.startswith("* @RNL(cell="):
+            in_root = line == f'* @RNL(cell="{design.root.name}") {{'
+            continue
+        if line.strip() == "* }":
+            in_root = False
             continue
         if not in_root:
             continue
-        m = _PLACE_RE.match(line)
+        m = _RNL04_PLACE_RE.match(line)
         if m:
             coords[m.group(1)] = (int(m.group(2)), int(m.group(3)))
-        elif line.startswith("*# @WIRE("):
+        elif "@WIRE {" in line:
             wire_count += 1
 
     expected_refs = set(design.root.devices) | set(design.root.instances)
@@ -63,7 +65,6 @@ def test_flow_rnl_export_non_overlapping_places_and_svs_roundtrip(
     assert len(set(coords.values())) == len(coords), f"Duplicate @PLACE coords in {rel_path}: {coords}"
     assert wire_count > 0
 
-    # Roundtrip re-import via cktir.import_spice_file -> 1-WL check_svs
     reimported_files = import_spice_file(rnl_path, tmp_path / "reimported")
     root_json = next(p for p in reimported_files if p.stem.upper() == f"{design.root.name}.CKT".upper())
     reimported = load_design(root_json)
@@ -72,15 +73,24 @@ def test_flow_rnl_export_non_overlapping_places_and_svs_roundtrip(
     assert svs.equivalent is True, svs.to_dict()
 
 
-def test_export_snapshot_rnl_invert_y_and_no_wires_options(cktir_benchmarks_dir: Path) -> None:
+def test_export_snapshot_rnl_invert_y_no_wires_and_legacy_dialect(cktir_benchmarks_dir: Path) -> None:
     design = load_design(cktir_benchmarks_dir / "analog_ip/01_five_t_ota.ckt.json")
     assert design.ok
 
     rnl_down = export_snapshot_rnl(design, solver="fast", include_wires=False, invert_y=False)
     rnl_up = export_snapshot_rnl(design, solver="fast", include_wires=False, invert_y=True)
-    assert "*# @WIRE(" not in rnl_down
-    assert "*# @WIRE(" not in rnl_up
+    assert "@WIRE {" not in rnl_down
+    assert "@WIRE {" not in rnl_up
     assert rnl_down != rnl_up
+
+    legacy = export_snapshot_rnl(design, solver="fast", include_wires=True, invert_y=False, dialect="legacy")
+    assert '*# @VERSION("0.4")' in legacy
+    assert '*# @GENERATOR("cktir-flow")' in legacy
+    assert any(_LEGACY_PLACE_RE.match(ln) for ln in legacy.splitlines())
+    assert "*# @WIRE(" in legacy
+
+    with pytest.raises(ValueError, match="Unknown RNL dialect"):
+        export_snapshot_rnl(design, dialect="invalid")  # type: ignore[arg-type]
 
 
 def test_q4_flow_rnl_export_and_svs_across_all_23_benchmarks(
@@ -111,7 +121,6 @@ def test_q4_flow_rnl_export_and_svs_across_all_23_benchmarks(
         rnl_path = written[0]
 
         reimp_files = import_spice_file(rnl_path, tmp_path / f"reimp_{idx}")
-        # Use emitted deck stem for top-level testbench imports, declared root name for subcircuits/modules
         candidates = [
             p
             for p in reimp_files

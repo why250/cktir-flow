@@ -9,13 +9,14 @@ from .export import (
     FlowRnlBackend,
     build_static_html,
     export_design_canvas_json,
+    export_eda_source_v3,
     export_snapshot_canvas_json,
     export_snapshot_rnl,
 )
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 from .viewer import build_viewer_html, serve_web_viewer
 
-__version__ = "0.10.2"
+__version__ = "0.13.0"
 
 __all__ = [
     "CrossingStyle",
@@ -34,6 +35,7 @@ __all__ = [
     "build_static_html",
     "build_viewer_html",
     "export_design_canvas_json",
+    "export_eda_source_v3",
     "export_snapshot_canvas_json",
     "export_snapshot_rnl",
     "serve_web_viewer",

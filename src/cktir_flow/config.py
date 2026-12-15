@@ -10,6 +10,8 @@ GRID_UNIT: int = 20
 # Layer C deterministic MILP search cap (branch-and-bound nodes, never wall-clock time)
 MILP_NODE_LIMIT: int = 800
 
+SUPPORTED_THEMES: frozenset[str] = frozenset({"classic", "paper", "dark", "xschem"})
+
 
 class CrossingStyle(StrEnum):
     """Visual style for orthogonal non-connecting net crossings."""
@@ -30,6 +32,8 @@ class FlowConfig:
     viewbox_margin: int = 40
     aspect_ratio_ideal_max: float = 3.5
     aspect_ratio_hard_max: float = 6.0
+    theme: str = "classic"
+    minimal_frame: bool = False
 
     # MILP hierarchical objective weights: W_jog >> W_tee >> W_rail >> W_center >> W_stay
     w_jog: float = 1000.0
@@ -37,3 +41,11 @@ class FlowConfig:
     w_rail: float = 20.0
     w_center: float = 5.0
     w_stay: float = 1.0
+
+    def __post_init__(self) -> None:
+        key = (self.theme or "classic").strip().lower()
+        if key not in SUPPORTED_THEMES:
+            supported = ", ".join(sorted(SUPPORTED_THEMES))
+            raise ValueError(f"Unknown schematic theme {self.theme!r}. Supported themes: {supported}")
+        if key != self.theme:
+            object.__setattr__(self, "theme", key)

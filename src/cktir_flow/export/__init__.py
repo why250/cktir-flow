@@ -5,6 +5,7 @@ from .canvas_json import (
     DEFAULT_SYMBOL_MAP,
     FlowCanvasJsonBackend,
     export_design_canvas_json,
+    export_eda_source_v3,
     export_snapshot_canvas_json,
 )
 from .rnl import FlowRnlBackend, export_snapshot_rnl, extract_snapshot_geometry
@@ -16,6 +17,7 @@ __all__ = [
     "FlowRnlBackend",
     "build_static_html",
     "export_design_canvas_json",
+    "export_eda_source_v3",
     "export_snapshot_canvas_json",
     "export_snapshot_rnl",
     "extract_snapshot_geometry",

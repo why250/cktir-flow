@@ -213,7 +213,11 @@ def audit_vdd_label_crossings(svg: str) -> int:
             for child in elem:
                 if _tag(child) == "path":
                     wire_segs.extend(_parse_path_segments(child.attrib.get("d", "")))
-        elif t == "text" and elem.attrib.get("fill") == "#dc2626":
+        elif t == "text" and (
+            elem.attrib.get("data-net-class") == "power"
+            or "power" in cls.split()
+            or elem.attrib.get("fill") == "#dc2626"
+        ):
             lbl = (elem.text or "").strip()
             if lbl:
                 tx = float(elem.attrib.get("x", "0"))
@@ -250,7 +254,11 @@ def audit_devices_above_vdd(
     root = ET.fromstring(svg)
     rail_ys: list[float] = []
     for elem in root:
-        if _tag(elem) == "path" and elem.attrib.get("stroke") == "#dc2626":
+        if _tag(elem) == "path" and (
+            elem.attrib.get("data-net-class") == "power"
+            or "power" in elem.attrib.get("class", "").split()
+            or elem.attrib.get("stroke") == "#dc2626"
+        ):
             for x1, y1, x2, y2 in _parse_path_segments(elem.attrib.get("d", "")):
                 if abs(y1 - y2) < 0.5 and abs(x2 - x1) >= 20.0:
                     rail_ys.append(y1)
@@ -373,7 +381,9 @@ def text_crossing_details(svg: str) -> list[dict[str, object]]:
         elif t == "text":
             txt = "".join(elem.itertext()).strip()
             cat: str | None = None
-            if cls.startswith("schematic-header") or (not cls and elem.attrib.get("fill") != "#dc2626"):
+            if cls.startswith("schematic-header") or (
+                not cls and elem.attrib.get("data-net-class") != "power" and elem.attrib.get("fill") != "#dc2626"
+            ):
                 cat = "header"
             elif cls == "instance-name":
                 cat = "instance_name"

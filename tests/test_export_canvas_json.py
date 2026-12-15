@@ -156,3 +156,63 @@ def test_q4_flow_canvas_json_bindings_and_determinism_across_all_23_benchmarks(
                 assert set(comp_by_ref[iname]["pins"]) == set(inst.pin_bindings), f"{rel}/{mod_name}/{iname}: inst pins mismatch"
                 for pname, net in inst.pin_bindings.items():
                     assert comp_by_ref[iname]["pins"][pname]["net"] == net
+
+
+def test_export_eda_source_v3_and_cli_handoff(
+    cktir_benchmarks_dir: Path | None,
+    tmp_path: Path,
+) -> None:
+    import subprocess
+    import sys
+
+    from cktir_flow import export_eda_source_v3
+
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available")
+
+    src = cktir_benchmarks_dir / "analog_ip/01_five_t_ota.ckt.json"
+    design = load_design(src)
+    payload_a = export_eda_source_v3(design, solver="flow")
+    payload_b = export_eda_source_v3(design, solver="flow")
+    assert payload_a == payload_b
+    assert payload_a["schema"] == "analog-canvas-eda-source-v3"
+    assert payload_a["version"] == 3
+    assert payload_a["rootCell"] == design.root.name
+    assert len(payload_a["circuits"]) == len(design.modules)
+    root_c = next(c for c in payload_a["circuits"] if c["cellName"] == design.root.name)
+    assert root_c["sourceDocumentId"] == f"cktir-flow:{design.root.name}"
+    assert {i["ref"] for i in root_c["instances"]} == set(design.root.devices)
+    for inst in root_c["instances"]:
+        assert "x" in inst["sourcePosition"] and "y" in inst["sourcePosition"]
+        assert "orient" in inst["sourceTransform"] and "mirrorX" in inst["sourceTransform"]
+
+    svg_out = tmp_path / "ota_paper.svg"
+    rnl_out = tmp_path / "ota.rnl.sp"
+    eda_out = tmp_path / "ota.eda.json"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "cktir_flow.cli",
+            "render",
+            str(src),
+            "--theme",
+            "paper",
+            "--no-header",
+            "-o",
+            str(svg_out),
+            "--rnl",
+            str(rnl_out),
+            "--eda-source",
+            str(eda_out),
+            "--strict",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert proc.returncode == 0
+    assert svg_out.is_file() and 'data-theme="paper"' in svg_out.read_text(encoding="utf-8")
+    assert rnl_out.is_file() and '@RNL(type="header")' in rnl_out.read_text(encoding="utf-8")
+    eda_disk = json.loads(eda_out.read_text(encoding="utf-8"))
+    assert eda_disk["schema"] == "analog-canvas-eda-source-v3"

@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from dataclasses import dataclass
+from html import escape
 
 from cktir.model import Module
 
@@ -291,7 +292,7 @@ def route_multi_instance_bus_corridors(
 
             d_str = f"M {pts[0][0]:.1f} {pts[0][1]:.1f} " + " ".join(f"L {px:.1f} {py:.1f}" for px, py in pts[1:])
             svg_paths.append(
-                f'    <path d="{d_str}" fill="none" stroke="#0369a1" stroke-width="1.4" '
+                f'    <path d="{d_str}" data-net="{escape(net)}" data-net-class="bus" fill="none" stroke="#0369a1" stroke-width="1.4" '
                 f'stroke-linecap="butt" stroke-linejoin="miter"/>'
             )
             seg_count = 0
@@ -382,7 +383,7 @@ def route_multi_instance_bus_corridors(
                 continue
             d_str = f"M {pts[0][0]:.1f} {pts[0][1]:.1f} " + " ".join(f"L {px:.1f} {py:.1f}" for px, py in pts[1:])
             svg_paths.append(
-                f'    <path d="{d_str}" fill="none" stroke="#0369a1" stroke-width="1.4" '
+                f'    <path d="{d_str}" data-net="{escape(net)}" data-net-class="bus" fill="none" stroke="#0369a1" stroke-width="1.4" '
                 f'stroke-linecap="butt" stroke-linejoin="miter"/>'
             )
             segments.extend(cand_segs)
@@ -541,7 +542,7 @@ def route_port_bundles(
                 if abs(p_pts[k][0] - p_pts[k + 1][0]) > 1e-6 or abs(p_pts[k][1] - p_pts[k + 1][1]) > 1e-6:
                     cand_segs.append((p_pts[k][0], p_pts[k][1], p_pts[k + 1][0], p_pts[k + 1][1]))
             net_svg.append(
-                f'    <path d="M {ax:.1f} {ay:.1f} L {port_drop_x:.1f} {ay:.1f} L {port_drop_x:.1f} {lane_y:.1f}" '
+                f'    <path d="M {ax:.1f} {ay:.1f} L {port_drop_x:.1f} {ay:.1f} L {port_drop_x:.1f} {lane_y:.1f}" data-net="{escape(net)}" data-net-class="bus" '
                 f'fill="none" stroke="#0369a1" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="miter"/>'
             )
 
@@ -552,7 +553,7 @@ def route_port_bundles(
                     if abs(b_pts[k][0] - b_pts[k + 1][0]) > 1e-6 or abs(b_pts[k][1] - b_pts[k + 1][1]) > 1e-6:
                         cand_segs.append((b_pts[k][0], b_pts[k][1], b_pts[k + 1][0], b_pts[k + 1][1]))
                 net_svg.append(
-                    f'    <path d="M {px:.1f} {py:.1f} L {drop_x:.1f} {py:.1f} L {drop_x:.1f} {lane_y:.1f}" '
+                    f'    <path d="M {px:.1f} {py:.1f} L {drop_x:.1f} {py:.1f} L {drop_x:.1f} {lane_y:.1f}" data-net="{escape(net)}" data-net-class="bus" '
                     f'fill="none" stroke="#0369a1" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="miter"/>'
                 )
 
@@ -560,7 +561,7 @@ def route_port_bundles(
             if abs(max_tx - min_tx) > 1e-6:
                 cand_segs.append((min_tx, lane_y, max_tx, lane_y))
                 net_svg.append(
-                    f'    <path d="M {min_tx:.1f} {lane_y:.1f} L {max_tx:.1f} {lane_y:.1f}" '
+                    f'    <path d="M {min_tx:.1f} {lane_y:.1f} L {max_tx:.1f} {lane_y:.1f}" data-net="{escape(net)}" data-net-class="bus" '
                     f'fill="none" stroke="#0369a1" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="miter"/>'
                 )
             # Explicit junction dots for interior T-taps on 3+ terminal bundles

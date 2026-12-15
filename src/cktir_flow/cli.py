@@ -10,11 +10,15 @@ from pathlib import Path
 from typing import Any
 
 from cktir.import_spice import import_spice_file
-from cktir.model import Module
+from cktir.model import Design, Module
 from cktir.parser import load_design
-from cktir.schematic import compile_schematic
 
+from .compiler import FlowSchematicCompiler
+from .config import FlowConfig
+from .export.canvas_json import export_eda_source_v3
+from .export.rnl import export_snapshot_rnl
 from .export.static_html import build_static_html
+from .layer_a.theme import VALID_THEMES
 
 SPICE_SUFFIXES = frozenset({".sp", ".spice", ".cir", ".net", ".cdl"})
 
@@ -29,7 +33,7 @@ def _load_dc_op(path: Path | None) -> dict[str, float] | None:
     return {str(k): float(v) for k, v in nodes.items() if isinstance(v, int | float)}
 
 
-def _import_spice_modules(input_path: Path, pdk: str | None) -> tuple[Module, dict[str, Module]]:
+def _import_spice_modules(input_path: Path, pdk: str | None) -> tuple[Design, Module, dict[str, Module]]:
     sig = inspect.signature(import_spice_file)
     kwargs: dict[str, Any] = {}
     if pdk:
@@ -50,25 +54,50 @@ def _import_spice_modules(input_path: Path, pdk: str | None) -> tuple[Module, di
             all_modules.update(design.modules)
             root_module = design.root
         assert root_module is not None
-        return root_module, all_modules
+        return Design(root=root_module, modules=all_modules), root_module, all_modules
 
 
-def _load_module(input_path: Path, *, subckt: str | None, pdk: str | None) -> Module:
+def _load_modules(input_path: Path, *, subckt: str | None, pdk: str | None) -> tuple[Design, Module, dict[str, Module]]:
     if input_path.suffix.lower() in SPICE_SUFFIXES:
-        root_module, modules = _import_spice_modules(input_path, pdk)
+        design, root_module, modules = _import_spice_modules(input_path, pdk)
     else:
         design = load_design(input_path)
         root_module, modules = design.root, dict(design.modules)
 
     if not subckt:
-        return root_module
+        return design, root_module, modules
     if subckt in modules:
-        return modules[subckt]
+        return Design(root=modules[subckt], modules=modules), modules[subckt], modules
     ci_matches = [name for name in modules if name.lower() == subckt.lower()]
     if len(ci_matches) == 1:
-        return modules[ci_matches[0]]
+        return Design(root=modules[ci_matches[0]], modules=modules), modules[ci_matches[0]], modules
     available = ", ".join(sorted(modules.keys())) or "(none)"
     raise LookupError(f"Subcircuit/module '{subckt}' not found in {input_path.name}. Available: {available}")
+
+
+def _compile_recursive_submodules(
+    root: Module,
+    all_modules: dict[str, Module],
+    *,
+    compiler: FlowSchematicCompiler,
+    solver: str,
+) -> dict[str, Any]:
+    compiled_subs: dict[str, Any] = {}
+    queue: list[Module] = [root]
+    seen: set[str] = {root.name}
+    while queue:
+        cur = queue.pop(0)
+        for inst in cur.instances.values():
+            sub_name = inst.module_name
+            if sub_name in seen:
+                continue
+            sub_mod = all_modules.get(sub_name)
+            if sub_mod is None:
+                continue
+            seen.add(sub_name)
+            compiled_subs[sub_name] = compiler.compile(sub_mod, solver=solver)
+            queue.append(sub_mod)
+    return compiled_subs
 
 
 def _cmd_render(args: argparse.Namespace) -> int:
@@ -78,7 +107,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
         return 2
 
     try:
-        module = _load_module(input_path, subckt=args.subckt, pdk=args.pdk)
+        design, module, all_modules = _load_modules(input_path, subckt=args.subckt, pdk=args.pdk)
         dc_op = _load_dc_op(args.dc_op)
     except LookupError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -87,9 +116,10 @@ def _cmd_render(args: argparse.Namespace) -> int:
         print(f"error: failed to load {input_path}: {exc}", file=sys.stderr)
         return 2
 
-    page = compile_schematic(
+    cfg = FlowConfig(theme=args.theme, minimal_frame=bool(args.no_header))
+    compiler = FlowSchematicCompiler(config=cfg)
+    page = compiler.compile(
         module,
-        compiler="flow",
         solver=args.solver,
         dc_op=dc_op,
         instance_prefix=args.instance or "",
@@ -97,7 +127,9 @@ def _cmd_render(args: argparse.Namespace) -> int:
 
     svg_out: Path | None = args.output
     html_out: Path | None = args.html
-    if svg_out is None and html_out is None:
+    rnl_out: Path | None = args.rnl
+    eda_out: Path | None = args.eda_source
+    if svg_out is None and html_out is None and rnl_out is None and eda_out is None:
         svg_out = Path(f"{input_path.stem}.svg")
 
     if svg_out is not None:
@@ -106,8 +138,24 @@ def _cmd_render(args: argparse.Namespace) -> int:
 
     if html_out is not None:
         html_out.parent.mkdir(parents=True, exist_ok=True)
-        html_doc = build_static_html(module, page, source_label=input_path.name)
+        submodules = (
+            _compile_recursive_submodules(module, all_modules, compiler=compiler, solver=args.solver)
+            if args.recursive
+            else None
+        )
+        html_doc = build_static_html(
+            module, page, source_label=input_path.name, submodules=submodules, theme=args.theme
+        )
         html_out.write_text(html_doc, encoding="utf-8")
+
+    if rnl_out is not None:
+        rnl_out.parent.mkdir(parents=True, exist_ok=True)
+        rnl_out.write_text(export_snapshot_rnl(design, solver=args.solver, config=cfg), encoding="utf-8")
+
+    if eda_out is not None:
+        eda_out.parent.mkdir(parents=True, exist_ok=True)
+        eda_payload = export_eda_source_v3(design, solver=args.solver, config=cfg)
+        eda_out.write_text(json.dumps(eda_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     summary = {
         "module": module.name,
@@ -116,6 +164,8 @@ def _cmd_render(args: argparse.Namespace) -> int:
         "solver": str(page.solver_used),
         "svg": str(svg_out) if svg_out is not None else None,
         "html": str(html_out) if html_out is not None else None,
+        "rnl": str(rnl_out) if rnl_out is not None else None,
+        "eda_source": str(eda_out) if eda_out is not None else None,
     }
     if args.json:
         print(json.dumps(summary, ensure_ascii=False))
@@ -141,6 +191,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--subckt", default=None, help="Target subcircuit/module name (defaults to top/root module).")
     p_render.add_argument("--pdk", default=None, choices=["auto", "sky130", "gf180mcu", "ihp_sg13g2"], help="PDK profile for SPICE import.")
     p_render.add_argument("--solver", default="flow", choices=["flow", "milp", "fast"], help="Placement/alignment solver mode.")
+    p_render.add_argument("--theme", default="classic", choices=list(VALID_THEMES), help="SVG visual theme skin (classic, paper, dark, xschem).")
+    p_render.add_argument("--no-header", action="store_true", help="Omit schematic title banner and outer frame border (publication/slide mode).")
+    p_render.add_argument("--recursive", action="store_true", help="Recursively compile referenced subcircuits once per unique module for offline HTML drill-down.")
+    p_render.add_argument("--rnl", type=Path, default=None, help="Output RNL 0.4 SPICE+RNL (.rnl.sp) file.")
+    p_render.add_argument("--eda-source", type=Path, default=None, help="Output analog-canvas-eda-source-v3 JSON handoff file.")
     p_render.add_argument("--dc-op", type=Path, default=None, help="Optional .dc_op.json operating-point sidecar file.")
     p_render.add_argument("--instance", default="", help="Optional hierarchical instance prefix for DC-OP overlay filtering.")
     p_render.add_argument("--strict", action="store_true", help="Exit with code 1 if any schematic hard gate fails.")

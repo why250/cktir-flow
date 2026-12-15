@@ -2,6 +2,21 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.13.0] - 2026-12-15
+- **Standard RNL 0.4 & `analog-canvas-eda-source-v3` Interop (`src/cktir_flow/export/rnl.py`, `src/cktir_flow/export/canvas_json.py`, `src/cktir_flow/cli.py`)**: Aligned `export_snapshot_rnl` (`dialect="rnl04"` default, `"legacy"` opt-in) to standard RNL 0.4 block syntax (`* @RNL(type="header") { @USE-PACKAGE(name="rnl-std-all", version="0.4"); @VERSION("0.4") }`, `#ref @PLACE(gx, gy) => @ORIENT(...)`, `&net @WIRE { ... }`) verified with 23/23 SVS round-trips; added clean-room Apache-2.0 `export_eda_source_v3` (`"schema": "analog-canvas-eda-source-v3"`) and CLI `--rnl` / `--eda-source` flags.
+
+## [0.12.0] - 2026-12-15
+- **Read-Only Hierarchical Offline HTML Viewer & `viewer.py` Alignment (`src/cktir_flow/export/static_html.py`, `src/cktir_flow/viewer.py`, `src/cktir_flow/cli.py`, `demo/sar_adc_top.html`)**: Extended `build_static_html` with deduplicated `submodules` for click-to-drill-down hierarchy and breadcrumb navigation, whole-net `data-net` click highlighting, light/dark canvas toggle, and client-side SVG download (0 CDN, 0 editor state); added `--recursive` to `cktir-flow render`; aligned `viewer.py` with cursor-anchored wheel zoom, drag-pan, and net highlight; regenerated `demo/sar_adc_top.html` recursively.
+
+## [0.11.2] - 2026-12-15
+- **Semantic Wire Attributes, `CrossingStyle.BRIDGE` & 600-Line Headroom Refactor (`src/cktir_flow/layer_b/p6_closure.py`, `src/cktir_flow/layer_b/p6_svg_emit.py`, `src/cktir_flow/layer_c/grid_placer.py`, `src/cktir_flow/layer_c/grid_cost.py`)**: Emitted `data-net` and `data-net-class` (`power`/`ground`/`clock`/`bus`/`signal`) on every routed wire `<path>`, wired `CrossingStyle.BRIDGE` M/L micro-bridge hops (default remains `PLAIN`), and split `p6_closure.py` / `grid_placer.py` so every file in `src/cktir_flow/` stays `<= 600` raw lines.
+
+## [0.11.1] - 2026-12-15
+- **Analog/RF Vector Symbols & Palette Regression (`src/cktir_flow/layer_a/primitives.py`, `src/cktir_flow/layer_a/symbols_rf.py`, `src/cktir_flow/layer_a/palette.py`, `tests/test_symbol_palette.py`)**: Completed horizontal vector glyphs for `ind`, `diode`, `vsrc`, and `isrc`, added `symbols_rf.py` (`draw_bjt`, `draw_tcoil`) and `palette.py` (`render_symbol_palette`), and added integer-lattice pin/bbox and end-to-end BJT/T-Coil connectivity regression tests.
+
+## [0.11.0] - 2026-12-15
+- **CSS Theme Skins & Publication-Grade `--no-header` Mode (`src/cktir_flow/layer_a/theme.py`, `src/cktir_flow/config.py`, `src/cktir_flow/layer_b/p7_annotate.py`, `src/cktir_flow/layer_d/defects.py`, `src/cktir_flow/cli.py`)**: Added `SchematicTheme` with 4 built-in skins (`classic`, `paper`, `dark`, `xschem`), `FlowConfig.theme` & `FlowConfig.minimal_frame`, CLI `--theme` / `--no-header` flags, and theme-aware power-rail defect audits.
+
 ## [0.10.2] - 2026-12-15
 - **SKY130 SerDes 5G Live GitHub Pages Demo Upgrade (`M3`, `demo/cross_eda_migration.html`, `demo/index.html`, `tests/test_static_html_export.py`)**: Upgraded the 4th zero-CDN showcase card from `FIVE_T_OTA` to flagship **`SERDES_TCOIL_CTLE_TOP`** (`14 devs · K/S/Hierarchy · <0.1 dB`), embedding interactive Top (`90.3`) / `CTLE_STAGE` (`92.2`) Flow schematics, live `ngspice` CTLE + T-Coil AC peaking Bode parity (`+3.74 dB @ 1.97 GHz`, `max |ΔGain| = 0.000 dB`), and the 16/16 4×4 SerDes migration scoreboard (`cktir-eda v0.4.0`).
 
