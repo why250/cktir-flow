@@ -4,14 +4,11 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import pytest
 from cktir import load_design, parse_design_dict
 
 from cktir_flow.compiler import FlowSchematicCompiler, ModuleGeometryPlan, PlacedSymbolPlan
 from cktir_flow.config import FlowConfig
-
-CKTIR_REPO = Path(__file__).resolve().parents[2] / "cktir"
-BENCH_OTA = CKTIR_REPO / "benchmarks" / "analog_ip" / "01_five_t_ota.ckt.json"
-SAR_TOP = CKTIR_REPO / "benchmarks" / "sar_adc" / "sar_adc_top.ckt.json"
 
 
 def _assert_valid_plan(plan: ModuleGeometryPlan, expected_refs: set[str], expected_grid: float) -> None:
@@ -32,8 +29,10 @@ def _assert_valid_plan(plan: ModuleGeometryPlan, expected_refs: set[str], expect
             assert abs(x1 - x2) < 1e-6 or abs(y1 - y2) < 1e-6, f"Non-orthogonal segment: {(x1, y1, x2, y2)}"
 
 
-def test_compile_geometry_flat_ota_and_determinism() -> None:
-    design = load_design(BENCH_OTA)
+def test_compile_geometry_flat_ota_and_determinism(cktir_benchmarks_dir: Path | None) -> None:
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+    design = load_design(cktir_benchmarks_dir / "analog_ip" / "01_five_t_ota.ckt.json")
     assert design.ok
     compiler = FlowSchematicCompiler(FlowConfig(grid_unit=20))
     plan_a = compiler.compile_geometry(design.root)
@@ -44,8 +43,10 @@ def test_compile_geometry_flat_ota_and_determinism() -> None:
     assert plan_a == plan_b
 
 
-def test_compile_geometry_hierarchical_sar_top() -> None:
-    design = load_design(SAR_TOP)
+def test_compile_geometry_hierarchical_sar_top(cktir_benchmarks_dir: Path | None) -> None:
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+    design = load_design(cktir_benchmarks_dir / "sar_adc" / "sar_adc_top.ckt.json")
     assert design.ok
     compiler = FlowSchematicCompiler()
     plan = compiler.compile_geometry(design.root)
