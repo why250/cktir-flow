@@ -123,6 +123,16 @@ def _render_dashboard(current: dict, prev: dict | None, triggers: dict, heldout_
         lines.extend(["", "## Top Held-Out Inversion Cases", "", "| Circuit | Golden | Flow | Gap |", "| :--- | ---: | ---: | ---: |"])
         for c in top_inv:
             lines.append(f"| `{c['circuit_id']}` | {c['golden_score']:.1f} | {c['flow_score']:.1f} | {c['gap']:+.2f} |")
+    entries = heldout_json.get("entries", [])
+    if entries:
+        offenders = sorted(entries, key=lambda e: float(e.get("feature_deltas", {}).get("wire_len_per_net", 0.0)), reverse=True)[:5]
+        lines.extend(["", "## Top Held-Out Wire-Length Offenders", "", "| Circuit | `wire_len_per_net` Δ | `wire_bends_per_net` Δ | `wire_crossings_per_net` Δ |", "| :--- | ---: | ---: | ---: |"])
+        for e in offenders:
+            fd = e.get("feature_deltas", {})
+            lines.append(
+                f"| `{e['circuit_id']}` | {float(fd.get('wire_len_per_net', 0.0)):+.1f} | "
+                f"{float(fd.get('wire_bends_per_net', 0.0)):+.2f} | {float(fd.get('wire_crossings_per_net', 0.0)):+.2f} |"
+            )
     lines.append("")
     return "\n".join(lines)
 
@@ -145,7 +155,7 @@ def publish_calibration_loop(
     cal_dir = out_dir / "calibration"
     held_dir = out_dir / "heldout"
     cal_sum = run_calibration(manifest_path, cal_dir, split="calibration", margin=margin, fit_weights=True, render_png=False)
-    held_sum = run_calibration(manifest_path, held_dir, split="heldout", margin=margin, fit_weights=False, top_k=max(1, render_top_k), render_png=(render_top_k > 0))
+    held_sum = run_calibration(manifest_path, held_dir, split="heldout", margin=margin, fit_weights=False, top_k=max(5, render_top_k), render_png=(render_top_k > 0))
 
     cal_json = json.loads((cal_dir / "calibration_report.json").read_text(encoding="utf-8"))
     held_json = json.loads((held_dir / "calibration_report.json").read_text(encoding="utf-8"))
@@ -167,7 +177,7 @@ def publish_calibration_loop(
         "heldout_inv": round(float(held_sum["inversion_rate"]), 4),
         "heldout_gap": round(float(held_sum["mean_gap"]), 2),
         "heldout_deltas": held_json.get("mean_feature_deltas", {}),
-        "bt_weights": cal_json.get("bt_fitted_weights", {}),
+        "bt_weights": cal_json.get("weights", {}),
     }
 
     history_path.parent.mkdir(parents=True, exist_ok=True)

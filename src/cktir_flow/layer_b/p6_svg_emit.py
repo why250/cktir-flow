@@ -376,16 +376,18 @@ def select_crossing_stub_candidates(
         pts_n = net_points.get(n_name, [])
         if len(pts_n) < 2:
             continue
-        is_eligible = _is_bias_or_control_net(n_name)
-        if not is_eligible:
+        from ..layer_c.route_polish import should_promote_signal_stub
+
+        if not _is_bias_or_control_net(n_name) and len(pts_n) < 4:
             continue
         other_segs = [s for k_n, seg_l in net_segs_map.items() if k_n != n_name for s in seg_l]
         ph_o, pv_o = _index_prior_hv(other_segs)
         nx = _count_perp_crossings(n_segs, ph_o, pv_o) if (ph_o or pv_o) else 0
         xs_n = [pt[0] for pt in pts_n]
         ys_n = [pt[1] for pt in pts_n]
-        hpwl_n = (max(xs_n) - min(xs_n)) + (max(ys_n) - min(ys_n))
-        if nx >= 4 and (hpwl_n >= span_threshold * 0.55 or nx >= 5):
+        span_x_n = max(xs_n) - min(xs_n)
+        hpwl_n = span_x_n + (max(ys_n) - min(ys_n))
+        if should_promote_signal_stub(n_name, pts_n, span_x_n, nx, span_threshold=span_threshold):
             candidates.append((nx, hpwl_n, n_name))
     candidates.sort(key=lambda item: (-item[0], -item[1], item[2]))
     return frozenset(item[2] for item in candidates[:budget])

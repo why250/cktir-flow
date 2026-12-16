@@ -335,7 +335,7 @@ class GridSlotPlacementSolver:
             unplaced = [module.devices[r] for r in cm.devices if r not in placed_refs]
             if len(unplaced) >= 2:
                 base_y = 175.0 if unplaced[0].kind == "pmos" else 315.0
-                cm_pitch = 125.0 if len(module.devices) >= 12 else 165.0
+                cm_pitch = 105.0 if 12 <= len(module.devices) <= 32 else (125.0 if len(module.devices) > 32 else 165.0)
                 cm_pad = 16.0 if len(module.devices) >= 12 else 40.0
                 _commit_dev(unplaced[0], next_free_x + 24.0, base_y, flip_x=True)
                 for idx, dev in enumerate(unplaced[1:], start=1):

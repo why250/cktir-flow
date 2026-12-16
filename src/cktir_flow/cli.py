@@ -129,7 +129,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
         print(f"error: failed to load {input_path}: {exc}", file=sys.stderr)
         return 2
 
-    cfg = FlowConfig(theme=args.theme, minimal_frame=bool(args.no_header), label_style=args.label_style)
+    cfg = FlowConfig(theme=args.theme, minimal_frame=bool(args.no_header), label_style=args.label_style, candidate_search_k=int(getattr(args, "candidates", 1)))
     compiler = FlowSchematicCompiler(config=cfg)
     page = compiler.compile(
         module,
@@ -229,6 +229,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--theme", default="classic", choices=list(VALID_THEMES), help="SVG visual theme skin (classic, paper, dark, xschem).")
     p_render.add_argument("--no-header", action="store_true", help="Omit schematic title banner and outer frame border (publication/slide mode).")
     p_render.add_argument("--label-style", default="compact", choices=["compact", "verbose"], help="Device label density style (compact textbook or verbose full PDK text).")
+    p_render.add_argument("--candidates", type=int, default=1, choices=[1, 2, 3, 4], help="Number of deterministic layout candidates to evaluate (1=fast single-pass, 2..4=golden-calibrated selection).")
     p_render.add_argument("--recursive", action="store_true", help="Recursively compile referenced subcircuits once per unique module for offline HTML drill-down.")
     p_render.add_argument("--rnl", type=Path, default=None, help="Output RNL 0.4 SPICE+RNL (.rnl.sp) file.")
     p_render.add_argument("--eda-source", type=Path, default=None, help="Output analog-canvas-eda-source-v3 JSON handoff file.")

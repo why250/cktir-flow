@@ -9,6 +9,7 @@ from ..config import FlowConfig
 from ..layer_c import refine_slots_zero_regression, solve_vertical_jog_milp
 from ..layer_c.corridor_expand import compact_wide_grid_placement
 from ..layer_c.grid_placer import GridSlotPlacementSolver
+from ..layer_c.pin_orientation import optimize_device_orientations, refine_band_x_order
 from ..solvers import HighsMilpPlacementSolver
 from .p1_topology import _build_directed_signal_graph
 from .p4_arrays import (
@@ -275,6 +276,33 @@ def run_p4_placement(
         grid_unit=cfg.grid_unit,
         has_box_wires=bool(placement.box_internal_svg),
     )
+    if cfg.optimize_pin_orientation and len(final_devs) >= 6:
+        locked = frozenset(
+            {r for m in snap.motifs for r in m.devices}
+            | {sp.left_ref for sp in snap.symmetry_pairs}
+            | {sp.right_ref for sp in snap.symmetry_pairs}
+        )
+        oriented_devs = optimize_device_orientations(
+            module,
+            final_devs,
+            final_insts,
+            locked_refs=locked,
+            rails=all_rails,
+            grid_unit=cfg.grid_unit,
+        )
+        swapped_devs = refine_band_x_order(
+            module,
+            oriented_devs,
+            final_insts,
+            locked_refs=locked,
+            rails=all_rails,
+            grid_unit=cfg.grid_unit,
+        )
+        if any(
+            swapped_devs[k].bbox != final_devs[k].bbox or swapped_devs[k].pins != final_devs[k].pins
+            for k in final_devs
+        ):
+            final_devs = swapped_devs
     box_svg = () if compacted else tuple(placement.box_internal_svg)
     box_pairs = frozenset() if compacted else frozenset(placement.box_routed_pairs)
     return snap.evolve(

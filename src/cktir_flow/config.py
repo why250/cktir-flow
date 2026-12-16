@@ -42,6 +42,8 @@ class FlowConfig:
     local_rail_span_threshold: float = 420.0
     signal_stub_span_threshold: float = 520.0
     label_style: str = "compact"
+    optimize_pin_orientation: bool = True
+    candidate_search_k: int = 1
 
     # MILP hierarchical objective weights: W_jog >> W_tee >> W_rail >> W_center >> W_stay
     w_jog: float = 1000.0
@@ -67,3 +69,5 @@ class FlowConfig:
 
         if self.signal_stub_span_threshold < 0.0:
             raise ValueError(f"signal_stub_span_threshold must be >= 0.0, got {self.signal_stub_span_threshold}")
+        if not (1 <= self.candidate_search_k <= 4):
+            raise ValueError(f"candidate_search_k must be in 1..4, got {self.candidate_search_k}")

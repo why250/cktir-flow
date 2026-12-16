@@ -2,6 +2,17 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.19.3] - 2026-12-16
+
+### Added
+- **PR-2 Post-Wrap Pin-Facing Orientation & Intra-Band Swap Refinement (`src/cktir_flow/layer_c/pin_orientation.py`, `FlowConfig.optimize_pin_orientation`)**: Adds deterministic `optimize_device_orientations` (horizontal `flip_x` toward connected non-rail pin centroids) and `refine_band_x_order` (intra-band adjacent swaps minimizing HPWL + horizontal span overlap) while strictly locking motif/symmetry devices and preserving zero-overlap invariants.
+- **PR-3 Direct-Shot 0/1-Bend Routing Polish & Low-Fanout Stub Restraint (`src/cktir_flow/layer_c/route_polish.py`)**: Adds `try_direct_or_l_route` (independent 0-bend and 1-bend L-elbow evaluation for 2-pin nets without diagonal false-rejection, plus 3-pin collinear spine routing) and `should_promote_signal_stub` (restraining short low-fanout nets from turning into floating stub pills), wired into `layer_c/ortho_router.py` and `layer_b/p6_svg_emit.py`.
+- **PR-4 Offline Hyperparameter Auto-Tuner & Deterministic Multi-Candidate Selection (`scripts/tune_layout_hyperparams.py`, `src/cktir_flow/layer_b/candidate_select.py`, `FlowConfig.candidate_search_k`, CLI `--candidates`)**: Adds stdlib coordinate-descent tuning on the 70% calibration split (`crossing_penalty_weight`, `signal_stub_span_threshold`, `local_rail_span_threshold`) and optional compile-time multi-candidate selection (`candidate_search_k=1..4`, default `1` = zero-overhead single pass) ranked by a 50/50 blend of internal Layer D and golden-calibrated scores.
+- **v0.19 Test Suite (`tests/test_v019_golden_driven_optimization.py`)**: Covers PR-1 telemetry/dashboard fixes, PR-2 orientation/swap determinism & lock invariance, PR-3 direct/L-route & stub restraint, and PR-4 multi-candidate determinism/monotonicity, CLI `--candidates`, and offline tuner smoke tests.
+
+### Fixed
+- **PR-1 Calibration Telemetry & Dashboard Observability (`scripts/publish_calibration_loop.py`)**: Fixed `bt_weights` extraction to read `cal_json.get("weights", {})` (restoring all 10 fitted Bradley-Terry weights in `metrics_history.jsonl`), decoupled `top_k=max(5, render_top_k)` from `--render-top-k 0`, and added a `"Top Held-Out Wire-Length Offenders"` table to `dashboard.md`.
+
 ## [0.18.3] - 2026-12-16
 
 ### Added

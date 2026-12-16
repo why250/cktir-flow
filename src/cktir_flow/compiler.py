@@ -164,15 +164,37 @@ class FlowSchematicCompiler:
         # Layer A: validate and build canonical geometric box IR
         self.build_layer_a_boxes(module)
 
-        # Layer B (P1 -> P7) + Layer D full audit
-        return run_layer_b_pipeline(
-            module,
-            dc_op=dc_op,
-            solver=s_key,
-            instance_prefix=instance_prefix,
-            max_stub_span_x=max_stub_span_x,
-            config=self.config,
+        # Layer B (P1 -> P7) + Layer D full audit (single-pass when candidate_search_k == 1)
+        if self.config.candidate_search_k <= 1:
+            return run_layer_b_pipeline(
+                module,
+                dc_op=dc_op,
+                solver=s_key,
+                instance_prefix=instance_prefix,
+                max_stub_span_x=max_stub_span_x,
+                config=self.config,
+            )
+
+        from .layer_b.candidate_select import (
+            CandidateResult,
+            build_candidate_configs,
+            compute_combined_score,
+            select_best_candidate,
         )
+
+        results: list[CandidateResult] = []
+        for label, cand_cfg in build_candidate_configs(self.config, self.config.candidate_search_k):
+            snap, comp = run_layer_b_pipeline(
+                module,
+                dc_op=dc_op,
+                solver=s_key,
+                instance_prefix=instance_prefix,
+                max_stub_span_x=max_stub_span_x,
+                config=cand_cfg,
+            )
+            results.append(CandidateResult(label, cand_cfg, snap, comp, compute_combined_score(comp)))
+        best = select_best_candidate(results)
+        return best.snapshot, best.compiled
 
     def compile(
         self,
