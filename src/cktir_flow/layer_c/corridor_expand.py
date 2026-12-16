@@ -1,4 +1,4 @@
-"""Layer C: Adaptive multi-band compaction & corridor headroom for medium/large circuits."""
+"""Layer C: Adaptive multi-band compaction, inter-band cut minimization & corridor headroom."""
 from __future__ import annotations
 
 import math
@@ -10,6 +10,8 @@ from cktir.motifs import Motif
 from ..layer_a.box import build_instance_box
 from ..layer_a.primitives import SymbolRender, render_device_symbol
 from ..layer_a.symbols import render_instance_box
+
+_Cluster = tuple[float, float, list[str]]
 
 
 def _infer_flip_x(sym: SymbolRender) -> bool:
@@ -48,43 +50,162 @@ def _has_symbol_overlap(devs: dict[str, SymbolRender], insts: dict[str, SymbolRe
     return False
 
 
+def _cluster_signal_nets(cluster: _Cluster, module: Module, rails: set[str]) -> frozenset[str]:
+    nets: set[str] = set()
+    for k in cluster[2]:
+        if k.startswith("d:"):
+            dev = module.devices.get(k[2:])
+            if dev is not None:
+                nets.update(n for n in dev.pins.values() if n and n not in rails)
+        elif k.startswith("i:"):
+            inst = module.instances.get(k[2:])
+            if inst is not None:
+                bindings = getattr(inst, "pin_bindings", None) or getattr(inst, "connections", None) or {}
+                nets.update(n for n in bindings.values() if n and n not in rails)
+    return frozenset(nets)
+
+
 def _order_clusters_by_connectivity(
-    clusters: list[tuple[float, float, list[str]]],
+    clusters: list[_Cluster],
     module: Module,
     rails: set[str],
-) -> list[tuple[float, float, list[str]]]:
+) -> list[_Cluster]:
     """Greedy connectivity ordering so strongly coupled clusters stay adjacent inside each band."""
     if len(clusters) <= 2:
         return clusters
-    cl_nets: list[set[str]] = []
-    for _, _, mems in clusters:
-        nets: set[str] = set()
-        for k in mems:
-            if k.startswith("d:"):
-                dev = module.devices.get(k[2:])
-                if dev is not None:
-                    nets.update(n for n in dev.pins.values() if n not in rails)
-            elif k.startswith("i:"):
-                inst = module.instances.get(k[2:])
-                if inst is not None:
-                    nets.update(n for n in (getattr(inst, 'connections', None) or {}).values() if n not in rails)
-        cl_nets.append(nets)
+    cl_nets = [_cluster_signal_nets(cl, module, rails) for cl in clusters]
 
     ordered_idx = [0]
     remaining = set(range(1, len(clusters)))
     while remaining:
         last_nets = cl_nets[ordered_idx[-1]]
-        recent_nets = last_nets | (cl_nets[ordered_idx[-2]] if len(ordered_idx) >= 2 else set())
+        recent_nets = last_nets | (cl_nets[ordered_idx[-2]] if len(ordered_idx) >= 2 else frozenset())
         best = max(
             remaining,
             key=lambda idx: (
                 len(cl_nets[idx] & last_nets) * 3 + len(cl_nets[idx] & recent_nets),
                 -clusters[idx][0],
+                -idx,
             ),
         )
         ordered_idx.append(best)
         remaining.remove(best)
     return [clusters[i] for i in ordered_idx]
+
+
+def refine_inter_band_assignment(
+    bands: list[list[_Cluster]],
+    module: Module,
+    *,
+    rails: set[str],
+    target_w: float,
+    inter_band_cut_weight: float = 120.0,
+) -> list[list[_Cluster]]:
+    """Deterministic 1-move / 1-swap refinement minimizing HPWL proxy + inter-band net cuts."""
+    non_empty = [list(b) for b in bands if b]
+    if len(non_empty) < 2 or sum(len(b) for b in non_empty) < 4:
+        return non_empty
+
+    cl_nets_map: dict[tuple[str, ...], frozenset[str]] = {}
+    cl_w_map: dict[tuple[str, ...], float] = {}
+    for b in non_empty:
+        for cl in b:
+            key = tuple(cl[2])
+            cl_nets_map[key] = _cluster_signal_nets(cl, module, rails)
+            cl_w_map[key] = (cl[1] - cl[0]) + 50.0
+
+    max_band_w = max(target_w * 1.28, max(sum(cl_w_map[tuple(c[2])] for c in b) for b in non_empty) * 1.05)
+
+    def _cost(cur_bands: list[list[_Cluster]]) -> float:
+        net_coords: dict[str, list[tuple[float, float, int]]] = defaultdict(list)
+        for bi, band in enumerate(cur_bands):
+            cx = 0.0
+            by = bi * 240.0
+            for cl in band:
+                w = cl_w_map[tuple(cl[2])]
+                mid_x = cx + w * 0.5
+                for net in cl_nets_map[tuple(cl[2])]:
+                    net_coords[net].append((mid_x, by, bi))
+                cx += w
+        total = 0.0
+        for pts in net_coords.values():
+            if len(pts) < 2:
+                continue
+            xs = [p[0] for p in pts]
+            ys = [p[1] for p in pts]
+            n_bands_used = len({p[2] for p in pts})
+            total += (max(xs) - min(xs)) + (max(ys) - min(ys)) + inter_band_cut_weight * (n_bands_used - 1)
+        return total
+
+    cur = non_empty
+    cur_cost = _cost(cur)
+    changed_any = False
+
+    for _pass in range(3):
+        improved = False
+        # 1) 1-move across bands
+        for b1 in range(len(cur)):
+            if len(cur[b1]) <= 1:
+                continue
+            for i in range(len(cur[b1])):
+                cl = cur[b1][i]
+                w_cl = cl_w_map[tuple(cl[2])]
+                best_move: tuple[float, int, int] | None = None
+                for b2 in range(len(cur)):
+                    if b2 == b1:
+                        continue
+                    b2_w = sum(cl_w_map[tuple(c[2])] for c in cur[b2])
+                    if b2_w + w_cl > max_band_w:
+                        continue
+                    for pos in (0, len(cur[b2])):
+                        cand = [list(b) for b in cur]
+                        moved = cand[b1].pop(i)
+                        cand[b2].insert(pos, moved)
+                        c_val = _cost(cand)
+                        if c_val < cur_cost - 1.0 and (best_move is None or c_val < best_move[0]):
+                            best_move = (c_val, b2, pos)
+                if best_move is not None:
+                    new_cost, b2, pos = best_move
+                    moved = cur[b1].pop(i)
+                    cur[b2].insert(pos, moved)
+                    cur_cost = new_cost
+                    improved = True
+                    changed_any = True
+                    break
+            if improved:
+                break
+
+        # 2) 1-swap across bands
+        if not improved:
+            best_swap: tuple[float, int, int, int, int] | None = None
+            for b1 in range(len(cur)):
+                b1_w = sum(cl_w_map[tuple(c[2])] for c in cur[b1])
+                for b2 in range(b1 + 1, len(cur)):
+                    b2_w = sum(cl_w_map[tuple(c[2])] for c in cur[b2])
+                    for i, cl1 in enumerate(cur[b1]):
+                        w1 = cl_w_map[tuple(cl1[2])]
+                        for j, cl2 in enumerate(cur[b2]):
+                            w2 = cl_w_map[tuple(cl2[2])]
+                            if (b1_w - w1 + w2) > max_band_w or (b2_w - w2 + w1) > max_band_w:
+                                continue
+                            cand = [list(b) for b in cur]
+                            cand[b1][i], cand[b2][j] = cand[b2][j], cand[b1][i]
+                            c_val = _cost(cand)
+                            if c_val < cur_cost - 1.0 and (best_swap is None or c_val < best_swap[0]):
+                                best_swap = (c_val, b1, i, b2, j)
+            if best_swap is not None:
+                new_cost, b1, i, b2, j = best_swap
+                cur[b1][i], cur[b2][j] = cur[b2][j], cur[b1][i]
+                cur_cost = new_cost
+                improved = True
+                changed_any = True
+
+        if not improved:
+            break
+
+    if changed_any:
+        cur = [_order_clusters_by_connectivity(b, module, rails) for b in cur]
+    return cur
 
 
 def compact_wide_grid_placement(
@@ -160,7 +281,7 @@ def compact_wide_grid_placement(
     for k in all_syms:
         clusters_map[_find(k)].append(k)
 
-    clusters: list[tuple[float, float, list[str]]] = []
+    clusters: list[_Cluster] = []
     for members in clusters_map.values():
         c_min_x = min(all_syms[k].bbox[0] for k in members)
         c_max_x = max(all_syms[k].bbox[2] for k in members)
@@ -200,22 +321,27 @@ def compact_wide_grid_placement(
             cy = (sym.bbox[1] + sym.bbox[3]) * 0.5
             if k.startswith("d:"):
                 ref = k[2:]
-                comp_devs[ref] = render_device_symbol(module.devices[ref], cx, cy, flip_x=_infer_flip_x(sym), horizontal=_infer_horizontal(sym))
+                comp_devs[ref] = render_device_symbol(
+                    module.devices[ref], cx, cy, flip_x=_infer_flip_x(sym), horizontal=_infer_horizontal(sym)
+                )
             else:
                 iname = k[2:]
                 inst = module.instances[iname]
-                comp_insts[iname] = render_instance_box(build_instance_box(inst, power_rails=power_rails, ground_rails=ground_rails), inst, cx, cy)
+                comp_insts[iname] = render_instance_box(
+                    build_instance_box(inst, power_rails=power_rails, ground_rails=ground_rails), inst, cx, cy
+                )
         if _has_symbol_overlap(comp_devs, comp_insts):
             return placed_devs, placed_insts, False
         return comp_devs, comp_insts, True
 
-    ordered_clusters = _order_clusters_by_connectivity(clusters, module, power_rails | ground_rails)
+    all_rails = power_rails | ground_rails
+    ordered_clusters = _order_clusters_by_connectivity(clusters, module, all_rails)
     total_cluster_w = sum((c_max - c_min) + 50.0 for c_min, c_max, _ in ordered_clusters)
     num_bands = max(2, min(4, round(math.sqrt(max(1.0, total_cluster_w / max(1.0, env_h)) / 1.45))))
     num_bands = min(num_bands, len(ordered_clusters))
     target_w = total_cluster_w / num_bands
 
-    bands: list[list[tuple[float, float, list[str]]]] = [[] for _ in range(num_bands)]
+    bands: list[list[_Cluster]] = [[] for _ in range(num_bands)]
     b_idx = 0
     band_w = 0.0
     for cl in ordered_clusters:
@@ -225,6 +351,9 @@ def compact_wide_grid_placement(
             band_w = 0.0
         bands[b_idx].append(cl)
         band_w += cl_w
+
+    if not placed_insts:
+        bands = refine_inter_band_assignment(bands, module, rails=all_rails, target_w=target_w)
 
     channel_gap = _snap(100.0 if placed_insts else 60.0, grid_unit)
     new_devs: dict[str, SymbolRender] = {}
@@ -255,11 +384,15 @@ def compact_wide_grid_placement(
             cy = (sym.bbox[1] + sym.bbox[3]) * 0.5 + dy
             if k.startswith("d:"):
                 ref = k[2:]
-                new_devs[ref] = render_device_symbol(module.devices[ref], cx, cy, flip_x=_infer_flip_x(sym), horizontal=_infer_horizontal(sym))
+                new_devs[ref] = render_device_symbol(
+                    module.devices[ref], cx, cy, flip_x=_infer_flip_x(sym), horizontal=_infer_horizontal(sym)
+                )
             else:
                 iname = k[2:]
                 inst = module.instances[iname]
-                new_insts[iname] = render_instance_box(build_instance_box(inst, power_rails=power_rails, ground_rails=ground_rails), inst, cx, cy)
+                new_insts[iname] = render_instance_box(
+                    build_instance_box(inst, power_rails=power_rails, ground_rails=ground_rails), inst, cx, cy
+                )
 
         cur_band_top = b_max_y + dy + channel_gap
 

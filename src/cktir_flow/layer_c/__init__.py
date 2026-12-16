@@ -1,4 +1,4 @@
-"""Layer C exports: general flow backbone, V1/V2/V3 slot refinement, deterministic MILP, A*, and bus corridors."""
+"""Layer C exports: general flow backbone, motif ordering, V1/V2/V3 slot refinement, MILP, A*, and bus corridors."""
 from __future__ import annotations
 
 from .bus_corridor import BusCorridorResult, route_multi_instance_bus_corridors, route_port_bundles
@@ -9,6 +9,7 @@ from .lbfgs_refine import (
     refine_slots_zero_regression,
 )
 from .milp_align import MilpAlignResult, is_highspy_available, solve_vertical_jog_milp
+from .motif_order import order_motifs_by_signal_flow
 from .router import (
     RoutedNetPath,
     negotiate_ripup_reroute,
@@ -37,6 +38,7 @@ __all__ = [
     "compute_lbfgs_continuous_prior",
     "is_highspy_available",
     "negotiate_ripup_reroute",
+    "order_motifs_by_signal_flow",
     "place_general_flow_backbone",
     "refine_slots_zero_regression",
     "route_multi_instance_bus_corridors",

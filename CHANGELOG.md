@@ -2,6 +2,15 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.21.3] - 2026-12-16
+
+### Added
+- **C1 Port-Badge Module Split & Post-Wrap MILP Alignment (`src/cktir_flow/layer_b/p6_ports.py`, `p6_closure.py`, `p4_placement.py`, `FlowConfig.enable_post_wrap_milp`)**: Extracted P6 port-badge placement and local direct wire emission into `p6_ports.py` (reducing `p6_closure.py` from `551` to `418` lines) and added post-wrap `solve_vertical_jog_milp` re-alignment after `compact_wide_grid_placement` / orientation swaps.
+- **C2 Motif Signal-Flow & Connectivity Ordering (`src/cktir_flow/layer_c/motif_order.py`, `layer_c/grid_placer.py`)**: Deterministically orders multi-stage analog motif groups (`diff_pair`, `current_mirror`, `cascode`) by `(col_map stage, input-port adjacency, shared local signal nets)` with index-preserving tie-breaks and tighter stride for 3+ differential stages.
+- **C3 Pure CMOS Combinational Gate-Column Placer (`src/cktir_flow/layer_b/p4_cmos_comb.py`, `p4_placement.py`, `FlowConfig.enable_cmos_combinational_placer`)**: Detects pure combinational CMOS gate networks (`>= 12` MOSFETs, zero diode-connected bias devices, `>= 75%` complementary gate sharing, `< 2` latches) and places complementary PMOS-over-NMOS gate-aligned columns with signal-flow ordering and min-cut multi-band wrapping, cutting wire length by **-30% to -38%** on 26T–35T held-out combinational cells.
+- **C4 Multi-Band Inter-Band Cut Minimization (`src/cktir_flow/layer_c/corridor_expand.py:refine_inter_band_assignment`)**: Adds deterministic 1-move / 1-swap cross-band cluster refinement minimizing `HPWL_proxy + 120 * inter_band_cut_nets` while preserving band balance and zero-overlap invariants.
+- **v0.21 Architecture Plan & Test Suite (`docs/v021-motif-order-cmos-comb-and-interband-plan.md`, `tests/test_v021_motif_order_and_cmos_comb.py`)**: Full coverage for C1–C4 invariants, opt-out toggles, analog non-interference, and determinism.
+
 ## [0.20.3] - 2026-12-16
 
 ### Fixed

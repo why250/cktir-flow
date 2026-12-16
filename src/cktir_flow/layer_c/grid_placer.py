@@ -19,6 +19,7 @@ from .grid_cost import (
     place_shunts_banks_and_remaining,
     place_subckt_instances,
 )
+from .motif_order import order_motifs_by_signal_flow
 from .ortho_router import _channel_axis_dx
 
 
@@ -73,6 +74,14 @@ class GridSlotPlacementSolver:
         cascode_motifs = [m for m in motifs if m.kind == "cascode"]
         ladder_motifs = [m for m in motifs if m.kind == "resistor_ladder"]
 
+        if not module.instances and len(module.devices) >= 16 and len(motifs) >= 4:
+            if len(diff_motifs) >= 3:
+                diff_motifs = order_motifs_by_signal_flow(module, diff_motifs, col_map=col_map, all_rails=all_rails)
+            if len(mirror_motifs) >= 5:
+                mirror_motifs = order_motifs_by_signal_flow(module, mirror_motifs, col_map=col_map, all_rails=all_rails)
+            if len(cascode_motifs) >= 4:
+                cascode_motifs = order_motifs_by_signal_flow(module, cascode_motifs, col_map=col_map, all_rails=all_rails)
+
         def _emit_xcoupled_pair(d_l: Device, d_r: Device, cx_l: float, cx_r: float, ly: float) -> None:
             sym_l = _commit_dev(d_l, cx_l, ly, flip_x=True)
             sym_r = _commit_dev(d_r, cx_r, ly, flip_x=False)
@@ -96,8 +105,9 @@ class GridSlotPlacementSolver:
             res.box_routed_pairs.add((dr_net, d_r.ref, d_l.ref))
 
         # P3/P4-1: Differential stages with matched mirror loads, StrongARM vertical latches, and tail sources
+        diff_stride = 330.0 if (len(diff_motifs) >= 3 and len(module.devices) >= 20) else 380.0
         for stage_idx, dp in enumerate(diff_motifs):
-            x_off = stage_idx * 380.0
+            x_off = stage_idx * diff_stride
             col_l = x_col_l + x_off
             col_r = x_col_r + x_off
             mid_x = x_mid + x_off
@@ -166,7 +176,9 @@ class GridSlotPlacementSolver:
 
             _commit_dev(d_left, col_l - 16.0, dp_y, flip_x=False)
             _commit_dev(d_right, col_r + 16.0, dp_y, flip_x=True)
-            next_free_x = max(next_free_x, col_r + (260.0 if has_wing_rst else (120.0 if len(module.devices) >= 12 else 165.0)))
+            next_free_x = max(
+                next_free_x, col_r + (260.0 if has_wing_rst else (120.0 if len(module.devices) >= 12 else 165.0))
+            )
 
             gate_r_net = d_right.pins.get("G", "")
             if gate_r_net in module.ports and gate_r_net not in all_rails:
