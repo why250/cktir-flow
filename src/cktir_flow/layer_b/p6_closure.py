@@ -226,11 +226,16 @@ def run_p6_closure(
                 net_points.pop(port.name, None)
                 continue
             bx = max(82.0, gx - 64.0)
-            port_badges_svg.append(draw_port_badge(bx, gy, port.name, side="left"))
-            port_badge_boxes.append(_port_badge_bbox(bx, gy, port.name, side="left"))
-            net_points[port.name].append((bx, gy))
-            used_left_y.append(gy)
-            continue
+            cand_bb = _port_badge_bbox(bx, gy, port.name, side="left")
+            if not any(
+                not (cand_bb[2] + 4.0 <= b[0] or b[2] + 4.0 <= cand_bb[0] or cand_bb[3] + 4.0 <= b[1] or b[3] + 4.0 <= cand_bb[1])
+                for b in all_bboxes
+            ):
+                port_badges_svg.append(draw_port_badge(bx, gy, port.name, side="left"))
+                port_badge_boxes.append(cand_bb)
+                net_points[port.name].append((bx, gy))
+                used_left_y.append(gy)
+                continue
         if port.name in local_right and (len(pts) == 1 or port.direction == "out"):
             gx, gy = local_right[port.name]
             if snap.folded_arrays and len(pts) == 1:
@@ -247,11 +252,16 @@ def run_p6_closure(
                 net_points.pop(port.name, None)
                 continue
             bx = gx + (64.0 if port.direction == "out" else 36.0)
-            port_badges_svg.append(draw_port_badge(bx, gy, port.name, side="right"))
-            port_badge_boxes.append(_port_badge_bbox(bx, gy, port.name, side="right"))
-            net_points[port.name].append((bx, gy))
-            used_right_y.append(gy)
-            continue
+            cand_bb = _port_badge_bbox(bx, gy, port.name, side="right")
+            if not any(
+                not (cand_bb[2] + 4.0 <= b[0] or b[2] + 4.0 <= cand_bb[0] or cand_bb[3] + 4.0 <= b[1] or b[3] + 4.0 <= cand_bb[1])
+                for b in all_bboxes
+            ):
+                port_badges_svg.append(draw_port_badge(bx, gy, port.name, side="right"))
+                port_badge_boxes.append(cand_bb)
+                net_points[port.name].append((bx, gy))
+                used_right_y.append(gy)
+                continue
 
         avg_y = sum(p[1] for p in pts) / len(pts)
         if port.direction == "out" or (port.direction == "inout" and is_output_port_name(port.name)):

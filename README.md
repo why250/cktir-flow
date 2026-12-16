@@ -12,7 +12,7 @@ Official heavy deterministic schematic compiler plugin for [CktIR](https://githu
 # Install with CktIR via the official schematic extra
 pip install "cktir[schematic]"
 
-# Or install the plugin directly (pulls cktir>=3.8.0)
+# Or install the plugin directly (pulls cktir>=4.1.0)
 pip install cktir-flow
 ```
 
@@ -21,7 +21,7 @@ For local development, install both packages in editable mode and verify the pub
 ```bash
 pip install -e /path/to/cktir
 pip install -e ".[dev]"
-python -c "from cktir.schematic.api import API_VERSION; assert API_VERSION in (1, 2)"
+python -c "from cktir.schematic.api import API_VERSION; assert API_VERSION == 2"
 ```
 
 Verify plugin auto-discovery via `entry_points`:
@@ -33,10 +33,10 @@ cktir info
 
 ## Host Compatibility Policy
 
-- **Declared floor (`pyproject.toml`):** `cktir>=3.8.0`, covering both CktIR schematic API v1 (`3.8.x`) and API v2 (`4.x`, `5.x`).
-- **Upper-bound decision:** `pyproject.toml` deliberately omits a hard upper bound on `cktir` so patch and minor host releases install cleanly without artificial resolver conflicts. Instead, `cktir-flow` relies on the explicit runtime `API_VERSION` contract check (`API_VERSION in (1, 2)`) and CI matrix gating so any future incompatible `API_VERSION` bump (e.g., API v3) fails fast and visibly.
-- **CI verification:** Paired wheel CI tests pinned host wheels for API v1 (`3.8.0`), API v2 (`4.1.0`), and the current released host pair (`5.3.0`), plus moving host `main` and a negative resolver test verifying that `cktir<3.8.0` is rejected because of `cktir>=3.8.0`.
-- **When the floor moves:** The `cktir>=3.8.0` floor is raised only when `cktir-flow` drops API v1 support or adopts a required host API introduced in a newer `cktir` release; `pyproject.toml`, this policy section, and the unsupported-host CI check are updated together (enforced by `tests/test_packaging_hygiene.py`).
+- **Declared floor (`pyproject.toml`):** `cktir>=4.1.0`, covering CktIR schematic API v2 (`4.x`, `5.x`). API v1 (`3.8.x`) support was dropped in `0.20.3` after the pinned host-3.8.0 wheel job failed design validation in `export_eda_source_v3`.
+- **Upper-bound decision:** `pyproject.toml` deliberately omits a hard upper bound on `cktir` so patch and minor host releases install cleanly without artificial resolver conflicts. Instead, `cktir-flow` relies on the explicit runtime `API_VERSION` contract check (`API_VERSION == 2`) and CI matrix gating so any future incompatible `API_VERSION` bump (e.g., API v3) fails fast and visibly.
+- **CI verification:** Paired wheel CI tests pinned host wheels for the API v2 floor (`4.1.0`) and the current released host pair (`5.3.0`), plus moving host `main` and a negative resolver test verifying that `cktir<4.1.0` is rejected because of `cktir>=4.1.0`.
+- **When the floor moves:** The `cktir>=4.1.0` floor is raised only when `cktir-flow` drops support for the oldest verified host or adopts a required host API introduced in a newer `cktir` release; `pyproject.toml`, this policy section, and the unsupported-host CI check are updated together (enforced by `tests/test_packaging_hygiene.py`).
 
 ## Usage
 

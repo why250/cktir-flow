@@ -44,7 +44,7 @@ def test_q4_zero_private_host_imports_and_placement_solver_entry_points() -> Non
     from cktir.schematic import compile_schematic
     from cktir.schematic.api import API_VERSION
 
-    assert API_VERSION in (1, 2)
+    assert API_VERSION == 2
     src_root = Path(__file__).resolve().parents[1] / "src" / "cktir_flow"
     offenders = [
         str(p.relative_to(src_root))

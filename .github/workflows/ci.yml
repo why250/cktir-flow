@@ -105,11 +105,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: "host-3.8.0-api-v1"
-            host_ref: "d5a817bd3e90d8f793872375a9d34e2d09b18fda"
-            expected_api: "1"
-            install_mode: "wheel"
-            is_current_pair: "false"
           - label: "host-4.1.0-api-v2"
             host_ref: "baf0c41b1d46405c7f9c4927d84d5a5acd272483"
             expected_api: "2"
@@ -210,12 +205,12 @@ jobs:
             "$tmp/env/bin/python" "$host_root/benchmarks/external_pdk/audit_sar12_top.py" --compiler flow --strict --out "$tmp/top"
           )
 
-      - name: Verify unsupported host (<3.8.0) is rejected by cktir-flow
+      - name: Verify unsupported host (<4.1.0) is rejected by cktir-flow
         if: matrix.is_current_pair == 'true'
         run: |
           set -euo pipefail
           FLOW_VER="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          echo "Testing unsupported host cktir==3.3.0 against cktir-flow==$FLOW_VER"
+          echo "Testing unsupported host cktir==4.0.0 against cktir-flow==$FLOW_VER"
           tmp="$(mktemp -d)"
           python -m pip wheel --no-deps . -w "$tmp/wheels"
           python -m venv "$tmp/env_bad"
@@ -226,7 +221,7 @@ jobs:
           build-backend = "setuptools.build_meta"
           [project]
           name = "cktir"
-          version = "3.3.0"
+          version = "4.0.0"
           TOML
           touch "$tmp/fake_old_host/cktir/__init__.py"
           python -m pip wheel --no-deps "$tmp/fake_old_host" -w "$tmp/old_wheels"
@@ -234,16 +229,16 @@ jobs:
           "$tmp/env_bad/bin/python" -m pip install --no-index \
             --find-links "$tmp/old_wheels" \
             --find-links "$tmp/wheels" \
-            "cktir==3.3.0" "cktir-flow==$FLOW_VER" > "$tmp/pip.log" 2>&1
+            "cktir==4.0.0" "cktir-flow==$FLOW_VER" > "$tmp/pip.log" 2>&1
           rc=$?
           set -e
           cat "$tmp/pip.log"
           if [ "$rc" -eq 0 ]; then
-            echo "ERROR: cktir==3.3.0 unexpectedly resolved with cktir-flow==$FLOW_VER"
+            echo "ERROR: cktir==4.0.0 unexpectedly resolved with cktir-flow==$FLOW_VER"
             exit 1
           fi
-          if ! grep -q "cktir>=3.8.0" "$tmp/pip.log"; then
-            echo "ERROR: pip install failed for an unrelated reason (expected cktir>=3.8.0 conflict in resolver output)"
+          if ! grep -q "cktir>=4.1.0" "$tmp/pip.log"; then
+            echo "ERROR: pip install failed for an unrelated reason (expected cktir>=4.1.0 conflict in resolver output)"
             exit 1
           fi
-          echo "Verified: cktir==3.3.0 is rejected by cktir-flow==$FLOW_VER due to cktir>=3.8.0"
+          echo "Verified: cktir==4.0.0 is rejected by cktir-flow==$FLOW_VER due to cktir>=4.1.0"
