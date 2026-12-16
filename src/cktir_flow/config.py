@@ -40,6 +40,7 @@ class FlowConfig:
     isolate_dummy_devices: bool = True
     crossing_penalty_weight: float = 12.0
     local_rail_span_threshold: float = 420.0
+    signal_stub_span_threshold: float = 520.0
     label_style: str = "compact"
 
     # MILP hierarchical objective weights: W_jog >> W_tee >> W_rail >> W_center >> W_stay
@@ -63,3 +64,6 @@ class FlowConfig:
             raise ValueError(f"Unknown label_style {self.label_style!r}. Supported: {supported_l}")
         if lstyle != self.label_style:
             object.__setattr__(self, "label_style", lstyle)
+
+        if self.signal_stub_span_threshold < 0.0:
+            raise ValueError(f"signal_stub_span_threshold must be >= 0.0, got {self.signal_stub_span_threshold}")

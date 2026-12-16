@@ -129,11 +129,13 @@ def attach_dummy_dock(
     min_ax = min(b[0] for b in all_active_bboxes)
     max_ay = max(b[3] for b in all_active_bboxes)
 
-    cols = max(1, min(len(ordered_dummies), 6))
-    pitch_x = 124.0
-    pitch_y = 96.0
+    max_ax = max(b[2] for b in all_active_bboxes)
+    active_w = max(220.0, max_ax - min_ax)
+    pitch_x = 104.0
+    pitch_y = 82.0
+    cols = max(1, min(len(ordered_dummies), max(3, int(active_w // pitch_x))))
     dock_left = max(vx + 44.0, min_ax)
-    dock_top = math.ceil((max_ay + 40.0) / cfg.grid_unit) * cfg.grid_unit
+    dock_top = math.ceil((max_ay + 12.0) / cfg.grid_unit) * cfg.grid_unit
 
     dock_syms: dict[str, SymbolRender] = {}
     dock_wire_lines: list[str] = ['  <g class="wires">']

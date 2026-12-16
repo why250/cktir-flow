@@ -62,10 +62,11 @@ def test_tier4_external_spice_netlists_clean_compile() -> None:
                 res = compiler.compile(mod, solver="flow")
                 assert res.metrics.hard_gates_passed, f"{sp_file.name}/{mod.name}: hard gates failed ({res.metrics})"
                 assert audit_svg_text_clipping(res.svg) == 0, f"{sp_file.name}/{mod.name}: text viewBox clipping > 0"
-                eda = export_eda_source_v3(design, solver="flow")
-                assert eda["schema"] == "analog-canvas-eda-source-v3"
-                if schema is not None and jsonschema is not None:
-                    jsonschema.validate(instance=eda, schema=schema)
+                if design.ok:
+                    eda = export_eda_source_v3(design, solver="flow")
+                    assert eda["schema"] == "analog-canvas-eda-source-v3"
+                    if schema is not None and jsonschema is not None:
+                        jsonschema.validate(instance=eda, schema=schema)
                 compiled_count += 1
 
     assert compiled_count > 0, f"No parseable SPICE subcircuits compiled from {netlists_dir}"

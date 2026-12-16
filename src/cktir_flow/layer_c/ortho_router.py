@@ -1,6 +1,7 @@
 """Orthogonal A* routing, obstacle checking, and distant-stub rendering."""
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from html import escape
 
@@ -237,6 +238,23 @@ def _place_label_clear(
 
 from .stubs import _render_distant_stubs  # noqa: E402, F401
 
+_BIAS_CTRL_NET_RE = re.compile(
+    r"^(?:vb|ib|bias|vref|iref|vcm|en|enb|rst|reset|clk|clkb|pd|pdb|ctrl|sel|sw|phi|sample|comp|done|ready|valid|start|sar)[a-z0-9_\[\]]*$",
+    re.IGNORECASE,
+)
+_DIFF_SIGNAL_RE = re.compile(
+    r"^(?:in|out|vin|vout|vip|vinn|vop|von|inp|inn|outp|outn|out_p|out_n|d_in|d_out)[0-9_]*[pn]?$",
+    re.IGNORECASE,
+)
+
+
+def _is_bias_or_control_net(net: str) -> bool:
+    """Return True for non-differential bias/control/clock nets eligible for local stub promotion."""
+    n = net.strip()
+    if not n or _DIFF_SIGNAL_RE.match(n):
+        return False
+    return bool(_BIAS_CTRL_NET_RE.match(n))
+
 
 def _route_net_orthogonal(
     net: str, points: list[tuple[float, float]], *, dc_val: float | None = None,
@@ -249,6 +267,9 @@ def _route_net_orthogonal(
     min_stub_span_x: float = 900.0, history_cost: Mapping[tuple[int, int], float] | None = None,
     max_expansions: int = _ASTAR_MAX_EXPANSIONS,
     crossing_penalty_weight: float = 12.0,
+    signal_stub_span_threshold: float = 0.0,
+    signal_stub_min_crossings: int = 4,
+    force_local_stub: bool = False,
 ) -> tuple[list[str], float, int, bool, list[tuple[float, float, float, float]]]:
     """Route a multi-terminal net orthogonally, escalating to state-aware A* when obstacles interfere."""
     from .astar import _astar_pair_orthogonal
@@ -286,7 +307,7 @@ def _route_net_orthogonal(
     span_x = max_x - min_x
     manhattan = span_x + (max_y - min_y)
 
-    if allow_distant_stubs and (span_x > min_stub_span_x or manhattan > min_stub_span_x * 1.45):
+    if force_local_stub or (allow_distant_stubs and (span_x > min_stub_span_x or manhattan > min_stub_span_x * 1.45)):
         stub_svg, stub_len, stub_bends, segs = _render_distant_stubs(
             net, uniq, stroke=stroke, dc_val=dc_val, obstacles=obs, used_labels=ulabels, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs
         )
@@ -428,6 +449,16 @@ def _route_net_orthogonal(
             mid_seg = segs[len(segs) // 2]
             lx, ly = (mid_seg[0] + mid_seg[2]) / 2.0, (mid_seg[1] + mid_seg[3]) / 2.0
         elif _has_conflict:
+            stub_svg, stub_len, stub_bends, stub_segs = _render_distant_stubs(
+                net, uniq, stroke=stroke, dc_val=dc_val, obstacles=obs, used_labels=ulabels, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs
+            )
+            return stub_svg, stub_len, stub_bends, True, stub_segs
+
+    if signal_stub_span_threshold > 0.0 and psegs and _is_bias_or_control_net(net):
+        _ph_f, _pv_f = _index_prior_hv(psegs)
+        _final_xings = _count_perp_crossings(segs, _ph_f, _pv_f) if (_ph_f or _pv_f) else 0
+        _high_span = span_x >= signal_stub_span_threshold * 0.45 or manhattan >= signal_stub_span_threshold * 0.65
+        if _final_xings >= signal_stub_min_crossings and (_high_span or _final_xings >= signal_stub_min_crossings + 2):
             stub_svg, stub_len, stub_bends, stub_segs = _render_distant_stubs(
                 net, uniq, stroke=stroke, dc_val=dc_val, obstacles=obs, used_labels=ulabels, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs
             )

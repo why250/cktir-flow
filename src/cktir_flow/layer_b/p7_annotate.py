@@ -236,10 +236,14 @@ def run_p7_annotate(
     def _build_svg(score_val: float) -> str:
         header_x = vx + 24.0
         header_y = vy + 34.0
+        meta_txt = f"flow · motifs: {motif_summary} · util: {utilization:.0%} · score: {score_val:.1f}"
+        title_w = (len(module.name) + len(module.kind) + 3) * 17.0 * 0.56
+        meta_w = len(meta_txt) * 10.5 * 0.56
+        eff_vw = vw if cfg.minimal_frame else max(vw, float(int(title_w + meta_w + 84.0)))
         svg_lines: list[str] = [
             f'<svg xmlns="http://www.w3.org/2000/svg" data-theme="{escape(theme.name)}" '
-            f'width="{int(vw)}" height="{int(vh)}" '
-            f'viewBox="{int(vx)} {int(vy)} {int(vw)} {int(vh)}" '
+            f'width="{int(eff_vw)}" height="{int(vh)}" '
+            f'viewBox="{int(vx)} {int(vy)} {int(eff_vw)} {int(vh)}" '
             f'font-family="{escape(theme.font_family)}">',
         ]
         if theme.name != "classic":
@@ -252,14 +256,14 @@ def run_p7_annotate(
         else:
             svg_lines.extend(
                 [
-                    f'  <rect class="schematic-bg" x="{vx + 0.5:.1f}" y="{vy + 0.5:.1f}" width="{vw - 1:.1f}" height="{vh - 1:.1f}" '
+                    f'  <rect class="schematic-bg" x="{vx + 0.5:.1f}" y="{vy + 0.5:.1f}" width="{eff_vw - 1:.1f}" height="{vh - 1:.1f}" '
                     f'fill="{theme.canvas_bg}" stroke="{theme.canvas_border}" stroke-width="1" rx="10"/>',
-                    f'  <line class="schematic-header-divider" x1="{vx + 20:.1f}" y1="{vy + 68:.1f}" x2="{vx + vw - 20:.1f}" y2="{vy + 68:.1f}" '
+                    f'  <line class="schematic-header-divider" x1="{vx + 20:.1f}" y1="{vy + 68:.1f}" x2="{vx + eff_vw - 20:.1f}" y2="{vy + 68:.1f}" '
                     f'stroke="{theme.header_divider}" stroke-width="1.2"/>',
                     f'  <text class="schematic-header-title" x="{header_x:.1f}" y="{header_y:.1f}" font-size="17" font-weight="700" fill="{theme.header_title}">'
                     f'{escape(module.name)} <tspan font-size="13" font-weight="500" fill="{theme.header_kind}">({escape(module.kind)})</tspan></text>',
                     f'  <text class="schematic-header-subtitle" x="{header_x:.1f}" y="{vy + 54:.1f}" font-size="11.5" fill="{theme.header_subtitle}">{escape(subtitle)}</text>',
-                    f'  <text class="schematic-header-meta" x="{vx + vw - 24:.1f}" y="{header_y:.1f}" text-anchor="end" font-size="10.5" fill="{theme.header_meta}">'
+                    f'  <text class="schematic-header-meta" x="{vx + eff_vw - 24:.1f}" y="{header_y:.1f}" text-anchor="end" font-size="10.5" fill="{theme.header_meta}">'
                     f"flow · motifs: {escape(motif_summary)} · util: {utilization:.0%} · score: {score_val:.1f}</text>",
                 ]
             )

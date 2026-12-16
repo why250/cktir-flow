@@ -365,10 +365,17 @@ def port_badge_bbox(x: float, y: float, label: str, *, side: str = "left") -> tu
 
 def _device_subtitle_simple(dev: Device) -> str:
     if dev.kind in ("nmos", "pmos"):
-        w = dev.params.get("w", "?")
-        length = dev.params.get("l", "?")
-        mult = f" m={dev.params['m']}" if "m" in dev.params else ""
-        return f"{w}/{length}{mult}"
+        w = dev.params.get("w")
+        length = dev.params.get("l")
+        m_val = dev.params.get("m")
+        mult = f" m={m_val}" if (m_val is not None and str(m_val).strip() not in ("", "1", "1.0")) else ""
+        if w and length:
+            return f"{w}/{length}{mult}"
+        if w:
+            return f"W={w}{mult}"
+        if length:
+            return f"L={length}{mult}"
+        return mult.strip()
     if dev.value:
         return dev.value
     if "dc" in dev.params:

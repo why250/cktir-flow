@@ -44,7 +44,7 @@ def compact_wide_grid_placement(
 ) -> tuple[dict[str, SymbolRender], dict[str, SymbolRender]]:
     """Wrap ultra-wide medium-scale placements (N >= 16, AR > 4.0) into balanced vertical bands."""
     n_total = len(placed_devs) + len(placed_insts)
-    if n_total < 16 or not placed_devs:
+    if n_total < 12 or not placed_devs:
         return placed_devs, placed_insts
 
     all_syms: dict[str, SymbolRender] = {
@@ -58,8 +58,10 @@ def compact_wide_grid_placement(
     env_w = max(1.0, max_x - min_x)
     env_h = max(1.0, max_y - min_y)
     ar = env_w / env_h
-    if ar <= 4.0:
+    if ar <= 3.2:
         return placed_devs, placed_insts
+    # For moderately wide circuits (12 <= N < 16 or 3.2 < AR <= 4.0), compress excess horizontal gaps in-place
+    compress_only = n_total < 16 or ar <= 4.0
 
     parent: dict[str, str] = {k: k for k in all_syms}
 
@@ -77,11 +79,12 @@ def compact_wide_grid_placement(
 
     for sp in symmetry_pairs:
         _union(f"d:{sp.left_ref}", f"d:{sp.right_ref}")
-    for m in motifs:
-        refs = [f"d:{r}" for r in m.devices if f"d:{r}" in parent]
-        for r in refs[1:]:
-            if abs(all_syms[refs[0]].bbox[0] - all_syms[r].bbox[0]) <= 600.0:
-                _union(refs[0], r)
+    if not compress_only:
+        for m in motifs:
+            refs = [f"d:{r}" for r in m.devices if f"d:{r}" in parent]
+            for r in refs[1:]:
+                if abs(all_syms[refs[0]].bbox[0] - all_syms[r].bbox[0]) <= 600.0:
+                    _union(refs[0], r)
 
     keys_sorted = sorted(all_syms.keys(), key=lambda k: (all_syms[k].bbox[0], k))
     for i, ka in enumerate(keys_sorted):
@@ -106,6 +109,42 @@ def compact_wide_grid_placement(
 
     if len(clusters) < 2:
         return placed_devs, placed_insts
+
+    if compress_only:
+        cur_x = min_x
+        prev_max_x: float | None = None
+        cluster_dx: dict[str, float] = {}
+        moved = False
+        for c_min, c_max, mems in clusters:
+            if prev_max_x is None:
+                c_dx = 0.0
+            else:
+                raw_gap = c_min - prev_max_x
+                eff_gap = min(raw_gap, 24.0) if raw_gap > 24.0 else raw_gap
+                c_dx = _snap(cur_x + eff_gap - c_min, grid_unit)
+                if abs(c_dx) >= grid_unit:
+                    moved = True
+            for k in mems:
+                cluster_dx[k] = c_dx
+            cur_x = c_max + c_dx
+            prev_max_x = c_max
+        if not moved:
+            return placed_devs, placed_insts
+        comp_devs: dict[str, SymbolRender] = {}
+        comp_insts: dict[str, SymbolRender] = {}
+        for k, sym in all_syms.items():
+            dx_k = cluster_dx.get(k, 0.0)
+            cx = (sym.bbox[0] + sym.bbox[2]) * 0.5 + dx_k
+            cy = (sym.bbox[1] + sym.bbox[3]) * 0.5
+            if k.startswith("d:"):
+                ref = k[2:]
+                dev = module.devices[ref]
+                comp_devs[ref] = render_device_symbol(dev, cx, cy, flip_x=_infer_flip_x(sym), horizontal=_infer_horizontal(sym))
+            else:
+                iname = k[2:]
+                box = build_instance_box(module.instances[iname], power_rails | ground_rails)
+                comp_insts[iname] = render_instance_box(box, cx, cy)
+        return comp_devs, comp_insts
 
     num_bands = 3 if ar > 8.5 else 2
     target_w = env_w / num_bands

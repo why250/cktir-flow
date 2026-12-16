@@ -2,6 +2,14 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.16.3] - 2026-12-15
+
+### Added
+- **Rights-Filtered Golden Corpus Ingestion & Unified Geometry Feature Extractor (`v0.16.0`)**: Added `src/cktir_flow/layer_d/golden_metrics.py` (`LayoutFeatureVector`, `extract_layout_features`) parsing standard SVG geometric primitives identically across Golden (`G`) and Flow (`F`) schematics, added external CLI `scripts/golden_corpus_ingest.py` enforcing strict `CC0-1.0` / whitelisted open-license verification with deterministic SHA-256 70/30 `calibration`/`heldout` manifest splitting, and guarded `export_eda_source_v3` behind `if design.ok:` in `tests/test_benchmarks_tier4_external.py`.
+- **Pairwise Ranking Calibration & Side-by-Side Visual-Diff Engine (`v0.16.1`)**: Added `src/cktir_flow/layer_d/golden_calibration.py` (`CorpusPriors`, `extract_corpus_priors`, `score_feature_vector`, `evaluate_calibration_pairs`, pure-stdlib Bradley-Terry / logistic sensitivity `fit_bradley_terry_weights`, optional `cairosvg` + `Pillow` `render_visual_diff_png`, and `write_calibration_reports`) plus external CLI `scripts/calibrate_scorer.py`.
+- **Golden-Derived Structural Priors -> Placement, Routing & Textbook Label Upgrades (`v0.16.2`)**: Added `FlowConfig.signal_stub_span_threshold: float = 520.0` (`0.0` disables) with exact post-pass global-crossing bias/control net local stub promotion in `layer_c/ortho_router.py` and `layer_b/p6_closure.py`, in-place horizontal dead-space compression in `layer_c/corridor_expand.py`, tighter dummy dock packing in `layer_b/p4_dummy_dock.py`, header title/meta collision prevention in `layer_b/p7_annotate.py`, restored `(×M)` suffixes on compact folded dummy labels in `layer_b/p4_parallel_fold.py`, and suppressed `?/?` and redundant `m=1` placeholders in `layer_a/primitives.py` (`27 -> 0` `?/?` across 39 benchmarks, text overlaps `7 -> 2`, `opamp_cascode` crossings `28 -> 11`).
+- **Layer D Weight Recalibration & 30% Held-Out Generalization Gate (`v0.16.3`)**: Projected calibrated crossing-sensitivity and piecewise intentional-stub weights into `layer_d/scorer.py` and `layer_d/golden_calibration.py`, raising `opamp_cascode` to `89.1` (`util=0.23`, `xing=11`, `0` overlaps, `0` `?/?`), Tier 3 avg to `87.15` (`preamplifier=83.1`), and Core 23 avg/min to `92.75 / 86.5`; added `tests/test_v016_golden_calibration.py`.
+
 ## [0.15.3] - 2026-12-15
 
 ### Added

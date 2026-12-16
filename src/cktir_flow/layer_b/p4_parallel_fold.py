@@ -25,7 +25,7 @@ _FS_ATTR_RE = re.compile(r'\bfont-size="(-?\d+(?:\.\d+)?)"')
 _ANCHOR_ATTR_RE = re.compile(r'\btext-anchor="([^"]+)"')
 
 
-def _overlaps(a: tuple[float, float, float, float], b: tuple[float, float, float, float], pad: float = 1.0) -> bool:
+def _overlaps(a: tuple[float, float, float, float], b: tuple[float, float, float, float], pad: float = -0.5) -> bool:
     return (a[0] + pad < b[2] and b[0] + pad < a[2]) and (a[1] + pad < b[3] and b[1] + pad < a[3])
 
 
@@ -259,8 +259,9 @@ def annotate_folded_svg(svg: str, groups: tuple[ParallelFoldGroup, ...], *, labe
         g_pat = re.compile(rf'(<g\b[^>]*\bdata-ref="{re.escape(esc_leader)}")([^>]*>)')
         out, _ = g_pat.subn(rf'\1 data-folded-refs="{refs_csv}"\2', out, count=1)
 
+        compact_leader = escape(_compact_ref_text(grp.leader_ref))
         label_pat = re.compile(
-            rf'(<text\b[^>]*\bclass="device-ref"[^>]*>){re.escape(esc_leader)}(</text>)'
+            rf'(<text\b[^>]*\bclass="device-ref"[^>]*>)(?:{re.escape(esc_leader)}|{re.escape(compact_leader)})(</text>)'
         )
         out, _ = label_pat.subn(rf"\1{esc_leader} (×{m_count})\2", out, count=1)
     out = apply_compact_labels(out, label_style=label_style)

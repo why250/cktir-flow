@@ -1,4 +1,4 @@
-"""Layer D exports: 8-dimensional zero-defect metrics, hard-gate SVG audits, and 3-tier scorer."""
+"""Layer D exports: 8-dimensional zero-defect metrics, hard-gate SVG audits, 3-tier scorer, and golden calibration."""
 from __future__ import annotations
 
 from .defects import (
@@ -12,6 +12,19 @@ from .defects import (
     extract_symbol_text_obstacles,
     text_crossing_details,
 )
+from .golden_calibration import (
+    DEFAULT_CALIBRATION_WEIGHTS,
+    CalibrationReport,
+    CorpusPriors,
+    PairwiseAuditEntry,
+    evaluate_calibration_pairs,
+    extract_corpus_priors,
+    fit_bradley_terry_weights,
+    render_visual_diff_png,
+    score_feature_vector,
+    write_calibration_reports,
+)
+from .golden_metrics import LayoutFeatureVector, extract_layout_features
 from .scorer import (
     AUDITED_METRICS,
     TieredScoreReport,
@@ -33,8 +46,13 @@ from .visual_audit import (
 
 __all__ = [
     "AUDITED_METRICS",
+    "CalibrationReport",
+    "CorpusPriors",
+    "DEFAULT_CALIBRATION_WEIGHTS",
     "DefectVector",
     "HardGateViolations",
+    "LayoutFeatureVector",
+    "PairwiseAuditEntry",
     "TieredScoreReport",
     "apply_score_to_metrics",
     "audit_devices_above_vdd",
@@ -43,16 +61,23 @@ __all__ = [
     "audit_svg_text_overlaps",
     "audit_svg_viewbox_clipping",
     "audit_terminal_departures",
-    "audit_wire_wire_crossings",
-    "estimate_text_bbox",
-    "extract_svg_text_boxes",
-    "text_fragment_extents",
     "audit_text_crossings",
     "audit_vdd_label_crossings",
+    "audit_wire_wire_crossings",
     "compute_tiered_score",
     "count_missing_visible_pins",
+    "estimate_text_bbox",
+    "evaluate_calibration_pairs",
     "evaluate_compiled_schematic",
+    "extract_corpus_priors",
+    "extract_layout_features",
     "extract_svg_device_bboxes",
+    "extract_svg_text_boxes",
     "extract_symbol_text_obstacles",
+    "fit_bradley_terry_weights",
+    "render_visual_diff_png",
+    "score_feature_vector",
     "text_crossing_details",
+    "text_fragment_extents",
+    "write_calibration_reports",
 ]
