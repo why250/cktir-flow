@@ -22,6 +22,54 @@ from .layer_a.theme import VALID_THEMES
 from .layer_b.semantic_plan import SemanticPlanError
 
 SPICE_SUFFIXES = frozenset({".sp", ".spice", ".cir", ".net", ".cdl"})
+_COMPOUND_CKT_SUFFIXES = (".ckt.jsonc", ".ckt.json", ".ckt.yaml", ".ckt.yml")
+
+
+def _base_stem(path: Path) -> str:
+    lower = path.name.lower()
+    for suf in _COMPOUND_CKT_SUFFIXES:
+        if lower.endswith(suf):
+            return path.name[: -len(suf)]
+    return path.stem
+
+
+def _load_plan_json(plan_path: Path) -> dict[str, Any]:
+    loaded = json.loads(plan_path.read_text(encoding="utf-8"))
+    if not isinstance(loaded, dict):
+        raise ValueError(f"semantic plan in {plan_path} must be a JSON object")
+    return loaded
+
+
+def _discover_sidecar_plan(
+    input_path: Path,
+    *,
+    explicit_plan: Path | None,
+    no_auto_plan: bool,
+) -> tuple[dict[str, Any] | None, Path | None]:
+    """Resolve semantic plan: explicit --plan > sibling <stem>.plan.json (unless --no-auto-plan) > None."""
+    if explicit_plan is not None:
+        if not explicit_plan.exists():
+            raise FileNotFoundError(f"semantic plan file not found: {explicit_plan}")
+        return _load_plan_json(explicit_plan), explicit_plan
+    if no_auto_plan:
+        return None, None
+    cand = input_path.with_name(f"{_base_stem(input_path)}.plan.json")
+    if cand.is_file():
+        return _load_plan_json(cand), cand
+    return None, None
+
+
+def _find_plan_in_dir(plan_dir: Path | None, module_name: str) -> dict[str, Any] | None:
+    if plan_dir is None or not plan_dir.is_dir():
+        return None
+    exact = plan_dir / f"{module_name}.plan.json"
+    if exact.is_file():
+        return _load_plan_json(exact)
+    target = f"{module_name.lower()}.plan.json"
+    matches = [p for p in sorted(plan_dir.iterdir()) if p.is_file() and p.name.lower() == target]
+    if len(matches) == 1:
+        return _load_plan_json(matches[0])
+    return None
 
 
 def _load_dc_op(path: Path | None) -> dict[str, float] | None:
@@ -92,6 +140,8 @@ def _compile_recursive_submodules(
     *,
     compiler: FlowSchematicCompiler,
     solver: str,
+    plan_dir: Path | None = None,
+    strict_semantic_plan: bool = False,
 ) -> dict[str, Any]:
     compiled_subs: dict[str, Any] = {}
     queue: list[Module] = [root]
@@ -106,7 +156,13 @@ def _compile_recursive_submodules(
             if sub_mod is None:
                 continue
             seen.add(sub_name)
-            compiled_subs[sub_name] = compiler.compile(sub_mod, solver=solver)
+            sub_plan = _find_plan_in_dir(plan_dir, sub_name)
+            compiled_subs[sub_name] = compiler.compile(
+                sub_mod,
+                solver=solver,
+                semantic_plan=sub_plan,
+                strict_semantic_plan=strict_semantic_plan,
+            )
             queue.append(sub_mod)
     return compiled_subs
 
@@ -120,27 +176,31 @@ def _cmd_render(args: argparse.Namespace) -> int:
     try:
         design, module, all_modules = _load_modules(input_path, subckt=args.subckt, pdk=args.pdk)
         dc_op = _load_dc_op(args.dc_op)
-        semantic_plan_raw: dict[str, Any] | None = None
-        if args.plan is not None:
-            if not args.plan.exists():
-                print(f"error: semantic plan file not found: {args.plan}", file=sys.stderr)
-                return 2
-            loaded_plan = json.loads(args.plan.read_text(encoding="utf-8"))
-            if not isinstance(loaded_plan, dict):
-                print(f"error: semantic plan in {args.plan} must be a JSON object", file=sys.stderr)
-                return 2
-            semantic_plan_raw = loaded_plan
+        semantic_plan_raw, used_plan_path = _discover_sidecar_plan(
+            input_path,
+            explicit_plan=args.plan,
+            no_auto_plan=bool(getattr(args, "no_auto_plan", False)),
+        )
+        plan_dir: Path | None = getattr(args, "plan_dir", None)
+        if plan_dir is not None and not plan_dir.is_dir():
+            print(f"error: semantic plan directory not found: {plan_dir}", file=sys.stderr)
+            return 2
         eda_module_name: str | None = (
             _resolve_module_name(args.module, all_modules, input_path.name) if args.module else None
         )
-    except LookupError as exc:
+    except (LookupError, FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except Exception as exc:
         print(f"error: failed to load {input_path}: {exc}", file=sys.stderr)
         return 2
 
-    cfg = FlowConfig(theme=args.theme, minimal_frame=bool(args.no_header), label_style=args.label_style, candidate_search_k=int(getattr(args, "candidates", 1)))
+    cfg = FlowConfig(
+        theme=args.theme,
+        minimal_frame=bool(args.no_header),
+        label_style=args.label_style,
+        candidate_search_k=int(getattr(args, "candidates", 1)),
+    )
     compiler = FlowSchematicCompiler(config=cfg)
     try:
         page = compiler.compile(
@@ -150,6 +210,18 @@ def _cmd_render(args: argparse.Namespace) -> int:
             instance_prefix=args.instance or "",
             semantic_plan=semantic_plan_raw,
             strict_semantic_plan=bool(args.strict_plan),
+        )
+        submodules = (
+            _compile_recursive_submodules(
+                module,
+                all_modules,
+                compiler=compiler,
+                solver=args.solver,
+                plan_dir=plan_dir,
+                strict_semantic_plan=bool(args.strict_plan),
+            )
+            if args.html is not None and args.recursive
+            else None
         )
     except SemanticPlanError as exc:
         if args.json:
@@ -172,11 +244,6 @@ def _cmd_render(args: argparse.Namespace) -> int:
 
     if html_out is not None:
         html_out.parent.mkdir(parents=True, exist_ok=True)
-        submodules = (
-            _compile_recursive_submodules(module, all_modules, compiler=compiler, solver=args.solver)
-            if args.recursive
-            else None
-        )
         html_doc = build_static_html(
             module, page, source_label=input_path.name, submodules=submodules, theme=args.theme
         )
@@ -210,6 +277,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
         "score": round(float(page.metrics.layout_score), 2),
         "hard_gates_passed": bool(page.metrics.hard_gates_passed),
         "solver": str(page.solver_used),
+        "plan": str(used_plan_path) if used_plan_path is not None else None,
         "svg": str(svg_out) if svg_out is not None else None,
         "html": str(html_out) if html_out is not None else None,
         "rnl": str(rnl_out) if rnl_out is not None else None,
@@ -254,8 +322,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--rnl", type=Path, default=None, help="Output RNL 0.4 SPICE+RNL (.rnl.sp) file.")
     p_render.add_argument("--eda-source", type=Path, default=None, help="Output analog-canvas-eda-source-v3 JSON handoff file.")
     p_render.add_argument("--eda-source-dir", type=Path, default=None, help="Batch-export every module in design.modules as <DIR>/<cellName>.eda.json (maxItems: 1 each).")
-    p_render.add_argument("--plan", type=Path, default=None, help="Optional semantic-layout-plan-v1 JSON file for hybrid LLM/guided flat placement.")
-    p_render.add_argument("--strict-plan", action="store_true", help="Fail with exit code 2 instead of falling back to default P4 if --plan validation or hard gates fail.")
+    p_render.add_argument("--plan", type=Path, default=None, help="Optional semantic-layout-plan-v1 JSON file for hybrid LLM/guided placement.")
+    p_render.add_argument("--no-auto-plan", action="store_true", help="Disable automatic sibling <stem>.plan.json sidecar discovery.")
+    p_render.add_argument("--plan-dir", type=Path, default=None, help="Optional directory of <module_name>.plan.json sidecars for --recursive --html builds.")
+    p_render.add_argument("--strict-plan", action="store_true", help="Fail with exit code 2 instead of falling back to default P4 if plan validation or hard gates fail.")
     p_render.add_argument("--dc-op", type=Path, default=None, help="Optional .dc_op.json operating-point sidecar file.")
     p_render.add_argument("--instance", default="", help="Optional hierarchical instance prefix for DC-OP overlay filtering.")
     p_render.add_argument("--strict", action="store_true", help="Exit with code 1 if any schematic hard gate fails.")

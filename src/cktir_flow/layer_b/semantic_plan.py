@@ -29,18 +29,19 @@ class SemanticPlanError(ValueError):
 
 @dataclass(frozen=True)
 class SemanticDeviceSlot:
-    """Coordinate-free logical placement intent for a single leaf device."""
+    """Coordinate-free logical placement intent for a leaf device or hierarchical instance."""
 
     ref: str
     col: float
     tier: float
     flip_x: bool = False
     horizontal: bool = False
+    is_instance: bool = False
 
 
 @dataclass(frozen=True)
 class SemanticLayoutPlan:
-    """Validated coordinate-free semantic layout plan for a flat analog/mixed-signal module."""
+    """Validated coordinate-free semantic layout plan for flat, hierarchical, or mixed modules."""
 
     placements: tuple[SemanticDeviceSlot, ...]
     symmetry_pairs: tuple[tuple[str, str], ...] = ()
@@ -51,7 +52,14 @@ class SemanticLayoutPlan:
         return frozenset(slot.ref for slot in self.placements)
 
 
-def _resolve_ref(raw_ref: Any, valid_set: set[str], ci_map: dict[str, list[str]]) -> str:
+def _resolve_ref(
+    raw_ref: Any,
+    dev_set: set[str],
+    dev_ci: dict[str, list[str]],
+    inst_set: set[str],
+    inst_ci: dict[str, list[str]],
+) -> tuple[str, bool]:
+    """Resolve raw placement ref against devices first, then instances (accepting ``<name>`` or ``inst:<name>``)."""
     if not isinstance(raw_ref, str) or not raw_ref.strip():
         raise SemanticPlanError(
             "invalid_ref",
@@ -59,15 +67,26 @@ def _resolve_ref(raw_ref: Any, valid_set: set[str], ci_map: dict[str, list[str]]
             details={"ref": raw_ref},
         )
     token = raw_ref.strip()
-    if token in valid_set:
-        return token
-    matches = ci_map.get(token.lower(), [])
-    if len(matches) == 1:
-        return matches[0]
+    explicit_inst = token.lower().startswith("inst:")
+    inst_token = token[5:].strip() if explicit_inst else token
+
+    if not explicit_inst:
+        if token in dev_set:
+            return token, False
+        d_matches = dev_ci.get(token.lower(), [])
+        if len(d_matches) == 1:
+            return d_matches[0], False
+
+    if inst_token in inst_set:
+        return inst_token, True
+    i_matches = inst_ci.get(inst_token.lower(), [])
+    if len(i_matches) == 1:
+        return i_matches[0], True
+
     raise SemanticPlanError(
         "unknown_ref",
-        f"Placement ref {token!r} not found in target module devices.",
-        details={"ref": token, "available_count": len(valid_set)},
+        f"Placement ref {token!r} not found in target module devices or instances.",
+        details={"ref": token, "available_count": len(dev_set) + len(inst_set)},
     )
 
 
@@ -91,12 +110,17 @@ def _require_finite_float(value: Any, field_name: str, ref: str) -> float:
 def parse_semantic_plan(
     raw: Mapping[str, Any] | SemanticLayoutPlan,
     valid_refs: Collection[str],
+    valid_instance_refs: Collection[str] = (),
 ) -> SemanticLayoutPlan:
-    """Validate and normalize a ``semantic-layout-plan-v1`` payload against ``valid_refs``."""
-    valid_set = set(valid_refs)
-    ci_map: dict[str, list[str]] = {}
-    for r in sorted(valid_set):
-        ci_map.setdefault(r.lower(), []).append(r)
+    """Validate and normalize a ``semantic-layout-plan-v1`` payload against devices and instances."""
+    dev_set = set(valid_refs)
+    inst_set = set(valid_instance_refs)
+    dev_ci: dict[str, list[str]] = {}
+    for r in sorted(dev_set):
+        dev_ci.setdefault(r.lower(), []).append(r)
+    inst_ci: dict[str, list[str]] = {}
+    for r in sorted(inst_set):
+        inst_ci.setdefault(r.lower(), []).append(r)
 
     if isinstance(raw, SemanticLayoutPlan):
         raw_dict: Mapping[str, Any] = {
@@ -105,7 +129,7 @@ def parse_semantic_plan(
             "symmetry_pairs": [list(p) for p in raw.symmetry_pairs],
             "placements": [
                 {
-                    "ref": s.ref,
+                    "ref": f"inst:{s.ref}" if s.is_instance and s.ref in dev_set else s.ref,
                     "col": s.col,
                     "tier": s.tier,
                     "flip_x": s.flip_x,
@@ -138,7 +162,7 @@ def parse_semantic_plan(
         )
 
     slots: list[SemanticDeviceSlot] = []
-    seen_refs: set[str] = set()
+    seen_keys: set[tuple[bool, str]] = set()
     for idx, entry in enumerate(raw_placements):
         if not isinstance(entry, Mapping):
             raise SemanticPlanError(
@@ -146,14 +170,15 @@ def parse_semantic_plan(
                 f"Placement entry #{idx} must be an object, got {type(entry).__name__}.",
                 details={"index": idx},
             )
-        ref = _resolve_ref(entry.get("ref"), valid_set, ci_map)
-        if ref in seen_refs:
+        ref, is_inst = _resolve_ref(entry.get("ref"), dev_set, dev_ci, inst_set, inst_ci)
+        key = (is_inst, ref)
+        if key in seen_keys:
             raise SemanticPlanError(
                 "duplicate_ref",
-                f"Duplicate placement for device {ref!r}.",
-                details={"ref": ref},
+                f"Duplicate placement for {'instance' if is_inst else 'device'} {ref!r}.",
+                details={"ref": ref, "is_instance": is_inst},
             )
-        seen_refs.add(ref)
+        seen_keys.add(key)
         col = _require_finite_float(entry.get("col"), "col", ref)
         tier = _require_finite_float(entry.get("tier"), "tier", ref)
         flip_x = bool(entry.get("flip_x", False))
@@ -165,19 +190,22 @@ def parse_semantic_plan(
                 tier=tier,
                 flip_x=flip_x,
                 horizontal=horizontal,
+                is_instance=is_inst,
             )
         )
 
-    missing = sorted(valid_set - seen_refs)
-    if missing:
+    expected_keys = {(False, r) for r in dev_set} | {(True, r) for r in inst_set}
+    missing_keys = sorted(expected_keys - seen_keys, key=lambda item: (item[0], item[1]))
+    if missing_keys:
+        missing_labels = [f"inst:{r}" if is_i and r in dev_set else r for is_i, r in missing_keys]
         raise SemanticPlanError(
             "missing_refs",
-            f"Semantic plan is missing {len(missing)} device(s): {', '.join(missing[:8])}.",
-            details={"missing_refs": missing},
+            f"Semantic plan is missing {len(missing_labels)} element(s): {', '.join(missing_labels[:8])}.",
+            details={"missing_refs": missing_labels},
         )
 
-    # Canonical deterministic ordering by (col, tier, ref) and slot-collision check
-    slots.sort(key=lambda s: (s.col, s.tier, s.ref))
+    # Canonical deterministic ordering by (col, tier, is_instance, ref) and slot-collision check
+    slots.sort(key=lambda s: (s.col, s.tier, s.is_instance, s.ref))
     for i in range(len(slots)):
         a = slots[i]
         for j in range(i + 1, len(slots)):
@@ -187,7 +215,7 @@ def parse_semantic_plan(
             if abs(a.tier - b.tier) < _SLOT_COLLISION_EPS:
                 raise SemanticPlanError(
                     "slot_collision",
-                    f"Devices {a.ref!r} and {b.ref!r} occupy the same logical slot ({a.col}, {a.tier}).",
+                    f"Elements {a.ref!r} and {b.ref!r} occupy the same logical slot ({a.col}, {a.tier}).",
                     details={"refs": [a.ref, b.ref], "col": a.col, "tier": a.tier},
                 )
 
@@ -206,13 +234,13 @@ def parse_semantic_plan(
                     "invalid_symmetry_pairs",
                     f"Each symmetry pair must have length 2, got {pair!r}.",
                 )
-            left = _resolve_ref(pair[0], valid_set, ci_map)
-            right = _resolve_ref(pair[1], valid_set, ci_map)
+            left, _ = _resolve_ref(pair[0], dev_set, dev_ci, inst_set, inst_ci)
+            right, _ = _resolve_ref(pair[1], dev_set, dev_ci, inst_set, inst_ci)
             if left == right:
                 continue
-            key = frozenset((left, right))
-            if key not in seen_pairs:
-                seen_pairs.add(key)
+            pkey = frozenset((left, right))
+            if pkey not in seen_pairs:
+                seen_pairs.add(pkey)
                 sym_pairs.append((left, right))
 
     circuit_role = str(raw_dict.get("circuit_role") or "").strip()

@@ -1,10 +1,10 @@
 # cktir-flow
 
-Official heavy deterministic schematic compiler plugin for [CktIR](https://github.com/why250/cktir).
+Official deterministic schematic compiler plugin for [CktIR](https://github.com/why250/cktir).
 
-> **Live Interactive Demo (zero-install):** [Explore StrongARM, RRIO OpAmp & 8-Bit SAR ADC schematics in your browser](https://why250.github.io/cktir-flow/) (zoom, pan, and search nets — generated via `cktir-flow render --html`).
+> **Live Interactive Showcase (zero-install):** [Compare Human Golden vs. `cktir-flow` (including 3-Way Semantic Plan view) & explore StrongARM, RRIO OpAmp, and 8-Bit SAR ADC schematics in your browser](https://why250.github.io/cktir-flow/).
 
-`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (50–300+ device analog and mixed-signal pages) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture.
+`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture — deterministically out of the box, or guided by coordinate-free `semantic-layout-plan-v1` sidecar plans.
 
 ## Installation
 
@@ -61,9 +61,27 @@ assert result.metrics.hard_gates_passed
 ```
 
 Supported `solver` modes:
-- `"default"` / `"flow"` / `"grid"`: Full deterministic flow pipeline (L-BFGS-B + slot refinement + `highspy` MILP jog elimination + negotiated routing).
+- `"default"` / `"flow"` / `"grid"`: Full deterministic flow pipeline (L-BFGS-B + constrained 2D slot refinement + `highspy` MILP jog elimination + negotiated routing).
 - `"milp"`: Forces `highspy` MILP vertical alignment (fails fast if `highspy` is unavailable).
 - `"fast"`: Skips MILP and runs deterministic slot refinement + negotiated routing.
+
+### Sidecar Semantic Layout Plans (`semantic-layout-plan-v1`) & LLM Loop
+
+`cktir-flow` supports coordinate-free `semantic-layout-plan-v1` JSON plans for flat, hierarchical, and mixed device+instance modules while keeping `.ckt.json` 100% free of layout metadata:
+
+```bash
+# Auto-discovers sibling dut.plan.json when present (use --no-auto-plan to ignore)
+cktir-flow render dut.ckt.json -o dut.svg --strict-plan --strict --json
+
+# Explicit plan override, or per-module sidecars for recursive HTML builds
+cktir-flow render sar_adc_top.ckt.json --plan sar_adc_top.plan.json --strict-plan --strict -o sar.svg
+cktir-flow render top.sp --recursive --plan-dir ./plans --html top.html
+
+# Generate, verify, and 1-turn repair a sidecar plan via an OpenAI-compatible or Gemini REST LLM
+python scripts/generate_semantic_plan.py dut.sp -o dut.plan.json --render-svg dut.svg --max-repairs 1
+```
+
+See [docs/semantic-layout-plan-prompt.md](docs/semantic-layout-plan-prompt.md) for the exact LLM system prompt and `--strict-plan --json` error-feedback contract.
 
 ### Geometry Handoff (`compile_geometry`)
 
@@ -82,20 +100,13 @@ assert len(plan.placements) == len(design.root.devices) + len(design.root.instan
 - `PlacedSymbolPlan(ref, x, y, orient="R0")`: Covers both leaf devices (`snap.placed_devs`) and hierarchical instances (`snap.placed_insts`) using center-of-bbox coordinates in Flow's grid space (`grid_step` from `FlowConfig.grid_unit`). Devices report `R0` or `MY`; instances report `R0` unless pin geometry indicates a mirror.
 - `ModuleGeometryPlan(module_name, grid_step, placements, wires, geometry_plan_version=1)`: `wires` maps each net name to deterministic orthogonal `(x1, y1, x2, y2)` segments sourced from `PassSnapshot.wire_segments` (including stub segments for labeled/stubbed nets).
 
-### DC overlays for a single instance
+### DC Overlays for a Single Instance
 
 ```bash
 cktir render ota.ckt.json --compiler flow --dc-op bench.dc_op.json --instance XT.X1 -o ota.svg
 ```
 
-For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`,
-Flow shows local `N1` at 421 mV and keeps `VDD`. The sibling voltage is excluded.
-The prefix matches complete dot-separated segments, ignoring case and trailing dots.
-Flow strips the selected prefix once, including inside `V(...)`, `I(...)`, `Id(...)`,
-`Ib(...)`, `Ic(...)` and `Ie(...)`. Descendant paths remain relative to that instance.
-Selected keys override equivalent unqualified keys (case insensitive). Unqualified
-keys remain visible even if no path matches. With a prefix, dots denote hierarchy.
-Omit `--instance` to retain the complete overlay, including literal dotted names.
+For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, Flow shows local `N1` at 421 mV and keeps `VDD`, excluding sibling instances. Prefix matching operates on complete dot-separated segments (case-insensitive) and strips the selected prefix once, including inside `V(...)`, `I(...)`, `Id(...)`, `Ib(...)`, `Ic(...)`, and `Ie(...)`. Omit `--instance` to retain the complete overlay.
 
 ## Four-Layer Architecture
 
@@ -104,42 +115,33 @@ Omit `--instance` to retain the complete overlay, including literal dotted names
    - Explicit keepout boxes, outward pin normals, and eccentric conducting-channel `axis_anchor` alignment for MOSFET/BJT stacks.
    - Strict separation between geometric orientation group $D_4$ (pin-to-net bindings invariant) and electrical pin-swap group (permitted only on ideal symmetric 2-terminal passives).
 2. **Layer B (`cktir_flow.layer_b`) — 7-Stage Immutable Pipeline (`P1 -> P7`)**
-   - Monotonic `PassSnapshot` evolution: canonical ordering & symmetry-safe Tarjan SCC feedback cuts (`P1`), symmetry axes & `hints.flow` (`P2`), passive quotient boxing & multi-row differential array folding (`P3`), causal DAG column assignment, bit-slice matrix, CMOS dual-row sequential cell, testbench & top-chip placement with 45° X-crossings (`P4`), local shunts & substrate ties (`P5`), feedback corridor closure, VDD-label-safe routing & full-extrema `viewBox` (`P6`), and audited SVG assembly (`P7`).
+   - Monotonic `PassSnapshot` evolution: canonical ordering & symmetry-safe Tarjan SCC feedback cuts (`P1`), symmetry axes & `hints.flow` (`P2`), passive quotient boxing & multi-row differential array folding (`P3`), causal DAG / CMOS combinational / semantic-plan / hierarchical placement (`P4`), local shunts & substrate ties (`P5`), feedback corridor closure, VDD-label-safe routing & port-badge placement (`P6`), and audited SVG assembly (`P7`).
 3. **Layer C (`cktir_flow.layer_c`) — Discrete Optimization & Negotiated Routing**
-   - L-BFGS-B continuous prior + zero-regression constrained slot search ($K \le 8$).
-   - Deterministic `highspy` MILP vertical jog elimination bounded by `NODE_LIMIT = 800` (never wall-clock time) with locked MOSFET Y coordinates.
-   - State-aware orthogonal A\* `(gx, gy, incoming_dir)` with multi-pass congestion rip-up & reroute and facing-channel / bottom multi-instance bus corridors.
-4. **Layer D (`cktir_flow.layer_d`) — 8-Dimensional Zero-Defect Scoring & 3-Tier Asymmetric Gating**
-   - Non-negative defect rates (`wire`, `align`, `flow`, `power`, `struct`, `space`, `text`, `conv`) where zero defects = 100.0.
-   - Zero-floor hard gates (opens, shorts, overlaps, label/VDD text crossings, inverted devices above VDD, floating ports, `viewBox` clipping).
+   - Topology-driven general flow backbone + motif signal-flow ordering + constrained 2D slot refinement (V1/V2/V3) + inter-band cut minimization.
+   - Deterministic `highspy` MILP vertical jog elimination bounded by `NODE_LIMIT = 800` (never wall-clock time) with selective MOSFET unlocking.
+   - State-aware orthogonal A\* `(gx, gy, incoming_dir)` with multi-pass congestion rip-up & reroute, 0/1-bend direct polish, and bus corridors.
+4. **Layer D (`cktir_flow.layer_d`) — 8-Dimensional Zero-Defect Scoring & Golden Calibration**
+   - Non-negative defect rates (`wire`, `align`, `flow`, `power`, `struct`, `space`, `text`, `conv`) where zero defects = 100.0, paired with zero-floor hard gates (opens, shorts, overlaps, label/VDD text crossings, inverted devices above VDD, floating ports, `viewBox` clipping).
+   - Calibrated against the 165-circuit CC0-1.0 [Human Golden Schematic Corpus](https://github.com/why250/cktir-golden-schematics).
 
-## Historical 23-Benchmark Comparison (`cktir v3.0.0 builtin` vs `cktir-flow v0.4.0`)
+## Benchmarks & Golden Calibration (`v0.23.0`)
 
-For the current comparison, see the [shared connectivity checks and routing measurements](docs/sar12-routing-and-compatibility-plan.md#4-quantitative-acceptance-dashboard). The older scores below use compiler-specific formulas.
-
-| Benchmark / Suite | `cktir builtin` | `cktir-flow` (`v0.4.0`) | Key Improvement |
-| :--- | :--- | :--- | :--- |
-| `sar_adc/cdac_array_8b.ckt.json` | `score=0.0`, `ar=43.74` | `score=99.1`, `ar=2.47`, `stubs=0` | Multi-row differential matrix folding |
-| `sar_adc/sar_logic_8b.ckt.json` | `score=58.2`, `ar=6.04`, `stubs=52` | `score=93.1`, `ar=1.30`, `stubs=0` | 4×8 bit-slice matrix + bus corridors + U/Z jog collapse |
-| `sar_adc/sar_adc_tb.ckt.json` | `score=70.3`, `ar=5.53` | `score=92.8`, `ar=1.83`, `stubs=0` | Stimulus-left / DUT-center / load-right testbench |
-| `sar_adc/sar_adc_top.ckt.json` | `score=76.6`, `stubs=7` | `score=90.6`, `ar=1.19`, `clip=0` | Inter-column pin alignment + facing-channel bus routing |
-| `sar_adc/sar_seq_stage.ckt.json` | `score=64.7`, `stubs=11` | `score=90.2`, `ar=2.34`, `stubs=0` | Dual-row CMOS latch/gate clustering + 45° X-crossings |
-| `analog_ip/07_beta_multiplier_ref` | `score=77.8` | `score=92.2`, `bends=9`, `stubs=0` | Direct 0/1-bend L-routing & U/Z staircase simplification |
-| `analog_ip/04_folded_cascode_ota` | `score=85.3` | `score=92.9`, `vddx=0`, `clip=0` | Zero VDD label crossings & U/Z jog elimination |
-| `analog_ip/05_rrio_opamp` | `score=85.4` | `score=92.5`, `vddx=0`, `clip=0` | Zero VDD label crossings & U/Z jog elimination |
-| **Pillar 1 (`analog_ip`, 12)** | avg `89.03` | avg **`94.63`** (`12/12` >= 91.5) | `+5.60` avg, 100% hard gates, 0 stubs |
-| **Pillar 2 (`sar_adc`, 11)** | avg `66.25` | avg **`91.57`** (`11/11` >= 87.1) | `+25.32` avg, 100% hard gates |
-| **All 23 Benchmarks** | avg `78.13` | avg **`93.17`** (**`23/23` >= 85.0**) | **`+15.04` avg**, 0 clipping, 0 VDD crossings |
+| Evaluation Suite | Result | Key Metrics |
+| :--- | :--- | :--- |
+| **Internal Core (`analog_ip` + `sar_adc`)** | **`23/23` pass** | 100% hard gates, 0 overlaps, 0 clipping, 0 VDD crossings |
+| **Internal Tier 2 & Tier 3 (`sar12`, mixed-signal)** | **`16/16` pass** | `12/12` Tier 2 + `4/4` Tier 3 (`39/39` total internal suite) |
+| **Held-Out Golden Calibration (`n=49`, CC0-1.0)** | **`93.9%` pairwise** | Calibrated against `why250/cktir-golden-schematics` (`Mean Gap +16.85`) |
+| **Hierarchical Semantic Plan (`sar_adc_top`, 7 insts)** | **`hard_gates_passed`** | `0` overlaps, column-directed ports via `semantic-layout-plan-v1` |
+| **15T OpAmp Semantic Plan (`ss2hsg8c7j`)** | **`-30.0%` wire** | `6530 -> 4574 px`, `AR 1.35`, `91.2` internal score, `0` overlaps |
 
 ## License
 
 Apache-2.0
 
-## Roadmap & Interactive Editor Bridge
+## Architecture Plans & Roadmap
 
-- The completed [Geometry handoff completeness & version-compat CI plan (`v0.10.0`)](docs/geometry-handoff-and-compat-ci-plan.md) completes `compile_geometry` across devices, hierarchical instances, and routed orthogonal wires (`ModuleGeometryPlan`/`PlacedSymbolPlan`), adds the pinned `cktir@5.3.0` current-pair wheel CI job, fixes the unsupported-host (`<3.8.0`) resolver check, and codifies the Host Compatibility Policy.
-- The completed [Standalone SPICE-to-SVG/HTML CLI plan (`v0.9.0`)](docs/standalone-spice-cli-and-html-export-plan.md) adds the standalone `cktir-flow render` CLI (supporting direct `.sp`/`.spice`/`.cir`/`.net`/`.cdl` and `.ckt.json` inputs) and zero-CDN offline single-file HTML export (`build_static_html`).
-- The completed [PyPI sync, release gate & docs hygiene plan (`v0.8.2`)](docs/pypi-sync-and-docs-hygiene-plan.md) synchronizes PyPI distribution with `cktir==4.3.2`, adds an isolated wheel smoke test to `.github/workflows/publish.yml`, and enforces packaging/docs hygiene.
-- The completed [API v2 regression and paired CI plan (`v0.8.1`)](docs/api-v2-regression-plan.md) migrated all tests to `cktir.schematic.api`, verified solver discovery and the 23-page gate, and added pinned API v1/v2 host wheel CI matrix checks following the [renderer migration (`v0.8.0`)](docs/v0.8-self-contained-renderer-plan.md).
-- The earlier [SAR12 routing and host compatibility plan](docs/sar12-routing-and-compatibility-plan.md) covers the 11-instance `SAR_ADC_12bit` top-level routing gate and placement/routing improvements.
-- The [geometry bridge plan](docs/analog-canvas-bridge-plan.md) describes the `flow-rnl` and `flow-canvas` exporters and the clean-room boundary with the optional editor.
+- [v0.23 Sidecar Auto-Discovery, LLM Loop & Hierarchical Semantic Plans (`v0.23.0`)](docs/v023-sidecar-llm-loop-and-hierarchy-plan.md)
+- [v0.22 Coordinate-Free `semantic-layout-plan-v1` Hybrid Compiler (`v0.22.0`)](docs/v022-semantic-layout-plan-and-hybrid-compiler-plan.md)
+- [v0.21 Motif Signal-Flow Ordering, CMOS Combinational Placer & Inter-Band Min-Cut (`v0.21.3`)](docs/v021-motif-order-cmos-comb-and-interband-plan.md)
+- [SAR12 Routing & Host Compatibility Plan](docs/sar12-routing-and-compatibility-plan.md)
+- [Analog Canvas Geometry Bridge (`flow-rnl` & `flow-canvas`)](docs/analog-canvas-bridge-plan.md)

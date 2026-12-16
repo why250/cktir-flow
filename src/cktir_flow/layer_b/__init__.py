@@ -126,10 +126,14 @@ def run_layer_b_pipeline(
     resolved_dc = _instance_dc_op(dc_op, instance_prefix)
 
     raw_plan = semantic_plan if semantic_plan is not None else canon.hints.get("semantic_plan")
-    if raw_plan is not None and cfg.enable_semantic_plan and not canon.instances and canon.devices:
+    if raw_plan is not None and cfg.enable_semantic_plan and (canon.devices or canon.instances):
         parsed_plan: SemanticLayoutPlan | None = None
         try:
-            parsed_plan = parse_semantic_plan(raw_plan, canon.devices.keys())
+            parsed_plan = parse_semantic_plan(
+                raw_plan,
+                canon.devices.keys(),
+                valid_instance_refs=canon.instances.keys(),
+            )
         except SemanticPlanError:
             if strict_semantic_plan:
                 raise
@@ -152,6 +156,9 @@ def run_layer_b_pipeline(
                     semantic_pitch_step=retry_step,
                 )
                 last_audit = audit_page(cand[1], canon)
+                last_audit["device_overlaps"] = int(cand[1].metrics.device_overlaps)
+                last_audit["wire_device_crossings"] = int(cand[1].metrics.wire_device_crossings)
+                last_audit["label_collisions"] = int(cand[1].metrics.label_collisions)
                 if bool(cand[1].metrics.hard_gates_passed) and all(v == 0 for v in last_audit.values()):
                     return cand
             if strict_semantic_plan:
