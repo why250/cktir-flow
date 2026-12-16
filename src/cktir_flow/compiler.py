@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from cktir.model import Module
 from cktir.motifs import classify_rails
@@ -11,7 +12,7 @@ from cktir.schematic import CompiledSchematic
 
 from .config import FlowConfig
 from .layer_a import GeometricBox, build_device_box, build_instance_box
-from .layer_b import PassSnapshot, run_layer_b_pipeline
+from .layer_b import PassSnapshot, SemanticLayoutPlan, run_layer_b_pipeline
 
 # Accept host CLI default ("grid") as well as flow-native solver names.
 SUPPORTED_SOLVERS: frozenset[str] = frozenset({"default", "flow", "grid", "milp", "fast"})
@@ -151,6 +152,8 @@ class FlowSchematicCompiler:
         solver: str = "default",
         instance_prefix: str = "",
         max_stub_span_x: float | None = None,
+        semantic_plan: Mapping[str, Any] | SemanticLayoutPlan | None = None,
+        strict_semantic_plan: bool = False,
     ) -> tuple[PassSnapshot, CompiledSchematic]:
         """Execute Layer A -> Layer B (P1..P7) -> Layer D and return both PassSnapshot and CompiledSchematic."""
         s_key = (solver or "default").strip().lower()
@@ -173,6 +176,8 @@ class FlowSchematicCompiler:
                 instance_prefix=instance_prefix,
                 max_stub_span_x=max_stub_span_x,
                 config=self.config,
+                semantic_plan=semantic_plan,
+                strict_semantic_plan=strict_semantic_plan,
             )
 
         from .layer_b.candidate_select import (
@@ -191,6 +196,8 @@ class FlowSchematicCompiler:
                 instance_prefix=instance_prefix,
                 max_stub_span_x=max_stub_span_x,
                 config=cand_cfg,
+                semantic_plan=semantic_plan,
+                strict_semantic_plan=strict_semantic_plan,
             )
             results.append(CandidateResult(label, cand_cfg, snap, comp, compute_combined_score(comp)))
         best = select_best_candidate(results)
@@ -204,6 +211,8 @@ class FlowSchematicCompiler:
         solver: str = "default",
         instance_prefix: str = "",
         max_stub_span_x: float | None = None,
+        semantic_plan: Mapping[str, Any] | SemanticLayoutPlan | None = None,
+        strict_semantic_plan: bool = False,
     ) -> CompiledSchematic:
         """Compile a coordinate-free CktIR Module into a zero-trust audited schematic."""
         _, compiled = self.compile_with_snapshot(
@@ -212,6 +221,8 @@ class FlowSchematicCompiler:
             solver=solver,
             instance_prefix=instance_prefix,
             max_stub_span_x=max_stub_span_x,
+            semantic_plan=semantic_plan,
+            strict_semantic_plan=strict_semantic_plan,
         )
         return compiled
 

@@ -2,6 +2,14 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.22.0] - 2026-12-16
+
+### Added
+- **D1 Coordinate-Free Semantic Layout Plan Schema & Validator (`src/cktir_flow/layer_b/semantic_plan.py`)**: Added `SEMANTIC_PLAN_SCHEMA = "semantic-layout-plan-v1"`, `SemanticDeviceSlot`, `SemanticLayoutPlan`, `SemanticPlanError`, and `parse_semantic_plan` with strict schema, finite-coordinate, full device coverage, case-insensitive ref resolution, and logical slot-collision validation.
+- **D2 P4 Semantic Compiler, Auto-Spacing Collision Stepping & Hard-Gate Fallback (`src/cktir_flow/layer_b/p4_semantic.py`, `layer_b/p4_placement.py`, `layer_b/__init__.py`, `config.py`)**: Added `place_from_semantic_plan` mapping `(col, tier, flip_x)` onto the `GRID_UNIT=20` lattice with deterministic pitch-stepping on overlap, Layer D hard-gate verification + widened-pitch retry, and zero-regression fallback to standard P4 (or structured `SemanticPlanError` under strict mode).
+- **D3 CLI & Compiler API Integration (`src/cktir_flow/cli.py`, `compiler.py`, `__init__.py`)**: Added `--plan <JSON>` and `--strict-plan` flags to `cktir-flow render`, `semantic_plan` / `strict_semantic_plan` kwargs on `FlowSchematicCompiler.compile` / `compile_with_snapshot`, and automatic `module.hints["semantic_plan"]` discovery.
+- **D4 LLM Prompt Contract & Regression Suite (`docs/semantic-layout-plan-prompt.md`, `docs/v022-semantic-layout-plan-and-hybrid-compiler-plan.md`, `tests/test_v022_semantic_plan.py`)**: Added copy-pasteable LLM System Prompt + 1-turn self-correction contract and full unit/CLI/determinism tests (15T OTA wire length `-20.1%`, Layout Score `89.7 -> 91.3`, 0 hard-gate errors).
+
 ## [0.21.3] - 2026-12-16
 
 ### Added

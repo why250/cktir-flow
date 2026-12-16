@@ -13,10 +13,17 @@ from .export import (
     export_snapshot_canvas_json,
     export_snapshot_rnl,
 )
+from .layer_b.semantic_plan import (
+    SEMANTIC_PLAN_SCHEMA,
+    SemanticDeviceSlot,
+    SemanticLayoutPlan,
+    SemanticPlanError,
+    parse_semantic_plan,
+)
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 from .viewer import build_viewer_html, serve_web_viewer
 
-__version__ = "0.21.3"
+__version__ = "0.22.0"
 
 __all__ = [
     "CrossingStyle",
@@ -27,6 +34,10 @@ __all__ = [
     "FlowSchematicCompiler",
     "ModuleGeometryPlan",
     "PlacedSymbolPlan",
+    "SEMANTIC_PLAN_SCHEMA",
+    "SemanticDeviceSlot",
+    "SemanticLayoutPlan",
+    "SemanticPlanError",
     "GRID_UNIT",
     "HighsMilpPlacementSolver",
     "MILP_NODE_LIMIT",
@@ -38,5 +49,6 @@ __all__ = [
     "export_eda_source_v3",
     "export_snapshot_canvas_json",
     "export_snapshot_rnl",
+    "parse_semantic_plan",
     "serve_web_viewer",
 ]
