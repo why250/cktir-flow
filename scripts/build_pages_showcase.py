@@ -10,7 +10,9 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -593,26 +595,70 @@ if (RECORDS.length > 0) selectCircuit(0);
 """
 
 
+
+DEMO_BENCHMARKS: tuple[tuple[str, str, bool, str], ...] = (
+    ("strongarm_comp.html", "sar_adc/strongarm_comp.ckt.json", False, "badge-strongarm"),
+    ("rrio_opamp.html", "analog_ip/05_rrio_opamp.ckt.json", False, "badge-rrio"),
+    ("sar_adc_top.html", "sar_adc/sar_adc_top.ckt.json", True, "badge-sar-top"),
+)
+
+
+def _rebuild_demo_benchmarks(benchmarks_dir: Path, out_dir: Path) -> dict[str, float]:
+    """Re-render interactive benchmark HTML pages with the current cktir-flow compiler."""
+    scores: dict[str, float] = {}
+    for html_name, rel_ckt, recursive, badge_id in DEMO_BENCHMARKS:
+        src_path = benchmarks_dir / rel_ckt
+        if not src_path.is_file():
+            continue
+        dest_html = out_dir / html_name
+        cmd = [
+            sys.executable,
+            "-m",
+            "cktir_flow.cli",
+            "render",
+            str(src_path),
+            "--html",
+            str(dest_html),
+            "--strict",
+            "--json",
+        ]
+        if recursive:
+            cmd.append("--recursive")
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        payload = json.loads(proc.stdout.strip().splitlines()[-1])
+        scores[badge_id] = float(payload["score"])
+    return scores
+
+
 def build_showcase(
     manifest_path: Path,
     out_dir: Path,
     *,
     copy_demo_dir: Path | None = None,
+    benchmarks_dir: Path | None = None,
 ) -> Path:
-    """Build the complete Pages artifact directory with live golden_vs_flow.html."""
+    """Build the complete Pages artifact directory with live golden_vs_flow.html and demo schematics."""
     out_dir.mkdir(parents=True, exist_ok=True)
     if copy_demo_dir is not None and copy_demo_dir.is_dir():
         for item in copy_demo_dir.iterdir():
             dest = out_dir / item.name
             if item.is_file():
                 shutil.copy2(item, dest)
-        index_path = out_dir / "index.html"
-        if index_path.exists():
-            txt = index_path.read_text(encoding="utf-8")
-            index_path.write_text(
-                txt.replace("__CKTIR_FLOW_VERSION__", f"v{__version__}"),
-                encoding="utf-8",
+
+    live_scores: dict[str, float] = {}
+    if benchmarks_dir is not None and benchmarks_dir.is_dir():
+        live_scores = _rebuild_demo_benchmarks(benchmarks_dir, out_dir)
+
+    index_path = out_dir / "index.html"
+    if index_path.exists():
+        txt = index_path.read_text(encoding="utf-8").replace("__CKTIR_FLOW_VERSION__", f"v{__version__}")
+        for badge_id, sc in live_scores.items():
+            txt = re.sub(
+                rf'(<span class="badge" id="{re.escape(badge_id)}">)[^<]*(</span>)',
+                rf'\g<1>{sc:.1f} · PASS\g<2>',
+                txt,
             )
+        index_path.write_text(txt, encoding="utf-8")
 
     records = _build_circuit_records(manifest_path, CURATED_HELDOUT)
     if not records:
@@ -628,9 +674,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--manifest", type=Path, required=True, help="Path to golden corpus manifest.json")
     parser.add_argument("--out-dir", type=Path, required=True, help="Output directory for Pages artifact")
     parser.add_argument("--copy-demo-dir", type=Path, default=None, help="Optional demo/ directory to copy first")
+    parser.add_argument("--benchmarks-dir", type=Path, default=None, help="Optional cktir benchmarks/ directory to re-render demo schematics live")
     args = parser.parse_args(argv)
 
-    out_html = build_showcase(args.manifest, args.out_dir, copy_demo_dir=args.copy_demo_dir)
+    out_html = build_showcase(args.manifest, args.out_dir, copy_demo_dir=args.copy_demo_dir, benchmarks_dir=args.benchmarks_dir)
     print(f"Built {out_html} ({out_html.stat().st_size:,} bytes) using cktir-flow v{__version__}")
     return 0
 
