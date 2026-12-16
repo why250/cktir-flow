@@ -35,18 +35,26 @@ jobs:
           path: golden-corpus
           fetch-depth: 1
 
+      - name: Shallow-clone why250/cktir benchmarks (for live demo re-rendering)
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir
+          path: cktir-host
+          fetch-depth: 1
+
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Install cktir-flow and build live Golden vs Flow showcase
+      - name: Install cktir-flow and build live Golden vs Flow & demo showcase
         run: |
           python3 -m pip install --upgrade pip
-          pip install cktir .
+          pip install ./cktir-host .
           python3 scripts/build_pages_showcase.py \
             --manifest golden-corpus/manifest.json \
             --copy-demo-dir demo \
+            --benchmarks-dir cktir-host/benchmarks \
             --out-dir _site
 
       - uses: actions/configure-pages@v5

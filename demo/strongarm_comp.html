@@ -14,64 +14,88 @@
   .pill.muted { color:var(--muted); max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .pill.pass { color:var(--ok); border-color:rgba(34,197,94,.45); }
   .pill.fail { color:var(--bad); border-color:rgba(239,68,68,.45); }
+  .pill.net-active { color:#fbbf24; border-color:rgba(251,191,36,.6); display:none; }
   .spacer { flex:1 1 auto; }
-  .controls { display:flex; align-items:center; gap:6px; }
-  input[type=search] { width:210px; padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:#0b1220; color:var(--fg); font-size:12px; }
+  .controls { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  input[type=search] { width:190px; padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:#0b1220; color:var(--fg); font-size:12px; }
   button { padding:4px 9px; border-radius:6px; border:1px solid var(--border); background:#0b1220; color:var(--fg); cursor:pointer; font-size:12px; }
   button:hover { border-color:var(--accent); }
-  #match-count { color:var(--muted); font-size:12px; min-width:56px; text-align:right; }
+  #match-count { color:var(--muted); font-size:12px; min-width:48px; text-align:right; }
+  #breadcrumbs { display:none; align-items:center; gap:6px; padding:5px 12px; background:#111827; border-bottom:1px solid var(--border); font-size:12px; }
+  #breadcrumbs.visible { display:flex; }
+  .crumb { color:var(--accent); cursor:pointer; background:none; border:none; padding:2px 4px; font-size:12px; }
+  .crumb.current { color:var(--fg); cursor:default; font-weight:700; }
+  .crumb-sep { color:var(--muted); }
   main { position:relative; width:100%; height:calc(100% - 46px); overflow:hidden; background:#ffffff; cursor:grab; touch-action:none; }
+  main.has-crumbs { height:calc(100% - 76px); }
+  main.dark-canvas { background:#0b1120; }
+  main.dark-canvas svg .schematic-bg { fill:#0b1120 !important; stroke:#1e293b !important; }
+  main.dark-canvas svg .device line, main.dark-canvas svg .device polyline, main.dark-canvas svg .device path { stroke:#e2e8f0 !important; }
+  main.dark-canvas svg .device text.device-ref, main.dark-canvas svg .schematic-header-title { fill:#f8fafc !important; }
+  main.dark-canvas svg .wires path { stroke:#93c5fd; }
   main.dragging { cursor:grabbing; }
   #stage { position:absolute; top:0; left:0; transform-origin:0 0; will-change:transform; }
   #stage svg { display:block; }
+  #stage svg .wires path[data-net] { cursor:pointer; }
+  #stage svg .instance.drillable { cursor:pointer; }
+  #stage svg .instance.drillable:hover rect { stroke-width:2.6; filter:drop-shadow(0 0 3px #38bdf8); }
   .cktir-dim { opacity:.22; }
   .cktir-hl { opacity:1 !important; filter:drop-shadow(0 0 3px #f59e0b); }
+  .cktir-net-hl { opacity:1 !important; stroke:#f59e0b !important; stroke-width:3.0 !important; filter:drop-shadow(0 0 3px #f59e0b); }
   text.cktir-hl { fill:#b45309 !important; font-weight:700; }
 </style>
 </head>
 <body>
 <header>
-  <span class="title">STRONGARM_COMP</span>
+  <span class="title" id="hdr-title">STRONGARM_COMP</span>
   <span class="pill muted">strongarm_comp.ckt.json</span>
-  <span class="pill" data-metric="layout_score">Score: 93.1</span>
-  <span class="pill pass" data-metric="hard_gates_passed">Hard Gates: PASS</span>
+  <span class="pill" id="score-pill" data-metric="layout_score">Score: 93.7</span>
+  <span class="pill pass" id="gate-pill" data-metric="hard_gates_passed">Hard Gates: PASS</span>
   <span class="pill muted">11 devs · 10 nets · flow</span>
+  <span class="pill net-active" id="net-pill"></span>
   <span class="spacer"></span>
   <div class="controls">
     <input id="filter-input" type="search" placeholder="Filter device or net..." aria-label="Filter device or net">
     <span id="match-count"></span>
+    <button id="theme-toggle" type="button" title="Toggle light/dark canvas">Theme</button>
+    <button id="download-svg" type="button" title="Download active SVG">SVG</button>
     <button id="zoom-out" type="button" title="Zoom out">-</button>
     <button id="zoom-in" type="button" title="Zoom in">+</button>
     <button id="reset-view" type="button">Reset</button>
   </div>
 </header>
-<main id="viewport">
-  <div id="stage"><svg xmlns="http://www.w3.org/2000/svg" width="788" height="643" viewBox="-40 0 788 643" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
-  <rect x="-39.5" y="0.5" width="787.0" height="642.0" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" rx="10"/>
-  <line x1="-20.0" y1="68.0" x2="728.0" y2="68.0" stroke="#f1f5f9" stroke-width="1.2"/>
-  <text class="schematic-header-title" x="-16.0" y="34.0" font-size="17" font-weight="700" fill="#0f172a">STRONGARM_COMP <tspan font-size="13" font-weight="500" fill="#64748b">(module)</tspan></text>
-  <text class="schematic-header-subtitle" x="-16.0" y="54.0" font-size="11.5" fill="#475569">Dynamic StrongARM latch comparator with 45-degree cross-coupled regenerative pair</text>
-  <text class="schematic-header-meta" x="724.0" y="34.0" text-anchor="end" font-size="10.5" fill="#64748b">flow · motifs: cross_coupled_pair, diff_pair, tail_source · util: 26% · score: 93.1</text>
+<nav id="breadcrumbs" aria-label="Hierarchy breadcrumbs"></nav>
+<main id="viewport" class="">
+  <div id="stage"><svg xmlns="http://www.w3.org/2000/svg" data-theme="classic" width="791" height="656" viewBox="-40 -10 791 656" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
+  <rect class="schematic-bg" x="-39.5" y="-9.5" width="790.0" height="655.0" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" rx="10"/>
+  <line class="schematic-header-divider" x1="-20.0" y1="59.0" x2="731.0" y2="59.0" stroke="#f1f5f9" stroke-width="1.2"/>
+  <text class="schematic-header-title" x="-16.0" y="25.0" font-size="17" font-weight="700" fill="#0f172a">STRONGARM_COMP <tspan font-size="13" font-weight="500" fill="#64748b">(module)</tspan></text>
+  <text class="schematic-header-subtitle" x="-16.0" y="45.0" font-size="11.5" fill="#475569">Dynamic StrongARM latch comparator with 45-degree cross-coupled regenerative pair</text>
+  <text class="schematic-header-meta" x="727.0" y="25.0" text-anchor="end" font-size="10.5" fill="#64748b">flow · motifs: cross_coupled_pair, diff_pair, tail_source · util: 26% · score: 93.7</text>
   <g class="wires">
-    <path d="M 301.0 266.0 L 431.0 300.0 M 481.0 266.0 L 351.0 300.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M 301.0 184.0 L 431.0 150.0 M 481.0 184.0 L 351.0 150.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M 531.0 420.0 L 567.0 420.0" fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="butt" stroke-linejoin="miter"/>
-    <path d="M 193.0 339.0 L 301.0 339.0 M 301.0 386.0 L 301.0 339.0 M 301.0 334.0 L 301.0 339.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>
-    <text x="247.0" y="333.0" text-anchor="middle" font-size="9" fill="#0f766e">FN</text>
-    <path d="M 481.0 339.0 L 589.0 339.0 M 481.0 386.0 L 481.0 339.0 M 481.0 334.0 L 481.0 339.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>
-    <text x="535.0" y="333.0" text-anchor="middle" font-size="9" fill="#0f766e">FP</text>
-    <path d="M 82.0 420.0 L 251.0 420.0" fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="butt" stroke-linejoin="miter"/>
-    <path d="M 301.0 454.0 L 481.0 454.0 M 391.0 501.0 L 391.0 454.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>
-    <circle cx="391.0" cy="454.0" r="3.2" fill="#0369a1"/>
-    <text x="391.0" y="448.0" text-anchor="middle" font-size="9" fill="#0f766e">TAIL</text>
-    <path d="M 129.0 176.0 L 301.0 176.0 M 301.0 266.0 L 301.0 176.0 M 301.0 184.0 L 301.0 176.0 M 193.0 184.0 L 193.0 176.0 M 129.0 200.0 L 129.0 176.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>
-    <circle cx="193.0" cy="176.0" r="3.2" fill="#0369a1"/>
-    <text x="243.0" y="190.0" text-anchor="middle" font-size="9" fill="#0f766e">VON</text>
-    <path d="M 481.0 200.0 L 653.0 200.0 M 481.0 266.0 L 481.0 200.0 M 481.0 184.0 L 481.0 200.0 M 589.0 184.0 L 589.0 200.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>
-    <circle cx="589.0" cy="200.0" r="3.2" fill="#0369a1"/>
-    <text x="539.0" y="194.0" text-anchor="middle" font-size="9" fill="#0f766e">VOP</text>
-    <path d="M 143.0 305.0 L 82.0 305.0 L 82.0 289.0 M 143.0 305.0 L 143.0 150.0 M 143.0 305.0 L 143.0 535.0 L 341.0 535.0 M 143.0 305.0 L 143.0 360.0 L 639.0 360.0 L 639.0 305.0 M 639.0 305.0 L 639.0 150.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>
-    <text x="312.0" y="521.5" text-anchor="middle" font-size="9" fill="#0f766e">CLK</text>
+    <path d="M 301.0 266.0 L 431.0 300.0" data-net="VON" data-net-class="signal" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 481.0 266.0 L 351.0 300.0" data-net="VOP" data-net-class="signal" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 301.0 184.0 L 431.0 150.0" data-net="VON" data-net-class="signal" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 481.0 184.0 L 351.0 150.0" data-net="VOP" data-net-class="signal" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 531.0 420.0 L 567.0 420.0" fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="butt" stroke-linejoin="miter" data-net="VIN" data-net-class="signal"/>
+    <path d="M 301.0 334.0 L 301.0 386.0 M 193.0 339.0 L 301.0 339.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter" data-net="FN" data-net-class="signal"/>
+    <circle cx="301.0" cy="339.0" r="3.2" fill="#0369a1" data-net="FN" data-net-class="signal"/>
+    <text data-net="FN" data-net-class="signal" x="301.0" y="354.0" text-anchor="middle" font-size="9" fill="#0f766e">FN</text>
+    <path d="M 481.0 334.0 L 481.0 386.0 M 589.0 339.0 L 481.0 339.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter" data-net="FP" data-net-class="signal"/>
+    <circle cx="481.0" cy="339.0" r="3.2" fill="#0369a1" data-net="FP" data-net-class="signal"/>
+    <text data-net="FP" data-net-class="signal" x="481.0" y="354.0" text-anchor="middle" font-size="9" fill="#0f766e">FP</text>
+    <path d="M 82.0 420.0 L 251.0 420.0" fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="butt" stroke-linejoin="miter" data-net="VIP" data-net-class="signal"/>
+    <path d="M 301.0 454.0 L 481.0 454.0 M 391.0 501.0 L 391.0 454.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter" data-net="TAIL" data-net-class="signal"/>
+    <circle cx="391.0" cy="454.0" r="3.2" fill="#0369a1" data-net="TAIL" data-net-class="signal"/>
+    <text data-net="TAIL" data-net-class="signal" x="391.0" y="448.0" text-anchor="middle" font-size="9" fill="#0f766e">TAIL</text>
+    <path d="M 129.0 176.0 L 301.0 176.0 M 301.0 266.0 L 301.0 176.0 M 301.0 184.0 L 301.0 176.0 M 193.0 184.0 L 193.0 176.0 M 129.0 200.0 L 129.0 176.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter" data-net="VON" data-net-class="signal"/>
+    <circle cx="193.0" cy="176.0" r="3.2" fill="#0369a1" data-net="VON" data-net-class="signal"/>
+    <text data-net="VON" data-net-class="signal" x="243.0" y="190.0" text-anchor="middle" font-size="9" fill="#0f766e">VON</text>
+    <path d="M 481.0 200.0 L 653.0 200.0 M 481.0 266.0 L 481.0 200.0 M 481.0 184.0 L 481.0 200.0 M 589.0 184.0 L 589.0 200.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter" data-net="VOP" data-net-class="signal"/>
+    <circle cx="589.0" cy="200.0" r="3.2" fill="#0369a1" data-net="VOP" data-net-class="signal"/>
+    <text data-net="VOP" data-net-class="signal" x="539.0" y="194.0" text-anchor="middle" font-size="9" fill="#0f766e">VOP</text>
+    <path d="M 143.0 305.0 L 82.0 305.0 L 82.0 289.0 M 143.0 305.0 L 143.0 150.0 M 143.0 305.0 L 143.0 535.0 L 341.0 535.0 M 143.0 305.0 L 143.0 360.0 L 639.0 360.0 L 639.0 305.0 M 639.0 305.0 L 639.0 150.0" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter" data-net="CLK" data-net-class="clock"/>
+    <text data-net="CLK" data-net-class="clock" x="312.0" y="521.5" text-anchor="middle" font-size="9" fill="#0f766e">CLK</text>
   </g>
   <g class="rail ground">
     <line x1="391.0" y1="569.0" x2="391.0" y2="581.0" stroke="#334155" stroke-width="2"/>
@@ -80,8 +104,8 @@
     <line x1="388.0" y1="591.0" x2="394.0" y2="591.0" stroke="#334155" stroke-width="1.8"/>
     <text x="391.0" y="603.0" text-anchor="middle" font-size="9" fill="#475569">VSS</text>
   </g>
-    <path d="M 175.0 92.0 L 607.0 92.0 M 301.0 116.0 L 301.0 92.0 M 481.0 116.0 L 481.0 92.0 M 193.0 116.0 L 193.0 92.0 M 589.0 116.0 L 589.0 92.0" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="miter"/>
-    <text x="391.0" y="85.0" text-anchor="middle" font-size="11" font-weight="bold" fill="#dc2626">VDD</text>
+    <path d="M 175.0 92.0 L 607.0 92.0 M 193.0 116.0 L 193.0 92.0 M 301.0 116.0 L 301.0 92.0 M 481.0 116.0 L 481.0 92.0 M 589.0 116.0 L 589.0 92.0" data-net="VDD" data-net-class="power" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <text data-net="VDD" data-net-class="power" x="391.0" y="85.0" text-anchor="middle" font-size="11" font-weight="bold" fill="#dc2626">VDD</text>
   <g class="rail power">
     <line x1="193.0" y1="271.0" x2="193.0" y2="257.0" stroke="#dc2626" stroke-width="2"/>
     <line x1="183.0" y1="257.0" x2="203.0" y2="257.0" stroke="#dc2626" stroke-width="2.5"/>
@@ -123,11 +147,11 @@
     <line x1="301.0" y1="404.0" x2="301.0" y2="386.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="281.0" y1="436.0" x2="301.0" y2="436.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="301.0" y1="436.0" x2="301.0" y2="454.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="281.0" y1="420.0" x2="301.0" y2="420.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
-    <line x1="301.0" y1="420.0" x2="301.0" y2="436.0" stroke="#64748b" stroke-width="1.2"/>
-    <polygon points="297.5,436.0 290.0,432.4 290.0,439.6" fill="#0f172a"/>
-    <text x="308.0" y="416.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">M1</text>
-    <text x="308.0" y="431.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">6u/180n</text>
+    <line x1="281.0" y1="420.0" x2="301.0" y2="420.0" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="301.0" y1="420.0" x2="301.0" y2="436.0" class="bulk" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="297.5,436.0 290.0,432.4 290.0,439.6" class="arrow" fill="#0f172a"/>
+    <text class="device-ref" x="308.0" y="416.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">M1</text>
+    <text class="device-value" x="308.0" y="431.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">6u/180n</text>
   </g>
   <g class="device mosfet" data-ref="M2">
     <title>M2 (nmos.std)</title>
@@ -140,11 +164,11 @@
     <line x1="481.0" y1="404.0" x2="481.0" y2="386.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="501.0" y1="436.0" x2="481.0" y2="436.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="481.0" y1="436.0" x2="481.0" y2="454.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="501.0" y1="420.0" x2="481.0" y2="420.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
-    <line x1="481.0" y1="420.0" x2="481.0" y2="436.0" stroke="#64748b" stroke-width="1.2"/>
-    <polygon points="484.5,436.0 492.0,432.4 492.0,439.6" fill="#0f172a"/>
-    <text x="474.0" y="416.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">M2</text>
-    <text x="474.0" y="431.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">6u/180n</text>
+    <line x1="501.0" y1="420.0" x2="481.0" y2="420.0" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="481.0" y1="420.0" x2="481.0" y2="436.0" class="bulk" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="484.5,436.0 492.0,432.4 492.0,439.6" class="arrow" fill="#0f172a"/>
+    <text class="device-ref" x="474.0" y="416.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">M2</text>
+    <text class="device-value" x="474.0" y="431.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">6u/180n</text>
   </g>
   <g class="device mosfet" data-ref="M3">
     <title>M3 (nmos.std)</title>
@@ -157,11 +181,11 @@
     <line x1="301.0" y1="284.0" x2="301.0" y2="266.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="321.0" y1="316.0" x2="301.0" y2="316.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="301.0" y1="316.0" x2="301.0" y2="334.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="321.0" y1="300.0" x2="301.0" y2="300.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
-    <line x1="301.0" y1="300.0" x2="301.0" y2="316.0" stroke="#64748b" stroke-width="1.2"/>
-    <polygon points="304.5,316.0 312.0,312.4 312.0,319.6" fill="#0f172a"/>
-    <text x="294.0" y="296.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">M3</text>
-    <text x="294.0" y="311.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">3u/180n</text>
+    <line x1="321.0" y1="300.0" x2="301.0" y2="300.0" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="301.0" y1="300.0" x2="301.0" y2="316.0" class="bulk" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="304.5,316.0 312.0,312.4 312.0,319.6" class="arrow" fill="#0f172a"/>
+    <text class="device-ref" x="294.0" y="296.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">M3</text>
+    <text class="device-value" x="294.0" y="311.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">3u/180n</text>
   </g>
   <g class="device mosfet" data-ref="M4">
     <title>M4 (nmos.std)</title>
@@ -174,11 +198,11 @@
     <line x1="481.0" y1="284.0" x2="481.0" y2="266.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="461.0" y1="316.0" x2="481.0" y2="316.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="481.0" y1="316.0" x2="481.0" y2="334.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="461.0" y1="300.0" x2="481.0" y2="300.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
-    <line x1="481.0" y1="300.0" x2="481.0" y2="316.0" stroke="#64748b" stroke-width="1.2"/>
-    <polygon points="477.5,316.0 470.0,312.4 470.0,319.6" fill="#0f172a"/>
-    <text x="488.0" y="296.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">M4</text>
-    <text x="488.0" y="311.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">3u/180n</text>
+    <line x1="461.0" y1="300.0" x2="481.0" y2="300.0" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="481.0" y1="300.0" x2="481.0" y2="316.0" class="bulk" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="477.5,316.0 470.0,312.4 470.0,319.6" class="arrow" fill="#0f172a"/>
+    <text class="device-ref" x="488.0" y="296.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">M4</text>
+    <text class="device-value" x="488.0" y="311.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">3u/180n</text>
   </g>
   <g class="device mosfet" data-ref="M5">
     <title>M5 (pmos.std)</title>
@@ -192,11 +216,11 @@
     <line x1="301.0" y1="134.0" x2="301.0" y2="116.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="321.0" y1="166.0" x2="301.0" y2="166.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="301.0" y1="166.0" x2="301.0" y2="184.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="321.0" y1="150.0" x2="301.0" y2="150.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
-    <line x1="301.0" y1="150.0" x2="301.0" y2="134.0" stroke="#64748b" stroke-width="1.2"/>
-    <polygon points="316.5,134.0 309.5,130.4 309.5,137.6" fill="#0f172a"/>
-    <text x="294.0" y="146.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">M5</text>
-    <text x="294.0" y="161.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">4u/180n</text>
+    <line x1="321.0" y1="150.0" x2="301.0" y2="150.0" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="301.0" y1="150.0" x2="301.0" y2="134.0" class="bulk" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="316.5,134.0 309.5,130.4 309.5,137.6" class="arrow" fill="#0f172a"/>
+    <text class="device-ref" x="294.0" y="146.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">M5</text>
+    <text class="device-value" x="294.0" y="161.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">4u/180n</text>
   </g>
   <g class="device mosfet" data-ref="M6">
     <title>M6 (pmos.std)</title>
@@ -210,11 +234,11 @@
     <line x1="481.0" y1="134.0" x2="481.0" y2="116.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="461.0" y1="166.0" x2="481.0" y2="166.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="481.0" y1="166.0" x2="481.0" y2="184.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="461.0" y1="150.0" x2="481.0" y2="150.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
-    <line x1="481.0" y1="150.0" x2="481.0" y2="134.0" stroke="#64748b" stroke-width="1.2"/>
-    <polygon points="465.5,134.0 472.5,130.4 472.5,137.6" fill="#0f172a"/>
-    <text x="488.0" y="146.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">M6</text>
-    <text x="488.0" y="161.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">4u/180n</text>
+    <line x1="461.0" y1="150.0" x2="481.0" y2="150.0" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="481.0" y1="150.0" x2="481.0" y2="134.0" class="bulk" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="465.5,134.0 472.5,130.4 472.5,137.6" class="arrow" fill="#0f172a"/>
+    <text class="device-ref" x="488.0" y="146.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">M6</text>
+    <text class="device-value" x="488.0" y="161.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">4u/180n</text>
   </g>
   <g class="device mosfet" data-ref="MRST1">
     <title>MRST1 (pmos.std)</title>
@@ -228,11 +252,11 @@
     <line x1="193.0" y1="289.0" x2="193.0" y2="271.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="173.0" y1="321.0" x2="193.0" y2="321.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="193.0" y1="321.0" x2="193.0" y2="339.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="173.0" y1="305.0" x2="193.0" y2="305.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
-    <line x1="193.0" y1="305.0" x2="193.0" y2="289.0" stroke="#64748b" stroke-width="1.2"/>
-    <polygon points="177.5,289.0 184.5,285.4 184.5,292.6" fill="#0f172a"/>
-    <text x="200.0" y="301.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">MRST1</text>
-    <text x="200.0" y="316.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">2u/180n</text>
+    <line x1="173.0" y1="305.0" x2="193.0" y2="305.0" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="193.0" y1="305.0" x2="193.0" y2="289.0" class="bulk" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="177.5,289.0 184.5,285.4 184.5,292.6" class="arrow" fill="#0f172a"/>
+    <text class="device-ref" x="200.0" y="301.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">MRST1</text>
+    <text class="device-value" x="200.0" y="316.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">2u/180n</text>
   </g>
   <g class="device mosfet" data-ref="MRST2">
     <title>MRST2 (pmos.std)</title>
@@ -246,11 +270,11 @@
     <line x1="589.0" y1="289.0" x2="589.0" y2="271.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="609.0" y1="321.0" x2="589.0" y2="321.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="589.0" y1="321.0" x2="589.0" y2="339.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="609.0" y1="305.0" x2="589.0" y2="305.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
-    <line x1="589.0" y1="305.0" x2="589.0" y2="289.0" stroke="#64748b" stroke-width="1.2"/>
-    <polygon points="604.5,289.0 597.5,285.4 597.5,292.6" fill="#0f172a"/>
-    <text x="582.0" y="301.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">MRST2</text>
-    <text x="582.0" y="316.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">2u/180n</text>
+    <line x1="609.0" y1="305.0" x2="589.0" y2="305.0" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="589.0" y1="305.0" x2="589.0" y2="289.0" class="bulk" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="604.5,289.0 597.5,285.4 597.5,292.6" class="arrow" fill="#0f172a"/>
+    <text class="device-ref" x="582.0" y="301.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">MRST2</text>
+    <text class="device-value" x="582.0" y="316.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">2u/180n</text>
   </g>
   <g class="device mosfet" data-ref="MRST3">
     <title>MRST3 (pmos.std)</title>
@@ -264,11 +288,11 @@
     <line x1="193.0" y1="134.0" x2="193.0" y2="116.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="173.0" y1="166.0" x2="193.0" y2="166.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="193.0" y1="166.0" x2="193.0" y2="184.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="173.0" y1="150.0" x2="193.0" y2="150.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
-    <line x1="193.0" y1="150.0" x2="193.0" y2="134.0" stroke="#64748b" stroke-width="1.2"/>
-    <polygon points="177.5,134.0 184.5,130.4 184.5,137.6" fill="#0f172a"/>
-    <text x="200.0" y="146.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">MRST3</text>
-    <text x="200.0" y="161.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">2u/180n</text>
+    <line x1="173.0" y1="150.0" x2="193.0" y2="150.0" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="193.0" y1="150.0" x2="193.0" y2="134.0" class="bulk" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="177.5,134.0 184.5,130.4 184.5,137.6" class="arrow" fill="#0f172a"/>
+    <text class="device-ref" x="200.0" y="146.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">MRST3</text>
+    <text class="device-value" x="200.0" y="161.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">2u/180n</text>
   </g>
   <g class="device mosfet" data-ref="MRST4">
     <title>MRST4 (pmos.std)</title>
@@ -282,11 +306,11 @@
     <line x1="589.0" y1="134.0" x2="589.0" y2="116.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="609.0" y1="166.0" x2="589.0" y2="166.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="589.0" y1="166.0" x2="589.0" y2="184.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="609.0" y1="150.0" x2="589.0" y2="150.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
-    <line x1="589.0" y1="150.0" x2="589.0" y2="134.0" stroke="#64748b" stroke-width="1.2"/>
-    <polygon points="604.5,134.0 597.5,130.4 597.5,137.6" fill="#0f172a"/>
-    <text x="582.0" y="146.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">MRST4</text>
-    <text x="582.0" y="161.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">2u/180n</text>
+    <line x1="609.0" y1="150.0" x2="589.0" y2="150.0" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="589.0" y1="150.0" x2="589.0" y2="134.0" class="bulk" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="604.5,134.0 597.5,130.4 597.5,137.6" class="arrow" fill="#0f172a"/>
+    <text class="device-ref" x="582.0" y="146.0" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">MRST4</text>
+    <text class="device-value" x="582.0" y="161.0" text-anchor="end" font-size="9.5" font-weight="500" fill="#2563eb">2u/180n</text>
   </g>
   <g class="device mosfet" data-ref="MTAIL">
     <title>MTAIL (nmos.std)</title>
@@ -299,30 +323,38 @@
     <line x1="391.0" y1="519.0" x2="391.0" y2="501.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="371.0" y1="551.0" x2="391.0" y2="551.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
     <line x1="391.0" y1="551.0" x2="391.0" y2="569.0" stroke="#0f172a" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="371.0" y1="535.0" x2="391.0" y2="535.0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
-    <line x1="391.0" y1="535.0" x2="391.0" y2="551.0" stroke="#64748b" stroke-width="1.2"/>
-    <polygon points="387.5,551.0 380.0,547.4 380.0,554.6" fill="#0f172a"/>
-    <text x="398.0" y="531.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">MTAIL</text>
-    <text x="398.0" y="546.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">6u/180n</text>
+    <line x1="371.0" y1="535.0" x2="391.0" y2="535.0" class="bulk" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+    <line x1="391.0" y1="535.0" x2="391.0" y2="551.0" class="bulk" stroke="#64748b" stroke-width="1.2"/>
+    <polygon points="387.5,551.0 380.0,547.4 380.0,554.6" class="arrow" fill="#0f172a"/>
+    <text class="device-ref" x="398.0" y="531.0" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f172a">MTAIL</text>
+    <text class="device-value" x="398.0" y="546.0" text-anchor="start" font-size="9.5" font-weight="500" fill="#2563eb">6u/180n</text>
   </g>
 </svg>
 </div>
 </main>
-<script id="cktir-meta" type="application/json">{"module": "STRONGARM_COMP", "source_label": "strongarm_comp.ckt.json", "layout_score": 93.1, "hard_gates_passed": true, "solver": "flow", "devices": ["M1", "M2", "M3", "M4", "M5", "M6", "MRST1", "MRST2", "MRST3", "MRST4", "MTAIL"], "nets": ["CLK", "FN", "FP", "TAIL", "VDD", "VIN", "VIP", "VON", "VOP", "VSS"]}</script>
+<script id="cktir-meta" type="application/json">{"module": "STRONGARM_COMP", "source_label": "strongarm_comp.ckt.json", "layout_score": 93.7, "hard_gates_passed": true, "solver": "flow", "theme": "classic", "devices": ["M1", "M2", "M3", "M4", "M5", "M6", "MRST1", "MRST2", "MRST3", "MRST4", "MTAIL"], "nets": ["CLK", "FN", "FP", "TAIL", "VDD", "VIN", "VIP", "VON", "VOP", "VSS"], "submodules": []}</script>
+<script id="cktir-modules" type="application/json">{"STRONGARM_COMP": {"module": "STRONGARM_COMP", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" data-theme=\"classic\" width=\"791\" height=\"656\" viewBox=\"-40 -10 791 656\" font-family=\"Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif\">\n  <rect class=\"schematic-bg\" x=\"-39.5\" y=\"-9.5\" width=\"790.0\" height=\"655.0\" fill=\"#ffffff\" stroke=\"#e2e8f0\" stroke-width=\"1\" rx=\"10\"/>\n  <line class=\"schematic-header-divider\" x1=\"-20.0\" y1=\"59.0\" x2=\"731.0\" y2=\"59.0\" stroke=\"#f1f5f9\" stroke-width=\"1.2\"/>\n  <text class=\"schematic-header-title\" x=\"-16.0\" y=\"25.0\" font-size=\"17\" font-weight=\"700\" fill=\"#0f172a\">STRONGARM_COMP <tspan font-size=\"13\" font-weight=\"500\" fill=\"#64748b\">(module)<\/tspan><\/text>\n  <text class=\"schematic-header-subtitle\" x=\"-16.0\" y=\"45.0\" font-size=\"11.5\" fill=\"#475569\">Dynamic StrongARM latch comparator with 45-degree cross-coupled regenerative pair<\/text>\n  <text class=\"schematic-header-meta\" x=\"727.0\" y=\"25.0\" text-anchor=\"end\" font-size=\"10.5\" fill=\"#64748b\">flow · motifs: cross_coupled_pair, diff_pair, tail_source · util: 26% · score: 93.7<\/text>\n  <g class=\"wires\">\n    <path d=\"M 301.0 266.0 L 431.0 300.0\" data-net=\"VON\" data-net-class=\"signal\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.8\" stroke-linecap=\"round\"/>\n    <path d=\"M 481.0 266.0 L 351.0 300.0\" data-net=\"VOP\" data-net-class=\"signal\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.8\" stroke-linecap=\"round\"/>\n    <path d=\"M 301.0 184.0 L 431.0 150.0\" data-net=\"VON\" data-net-class=\"signal\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.8\" stroke-linecap=\"round\"/>\n    <path d=\"M 481.0 184.0 L 351.0 150.0\" data-net=\"VOP\" data-net-class=\"signal\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.8\" stroke-linecap=\"round\"/>\n    <path d=\"M 531.0 420.0 L 567.0 420.0\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.6\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" data-net=\"VIN\" data-net-class=\"signal\"/>\n    <path d=\"M 301.0 334.0 L 301.0 386.0 M 193.0 339.0 L 301.0 339.0\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.8\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" data-net=\"FN\" data-net-class=\"signal\"/>\n    <circle cx=\"301.0\" cy=\"339.0\" r=\"3.2\" fill=\"#0369a1\" data-net=\"FN\" data-net-class=\"signal\"/>\n    <text data-net=\"FN\" data-net-class=\"signal\" x=\"301.0\" y=\"354.0\" text-anchor=\"middle\" font-size=\"9\" fill=\"#0f766e\">FN<\/text>\n    <path d=\"M 481.0 334.0 L 481.0 386.0 M 589.0 339.0 L 481.0 339.0\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.8\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" data-net=\"FP\" data-net-class=\"signal\"/>\n    <circle cx=\"481.0\" cy=\"339.0\" r=\"3.2\" fill=\"#0369a1\" data-net=\"FP\" data-net-class=\"signal\"/>\n    <text data-net=\"FP\" data-net-class=\"signal\" x=\"481.0\" y=\"354.0\" text-anchor=\"middle\" font-size=\"9\" fill=\"#0f766e\">FP<\/text>\n    <path d=\"M 82.0 420.0 L 251.0 420.0\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.6\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" data-net=\"VIP\" data-net-class=\"signal\"/>\n    <path d=\"M 301.0 454.0 L 481.0 454.0 M 391.0 501.0 L 391.0 454.0\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.8\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" data-net=\"TAIL\" data-net-class=\"signal\"/>\n    <circle cx=\"391.0\" cy=\"454.0\" r=\"3.2\" fill=\"#0369a1\" data-net=\"TAIL\" data-net-class=\"signal\"/>\n    <text data-net=\"TAIL\" data-net-class=\"signal\" x=\"391.0\" y=\"448.0\" text-anchor=\"middle\" font-size=\"9\" fill=\"#0f766e\">TAIL<\/text>\n    <path d=\"M 129.0 176.0 L 301.0 176.0 M 301.0 266.0 L 301.0 176.0 M 301.0 184.0 L 301.0 176.0 M 193.0 184.0 L 193.0 176.0 M 129.0 200.0 L 129.0 176.0\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.8\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" data-net=\"VON\" data-net-class=\"signal\"/>\n    <circle cx=\"193.0\" cy=\"176.0\" r=\"3.2\" fill=\"#0369a1\" data-net=\"VON\" data-net-class=\"signal\"/>\n    <text data-net=\"VON\" data-net-class=\"signal\" x=\"243.0\" y=\"190.0\" text-anchor=\"middle\" font-size=\"9\" fill=\"#0f766e\">VON<\/text>\n    <path d=\"M 481.0 200.0 L 653.0 200.0 M 481.0 266.0 L 481.0 200.0 M 481.0 184.0 L 481.0 200.0 M 589.0 184.0 L 589.0 200.0\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.8\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" data-net=\"VOP\" data-net-class=\"signal\"/>\n    <circle cx=\"589.0\" cy=\"200.0\" r=\"3.2\" fill=\"#0369a1\" data-net=\"VOP\" data-net-class=\"signal\"/>\n    <text data-net=\"VOP\" data-net-class=\"signal\" x=\"539.0\" y=\"194.0\" text-anchor=\"middle\" font-size=\"9\" fill=\"#0f766e\">VOP<\/text>\n    <path d=\"M 143.0 305.0 L 82.0 305.0 L 82.0 289.0 M 143.0 305.0 L 143.0 150.0 M 143.0 305.0 L 143.0 535.0 L 341.0 535.0 M 143.0 305.0 L 143.0 360.0 L 639.0 360.0 L 639.0 305.0 M 639.0 305.0 L 639.0 150.0\" fill=\"none\" stroke=\"#0369a1\" stroke-width=\"1.8\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" data-net=\"CLK\" data-net-class=\"clock\"/>\n    <text data-net=\"CLK\" data-net-class=\"clock\" x=\"312.0\" y=\"521.5\" text-anchor=\"middle\" font-size=\"9\" fill=\"#0f766e\">CLK<\/text>\n  <\/g>\n  <g class=\"rail ground\">\n    <line x1=\"391.0\" y1=\"569.0\" x2=\"391.0\" y2=\"581.0\" stroke=\"#334155\" stroke-width=\"2\"/>\n    <line x1=\"380.0\" y1=\"581.0\" x2=\"402.0\" y2=\"581.0\" stroke=\"#334155\" stroke-width=\"2.2\"/>\n    <line x1=\"384.0\" y1=\"586.0\" x2=\"398.0\" y2=\"586.0\" stroke=\"#334155\" stroke-width=\"2\"/>\n    <line x1=\"388.0\" y1=\"591.0\" x2=\"394.0\" y2=\"591.0\" stroke=\"#334155\" stroke-width=\"1.8\"/>\n    <text x=\"391.0\" y=\"603.0\" text-anchor=\"middle\" font-size=\"9\" fill=\"#475569\">VSS<\/text>\n  <\/g>\n    <path d=\"M 175.0 92.0 L 607.0 92.0 M 193.0 116.0 L 193.0 92.0 M 301.0 116.0 L 301.0 92.0 M 481.0 116.0 L 481.0 92.0 M 589.0 116.0 L 589.0 92.0\" data-net=\"VDD\" data-net-class=\"power\" fill=\"none\" stroke=\"#dc2626\" stroke-width=\"2.2\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\"/>\n    <text data-net=\"VDD\" data-net-class=\"power\" x=\"391.0\" y=\"85.0\" text-anchor=\"middle\" font-size=\"11\" font-weight=\"bold\" fill=\"#dc2626\">VDD<\/text>\n  <g class=\"rail power\">\n    <line x1=\"193.0\" y1=\"271.0\" x2=\"193.0\" y2=\"257.0\" stroke=\"#dc2626\" stroke-width=\"2\"/>\n    <line x1=\"183.0\" y1=\"257.0\" x2=\"203.0\" y2=\"257.0\" stroke=\"#dc2626\" stroke-width=\"2.5\"/>\n    <text x=\"193.0\" y=\"252.0\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"bold\" fill=\"#dc2626\">VDD<\/text>\n  <\/g>\n  <g class=\"rail power\">\n    <line x1=\"589.0\" y1=\"271.0\" x2=\"589.0\" y2=\"257.0\" stroke=\"#dc2626\" stroke-width=\"2\"/>\n    <line x1=\"579.0\" y1=\"257.0\" x2=\"599.0\" y2=\"257.0\" stroke=\"#dc2626\" stroke-width=\"2.5\"/>\n    <text x=\"589.0\" y=\"252.0\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"bold\" fill=\"#dc2626\">VDD<\/text>\n  <\/g>\n  <g class=\"port-badge\">\n    <polygon points=\"567.0,420.0 576.0,411.0 622.0,411.0 622.0,429.0 576.0,429.0\" fill=\"#f0f9ff\" stroke=\"#0284c7\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>\n    <text x=\"599.0\" y=\"423.5\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#0369a1\">VIN<\/text>\n  <\/g>\n  <g class=\"port-badge\">\n    <polygon points=\"129.0,200.0 120.0,191.0 74.0,191.0 74.0,209.0 120.0,209.0\" fill=\"#f0f9ff\" stroke=\"#0284c7\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>\n    <text x=\"97.0\" y=\"203.5\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#0369a1\">VON<\/text>\n  <\/g>\n  <g class=\"port-badge\">\n    <polygon points=\"653.0,200.0 662.0,191.0 708.0,191.0 708.0,209.0 662.0,209.0\" fill=\"#f0f9ff\" stroke=\"#0284c7\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>\n    <text x=\"685.0\" y=\"203.5\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#0369a1\">VOP<\/text>\n  <\/g>\n  <g class=\"port-badge\">\n    <polygon points=\"82.0,289.0 73.0,280.0 27.0,280.0 27.0,298.0 73.0,298.0\" fill=\"#f0f9ff\" stroke=\"#0284c7\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>\n    <text x=\"50.0\" y=\"292.5\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#0369a1\">CLK<\/text>\n  <\/g>\n  <g class=\"port-badge\">\n    <polygon points=\"82.0,420.0 73.0,411.0 27.0,411.0 27.0,429.0 73.0,429.0\" fill=\"#f0f9ff\" stroke=\"#0284c7\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>\n    <text x=\"50.0\" y=\"423.5\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#0369a1\">VIP<\/text>\n  <\/g>\n  <g class=\"device mosfet\" data-ref=\"M1\">\n    <title>M1 (nmos.std)<\/title>\n    <line x1=\"251.0\" y1=\"420.0\" x2=\"275.0\" y2=\"420.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"275.0\" y1=\"403.0\" x2=\"275.0\" y2=\"437.0\" stroke=\"#0f172a\" stroke-width=\"2.3\" stroke-linecap=\"round\"/>\n    <line x1=\"281.0\" y1=\"401.0\" x2=\"281.0\" y2=\"408.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"281.0\" y1=\"416.0\" x2=\"281.0\" y2=\"424.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"281.0\" y1=\"432.0\" x2=\"281.0\" y2=\"439.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"281.0\" y1=\"404.0\" x2=\"301.0\" y2=\"404.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"301.0\" y1=\"404.0\" x2=\"301.0\" y2=\"386.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"281.0\" y1=\"436.0\" x2=\"301.0\" y2=\"436.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"301.0\" y1=\"436.0\" x2=\"301.0\" y2=\"454.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"281.0\" y1=\"420.0\" x2=\"301.0\" y2=\"420.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2,1.5\"/>\n    <line x1=\"301.0\" y1=\"420.0\" x2=\"301.0\" y2=\"436.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\"/>\n    <polygon points=\"297.5,436.0 290.0,432.4 290.0,439.6\" class=\"arrow\" fill=\"#0f172a\"/>\n    <text class=\"device-ref\" x=\"308.0\" y=\"416.0\" text-anchor=\"start\" font-size=\"11.5\" font-weight=\"700\" fill=\"#0f172a\">M1<\/text>\n    <text class=\"device-value\" x=\"308.0\" y=\"431.0\" text-anchor=\"start\" font-size=\"9.5\" font-weight=\"500\" fill=\"#2563eb\">6u/180n<\/text>\n  <\/g>\n  <g class=\"device mosfet\" data-ref=\"M2\">\n    <title>M2 (nmos.std)<\/title>\n    <line x1=\"531.0\" y1=\"420.0\" x2=\"507.0\" y2=\"420.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"507.0\" y1=\"403.0\" x2=\"507.0\" y2=\"437.0\" stroke=\"#0f172a\" stroke-width=\"2.3\" stroke-linecap=\"round\"/>\n    <line x1=\"501.0\" y1=\"401.0\" x2=\"501.0\" y2=\"408.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"501.0\" y1=\"416.0\" x2=\"501.0\" y2=\"424.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"501.0\" y1=\"432.0\" x2=\"501.0\" y2=\"439.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"501.0\" y1=\"404.0\" x2=\"481.0\" y2=\"404.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"481.0\" y1=\"404.0\" x2=\"481.0\" y2=\"386.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"501.0\" y1=\"436.0\" x2=\"481.0\" y2=\"436.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"481.0\" y1=\"436.0\" x2=\"481.0\" y2=\"454.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"501.0\" y1=\"420.0\" x2=\"481.0\" y2=\"420.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2,1.5\"/>\n    <line x1=\"481.0\" y1=\"420.0\" x2=\"481.0\" y2=\"436.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\"/>\n    <polygon points=\"484.5,436.0 492.0,432.4 492.0,439.6\" class=\"arrow\" fill=\"#0f172a\"/>\n    <text class=\"device-ref\" x=\"474.0\" y=\"416.0\" text-anchor=\"end\" font-size=\"11.5\" font-weight=\"700\" fill=\"#0f172a\">M2<\/text>\n    <text class=\"device-value\" x=\"474.0\" y=\"431.0\" text-anchor=\"end\" font-size=\"9.5\" font-weight=\"500\" fill=\"#2563eb\">6u/180n<\/text>\n  <\/g>\n  <g class=\"device mosfet\" data-ref=\"M3\">\n    <title>M3 (nmos.std)<\/title>\n    <line x1=\"351.0\" y1=\"300.0\" x2=\"327.0\" y2=\"300.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"327.0\" y1=\"283.0\" x2=\"327.0\" y2=\"317.0\" stroke=\"#0f172a\" stroke-width=\"2.3\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"281.0\" x2=\"321.0\" y2=\"288.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"296.0\" x2=\"321.0\" y2=\"304.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"312.0\" x2=\"321.0\" y2=\"319.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"284.0\" x2=\"301.0\" y2=\"284.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"301.0\" y1=\"284.0\" x2=\"301.0\" y2=\"266.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"316.0\" x2=\"301.0\" y2=\"316.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"301.0\" y1=\"316.0\" x2=\"301.0\" y2=\"334.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"300.0\" x2=\"301.0\" y2=\"300.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2,1.5\"/>\n    <line x1=\"301.0\" y1=\"300.0\" x2=\"301.0\" y2=\"316.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\"/>\n    <polygon points=\"304.5,316.0 312.0,312.4 312.0,319.6\" class=\"arrow\" fill=\"#0f172a\"/>\n    <text class=\"device-ref\" x=\"294.0\" y=\"296.0\" text-anchor=\"end\" font-size=\"11.5\" font-weight=\"700\" fill=\"#0f172a\">M3<\/text>\n    <text class=\"device-value\" x=\"294.0\" y=\"311.0\" text-anchor=\"end\" font-size=\"9.5\" font-weight=\"500\" fill=\"#2563eb\">3u/180n<\/text>\n  <\/g>\n  <g class=\"device mosfet\" data-ref=\"M4\">\n    <title>M4 (nmos.std)<\/title>\n    <line x1=\"431.0\" y1=\"300.0\" x2=\"455.0\" y2=\"300.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"455.0\" y1=\"283.0\" x2=\"455.0\" y2=\"317.0\" stroke=\"#0f172a\" stroke-width=\"2.3\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"281.0\" x2=\"461.0\" y2=\"288.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"296.0\" x2=\"461.0\" y2=\"304.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"312.0\" x2=\"461.0\" y2=\"319.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"284.0\" x2=\"481.0\" y2=\"284.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"481.0\" y1=\"284.0\" x2=\"481.0\" y2=\"266.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"316.0\" x2=\"481.0\" y2=\"316.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"481.0\" y1=\"316.0\" x2=\"481.0\" y2=\"334.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"300.0\" x2=\"481.0\" y2=\"300.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2,1.5\"/>\n    <line x1=\"481.0\" y1=\"300.0\" x2=\"481.0\" y2=\"316.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\"/>\n    <polygon points=\"477.5,316.0 470.0,312.4 470.0,319.6\" class=\"arrow\" fill=\"#0f172a\"/>\n    <text class=\"device-ref\" x=\"488.0\" y=\"296.0\" text-anchor=\"start\" font-size=\"11.5\" font-weight=\"700\" fill=\"#0f172a\">M4<\/text>\n    <text class=\"device-value\" x=\"488.0\" y=\"311.0\" text-anchor=\"start\" font-size=\"9.5\" font-weight=\"500\" fill=\"#2563eb\">3u/180n<\/text>\n  <\/g>\n  <g class=\"device mosfet\" data-ref=\"M5\">\n    <title>M5 (pmos.std)<\/title>\n    <line x1=\"351.0\" y1=\"150.0\" x2=\"334.8\" y2=\"150.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <circle cx=\"331.2\" cy=\"150.0\" r=\"3.6\" fill=\"#ffffff\" stroke=\"#0f172a\" stroke-width=\"1.8\"/>\n    <line x1=\"327.0\" y1=\"133.0\" x2=\"327.0\" y2=\"167.0\" stroke=\"#0f172a\" stroke-width=\"2.3\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"131.0\" x2=\"321.0\" y2=\"138.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"146.0\" x2=\"321.0\" y2=\"154.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"162.0\" x2=\"321.0\" y2=\"169.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"134.0\" x2=\"301.0\" y2=\"134.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"301.0\" y1=\"134.0\" x2=\"301.0\" y2=\"116.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"166.0\" x2=\"301.0\" y2=\"166.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"301.0\" y1=\"166.0\" x2=\"301.0\" y2=\"184.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"321.0\" y1=\"150.0\" x2=\"301.0\" y2=\"150.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2,1.5\"/>\n    <line x1=\"301.0\" y1=\"150.0\" x2=\"301.0\" y2=\"134.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\"/>\n    <polygon points=\"316.5,134.0 309.5,130.4 309.5,137.6\" class=\"arrow\" fill=\"#0f172a\"/>\n    <text class=\"device-ref\" x=\"294.0\" y=\"146.0\" text-anchor=\"end\" font-size=\"11.5\" font-weight=\"700\" fill=\"#0f172a\">M5<\/text>\n    <text class=\"device-value\" x=\"294.0\" y=\"161.0\" text-anchor=\"end\" font-size=\"9.5\" font-weight=\"500\" fill=\"#2563eb\">4u/180n<\/text>\n  <\/g>\n  <g class=\"device mosfet\" data-ref=\"M6\">\n    <title>M6 (pmos.std)<\/title>\n    <line x1=\"431.0\" y1=\"150.0\" x2=\"447.2\" y2=\"150.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <circle cx=\"450.8\" cy=\"150.0\" r=\"3.6\" fill=\"#ffffff\" stroke=\"#0f172a\" stroke-width=\"1.8\"/>\n    <line x1=\"455.0\" y1=\"133.0\" x2=\"455.0\" y2=\"167.0\" stroke=\"#0f172a\" stroke-width=\"2.3\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"131.0\" x2=\"461.0\" y2=\"138.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"146.0\" x2=\"461.0\" y2=\"154.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"162.0\" x2=\"461.0\" y2=\"169.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"134.0\" x2=\"481.0\" y2=\"134.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"481.0\" y1=\"134.0\" x2=\"481.0\" y2=\"116.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"166.0\" x2=\"481.0\" y2=\"166.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"481.0\" y1=\"166.0\" x2=\"481.0\" y2=\"184.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"461.0\" y1=\"150.0\" x2=\"481.0\" y2=\"150.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2,1.5\"/>\n    <line x1=\"481.0\" y1=\"150.0\" x2=\"481.0\" y2=\"134.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\"/>\n    <polygon points=\"465.5,134.0 472.5,130.4 472.5,137.6\" class=\"arrow\" fill=\"#0f172a\"/>\n    <text class=\"device-ref\" x=\"488.0\" y=\"146.0\" text-anchor=\"start\" font-size=\"11.5\" font-weight=\"700\" fill=\"#0f172a\">M6<\/text>\n    <text class=\"device-value\" x=\"488.0\" y=\"161.0\" text-anchor=\"start\" font-size=\"9.5\" font-weight=\"500\" fill=\"#2563eb\">4u/180n<\/text>\n  <\/g>\n  <g class=\"device mosfet\" data-ref=\"MRST1\">\n    <title>MRST1 (pmos.std)<\/title>\n    <line x1=\"143.0\" y1=\"305.0\" x2=\"159.2\" y2=\"305.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <circle cx=\"162.8\" cy=\"305.0\" r=\"3.6\" fill=\"#ffffff\" stroke=\"#0f172a\" stroke-width=\"1.8\"/>\n    <line x1=\"167.0\" y1=\"288.0\" x2=\"167.0\" y2=\"322.0\" stroke=\"#0f172a\" stroke-width=\"2.3\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"286.0\" x2=\"173.0\" y2=\"293.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"301.0\" x2=\"173.0\" y2=\"309.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"317.0\" x2=\"173.0\" y2=\"324.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"289.0\" x2=\"193.0\" y2=\"289.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"193.0\" y1=\"289.0\" x2=\"193.0\" y2=\"271.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"321.0\" x2=\"193.0\" y2=\"321.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"193.0\" y1=\"321.0\" x2=\"193.0\" y2=\"339.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"305.0\" x2=\"193.0\" y2=\"305.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2,1.5\"/>\n    <line x1=\"193.0\" y1=\"305.0\" x2=\"193.0\" y2=\"289.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\"/>\n    <polygon points=\"177.5,289.0 184.5,285.4 184.5,292.6\" class=\"arrow\" fill=\"#0f172a\"/>\n    <text class=\"device-ref\" x=\"200.0\" y=\"301.0\" text-anchor=\"start\" font-size=\"11.5\" font-weight=\"700\" fill=\"#0f172a\">MRST1<\/text>\n    <text class=\"device-value\" x=\"200.0\" y=\"316.0\" text-anchor=\"start\" font-size=\"9.5\" font-weight=\"500\" fill=\"#2563eb\">2u/180n<\/text>\n  <\/g>\n  <g class=\"device mosfet\" data-ref=\"MRST2\">\n    <title>MRST2 (pmos.std)<\/title>\n    <line x1=\"639.0\" y1=\"305.0\" x2=\"622.8\" y2=\"305.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <circle cx=\"619.2\" cy=\"305.0\" r=\"3.6\" fill=\"#ffffff\" stroke=\"#0f172a\" stroke-width=\"1.8\"/>\n    <line x1=\"615.0\" y1=\"288.0\" x2=\"615.0\" y2=\"322.0\" stroke=\"#0f172a\" stroke-width=\"2.3\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"286.0\" x2=\"609.0\" y2=\"293.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"301.0\" x2=\"609.0\" y2=\"309.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"317.0\" x2=\"609.0\" y2=\"324.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"289.0\" x2=\"589.0\" y2=\"289.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"589.0\" y1=\"289.0\" x2=\"589.0\" y2=\"271.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"321.0\" x2=\"589.0\" y2=\"321.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"589.0\" y1=\"321.0\" x2=\"589.0\" y2=\"339.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"305.0\" x2=\"589.0\" y2=\"305.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2,1.5\"/>\n    <line x1=\"589.0\" y1=\"305.0\" x2=\"589.0\" y2=\"289.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\"/>\n    <polygon points=\"604.5,289.0 597.5,285.4 597.5,292.6\" class=\"arrow\" fill=\"#0f172a\"/>\n    <text class=\"device-ref\" x=\"582.0\" y=\"301.0\" text-anchor=\"end\" font-size=\"11.5\" font-weight=\"700\" fill=\"#0f172a\">MRST2<\/text>\n    <text class=\"device-value\" x=\"582.0\" y=\"316.0\" text-anchor=\"end\" font-size=\"9.5\" font-weight=\"500\" fill=\"#2563eb\">2u/180n<\/text>\n  <\/g>\n  <g class=\"device mosfet\" data-ref=\"MRST3\">\n    <title>MRST3 (pmos.std)<\/title>\n    <line x1=\"143.0\" y1=\"150.0\" x2=\"159.2\" y2=\"150.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <circle cx=\"162.8\" cy=\"150.0\" r=\"3.6\" fill=\"#ffffff\" stroke=\"#0f172a\" stroke-width=\"1.8\"/>\n    <line x1=\"167.0\" y1=\"133.0\" x2=\"167.0\" y2=\"167.0\" stroke=\"#0f172a\" stroke-width=\"2.3\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"131.0\" x2=\"173.0\" y2=\"138.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"146.0\" x2=\"173.0\" y2=\"154.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"162.0\" x2=\"173.0\" y2=\"169.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"134.0\" x2=\"193.0\" y2=\"134.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"193.0\" y1=\"134.0\" x2=\"193.0\" y2=\"116.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"166.0\" x2=\"193.0\" y2=\"166.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"193.0\" y1=\"166.0\" x2=\"193.0\" y2=\"184.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"173.0\" y1=\"150.0\" x2=\"193.0\" y2=\"150.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2,1.5\"/>\n    <line x1=\"193.0\" y1=\"150.0\" x2=\"193.0\" y2=\"134.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\"/>\n    <polygon points=\"177.5,134.0 184.5,130.4 184.5,137.6\" class=\"arrow\" fill=\"#0f172a\"/>\n    <text class=\"device-ref\" x=\"200.0\" y=\"146.0\" text-anchor=\"start\" font-size=\"11.5\" font-weight=\"700\" fill=\"#0f172a\">MRST3<\/text>\n    <text class=\"device-value\" x=\"200.0\" y=\"161.0\" text-anchor=\"start\" font-size=\"9.5\" font-weight=\"500\" fill=\"#2563eb\">2u/180n<\/text>\n  <\/g>\n  <g class=\"device mosfet\" data-ref=\"MRST4\">\n    <title>MRST4 (pmos.std)<\/title>\n    <line x1=\"639.0\" y1=\"150.0\" x2=\"622.8\" y2=\"150.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <circle cx=\"619.2\" cy=\"150.0\" r=\"3.6\" fill=\"#ffffff\" stroke=\"#0f172a\" stroke-width=\"1.8\"/>\n    <line x1=\"615.0\" y1=\"133.0\" x2=\"615.0\" y2=\"167.0\" stroke=\"#0f172a\" stroke-width=\"2.3\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"131.0\" x2=\"609.0\" y2=\"138.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"146.0\" x2=\"609.0\" y2=\"154.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"162.0\" x2=\"609.0\" y2=\"169.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"134.0\" x2=\"589.0\" y2=\"134.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"589.0\" y1=\"134.0\" x2=\"589.0\" y2=\"116.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"166.0\" x2=\"589.0\" y2=\"166.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"589.0\" y1=\"166.0\" x2=\"589.0\" y2=\"184.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"609.0\" y1=\"150.0\" x2=\"589.0\" y2=\"150.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2,1.5\"/>\n    <line x1=\"589.0\" y1=\"150.0\" x2=\"589.0\" y2=\"134.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\"/>\n    <polygon points=\"604.5,134.0 597.5,130.4 597.5,137.6\" class=\"arrow\" fill=\"#0f172a\"/>\n    <text class=\"device-ref\" x=\"582.0\" y=\"146.0\" text-anchor=\"end\" font-size=\"11.5\" font-weight=\"700\" fill=\"#0f172a\">MRST4<\/text>\n    <text class=\"device-value\" x=\"582.0\" y=\"161.0\" text-anchor=\"end\" font-size=\"9.5\" font-weight=\"500\" fill=\"#2563eb\">2u/180n<\/text>\n  <\/g>\n  <g class=\"device mosfet\" data-ref=\"MTAIL\">\n    <title>MTAIL (nmos.std)<\/title>\n    <line x1=\"341.0\" y1=\"535.0\" x2=\"365.0\" y2=\"535.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"365.0\" y1=\"518.0\" x2=\"365.0\" y2=\"552.0\" stroke=\"#0f172a\" stroke-width=\"2.3\" stroke-linecap=\"round\"/>\n    <line x1=\"371.0\" y1=\"516.0\" x2=\"371.0\" y2=\"523.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"371.0\" y1=\"531.0\" x2=\"371.0\" y2=\"539.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"371.0\" y1=\"547.0\" x2=\"371.0\" y2=\"554.0\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <line x1=\"371.0\" y1=\"519.0\" x2=\"391.0\" y2=\"519.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"391.0\" y1=\"519.0\" x2=\"391.0\" y2=\"501.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"371.0\" y1=\"551.0\" x2=\"391.0\" y2=\"551.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"391.0\" y1=\"551.0\" x2=\"391.0\" y2=\"569.0\" stroke=\"#0f172a\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n    <line x1=\"371.0\" y1=\"535.0\" x2=\"391.0\" y2=\"535.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2,1.5\"/>\n    <line x1=\"391.0\" y1=\"535.0\" x2=\"391.0\" y2=\"551.0\" class=\"bulk\" stroke=\"#64748b\" stroke-width=\"1.2\"/>\n    <polygon points=\"387.5,551.0 380.0,547.4 380.0,554.6\" class=\"arrow\" fill=\"#0f172a\"/>\n    <text class=\"device-ref\" x=\"398.0\" y=\"531.0\" text-anchor=\"start\" font-size=\"11.5\" font-weight=\"700\" fill=\"#0f172a\">MTAIL<\/text>\n    <text class=\"device-value\" x=\"398.0\" y=\"546.0\" text-anchor=\"start\" font-size=\"9.5\" font-weight=\"500\" fill=\"#2563eb\">6u/180n<\/text>\n  <\/g>\n<\/svg>\n", "layout_score": 93.7, "hard_gates_passed": true, "solver": "flow"}}</script>
 <script>
 (() => {
   const vp = document.getElementById("viewport");
   const stage = document.getElementById("stage");
-  const svg = stage.querySelector("svg");
   const filterInput = document.getElementById("filter-input");
   const matchCount = document.getElementById("match-count");
-  let scale = 1, tx = 0, ty = 0, dragging = false, sx = 0, sy = 0;
+  const crumbsEl = document.getElementById("breadcrumbs");
+  const hdrTitle = document.getElementById("hdr-title");
+  const scorePill = document.getElementById("score-pill");
+  const gatePill = document.getElementById("gate-pill");
+  const netPill = document.getElementById("net-pill");
+  const meta = JSON.parse(document.getElementById("cktir-meta").textContent || "{}");
+  const modules = JSON.parse(document.getElementById("cktir-modules").textContent || "{}");
+  const navStack = [{ label: meta.module, moduleName: meta.module }];
+  let scale = 1, tx = 0, ty = 0, dragging = false, moved = false, sx = 0, sy = 0, activeNet = null;
 
-  function apply() {
-    stage.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
-  }
+  function activeSvg() { return stage.querySelector("svg"); }
+  function apply() { stage.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`; }
 
   function fit() {
+    const svg = activeSvg();
     if (!svg) return;
     const vb = svg.viewBox && svg.viewBox.baseVal;
     const sw = (vb && vb.width) || svg.getBoundingClientRect().width || 800;
@@ -345,6 +377,102 @@
     apply();
   }
 
+  function clearNetHighlight() {
+    activeNet = null;
+    netPill.style.display = "none";
+    netPill.textContent = "";
+    const svg = activeSvg();
+    if (!svg) return;
+    svg.querySelectorAll(".cktir-net-hl, .cktir-dim").forEach((el) => el.classList.remove("cktir-net-hl", "cktir-dim"));
+  }
+
+  function highlightNet(netName) {
+    const svg = activeSvg();
+    if (!svg || !netName) return;
+    if (activeNet === netName) { clearNetHighlight(); return; }
+    clearNetHighlight();
+    activeNet = netName;
+    netPill.textContent = `Net: ${netName}`;
+    netPill.style.display = "inline-block";
+    const allWireEls = svg.querySelectorAll("[data-net]");
+    allWireEls.forEach((el) => {
+      if (el.getAttribute("data-net") === netName) { el.classList.add("cktir-net-hl"); }
+      else { el.classList.add("cktir-dim"); }
+    });
+  }
+
+  function renderCrumbs() {
+    if (navStack.length <= 1) {
+      crumbsEl.classList.remove("visible");
+      vp.classList.remove("has-crumbs");
+      crumbsEl.innerHTML = "";
+      return;
+    }
+    crumbsEl.classList.add("visible");
+    vp.classList.add("has-crumbs");
+    crumbsEl.innerHTML = "";
+    navStack.forEach((entry, idx) => {
+      if (idx > 0) {
+        const sep = document.createElement("span");
+        sep.className = "crumb-sep";
+        sep.textContent = ">";
+        crumbsEl.appendChild(sep);
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "crumb" + (idx === navStack.length - 1 ? " current" : "");
+      btn.textContent = entry.label;
+      if (idx < navStack.length - 1) {
+        btn.addEventListener("click", () => {
+          navStack.splice(idx + 1);
+          showCurrentModule();
+        });
+      }
+      crumbsEl.appendChild(btn);
+    });
+  }
+
+  function bindSvgInteractions() {
+    const svg = activeSvg();
+    if (!svg) return;
+    svg.querySelectorAll("g.instance").forEach((g) => {
+      const modText = g.querySelector("text.subckt-module");
+      const modName = modText ? (modText.textContent || "").trim() : "";
+      if (modName && modules[modName]) {
+        g.classList.add("drillable");
+        g.addEventListener("click", (e) => {
+          if (moved) return;
+          e.stopPropagation();
+          const ref = g.getAttribute("data-ref") || modName;
+          navStack.push({ label: `${ref} (${modName})`, moduleName: modName });
+          showCurrentModule();
+        });
+      }
+    });
+    svg.querySelectorAll("[data-net]").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        if (moved) return;
+        e.stopPropagation();
+        highlightNet(el.getAttribute("data-net"));
+      });
+    });
+  }
+
+  function showCurrentModule() {
+    const cur = navStack[navStack.length - 1];
+    const mod = modules[cur.moduleName];
+    if (!mod) return;
+    clearNetHighlight();
+    stage.innerHTML = mod.svg;
+    hdrTitle.textContent = cur.moduleName;
+    scorePill.textContent = `Score: ${Number(mod.layout_score || 0).toFixed(1)}`;
+    gatePill.textContent = mod.hard_gates_passed ? "Hard Gates: PASS" : "Hard Gates: FAIL";
+    gatePill.className = "pill " + (mod.hard_gates_passed ? "pass" : "fail");
+    renderCrumbs();
+    bindSvgInteractions();
+    fit();
+  }
+
   vp.addEventListener("wheel", (e) => {
     e.preventDefault();
     const r = vp.getBoundingClientRect();
@@ -352,26 +480,41 @@
   }, { passive: false });
 
   vp.addEventListener("pointerdown", (e) => {
-    dragging = true; sx = e.clientX - tx; sy = e.clientY - ty;
+    dragging = true; moved = false; sx = e.clientX - tx; sy = e.clientY - ty;
     vp.classList.add("dragging"); vp.setPointerCapture(e.pointerId);
   });
   vp.addEventListener("pointermove", (e) => {
     if (!dragging) return;
-    tx = e.clientX - sx; ty = e.clientY - sy; apply();
+    const nx = e.clientX - sx, ny = e.clientY - sy;
+    if (Math.hypot(nx - tx, ny - ty) > 3) moved = true;
+    tx = nx; ty = ny; apply();
   });
   const stopDrag = () => { dragging = false; vp.classList.remove("dragging"); };
   vp.addEventListener("pointerup", stopDrag);
   vp.addEventListener("pointercancel", stopDrag);
+  vp.addEventListener("click", () => { if (!moved && activeNet) clearNetHighlight(); });
 
   document.getElementById("zoom-in").addEventListener("click", () => zoomAt(1.25, vp.clientWidth / 2, vp.clientHeight / 2));
   document.getElementById("zoom-out").addEventListener("click", () => zoomAt(0.8, vp.clientWidth / 2, vp.clientHeight / 2));
   document.getElementById("reset-view").addEventListener("click", fit);
+  document.getElementById("theme-toggle").addEventListener("click", () => vp.classList.toggle("dark-canvas"));
+  document.getElementById("download-svg").addEventListener("click", () => {
+    const svg = activeSvg();
+    if (!svg) return;
+    const cur = navStack[navStack.length - 1];
+    const blob = new Blob([svg.outerHTML], { type: "image/svg+xml;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${cur.moduleName || "schematic"}.svg`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
 
   filterInput.addEventListener("input", () => {
+    const svg = activeSvg();
     if (!svg) return;
     const q = filterInput.value.trim().toLowerCase();
-    const nodes = svg.querySelectorAll("g, text");
-    nodes.forEach((el) => { el.classList.remove("cktir-hl", "cktir-dim"); });
+    svg.querySelectorAll("g, text, path").forEach((el) => el.classList.remove("cktir-hl", "cktir-dim"));
     if (!q) { matchCount.textContent = ""; return; }
     let hits = 0;
     svg.querySelectorAll("g").forEach((g) => {
@@ -379,13 +522,14 @@
       if (txt.includes(q)) { g.classList.add("cktir-hl"); hits += 1; }
       else { g.classList.add("cktir-dim"); }
     });
-    svg.querySelectorAll("text").forEach((t) => {
-      if ((t.textContent || "").toLowerCase().includes(q)) { t.classList.add("cktir-hl"); }
+    svg.querySelectorAll("[data-net]").forEach((el) => {
+      if ((el.getAttribute("data-net") || "").toLowerCase().includes(q)) { el.classList.add("cktir-hl"); hits += 1; }
     });
     matchCount.textContent = `${hits} match${hits === 1 ? "" : "es"}`;
   });
 
   window.addEventListener("resize", fit);
+  bindSvgInteractions();
   fit();
 })();
 </script>
