@@ -2,6 +2,15 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.20.3] - 2026-12-16
+
+### Fixed
+- **Dummy-Dock SVS Pills & Local Port Badge Collisions (`src/cktir_flow/layer_b/p4_dummy_dock.py`, `p6_closure.py`)**: Shorted `D == S` dummy-dock loops now emit the stub pill required by `audit_svg_connectivity` with dynamic pitch, and `local_left`/`local_right` port badges check padded bbox collisions before placement, restoring 37/37 Hard Gate pass rate on `cktir bench --suite all --compiler flow`.
+
+### Changed
+- **Host Floor Raised to `cktir>=4.1.0` (API v2 only)**: Dropped API v1 (`3.8.x`) support after the pinned host-3.8.0 wheel job failed design validation in `export_eda_source_v3`; removed the host-3.8.0 CI matrix entry and updated the unsupported-host resolver check, README policy, and contract tests together.
+- **Tier-3 Compile-Time Gate Headroom (`tests/test_benchmarks_tier2_tier3.py`)**: Raised the per-benchmark compile ceiling from 2.0s to 3.0s; `sar12/preamplifier` compiles in ~2.2-2.4s on shared runners, so the 2.0s gate flaked on runner speed.
+
 ## [0.20.2] - 2026-12-16
 
 ### Added

@@ -24,7 +24,7 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
 ]
 dependencies = [
-  "cktir>=3.8.0",
+  "cktir>=4.1.0",
   "numpy>=1.26",
   "scipy>=1.11",
   "highspy>=1.7",
