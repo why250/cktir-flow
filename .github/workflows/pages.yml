@@ -5,7 +5,11 @@ on:
     branches: [main]
     paths:
       - "demo/**"
+      - "scripts/build_pages_showcase.py"
+      - "src/cktir_flow/**"
       - ".github/workflows/pages.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -21,11 +25,34 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout cktir-flow
+        uses: actions/checkout@v4
+
+      - name: Shallow-clone CC0-1.0 golden corpus (build-time only, never vendored)
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir-golden-schematics
+          path: golden-corpus
+          fetch-depth: 1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install cktir-flow and build live Golden vs Flow showcase
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install cktir .
+          python3 scripts/build_pages_showcase.py \
+            --manifest golden-corpus/manifest.json \
+            --copy-demo-dir demo \
+            --out-dir _site
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: demo
+          path: _site
 
   deploy:
     needs: build
