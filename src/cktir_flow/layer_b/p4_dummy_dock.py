@@ -131,7 +131,12 @@ def attach_dummy_dock(
 
     max_ax = max(b[2] for b in all_active_bboxes)
     active_w = max(220.0, max_ax - min_ax)
-    pitch_x = 124.0
+    max_lbl_len = max(
+        (len(n) for r in ordered_dummies for n in full_work_module.devices[r].pins.values() if n),
+        default=4,
+    )
+    max_pill_w = max(26.0, max_lbl_len * 5.2 + 8.0)
+    pitch_x = max(148.0, math.ceil((96.0 + 2.0 * max_pill_w) / 8.0) * 8.0)
     pitch_y = 82.0
     cols = max(1, min(len(ordered_dummies), max(3, int(active_w // pitch_x))))
     dock_left = max(vx + 44.0, min_ax)
@@ -193,12 +198,8 @@ def attach_dummy_dock(
                 dock_extra_segments.extend([(dx_p, dy_p, loop_x, dy_p), (loop_x, dy_p, loop_x, sy_p), (loop_x, sy_p, sx_p, sy_p)])
                 if _find_active_wire_anchor(compiled.svg, d_net) is not None:
                     shared_active_nets.add(d_net)
-                mid_y = (dy_p + sy_p) * 0.5
-                dock_wire_lines.append(
-                    f'    <text data-net="{esc_d}" data-net-class="signal" x="{loop_x + 4.0:.1f}" '
-                    f'y="{mid_y + 3.0:.1f}" text-anchor="start" font-size="8.5" font-weight="bold" '
-                    f'fill="#0f766e">{esc_d}</text>'
-                )
+                pill_y = (dy_p + sy_p) * 0.5 + 16.0
+                dock_wire_lines.extend(_emit_stub_pill(loop_x, pill_y, d_net, side="right"))
 
         # Gate terminal local flag or named stub
         if g_net:
