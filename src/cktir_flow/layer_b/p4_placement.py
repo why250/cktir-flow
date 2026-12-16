@@ -105,14 +105,20 @@ def run_p4_placement(
     power_rails = set(snap.power_rails)
     ground_rails = set(snap.ground_rails)
 
-    # 0. Explicit coordinate-free semantic layout plan (LLM / user-guided flat placement)
+    # 0. Explicit coordinate-free semantic layout plan (flat, hierarchical, or mixed placement)
     if (
         cfg.enable_semantic_plan
         and semantic_plan is not None
-        and not module.instances
-        and module.devices
+        and (module.devices or module.instances)
     ):
-        sem_res = place_from_semantic_plan(module, semantic_plan, cfg, start_step=semantic_pitch_step)
+        sem_res = place_from_semantic_plan(
+            module,
+            semantic_plan,
+            cfg,
+            start_step=semantic_pitch_step,
+            power_rails=power_rails,
+            ground_rails=ground_rails,
+        )
         merged_sym = list(snap.symmetry_pairs)
         seen_sym = {frozenset((sp.left_ref, sp.right_ref)) for sp in merged_sym}
         for left_ref, right_ref in semantic_plan.symmetry_pairs:
@@ -124,7 +130,7 @@ def run_p4_placement(
             "P4",
             column_map=tuple(sorted(sem_res.col_map.items())),
             placed_devs=tuple(sorted(sem_res.placed_devs.items())),
-            placed_insts=(),
+            placed_insts=tuple(sorted(sem_res.placed_insts.items())),
             symmetry_pairs=tuple(merged_sym),
             local_left_ports=(),
             local_right_ports=(),

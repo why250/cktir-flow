@@ -1,12 +1,14 @@
 """Layer B — P4 Semantic Layout Plan compiler with deterministic lattice pitch-stepping."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections import defaultdict
+from collections.abc import Collection
+from dataclasses import dataclass, field
 
 from cktir.model import Module
 
 from ..config import GRID_UNIT, FlowConfig
-from ..layer_a.primitives import SymbolRender, count_overlaps, render_device_symbol
+from ..layer_a.primitives import SymbolRender, count_overlaps, draw_subckt_block, render_device_symbol
 from .semantic_plan import SemanticLayoutPlan
 
 _ORIGIN_X: int = 180
@@ -23,10 +25,46 @@ class SemanticPlacementResult:
     col_pitch: int
     row_pitch: int
     overlaps: int
+    placed_insts: dict[str, SymbolRender] = field(default_factory=dict)
 
 
 def _snap_to_grid(val: float, grid_unit: int = GRID_UNIT) -> int:
     return int(round(val / grid_unit) * grid_unit)
+
+
+def _classify_inst_pins_for_column(
+    inst_pins: dict[str, str],
+    col_idx: int,
+    max_col_idx: int,
+    net_cols: dict[str, set[int]],
+    module_ports: Collection[str],
+    power_rails: set[str],
+    ground_rails: set[str],
+) -> tuple[list[str], list[str], list[str], list[str]]:
+    """Assign hierarchical instance pins to left/right/top/bottom facing connected neighbor columns."""
+    top_p: list[str] = []
+    bot_p: list[str] = []
+    left_p: list[str] = []
+    right_p: list[str] = []
+    mod_ports = set(module_ports)
+    for pname, net in inst_pins.items():
+        up = pname.upper()
+        if net in power_rails or up in {"VDD", "AVDD", "DVDD", "VCC", "VPWR"}:
+            top_p.append(pname)
+            continue
+        if net in ground_rails or up in {"VSS", "AVSS", "DVSS", "GND", "VGND"}:
+            bot_p.append(pname)
+            continue
+        other_cols = net_cols.get(net, set()) - {col_idx}
+        if other_cols and all(oc > col_idx for oc in other_cols):
+            right_p.append(pname)
+        elif other_cols and all(oc < col_idx for oc in other_cols) or net in mod_ports and col_idx == 0:
+            left_p.append(pname)
+        elif net in mod_ports and col_idx == max_col_idx or any(tok in up for tok in ("OUT", "VOP", "VON", "Q", "Y", "EOC", "RDY", "DONE")):
+            right_p.append(pname)
+        else:
+            left_p.append(pname)
+    return left_p, right_p, top_p, bot_p
 
 
 def place_from_semantic_plan(
@@ -35,44 +73,159 @@ def place_from_semantic_plan(
     config: FlowConfig | None = None,
     *,
     start_step: int = 0,
+    power_rails: Collection[str] = (),
+    ground_rails: Collection[str] = (),
 ) -> SemanticPlacementResult:
     """Map a validated SemanticLayoutPlan onto ``GRID_UNIT`` coordinates with deterministic overlap stepping.
 
-    Shifts normalized ``(col, tier)`` coordinates so ``min(col) == 0`` and ``min(tier) == 0``,
-    snaps every device center to ``cfg.grid_unit``, and increments ``col_pitch`` and ``row_pitch``
-    by ``cfg.grid_unit`` up to ``cfg.semantic_plan_max_pitch_steps`` until ``count_overlaps == 0``.
+    Supports flat device modules, pure hierarchical instance modules, and mixed device+instance modules.
+    Computes column-directed port sides and dynamic pitch floors for instance blocks before stepping
+    ``col_pitch`` and ``row_pitch`` by ``cfg.grid_unit`` up to ``cfg.semantic_plan_max_pitch_steps``.
     """
     cfg = config or FlowConfig()
     grid_u = int(cfg.grid_unit)
+    p_rails = set(power_rails)
+    g_rails = set(ground_rails)
+    all_rails = p_rails | g_rails
     min_col = min(s.col for s in plan.placements)
     min_tier = min(s.tier for s in plan.placements)
+
+    has_insts = any(
+        s.is_instance or (s.ref not in module.devices and s.ref in module.instances)
+        for s in plan.placements
+    )
+    # Build normalized integer column map per net for directional instance port placement
+    slot_col_idx: dict[str, int] = {s.ref: int(round(s.col - min_col)) for s in plan.placements}
+    max_col_idx = max(slot_col_idx.values(), default=0)
+    net_cols: dict[str, set[int]] = defaultdict(set)
+    for slot in plan.placements:
+        c_idx = slot_col_idx[slot.ref]
+        is_inst = slot.is_instance or (slot.ref not in module.devices and slot.ref in module.instances)
+        pins = module.instances[slot.ref].pin_bindings if is_inst else module.devices[slot.ref].pins
+        for net in pins.values():
+            if net and net not in all_rails:
+                net_cols[net].add(c_idx)
+
+    # Pre-classify instance ports and measure dynamic block-size pitch floor
+    inst_port_sides: dict[str, tuple[list[str], list[str], list[str], list[str]]] = {}
+    max_inst_w = 0.0
+    max_inst_h = 0.0
+    if has_insts:
+        for slot in plan.placements:
+            is_inst = slot.is_instance or (slot.ref not in module.devices and slot.ref in module.instances)
+            if is_inst:
+                inst = module.instances[slot.ref]
+                l_p, r_p, t_p, b_p = _classify_inst_pins_for_column(
+                    dict(inst.pin_bindings),
+                    slot_col_idx[slot.ref],
+                    max_col_idx,
+                    net_cols,
+                    module.ports.keys(),
+                    p_rails,
+                    g_rails,
+                )
+                inst_port_sides[slot.ref] = (l_p, r_p, t_p, b_p)
+                probe = draw_subckt_block(
+                    0.0,
+                    0.0,
+                    name=slot.ref,
+                    module_name=inst.module_name,
+                    ports=list(inst.pin_bindings.keys()),
+                    left_ports=l_p,
+                    right_ports=r_p,
+                    top_ports=t_p,
+                    bottom_ports=b_p,
+                )
+                max_inst_w = max(max_inst_w, probe.bbox[2] - probe.bbox[0])
+                max_inst_h = max(max_inst_h, probe.bbox[3] - probe.bbox[1])
+
+    origin_x = _ORIGIN_X
+    base_col_pitch = int(cfg.semantic_plan_col_pitch)
+    base_row_pitch = int(cfg.semantic_plan_row_pitch)
+    if has_insts:
+        non_rail_ports = [pn for pn in module.ports if pn not in all_rails]
+        max_lbl_w = max((max(28.0, len(pn) * 6.0 + 8.0) for pn in non_rail_ports), default=0.0)
+        min_start_x = 209.0 + 2.0 * max_lbl_w if len(non_rail_ports) >= 8 else 260.0
+        origin_x = _snap_to_grid(max(260.0, min_start_x), grid_u)
+        base_col_pitch = max(base_col_pitch, 420, _snap_to_grid(max_inst_w + 220.0, grid_u))
+        base_row_pitch = max(base_row_pitch, _snap_to_grid(min(max_inst_h, 240.0) + 80.0, grid_u))
 
     base_step = max(0, int(start_step))
     max_step = max(base_step, int(cfg.semantic_plan_max_pitch_steps))
 
     best_result: SemanticPlacementResult | None = None
     for step in range(base_step, max_step + 1):
-        col_pitch = int(cfg.semantic_plan_col_pitch) + step * grid_u
-        row_pitch = int(cfg.semantic_plan_row_pitch) + step * grid_u
-        placed: dict[str, SymbolRender] = {}
+        col_pitch = base_col_pitch + step * grid_u
+        row_pitch = base_row_pitch + step * grid_u
+        placed_devs: dict[str, SymbolRender] = {}
+        placed_insts: dict[str, SymbolRender] = {}
         col_map: dict[str, int] = {}
 
-        for slot in plan.placements:
-            dev = module.devices[slot.ref]
-            cx = _snap_to_grid(_ORIGIN_X + (slot.col - min_col) * col_pitch, grid_u)
-            cy = _snap_to_grid(_ORIGIN_Y + (slot.tier - min_tier) * row_pitch, grid_u)
-            placed[slot.ref] = render_device_symbol(
-                dev,
-                cx,
-                cy,
-                flip_x=slot.flip_x,
-                horizontal=slot.horizontal,
-            )
-            col_map[slot.ref] = int(round(slot.col - min_col))
+        if has_insts:
+            # Group by column and stack in exact tier order so tall blocks never waste empty gaps or overlap
+            by_col: dict[float, list] = defaultdict(list)
+            for slot in plan.placements:
+                by_col[slot.col].append(slot)
+            for col_val in sorted(by_col):
+                cx = _snap_to_grid(origin_x + (col_val - min_col) * col_pitch, grid_u)
+                cur_bottom = float(_ORIGIN_Y - 40)
+                for slot in sorted(by_col[col_val], key=lambda s: (s.tier, s.ref)):
+                    target_cy = _snap_to_grid(_ORIGIN_Y + (slot.tier - min_tier) * row_pitch, grid_u)
+                    is_inst = slot.is_instance or (slot.ref not in module.devices and slot.ref in module.instances)
+                    if is_inst:
+                        inst = module.instances[slot.ref]
+                        l_p, r_p, t_p, b_p = inst_port_sides[slot.ref]
+                        rows = max(len(l_p), len(r_p), 1)
+                        half_h = max(86.0, 26.0 + rows * 22.0) / 2.0
+                        min_cy = _snap_to_grid(cur_bottom + 72.0 + half_h, grid_u)
+                        cy = max(target_cy, min_cy)
+                        sym = draw_subckt_block(
+                            cx,
+                            cy,
+                            name=slot.ref,
+                            module_name=inst.module_name,
+                            ports=list(inst.pin_bindings.keys()),
+                            left_ports=l_p,
+                            right_ports=r_p,
+                            top_ports=t_p,
+                            bottom_ports=b_p,
+                        )
+                        placed_insts[slot.ref] = sym
+                        col_map[f"inst:{slot.ref}"] = int(round(slot.col - min_col))
+                        cur_bottom = sym.bbox[3]
+                    else:
+                        dev = module.devices[slot.ref]
+                        min_cy = _snap_to_grid(cur_bottom + 80.0, grid_u)
+                        cy = max(target_cy, min_cy)
+                        sym = render_device_symbol(
+                            dev,
+                            cx,
+                            cy,
+                            flip_x=slot.flip_x,
+                            horizontal=slot.horizontal,
+                        )
+                        placed_devs[slot.ref] = sym
+                        col_map[slot.ref] = int(round(slot.col - min_col))
+                        cur_bottom = sym.bbox[3]
+        else:
+            for slot in plan.placements:
+                cx = _snap_to_grid(origin_x + (slot.col - min_col) * col_pitch, grid_u)
+                cy = _snap_to_grid(_ORIGIN_Y + (slot.tier - min_tier) * row_pitch, grid_u)
+                dev = module.devices[slot.ref]
+                placed_devs[slot.ref] = render_device_symbol(
+                    dev,
+                    cx,
+                    cy,
+                    flip_x=slot.flip_x,
+                    horizontal=slot.horizontal,
+                )
+                col_map[slot.ref] = int(round(slot.col - min_col))
 
-        overlaps = count_overlaps([sr.bbox for sr in placed.values()])
+        all_bboxes = [sr.bbox for sr in placed_devs.values()] + [sr.bbox for sr in placed_insts.values()]
+        overlaps = count_overlaps(all_bboxes)
         result = SemanticPlacementResult(
-            placed_devs=placed,
+            placed_devs=placed_devs,
+            placed_insts=placed_insts,
             col_map=col_map,
             applied_step=step,
             col_pitch=col_pitch,

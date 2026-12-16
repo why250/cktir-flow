@@ -2,6 +2,14 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.23.0] - 2026-12-16
+
+### Added
+- **E1 Sidecar Auto-Discovery & Recursive `--plan-dir` (`src/cktir_flow/cli.py`)**: `cktir-flow render` now auto-discovers sibling `<stem>.plan.json` sidecar files (keeping `.ckt.json` zero-bloat) with priority `--plan` > `<stem>.plan.json` > `module.hints["semantic_plan"]`, adds `--no-auto-plan` opt-out and `--plan-dir <DIR>` for recursive `--recursive --html` builds, and reports `"plan"` in `--json` output.
+- **E2 Standalone LLM Plan-Verify-Repair CLI Script (`scripts/generate_semantic_plan.py`)**: Added stdlib-only end-to-end `netlist -> LLM -> plan.json -> cktir-flow render --strict-plan --strict --json -> 1-turn repair` script supporting OpenAI-compatible and Gemini REST endpoints with injectable `LlmTransport` for deterministic CI testing.
+- **E3 Hierarchical & Mixed-Module `semantic-layout-plan-v1` (`src/cktir_flow/layer_b/semantic_plan.py`, `p4_semantic.py`, `p4_placement.py`, `__init__.py`)**: Extended `parse_semantic_plan` and `place_from_semantic_plan` to place hierarchical instances (`<inst_name>` or `inst:<inst_name>`) alongside leaf devices using column-directed port assignment, dynamic block-size pitch floors, and Layer D hard-gate diagnostics (`sar_adc_top.ckt.json` 7-instance top-level compiles cleanly with `hard_gates_passed == True`, `0` overlaps).
+- **E4 README Modernization, 3-Way Golden Showcase & Beta Release Sync (`README.md`, `scripts/build_pages_showcase.py`, `pyproject.toml`)**: Added optional 3-way **Human Golden vs. Baseline Flow vs. Semantic Plan** comparison mode for `ss2hsg8c7j` (`-30%` wire length, `AR 1.35`, `91.2` internal score), modernized `README.md` with current `39/39` internal & `49`-circuit held-out golden metrics plus sidecar workflow docs, and bumped classifier to `Development Status :: 4 - Beta`.
+
 ## [0.22.0] - 2026-12-16
 
 ### Added

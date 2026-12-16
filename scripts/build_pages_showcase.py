@@ -91,6 +91,31 @@ CURATED_HELDOUT: tuple[ShowcaseSpec, ...] = (
 )
 
 
+
+CURATED_SEMANTIC_PLANS: dict[str, dict[str, object]] = {
+    "ss2hsg8c7j": {
+        "schema": "semantic-layout-plan-v1",
+        "placements": [
+            {"ref": "XM4",  "col": 0, "tier": 0, "orient": "R0"},
+            {"ref": "XM3",  "col": 0, "tier": 1, "orient": "R0"},
+            {"ref": "C2",   "col": 0, "tier": 2, "orient": "R0"},
+            {"ref": "XM8",  "col": 1, "tier": 0, "orient": "MY"},
+            {"ref": "XM9",  "col": 1, "tier": 1, "orient": "R0"},
+            {"ref": "XM5",  "col": 1, "tier": 2, "orient": "MY"},
+            {"ref": "XM11", "col": 1, "tier": 3, "orient": "R0"},
+            {"ref": "ISS",  "col": 2, "tier": 0, "orient": "R0"},
+            {"ref": "XM7",  "col": 3, "tier": 0, "orient": "R0"},
+            {"ref": "XM10", "col": 3, "tier": 1, "orient": "MY"},
+            {"ref": "XM6",  "col": 3, "tier": 2, "orient": "R0"},
+            {"ref": "XM12", "col": 3, "tier": 3, "orient": "MY"},
+            {"ref": "XM2",  "col": 4, "tier": 0, "orient": "MY"},
+            {"ref": "XM1",  "col": 4, "tier": 1, "orient": "MY"},
+            {"ref": "CL",   "col": 4, "tier": 2, "orient": "R0"},
+        ],
+    },
+}
+
+
 def _load_module_from_netlist(netlist_path: Path):
     if netlist_path.suffix.lower() == ".json":
         design = load_design(netlist_path)
@@ -160,6 +185,41 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
         )
         pair = eval_res.entries[0]
 
+        sem_fields: dict[str, object] = {}
+        sem_plan = CURATED_SEMANTIC_PLANS.get(spec.circuit_id)
+        if sem_plan is not None:
+            sem_svgs: dict[str, str] = {}
+            sem_classic = None
+            prev_hint = mod.hints.get("semantic_plan")
+            mod.hints["semantic_plan"] = sem_plan
+            try:
+                for theme in THEMES:
+                    s_comp = FlowSchematicCompiler(FlowConfig(theme=theme))
+                    s_res = s_comp.compile(mod, solver="flow")
+                    sem_svgs[theme] = s_res.svg
+                    if theme == "classic":
+                        sem_classic = s_res
+            finally:
+                if prev_hint is None:
+                    mod.hints.pop("semantic_plan", None)
+                else:
+                    mod.hints["semantic_plan"] = prev_hint
+            if sem_classic is not None:
+                feat_s = extract_layout_features(sem_classic.svg)
+                eval_s = evaluate_calibration_pairs(
+                    [(spec.circuit_id, str(entry.get("split") or "heldout"), feat_g, feat_s)],
+                    split=str(entry.get("split") or "heldout"),
+                    weights=DEFAULT_CALIBRATION_WEIGHTS,
+                )
+                sem_fields = {
+                    "semanticScore": round(eval_s.entries[0].flow_score, 1),
+                    "semanticInternalScore": round(sem_classic.metrics.layout_score, 1),
+                    "semanticWireLength": round(sem_classic.metrics.total_wire_length, 0),
+                    "semanticWireBends": int(sem_classic.metrics.wire_bends),
+                    "semanticAspectRatio": round(sem_classic.metrics.aspect_ratio, 2),
+                    "semanticSvgs": sem_svgs,
+                }
+
         records.append(
             {
                 "id": spec.circuit_id,
@@ -181,6 +241,7 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
                 "goldenSvg": golden_svg,
                 "flowSvgs": theme_svgs,
                 "sourceUrl": f"https://github.com/why250/cktir-golden-schematics/tree/main/{Path(str(entry['svg_path'])).parent.as_posix()}",
+                **sem_fields,
             }
         )
     return records
@@ -240,6 +301,9 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
   .blurb a:hover {{ text-decoration:underline; }}
   .workspace {{ flex:1 1 auto; position:relative; display:grid; grid-template-columns:1fr 1fr; gap:2px; background:var(--border); min-height:0; }}
   .workspace.slider-mode {{ display:block; }}
+  .workspace.three-mode {{ grid-template-columns:1fr 1fr 1fr; }}
+  #pane-semantic {{ display:none; }}
+  .workspace.three-mode #pane-semantic {{ display:flex; }}
   .pane {{ position:relative; background:#ffffff; overflow:hidden; display:flex; flex-direction:column; min-height:0; }}
   .pane.dark-bg {{ background:#0f172a; }}
   .pane-head {{
@@ -274,6 +338,7 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
     <div class="controls">
       <button class="ctrl active" id="mode-side" type="button">Side-by-Side</button>
       <button class="ctrl" id="mode-slider" type="button">Split Slider</button>
+      <button class="ctrl" id="mode-three" type="button" style="display:none">3-Way (Semantic Plan)</button>
       <select class="ctrl" id="theme-select" title="cktir-flow render theme">
         <option value="classic">Theme: classic</option>
         <option value="paper">Theme: paper</option>
@@ -299,6 +364,10 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
       <div class="pane-head" id="head-flow">cktir-flow v{ver_esc} (Zero-Coordinate SPICE → SVG)</div>
       <div class="viewport" id="vp-flow"><div class="stage" id="stage-flow"></div></div>
     </div>
+    <div class="pane" id="pane-semantic">
+      <div class="pane-head" id="head-semantic">Semantic Plan (semantic-layout-plan-v1)</div>
+      <div class="viewport" id="vp-semantic"><div class="stage" id="stage-semantic"></div></div>
+    </div>
     <div class="slider-bar" id="slider-bar"><div class="slider-knob">↔</div></div>
   </div>
 
@@ -310,8 +379,9 @@ let mode = "side";
 let splitPct = 50;
 
 const state = {{
-  golden: {{ scale: 1, tx: 0, ty: 0 }},
-  flow:   {{ scale: 1, tx: 0, ty: 0 }},
+  golden:   {{ scale: 1, tx: 0, ty: 0 }},
+  flow:     {{ scale: 1, tx: 0, ty: 0 }},
+  semantic: {{ scale: 1, tx: 0, ty: 0 }},
 }};
 
 const chipsEl = document.getElementById("chips");
@@ -320,10 +390,14 @@ const blurbEl = document.getElementById("blurb-text");
 const srcLinkEl = document.getElementById("source-link");
 const wsEl = document.getElementById("workspace");
 const paneFlow = document.getElementById("pane-flow");
+const paneSem = document.getElementById("pane-semantic");
+const modeThreeBtn = document.getElementById("mode-three");
 const vpG = document.getElementById("vp-golden");
 const vpF = document.getElementById("vp-flow");
 const stG = document.getElementById("stage-golden");
 const stF = document.getElementById("stage-flow");
+const vpS = document.getElementById("vp-semantic");
+const stS = document.getElementById("stage-semantic");
 const syncEl = document.getElementById("sync-toggle");
 const themeEl = document.getElementById("theme-select");
 
@@ -339,15 +413,19 @@ function parseSvgDims(svgEl) {{
   return {{ w, h }};
 }}
 
+function activeKeys() {{
+  return mode === "three" ? ["golden", "flow", "semantic"] : ["golden", "flow"];
+}}
+
 function applyTransform(which) {{
   const s = state[which];
-  const el = which === "golden" ? stG : stF;
+  const el = which === "golden" ? stG : (which === "semantic" ? stS : stF);
   el.style.transform = `translate(${{s.tx}}px, ${{s.ty}}px) scale(${{s.scale}})`;
 }}
 
 function fitOne(which) {{
-  const vp = which === "golden" ? vpG : vpF;
-  const st = which === "golden" ? stG : stF;
+  const vp = which === "golden" ? vpG : (which === "semantic" ? vpS : vpF);
+  const st = which === "golden" ? stG : (which === "semantic" ? stS : stF);
   const svg = st.querySelector("svg");
   if (!svg) return;
   const dims = parseSvgDims(svg);
@@ -365,7 +443,7 @@ function fitOne(which) {{
   applyTransform(which);
 }}
 
-function fitBoth() {{ fitOne("golden"); fitOne("flow"); }}
+function fitBoth() {{ activeKeys().forEach(fitOne); }}
 
 function renderChips() {{
   chipsEl.innerHTML = "";
@@ -384,8 +462,14 @@ function renderFlowTheme() {{
   if (!r) return;
   stF.innerHTML = r.flowSvgs[curTheme] || r.flowSvgs.classic;
   paneFlow.classList.toggle("dark-bg", curTheme === "dark");
-  document.getElementById("head-flow").textContent = `cktir-flow v{ver_esc} (${{curTheme}} theme · Flow Score ${{r.flowScore}})`;
+  document.getElementById("head-flow").textContent = `Baseline Flow v{ver_esc} (${{curTheme}} · Score ${{r.flowScore}})`;
   fitOne("flow");
+  if (r.semanticSvgs) {{
+    stS.innerHTML = r.semanticSvgs[curTheme] || r.semanticSvgs.classic;
+    paneSem.classList.toggle("dark-bg", curTheme === "dark");
+    document.getElementById("head-semantic").textContent = `Semantic Plan (${{curTheme}} · Int ${{r.semanticInternalScore}} · Wire ${{r.semanticWireLength}} px)`;
+    if (mode === "three") fitOne("semantic");
+  }}
 }}
 
 function selectCircuit(idx) {{
@@ -394,16 +478,35 @@ function selectCircuit(idx) {{
   if (!r) return;
   renderChips();
   stG.innerHTML = r.goldenSvg;
+  const hasSem = Boolean(r.semanticSvgs);
+  modeThreeBtn.style.display = hasSem ? "" : "none";
+  if (!hasSem && mode === "three") {{
+    mode = "side";
+    wsEl.classList.remove("three-mode");
+    document.getElementById("mode-side").classList.add("active");
+    modeThreeBtn.classList.remove("active");
+  }}
   stF.innerHTML = r.flowSvgs[curTheme] || r.flowSvgs.classic;
   paneFlow.classList.toggle("dark-bg", curTheme === "dark");
   document.getElementById("head-golden").textContent = `Human Golden (${{r.license}} · Score ${{r.goldenScore}})`;
-  document.getElementById("head-flow").textContent = `cktir-flow v{ver_esc} (${{curTheme}} theme · Score ${{r.flowScore}})`;
+  document.getElementById("head-flow").textContent = `Baseline Flow v{ver_esc} (${{curTheme}} · Score ${{r.flowScore}})`;
+  if (hasSem) {{
+    stS.innerHTML = r.semanticSvgs[curTheme] || r.semanticSvgs.classic;
+    paneSem.classList.toggle("dark-bg", curTheme === "dark");
+    document.getElementById("head-semantic").textContent = `Semantic Plan (${{curTheme}} · Int ${{r.semanticInternalScore}} · Wire ${{r.semanticWireLength}} px)`;
+  }} else {{
+    stS.innerHTML = "";
+  }}
   blurbEl.textContent = r.blurb;
   srcLinkEl.href = r.sourceUrl;
+  const semPill = hasSem
+    ? `<span class="pill pass">Semantic Plan: Int ${{r.semanticInternalScore}} · Wire ${{r.semanticWireLength}} px · AR ${{r.semanticAspectRatio}}</span>`
+    : "";
   metaEl.innerHTML = `
     <span class="pill pass">${{r.hardGatesPassed ? "HARD GATES PASS · 0 overlaps" : "AUDIT CHECK"}}</span>
     <span class="pill gold">Golden: ${{r.goldenScore}}</span>
     <span class="pill">Flow Cal: ${{r.flowScore}} (Internal: ${{r.flowInternalScore}})</span>
+    ${{semPill}}
     <span class="pill">${{r.deviceCount}} devices</span>
     <span class="pill">Wire: ${{r.wireLength}} px · ${{r.wireBends}} bends · AR ${{r.aspectRatio}}</span>
   `;
@@ -420,7 +523,7 @@ function attachPanZoom(vp, which) {{
     if (!dragging) return;
     const dx = e.clientX - sx, dy = e.clientY - sy;
     sx = e.clientX; sy = e.clientY;
-    const targets = syncEl.checked ? ["golden", "flow"] : [which];
+    const targets = syncEl.checked ? activeKeys() : [which];
     targets.forEach((t) => {{ state[t].tx += dx; state[t].ty += dy; applyTransform(t); }});
   }});
   const stop = () => {{ dragging = false; vp.classList.remove("dragging"); }};
@@ -431,7 +534,7 @@ function attachPanZoom(vp, which) {{
     const factor = e.deltaY < 0 ? 1.14 : 0.88;
     const rect = vp.getBoundingClientRect();
     const mx = e.clientX - rect.left, my = e.clientY - rect.top;
-    const targets = syncEl.checked ? ["golden", "flow"] : [which];
+    const targets = syncEl.checked ? activeKeys() : [which];
     targets.forEach((t) => {{
       const s = state[t];
       const ns = Math.max(0.15, Math.min(8, s.scale * factor));
@@ -446,12 +549,13 @@ function attachPanZoom(vp, which) {{
 
 attachPanZoom(vpG, "golden");
 attachPanZoom(vpF, "flow");
+attachPanZoom(vpS, "semantic");
 
 document.getElementById("zoom-in").onclick = () => {{
-  ["golden", "flow"].forEach((t) => {{ state[t].scale = Math.min(8, state[t].scale * 1.2); applyTransform(t); }});
+  activeKeys().forEach((t) => {{ state[t].scale = Math.min(8, state[t].scale * 1.2); applyTransform(t); }});
 }};
 document.getElementById("zoom-out").onclick = () => {{
-  ["golden", "flow"].forEach((t) => {{ state[t].scale = Math.max(0.15, state[t].scale / 1.2); applyTransform(t); }});
+  activeKeys().forEach((t) => {{ state[t].scale = Math.max(0.15, state[t].scale / 1.2); applyTransform(t); }});
 }};
 document.getElementById("zoom-fit").onclick = fitBoth;
 
@@ -460,12 +564,15 @@ themeEl.onchange = () => {{ curTheme = themeEl.value; renderFlowTheme(); }};
 function setMode(next) {{
   mode = next;
   wsEl.classList.toggle("slider-mode", mode === "slider");
+  wsEl.classList.toggle("three-mode", mode === "three");
   document.getElementById("mode-side").classList.toggle("active", mode === "side");
   document.getElementById("mode-slider").classList.toggle("active", mode === "slider");
+  modeThreeBtn.classList.toggle("active", mode === "three");
   requestAnimationFrame(fitBoth);
 }}
 document.getElementById("mode-side").onclick = () => setMode("side");
 document.getElementById("mode-slider").onclick = () => setMode("slider");
+modeThreeBtn.onclick = () => setMode("three");
 
 const sliderBar = document.getElementById("slider-bar");
 let sliding = false;
