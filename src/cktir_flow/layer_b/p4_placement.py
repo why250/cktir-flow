@@ -21,8 +21,10 @@ from .p4_arrays import (
 from .p4_cmos_comb import is_pure_cmos_combinational, place_cmos_combinational_cell
 from .p4_digital import _place_cmos_digital_cell, build_cross_coupled_x_svg
 from .p4_hierarchical import place_connectivity_hierarchical
+from .p4_semantic import place_from_semantic_plan
 from .p4_testbench import _place_hierarchical_top_chip, _place_single_dut_testbench
-from .snapshot import PassSnapshot
+from .semantic_plan import SemanticLayoutPlan
+from .snapshot import PassSnapshot, SymmetryPair
 
 __all__ = [
     "_classify_instance_ports",
@@ -94,12 +96,43 @@ def run_p4_placement(
     solver: str = "default",
     config: FlowConfig | None = None,
     hierarchical_mode: str | None = None,
+    semantic_plan: SemanticLayoutPlan | None = None,
+    semantic_pitch_step: int = 0,
 ) -> PassSnapshot:
     """Execute P4: causal DAG column assignment and structured motif/array/bit-slice/testbench/top-chip placement."""
     cfg = config or FlowConfig()
     col_map = _compute_dag_longest_path_columns(module, snap)
     power_rails = set(snap.power_rails)
     ground_rails = set(snap.ground_rails)
+
+    # 0. Explicit coordinate-free semantic layout plan (LLM / user-guided flat placement)
+    if (
+        cfg.enable_semantic_plan
+        and semantic_plan is not None
+        and not module.instances
+        and module.devices
+    ):
+        sem_res = place_from_semantic_plan(module, semantic_plan, cfg, start_step=semantic_pitch_step)
+        merged_sym = list(snap.symmetry_pairs)
+        seen_sym = {frozenset((sp.left_ref, sp.right_ref)) for sp in merged_sym}
+        for left_ref, right_ref in semantic_plan.symmetry_pairs:
+            key = frozenset((left_ref, right_ref))
+            if key not in seen_sym:
+                seen_sym.add(key)
+                merged_sym.append(SymmetryPair(left_ref=left_ref, right_ref=right_ref, kind="semantic"))
+        return snap.evolve(
+            "P4",
+            column_map=tuple(sorted(sem_res.col_map.items())),
+            placed_devs=tuple(sorted(sem_res.placed_devs.items())),
+            placed_insts=(),
+            symmetry_pairs=tuple(merged_sym),
+            local_left_ports=(),
+            local_right_ports=(),
+            placement_strategy="semantic_plan_v1",
+            box_internal_svg=(),
+            box_routed_pairs=frozenset(),
+            internally_routed_nets=frozenset(),
+        )
 
     # 1. Differential / multi-row folded passive array (e.g., CDAC_ARRAY_8B)
     folded_refs = {

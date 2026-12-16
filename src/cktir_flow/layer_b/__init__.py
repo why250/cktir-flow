@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
 
 from cktir.model import Module
 from cktir.schematic import CompiledSchematic
@@ -22,6 +23,13 @@ from .p4_placement import build_cross_coupled_x_svg, run_p4_placement
 from .p5_shunts import run_p5_shunts
 from .p6_closure import run_p6_closure
 from .p7_annotate import run_p7_annotate
+from .semantic_plan import (
+    SEMANTIC_PLAN_SCHEMA,
+    SemanticDeviceSlot,
+    SemanticLayoutPlan,
+    SemanticPlanError,
+    parse_semantic_plan,
+)
 from .snapshot import FoldedArrayBank, FoldedArrayGroup, ParallelFoldGroup, PassSnapshot, QuotientBox, SymmetryPair
 
 
@@ -77,6 +85,8 @@ def _run_p4_to_p7(
     cfg: FlowConfig,
     hierarchical_mode: str | None = None,
     enable_bus_corridors: bool = True,
+    semantic_plan: SemanticLayoutPlan | None = None,
+    semantic_pitch_step: int = 0,
 ) -> tuple[PassSnapshot, CompiledSchematic]:
     s4 = run_p4_placement(
         canon,
@@ -84,6 +94,8 @@ def _run_p4_to_p7(
         solver=solver,
         config=cfg,
         hierarchical_mode=hierarchical_mode,
+        semantic_plan=semantic_plan,
+        semantic_pitch_step=semantic_pitch_step,
     )
     s5 = run_p5_shunts(canon, s4)
     s6 = run_p6_closure(
@@ -105,10 +117,50 @@ def run_layer_b_pipeline(
     instance_prefix: str = "",
     max_stub_span_x: float | None = None,
     config: FlowConfig | None = None,
+    semantic_plan: Mapping[str, Any] | SemanticLayoutPlan | None = None,
+    strict_semantic_plan: bool = False,
 ) -> tuple[PassSnapshot, CompiledSchematic]:
     """Execute the full immutable P1 -> P7 Layer B compilation pipeline."""
     cfg = config or FlowConfig()
     canon = canonicalize_module(module)
+    resolved_dc = _instance_dc_op(dc_op, instance_prefix)
+
+    raw_plan = semantic_plan if semantic_plan is not None else canon.hints.get("semantic_plan")
+    if raw_plan is not None and cfg.enable_semantic_plan and not canon.instances and canon.devices:
+        parsed_plan: SemanticLayoutPlan | None = None
+        try:
+            parsed_plan = parse_semantic_plan(raw_plan, canon.devices.keys())
+        except SemanticPlanError:
+            if strict_semantic_plan:
+                raise
+            parsed_plan = None
+
+        if parsed_plan is not None:
+            s1_raw = run_p1_topology(canon)
+            s2_raw = run_p2_symmetry(canon, s1_raw)
+            s3_raw = run_p3_boxing(canon, s2_raw)
+            last_audit: dict[str, int] = {}
+            for retry_step in (0, 2):
+                cand = _run_p4_to_p7(
+                    canon,
+                    s3_raw,
+                    dc_op=resolved_dc,
+                    solver=solver,
+                    max_stub_span_x=max_stub_span_x,
+                    cfg=cfg,
+                    semantic_plan=parsed_plan,
+                    semantic_pitch_step=retry_step,
+                )
+                last_audit = audit_page(cand[1], canon)
+                if bool(cand[1].metrics.hard_gates_passed) and all(v == 0 for v in last_audit.values()):
+                    return cand
+            if strict_semantic_plan:
+                raise SemanticPlanError(
+                    "hard_gate_failed",
+                    f"Semantic plan failed Layer D hard gates after pitch retry: {last_audit}",
+                    details={"audit": last_audit},
+                )
+
     fold_groups = (
         detect_parallel_fold_groups(canon, min_count=cfg.parallel_fold_min_count)
         if cfg.fold_parallel_fingers
@@ -120,7 +172,6 @@ def run_layer_b_pipeline(
     s1 = run_p1_topology(core_mod)
     s2 = run_p2_symmetry(core_mod, s1)
     s3 = run_p3_boxing(core_mod, s2)
-    resolved_dc = _instance_dc_op(dc_op, instance_prefix)
 
     primary = _run_p4_to_p7(
         core_mod,
@@ -183,7 +234,12 @@ __all__ = [
     "ParallelFoldGroup",
     "PassSnapshot",
     "QuotientBox",
+    "SEMANTIC_PLAN_SCHEMA",
+    "SemanticDeviceSlot",
+    "SemanticLayoutPlan",
+    "SemanticPlanError",
     "SymmetryPair",
+    "parse_semantic_plan",
     "build_cross_coupled_x_svg",
     "canonicalize_module",
     "choose_candidate",

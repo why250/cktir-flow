@@ -19,6 +19,7 @@ from .export.canvas_json import export_eda_source_v3
 from .export.rnl import export_snapshot_rnl
 from .export.static_html import build_static_html
 from .layer_a.theme import VALID_THEMES
+from .layer_b.semantic_plan import SemanticPlanError
 
 SPICE_SUFFIXES = frozenset({".sp", ".spice", ".cir", ".net", ".cdl"})
 
@@ -119,6 +120,16 @@ def _cmd_render(args: argparse.Namespace) -> int:
     try:
         design, module, all_modules = _load_modules(input_path, subckt=args.subckt, pdk=args.pdk)
         dc_op = _load_dc_op(args.dc_op)
+        semantic_plan_raw: dict[str, Any] | None = None
+        if args.plan is not None:
+            if not args.plan.exists():
+                print(f"error: semantic plan file not found: {args.plan}", file=sys.stderr)
+                return 2
+            loaded_plan = json.loads(args.plan.read_text(encoding="utf-8"))
+            if not isinstance(loaded_plan, dict):
+                print(f"error: semantic plan in {args.plan} must be a JSON object", file=sys.stderr)
+                return 2
+            semantic_plan_raw = loaded_plan
         eda_module_name: str | None = (
             _resolve_module_name(args.module, all_modules, input_path.name) if args.module else None
         )
@@ -131,12 +142,21 @@ def _cmd_render(args: argparse.Namespace) -> int:
 
     cfg = FlowConfig(theme=args.theme, minimal_frame=bool(args.no_header), label_style=args.label_style, candidate_search_k=int(getattr(args, "candidates", 1)))
     compiler = FlowSchematicCompiler(config=cfg)
-    page = compiler.compile(
-        module,
-        solver=args.solver,
-        dc_op=dc_op,
-        instance_prefix=args.instance or "",
-    )
+    try:
+        page = compiler.compile(
+            module,
+            solver=args.solver,
+            dc_op=dc_op,
+            instance_prefix=args.instance or "",
+            semantic_plan=semantic_plan_raw,
+            strict_semantic_plan=bool(args.strict_plan),
+        )
+    except SemanticPlanError as exc:
+        if args.json:
+            print(json.dumps(exc.to_dict(), ensure_ascii=False))
+        else:
+            print(f"error: semantic plan failed ({exc.reason}): {exc}", file=sys.stderr)
+        return 2
 
     svg_out: Path | None = args.output
     html_out: Path | None = args.html
@@ -234,6 +254,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--rnl", type=Path, default=None, help="Output RNL 0.4 SPICE+RNL (.rnl.sp) file.")
     p_render.add_argument("--eda-source", type=Path, default=None, help="Output analog-canvas-eda-source-v3 JSON handoff file.")
     p_render.add_argument("--eda-source-dir", type=Path, default=None, help="Batch-export every module in design.modules as <DIR>/<cellName>.eda.json (maxItems: 1 each).")
+    p_render.add_argument("--plan", type=Path, default=None, help="Optional semantic-layout-plan-v1 JSON file for hybrid LLM/guided flat placement.")
+    p_render.add_argument("--strict-plan", action="store_true", help="Fail with exit code 2 instead of falling back to default P4 if --plan validation or hard gates fail.")
     p_render.add_argument("--dc-op", type=Path, default=None, help="Optional .dc_op.json operating-point sidecar file.")
     p_render.add_argument("--instance", default="", help="Optional hierarchical instance prefix for DC-OP overlay filtering.")
     p_render.add_argument("--strict", action="store_true", help="Exit with code 1 if any schematic hard gate fails.")
