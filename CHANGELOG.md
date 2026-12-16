@@ -2,6 +2,14 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.20.2] - 2026-12-16
+
+### Added
+- **B1 Topology-Driven General Flow Backbone (`src/cktir_flow/layer_c/general_flow.py`, `FlowConfig.enable_general_flow_backbone`)**: Passes `col_map` and `QuotientBox` (`s3.quotient_boxes`) from `layer_b/p4_placement.py:run_p4_placement` through `GridSlotPlacementSolver.solve` into `layer_c/grid_cost.py:place_shunts_banks_and_remaining`, replacing dictionary-order row dumps on non-motif circuits with deterministic `FlowColumnSlot` QuotientBox grouping, coaxial vertical DC conduction stacks, recency-weighted connectivity ordering, and balanced 2D single-tier wrapping.
+- **B2 Constrained 2D Discrete Slot Refinement (`src/cktir_flow/layer_c/slot_actions.py`, `layer_c/lbfgs_refine.py`)**: Upgrades `refine_slots_zero_regression` from V3-only flips to **V1** (`apply_v1_floating_row_shifts`), **V2** (`apply_v2_column_series_swaps`), and **V3** (`apply_v3_polarity_flips`) with crossing-aware HPWL scoring, `DiscreteActionStats` telemetry, `locked_refs` motif/box protection, and 4-terminal-safe `rerender_shifted_symbol`.
+- **B3 Multi-Objective HiGHS MILP Upgrade (`src/cktir_flow/layer_c/milp_align.py`, `FlowConfig.milp_max_step_k`, `FlowConfig.milp_unlock_isolated_mosfets`)**: Adds selective MOSFET unlocking (locking motif & multi-fanout common-gate bias-bus MOSFETs while unlocking isolated switches/buffers), expanded `[-4, +4]` (`±80px`) grid shift window, 0-bend alignment preservation, `w_tee` 3-pin trunk centering (`tees_centered`), same-column vertical ordering constraints, and VDD-rail-safe shift clamping.
+- **v0.20 Regression Suite (`tests/test_v020_general_flow_and_milp.py`)**: Covers B1 QuotientBox/coaxial stack grouping, permutation determinism, opt-out toggle, B2 V1/V2/V3 slot actions & 4-pin rerendering, and B3 selective MOSFET unlocking & multi-grid jog elimination.
+
 ## [0.19.3] - 2026-12-16
 
 ### Added

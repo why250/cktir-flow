@@ -250,13 +250,25 @@ def run_p4_placement(
         list(snap.cktir_boxes),
         power_rails,
         ground_rails,
+        col_map=col_map,
+        quotient_boxes=snap.quotient_boxes,
+        enable_general_flow_backbone=cfg.enable_general_flow_backbone,
     )
+    motif_locked: set[str] = {ref for mt in snap.motifs for ref in mt.devices}
+    for sp in snap.symmetry_pairs:
+        motif_locked.update((sp.left_ref, sp.right_ref))
+    for _net, ref_a, ref_b in placement.box_routed_pairs:
+        motif_locked.add(ref_a.split(":", 1)[0])
+        motif_locked.add(ref_b.split(":", 1)[0])
+    locked_refs = frozenset(motif_locked)
+
     refined = refine_slots_zero_regression(
         module,
         placement.placed_devs,
         placement.placed_insts,
         all_rails,
         config=cfg,
+        locked_refs=locked_refs,
     )
     milp_res = solve_vertical_jog_milp(
         module,
@@ -264,6 +276,7 @@ def run_p4_placement(
         all_rails,
         solver_mode=solver,
         config=cfg,
+        bias_locked_refs=locked_refs,
     )
     final_devs, final_insts, compacted = compact_wide_grid_placement(
         module,

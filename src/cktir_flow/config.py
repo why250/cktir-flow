@@ -45,6 +45,10 @@ class FlowConfig:
     optimize_pin_orientation: bool = True
     candidate_search_k: int = 1
 
+    enable_general_flow_backbone: bool = True
+    milp_max_step_k: int = 4
+    milp_unlock_isolated_mosfets: bool = True
+
     # MILP hierarchical objective weights: W_jog >> W_tee >> W_rail >> W_center >> W_stay
     w_jog: float = 1000.0
     w_tee: float = 100.0

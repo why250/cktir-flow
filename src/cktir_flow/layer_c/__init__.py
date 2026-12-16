@@ -1,7 +1,8 @@
-"""Layer C exports: L-BFGS-B + slot refinement, deterministic highspy MILP, state-aware A*, and bus corridors."""
+"""Layer C exports: general flow backbone, V1/V2/V3 slot refinement, deterministic MILP, A*, and bus corridors."""
 from __future__ import annotations
 
 from .bus_corridor import BusCorridorResult, route_multi_instance_bus_corridors, route_port_bundles
+from .general_flow import FlowColumnSlot, build_general_flow_columns, place_general_flow_backbone
 from .lbfgs_refine import (
     RefinementResult,
     compute_lbfgs_continuous_prior,
@@ -15,20 +16,33 @@ from .router import (
     straighten_u_detours_in_path,
     try_direct_orthogonal_route,
 )
+from .slot_actions import (
+    DiscreteActionStats,
+    apply_v1_floating_row_shifts,
+    apply_v2_column_series_swaps,
+    apply_v3_polarity_flips,
+)
 
 __all__ = [
     "BusCorridorResult",
+    "DiscreteActionStats",
+    "FlowColumnSlot",
     "MilpAlignResult",
     "RefinementResult",
     "RoutedNetPath",
+    "apply_v1_floating_row_shifts",
+    "apply_v2_column_series_swaps",
+    "apply_v3_polarity_flips",
+    "build_general_flow_columns",
     "compute_lbfgs_continuous_prior",
     "is_highspy_available",
     "negotiate_ripup_reroute",
+    "place_general_flow_backbone",
     "refine_slots_zero_regression",
     "route_multi_instance_bus_corridors",
     "route_port_bundles",
     "route_point_to_point_state_astar",
+    "solve_vertical_jog_milp",
     "straighten_u_detours_in_path",
     "try_direct_orthogonal_route",
-    "solve_vertical_jog_milp",
 ]

@@ -3,13 +3,15 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 
 from cktir.model import Device, Module
 from cktir.motifs import Motif
 
 from ..layer_a.primitives import SymbolRender, draw_subckt_block
+from ..layer_b.snapshot import QuotientBox
 from .dc_stratify import PlacementResult, _compute_dc_potential_rows
+from .general_flow import place_general_flow_backbone
 from .ortho_router import _channel_axis_dx
 
 CommitDevFn = Callable[..., SymbolRender]
@@ -229,6 +231,9 @@ def place_shunts_banks_and_remaining(
     ground_rails: set[str],
     next_free_x: float,
     commit_dev: CommitDevFn,
+    col_map: Mapping[str, int] | None = None,
+    quotient_boxes: Sequence[QuotientBox] = (),
+    enable_general_flow_backbone: bool = True,
 ) -> None:
     """Place shunt passives, parallel mirror/bias banks, and remaining DC-stratified devices."""
     all_rails = power_rails | ground_rails
@@ -250,6 +255,8 @@ def place_shunts_banks_and_remaining(
                     for pname, pnet in module.devices[r].pins.items()
                     if pnet == sig_net and pname in sym.pins
                 ]
+                if enable_general_flow_backbone and col_map is not None and not sig_ys:
+                    continue
                 anchor_y = (sum(sig_ys) / len(sig_ys)) if sig_ys else 230.0
                 commit_dev(dev, shunt_x, anchor_y + 34.0, horizontal=False)
                 shunt_x += 105.0
@@ -315,7 +322,22 @@ def place_shunts_banks_and_remaining(
     used_rows = {dc_rows.get(d.ref, 1) for d in remaining}
     row_ys = (170.0, 240.0, 310.0) if not placed_refs and used_rows == {0, 2} else (170.0, 305.0, 440.0)
     col_step = 132.0 if len(module.devices) >= 12 else 145.0
-    if not placed_refs and len(remaining) >= 6 and len(used_rows) == 1:
+    if enable_general_flow_backbone and col_map is not None and len(placed_refs) * 2 <= len(module.devices):
+        place_general_flow_backbone(
+            module,
+            res,
+            placed_refs,
+            used_bboxes,
+            col_map=col_map,
+            quotient_boxes=quotient_boxes,
+            dc_rows=dc_rows,
+            power_rails=power_rails,
+            ground_rails=ground_rails,
+            next_free_x=next_free_x,
+            commit_dev=commit_dev,
+            skip_refs=frozenset(d.ref for d in sub_taps),
+        )
+    elif not placed_refs and len(remaining) >= 6 and len(used_rows) == 1:
         max_cols = max(4, math.ceil(math.sqrt(len(remaining) * 1.5)))
         base_y = row_ys[1]
         for idx, dev in enumerate(remaining):

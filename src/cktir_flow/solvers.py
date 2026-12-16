@@ -4,6 +4,8 @@ from __future__ import annotations
 import math
 import random
 from collections import defaultdict
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from cktir.model import Module
 from cktir.motifs import Motif
@@ -59,8 +61,21 @@ class SimulatedAnnealingPlacementSolver:
         boxes: list[SchematicBox],
         power_rails: set[str],
         ground_rails: set[str],
+        *,
+        col_map: Mapping[str, int] | None = None,
+        quotient_boxes: Sequence[Any] = (),
+        enable_general_flow_backbone: bool = True,
     ) -> PlacementResult:
-        base = GridSlotPlacementSolver().solve(module, motifs, boxes, power_rails, ground_rails)
+        base = GridSlotPlacementSolver().solve(
+            module,
+            motifs,
+            boxes,
+            power_rails,
+            ground_rails,
+            col_map=col_map,
+            quotient_boxes=quotient_boxes,
+            enable_general_flow_backbone=enable_general_flow_backbone,
+        )
         all_rails = power_rails | ground_rails
         motif_refs = {ref for m in motifs for ref in m.devices}
         swappable_groups: dict[str, list[str]] = defaultdict(list)
@@ -127,8 +142,21 @@ class HighsMilpPlacementSolver:
         boxes: list[SchematicBox],
         power_rails: set[str],
         ground_rails: set[str],
+        *,
+        col_map: Mapping[str, int] | None = None,
+        quotient_boxes: Sequence[Any] = (),
+        enable_general_flow_backbone: bool = True,
     ) -> PlacementResult:
-        base = GridSlotPlacementSolver().solve(module, motifs, boxes, power_rails, ground_rails)
+        base = GridSlotPlacementSolver().solve(
+            module,
+            motifs,
+            boxes,
+            power_rails,
+            ground_rails,
+            col_map=col_map,
+            quotient_boxes=quotient_boxes,
+            enable_general_flow_backbone=enable_general_flow_backbone,
+        )
         try:
             import highspy  # type: ignore[import-not-found]
         except ImportError:

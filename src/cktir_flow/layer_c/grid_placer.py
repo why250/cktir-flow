@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from html import escape
 
 from cktir.model import Device, Module
@@ -11,6 +12,7 @@ from ..layer_a.boxes import SchematicBox
 from ..layer_a.primitives import SymbolRender
 from ..layer_a.primitives import bboxes_overlap as _bboxes_overlap
 from ..layer_a.primitives import render_device_symbol as _render_device_symbol
+from ..layer_b.snapshot import QuotientBox
 from .dc_stratify import PlacementResult, _compute_dc_potential_rows
 from .grid_cost import (
     place_complementary_cs_stages,
@@ -30,6 +32,10 @@ class GridSlotPlacementSolver:
         boxes: list[SchematicBox],
         power_rails: set[str],
         ground_rails: set[str],
+        *,
+        col_map: Mapping[str, int] | None = None,
+        quotient_boxes: Sequence[QuotientBox] = (),
+        enable_general_flow_backbone: bool = True,
     ) -> PlacementResult:
         all_rails = power_rails | ground_rails
         res = PlacementResult()
@@ -411,5 +417,8 @@ class GridSlotPlacementSolver:
             ground_rails=ground_rails,
             next_free_x=next_free_x,
             commit_dev=_commit_dev,
+            col_map=col_map,
+            quotient_boxes=quotient_boxes,
+            enable_general_flow_backbone=enable_general_flow_backbone,
         )
         return res

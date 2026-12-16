@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol
 
 from cktir.model import Module
 from cktir.motifs import Motif
@@ -28,8 +29,16 @@ class PlacementSolver(Protocol):
     """Pluggable placement solver protocol."""
 
     def solve(
-        self, module: Module, motifs: list[Motif], boxes: list[SchematicBox], power_rails: set[str],
+        self,
+        module: Module,
+        motifs: list[Motif],
+        boxes: list[SchematicBox],
+        power_rails: set[str],
         ground_rails: set[str],
+        *,
+        col_map: Mapping[str, int] | None = None,
+        quotient_boxes: Sequence[Any] = (),
+        enable_general_flow_backbone: bool = True,
     ) -> PlacementResult: ...
 
 
