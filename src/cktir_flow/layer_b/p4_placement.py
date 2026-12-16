@@ -18,6 +18,7 @@ from .p4_arrays import (
     _place_bit_slice_instance_array,
     _place_folded_passive_array_module,
 )
+from .p4_cmos_comb import is_pure_cmos_combinational, place_cmos_combinational_cell
 from .p4_digital import _place_cmos_digital_cell, build_cross_coupled_x_svg
 from .p4_hierarchical import place_connectivity_hierarchical
 from .p4_testbench import _place_hierarchical_top_chip, _place_single_dut_testbench
@@ -241,6 +242,24 @@ def run_p4_placement(
             internally_routed_nets=frozenset(),
         )
 
+    # 4c. Pure CMOS combinational gate cell (e.g., 26T Full Adder, Approx Sum)
+    if cfg.enable_cmos_combinational_placer and is_pure_cmos_combinational(module, snap.motifs):
+        placed_devs, box_svg, box_pairs = place_cmos_combinational_cell(
+            module, snap, power_rails, ground_rails, cfg, col_map=col_map
+        )
+        return snap.evolve(
+            "P4",
+            column_map=tuple(sorted(col_map.items())),
+            placed_devs=tuple(sorted(placed_devs.items())),
+            placed_insts=(),
+            local_left_ports=(),
+            local_right_ports=(),
+            box_internal_svg=tuple(box_svg),
+            placement_strategy="cmos_combinational",
+            box_routed_pairs=frozenset(box_pairs),
+            internally_routed_nets=frozenset(),
+        )
+
     # 5. General analog & hierarchical placement + Layer C (L-BFGS-B slot refinement + deterministic MILP)
     all_rails = power_rails | ground_rails
     active_solver = HighsMilpPlacementSolver() if solver == "milp" else GridSlotPlacementSolver()
@@ -289,6 +308,7 @@ def run_p4_placement(
         grid_unit=cfg.grid_unit,
         has_box_wires=bool(placement.box_internal_svg),
     )
+    oriented_changed = False
     if cfg.optimize_pin_orientation and len(final_devs) >= 6:
         locked = frozenset(
             {r for m in snap.motifs for r in m.devices}
@@ -316,6 +336,17 @@ def run_p4_placement(
             for k in final_devs
         ):
             final_devs = swapped_devs
+            oriented_changed = True
+    if cfg.enable_post_wrap_milp and (compacted or oriented_changed):
+        post_milp = solve_vertical_jog_milp(
+            module,
+            final_devs,
+            all_rails,
+            solver_mode=solver,
+            config=cfg,
+            bias_locked_refs=locked_refs,
+        )
+        final_devs = post_milp.placed_devs
     box_svg = () if compacted else tuple(placement.box_internal_svg)
     box_pairs = frozenset() if compacted else frozenset(placement.box_routed_pairs)
     return snap.evolve(

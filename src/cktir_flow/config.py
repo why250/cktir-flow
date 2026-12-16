@@ -46,6 +46,8 @@ class FlowConfig:
     candidate_search_k: int = 1
 
     enable_general_flow_backbone: bool = True
+    enable_post_wrap_milp: bool = True
+    enable_cmos_combinational_placer: bool = True
     milp_max_step_k: int = 4
     milp_unlock_isolated_mosfets: bool = True
 
