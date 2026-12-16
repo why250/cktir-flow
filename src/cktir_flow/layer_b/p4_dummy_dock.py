@@ -131,12 +131,12 @@ def attach_dummy_dock(
 
     max_ax = max(b[2] for b in all_active_bboxes)
     active_w = max(220.0, max_ax - min_ax)
-    pitch_x = 104.0
+    pitch_x = 124.0
     pitch_y = 82.0
     cols = max(1, min(len(ordered_dummies), max(3, int(active_w // pitch_x))))
     dock_left = max(vx + 44.0, min_ax)
-    dock_top = math.ceil((max_ay + 12.0) / cfg.grid_unit) * cfg.grid_unit
-
+    max_wire_y = max((max(y1, y2) for _, y1, _, y2 in snapshot.wire_segments), default=max_ay)
+    dock_top = math.ceil((max(max_ay, max_wire_y) + 16.0) / cfg.grid_unit) * cfg.grid_unit
     dock_syms: dict[str, SymbolRender] = {}
     dock_wire_lines: list[str] = ['  <g class="wires">']
     dock_rail_lines: list[str] = []
@@ -227,6 +227,12 @@ def attach_dummy_dock(
 
     # Ensure every shared active-core net has a matching stub pill touching its active wire for SVS 0-open closure
     for snet in sorted(shared_active_nets):
+        esc_s_chk = escape(snet)
+        # Skip if active core already emitted a local stub pill for this net (prevents duplicate adjacent pills)
+        if f'data-net="{esc_s_chk}"' in compiled.svg and 'fill="#ecfeff"' in compiled.svg and re.search(
+            rf'fill="#ecfeff"[^>]*/>\s*<text[^>]*data-net="{re.escape(esc_s_chk)}"', compiled.svg
+        ):
+            continue
         anchor = _find_active_wire_anchor(compiled.svg, snet)
         if anchor is not None:
             ax, ay = anchor

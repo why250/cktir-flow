@@ -299,3 +299,103 @@ def compute_full_extrema_viewbox(
     max_x = max(720.0, math.ceil(max(xs) + margin))
     max_y = max(340.0, math.ceil(max(ys) + margin))
     return (min_x, min_y, max_x - min_x, max_y - min_y)
+
+
+_ATTR_RE = re.compile(r'([a-zA-Z0-9_:-]+)="([^"]*)"')
+
+
+def deduplicate_adjacent_stub_pills(svg: str, *, min_dist: float = 48.0) -> str:
+    """Remove duplicate same-net stub pill (<rect>+<text>) pairs within ``min_dist`` px."""
+    lines = svg.splitlines()
+    kept_coords: dict[str, list[tuple[float, float]]] = {}
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        if (
+            i + 1 < len(lines)
+            and "<rect " in ln
+            and 'fill="#ecfeff"' in ln
+            and "<text " in lines[i + 1]
+            and 'data-net="' in lines[i + 1]
+        ):
+            tln = lines[i + 1]
+            attrs = dict(_ATTR_RE.findall(tln))
+            net = attrs.get("data-net", "")
+            try:
+                tx, ty = float(attrs.get("x", "0")), float(attrs.get("y", "0"))
+            except ValueError:
+                tx, ty = 0.0, 0.0
+            prev = kept_coords.setdefault(net, [])
+            if net and any(((tx - px) ** 2 + (ty - py) ** 2) ** 0.5 <= min_dist for px, py in prev):
+                i += 2
+                continue
+            prev.append((tx, ty))
+            out.append(ln)
+            out.append(tln)
+            i += 2
+            continue
+        out.append(ln)
+        i += 1
+    return "\n".join(out) + ("\n" if svg.endswith("\n") else "")
+
+
+def select_crossing_stub_candidates(
+    wires_svg: list[str],
+    net_points: dict[str, list[tuple[float, float]]],
+    stubbed_nets: list[str],
+    *,
+    span_threshold: float,
+    budget: int,
+) -> frozenset[str]:
+    """Identify top non-differential bias/control or high-fanout (>=4) bus nets adding >=4 crossings."""
+    from collections import defaultdict
+
+    from cktir.schematic.api import parse_svg_path_segments as _parse_segs
+
+    from ..layer_c.ortho_router import (
+        _DIFF_SIGNAL_RE,
+        _count_perp_crossings,
+        _index_prior_hv,
+        _is_bias_or_control_net,
+    )
+
+    if budget <= 0 or span_threshold <= 0.0:
+        return frozenset()
+    net_segs_map: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)
+    for wl in wires_svg:
+        if 'data-net="' in wl and 'd="' in wl:
+            n_name = wl.split('data-net="', 1)[1].split('"', 1)[0]
+            d_str = wl.split('d="', 1)[1].split('"', 1)[0]
+            net_segs_map[n_name].extend(_parse_segs(d_str))
+
+    candidates: list[tuple[int, float, str]] = []
+    for n_name, n_segs in net_segs_map.items():
+        if not n_segs or n_name in stubbed_nets or _DIFF_SIGNAL_RE.match(n_name.strip()):
+            continue
+        pts_n = net_points.get(n_name, [])
+        if len(pts_n) < 2:
+            continue
+        is_eligible = _is_bias_or_control_net(n_name)
+        if not is_eligible:
+            continue
+        other_segs = [s for k_n, seg_l in net_segs_map.items() if k_n != n_name for s in seg_l]
+        ph_o, pv_o = _index_prior_hv(other_segs)
+        nx = _count_perp_crossings(n_segs, ph_o, pv_o) if (ph_o or pv_o) else 0
+        xs_n = [pt[0] for pt in pts_n]
+        ys_n = [pt[1] for pt in pts_n]
+        hpwl_n = (max(xs_n) - min(xs_n)) + (max(ys_n) - min(ys_n))
+        if nx >= 4 and (hpwl_n >= span_threshold * 0.55 or nx >= 5):
+            candidates.append((nx, hpwl_n, n_name))
+    candidates.sort(key=lambda item: (-item[0], -item[1], item[2]))
+    return frozenset(item[2] for item in candidates[:budget])
+
+_OUTPUT_PORT_RE = re.compile(
+    r"^(?:v?out(?:[pn]?|[_0-9][a-z0-9_]*)?|vo[pn]?|q|qb|y|dout\d*)$",
+    re.IGNORECASE,
+)
+
+
+def is_output_port_name(name: str) -> bool:
+    """Return True when an untyped SPICE inout port name denotes a schematic output."""
+    return bool(_OUTPUT_PORT_RE.match(name.strip()))

@@ -11,16 +11,17 @@ from pathlib import Path
 from .golden_metrics import LayoutFeatureVector
 
 # Calibrated penalty weights over LayoutFeatureVector (pure geometric, zero style bias).
+# v0.17.3 true-metric Bradley-Terry calibrated defaults (bounded within ±20% of v0.16.3 priors).
 DEFAULT_CALIBRATION_WEIGHTS: dict[str, float] = {
-    "util_deficit": 28.0,
-    "aspect_excess": 4.2,
-    "wire_bends_per_net": 2.4,
-    "wire_len_per_net": 0.012,
-    "wire_crossings_per_net": 4.5,
+    "util_deficit": 24.0,
+    "aspect_excess": 5.0,
+    "wire_bends_per_net": 2.8,
+    "wire_len_per_net": 0.014,
+    "wire_crossings_per_net": 5.2,
     "local_stub_excess": 3.5,
     "text_overlaps": 3.2,
     "text_clipping": 8.0,
-    "terminal_departures": 2.5,
+    "terminal_departures": 2.8,
     "symmetry_deficit": 5.5,
 }
 
@@ -128,6 +129,7 @@ def fit_bradley_terry_weights(
     lr: float = 0.25,
     epochs: int = 160,
     l2: float = 0.08,
+    max_rel_delta: float | None = 0.30,
 ) -> dict[str, float]:
     """Pure-stdlib Bradley-Terry / logistic sensitivity fit so Score(G) > Score(F) on calibration pairs."""
     keys = list(DEFAULT_CALIBRATION_WEIGHTS.keys())
@@ -162,7 +164,9 @@ def fit_bradley_terry_weights(
         inv_n = 1.0 / len(diffs)
         for k in keys:
             step = lr * (grad[k] * inv_n - l2 * (mult[k] - 1.0))
-            mult[k] = max(0.25, min(3.0, mult[k] + step))
+            lo_m = max(0.25, 1.0 - max_rel_delta) if max_rel_delta is not None else 0.25
+            hi_m = min(3.0, 1.0 + max_rel_delta) if max_rel_delta is not None else 3.0
+            mult[k] = max(lo_m, min(hi_m, mult[k] + step))
 
     return {k: round(init[k] * mult[k], 4) for k in keys}
 

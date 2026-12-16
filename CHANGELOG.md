@@ -2,6 +2,14 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.17.3] - 2026-12-15
+
+### Added
+- **Classless Golden SVG Parity & Real-Gallery Pipeline Hardening (`v0.17.0`)**: Extended `src/cktir_flow/layer_d/golden_metrics.py` with `<polyline>` / `<polygon>` orthogonal segment parsing, leaf-`<g>` symbol bounding-box inference (`[400, 40_000]` px²), and orthogonal crossing counting so classless external Golden SVGs report true non-zero `area_utilization`, `wire_bends_per_net`, `wire_len_per_net`, and `wire_crossings_per_net`; hardened `scripts/golden_corpus_ingest.py` (nested `rights["contributions"][*]["license"]`, `circuits/<id>/schematic.svg` + `source.sp` / `netlists/saved.sp`, `--fetch-missing`) and `scripts/calibrate_scorer.py` (crash-resilient per-circuit `try/except` with `failed_compile` reporting).
+- **Aspect-Ratio & Wire-Length Compaction (`v0.17.1`)**: Tightened medium/large analog horizontal pitches in `src/cktir_flow/layer_c/grid_placer.py`, added ceiling-snapped dead-space compaction (`ar > 2.2`, `has_box_wires` guard) in `src/cktir_flow/layer_c/corridor_expand.py` and `src/cktir_flow/layer_b/p4_placement.py`, and placed untyped SPICE `inout` output ports (`OUT`, `VOUT`, `VO*`, `Q`, `QB`, `Y`) on the right schematic edge via `is_output_port_name` in `layer_b/p6_svg_emit.py` and `layer_b/p6_closure.py`.
+- **Bias-Pill Deduplication, Dummy Dock Relief & Digital-Bus Crossing Elimination (`v0.17.2`)**: Added `deduplicate_adjacent_stub_pills` (`48px` radius) and `select_crossing_stub_candidates` in `layer_b/p6_svg_emit.py` (shrinking `p6_closure.py` to `541` lines), increased Dummy Dock horizontal pitch `+20px` (`104 -> 124px`) with bottom-wire clearance and active-pill deduplication in `layer_b/p4_dummy_dock.py` (`opamp_cascode`: `0` duplicate pills, `xing=9 <= 10`, `0` text overlaps), added local broadcast control/reference stubs in `layer_b/p4_arrays.py` (`sar_logic_8b`: `143 -> 0` crossings, `score=93.3`), and added river-routing lane ordering in `layer_c/bus_corridor.py` (`sar_adc_top`: `168 -> 60` crossings, `score=92.8`), cutting total 39-benchmark crossings by **45.2%** (`661 -> 362`) and text overlaps to `2` (`0` clips).
+- **True-Metric Bradley-Terry Recalibration & v0.17 Regression Suite (`v0.17.3`)**: Updated `DEFAULT_CALIBRATION_WEIGHTS` in `layer_d/golden_calibration.py` within `±20%` of `v0.16.3` priors, added `max_rel_delta: float | None = 0.30` cap to `fit_bradley_terry_weights`, and added `tests/test_v017_classless_and_compaction.py`.
+
 ## [0.16.3] - 2026-12-15
 
 ### Added

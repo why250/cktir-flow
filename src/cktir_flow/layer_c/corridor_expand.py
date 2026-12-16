@@ -1,6 +1,7 @@
 """Layer C: Adaptive multi-band compaction & corridor headroom for medium/large circuits."""
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 
 from cktir.model import Module
@@ -31,6 +32,10 @@ def _snap(val: float, grid_unit: int) -> float:
     return float(round(val / grid_unit) * grid_unit)
 
 
+def _snap_up(val: float, grid_unit: int) -> float:
+    return float(math.ceil(val / grid_unit) * grid_unit)
+
+
 def compact_wide_grid_placement(
     module: Module,
     placed_devs: dict[str, SymbolRender],
@@ -41,10 +46,11 @@ def compact_wide_grid_placement(
     power_rails: set[str],
     ground_rails: set[str],
     grid_unit: int = 20,
+    has_box_wires: bool = False,
 ) -> tuple[dict[str, SymbolRender], dict[str, SymbolRender]]:
     """Wrap ultra-wide medium-scale placements (N >= 16, AR > 4.0) into balanced vertical bands."""
     n_total = len(placed_devs) + len(placed_insts)
-    if n_total < 12 or not placed_devs:
+    if n_total < 12 or not placed_devs or has_box_wires:
         return placed_devs, placed_insts
 
     all_syms: dict[str, SymbolRender] = {
@@ -58,10 +64,10 @@ def compact_wide_grid_placement(
     env_w = max(1.0, max_x - min_x)
     env_h = max(1.0, max_y - min_y)
     ar = env_w / env_h
-    if ar <= 3.2:
+    if ar <= 2.2:
         return placed_devs, placed_insts
     # For moderately wide circuits (12 <= N < 16 or 3.2 < AR <= 4.0), compress excess horizontal gaps in-place
-    compress_only = n_total < 16 or ar <= 4.0
+    compress_only = n_total <= 20 or ar <= 3.8
 
     parent: dict[str, str] = {k: k for k in all_syms}
 
@@ -121,7 +127,7 @@ def compact_wide_grid_placement(
             else:
                 raw_gap = c_min - prev_max_x
                 eff_gap = min(raw_gap, 24.0) if raw_gap > 24.0 else raw_gap
-                c_dx = _snap(cur_x + eff_gap - c_min, grid_unit)
+                c_dx = _snap_up(cur_x + eff_gap - c_min, grid_unit)
                 if abs(c_dx) >= grid_unit:
                     moved = True
             for k in mems:
@@ -142,8 +148,9 @@ def compact_wide_grid_placement(
                 comp_devs[ref] = render_device_symbol(dev, cx, cy, flip_x=_infer_flip_x(sym), horizontal=_infer_horizontal(sym))
             else:
                 iname = k[2:]
-                box = build_instance_box(module.instances[iname], power_rails | ground_rails)
-                comp_insts[iname] = render_instance_box(box, cx, cy)
+                inst = module.instances[iname]
+                ibox = build_instance_box(inst, power_rails=power_rails, ground_rails=ground_rails)
+                comp_insts[iname] = render_instance_box(ibox, inst, cx, cy)
         return comp_devs, comp_insts
 
     num_bands = 3 if ar > 8.5 else 2

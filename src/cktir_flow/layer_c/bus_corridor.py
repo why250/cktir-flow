@@ -171,7 +171,17 @@ def route_multi_instance_bus_corridors(
 
     track_idx = 0
     side_lane_count: dict[tuple[str, str], int] = defaultdict(int)
-    for key in sorted(pair_bundles):
+    def _bundle_sort_key(k: tuple[tuple[str, str], tuple[str, str]]) -> tuple[int, float, tuple[tuple[str, str], tuple[str, str]]]:
+        ents = pair_bundles[k]
+        (ia, ib), _ = k
+        ba, bb = placed_insts[ia].bbox, placed_insts[ib].bbox
+        fab = ba[2] < bb[0]
+        avg_yl = sum(e[2][1] if fab else e[3][1] for e in ents) / max(1, len(ents))
+        avg_yr = sum(e[3][1] if fab else e[2][1] for e in ents) / max(1, len(ents))
+        # River-routing order: downward bundles bottom-first (-avg_yl), upward bundles top-first (+avg_yl)
+        return (0 if avg_yr > avg_yl else 1, -avg_yl if avg_yr > avg_yl else avg_yl, k)
+
+    for key in sorted(pair_bundles, key=_bundle_sort_key):
         entries = sorted(pair_bundles[key], key=lambda item: item[0])
         if len(entries) < min_bus_width:
             continue
@@ -206,6 +216,12 @@ def route_multi_instance_bus_corridors(
             if not blocked and (gap_r - gap_l) >= max(24.0, len(entries) * 5.0):
                 direct_channel = True
 
+        if direct_channel:
+            going_down = sum((y2 - y1) if facing_ab else (y1 - y2) for _, _, (_, y1), (_, y2) in entries) > 0.0
+            entries = sorted(
+                entries,
+                key=lambda item: -(item[2][1] if facing_ab else item[3][1]) if going_down else (item[2][1] if facing_ab else item[3][1]),
+            )
         for _, net, (x1, y1), (x2, y2) in entries:
             side_a = "L" if x1 <= (bbox_a[0] + bbox_a[2]) / 2.0 else "R"
             side_b = "L" if x2 <= (bbox_b[0] + bbox_b[2]) / 2.0 else "R"

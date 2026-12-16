@@ -237,10 +237,37 @@ def _place_bit_slice_instance_array(
                     net_col_pins[net].append((c_idx, px, py))
 
     internally_routed: set[str] = set()
+    from ..layer_c.ortho_router import _is_bias_or_control_net
+    from .p4_dummy_dock import _emit_stub_pill
+
     corridor_lanes_used: dict[int, int] = defaultdict(int)
     for net in sorted(net_col_pins):
         entries = net_col_pins[net]
         if len(entries) < 4:
+            continue
+        if config.signal_stub_span_threshold > 0.0 and _is_bias_or_control_net(net):
+            esc_n = escape(net)
+            for c_idx, px, py in sorted(entries, key=lambda e: (e[0], e[2], e[1])):
+                col_cx = snap_to_grid(start_x + c_idx * col_pitch, g)
+                is_right = px > col_cx
+                stub_x = px + 6.0 if is_right else px - 6.0
+                side = "right" if is_right else "left"
+                internal_svg.append(
+                    f'    <path d="M {px:.1f} {py:.1f} L {stub_x:.1f} {py:.1f}" data-net="{esc_n}" data-net-class="bus" '
+                    f'fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="round"/>'
+                )
+                internal_svg.extend(_emit_stub_pill(stub_x, py, net, side=side))
+            if net in module.ports:
+                p_idx = len(internally_routed)
+                port_x = snap_to_grid(start_x - 170.0, g) - p_idx * 4.0
+                port_y = snap_to_grid(start_y + p_idx * 40.0, g)
+                internal_svg.append(
+                    f'    <path d="M {port_x:.1f} {port_y:.1f} L {port_x + 8.0:.1f} {port_y:.1f}" data-net="{esc_n}" data-net-class="bus" '
+                    f'fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="round"/>'
+                )
+                internal_svg.extend(_emit_stub_pill(port_x + 8.0, port_y, net, side="right"))
+                local_left[net] = (port_x, port_y)
+            internally_routed.add(net)
             continue
         by_col: dict[int, list[tuple[float, float]]] = defaultdict(list)
         for c_idx, px, py in entries:
@@ -252,7 +279,7 @@ def _place_bit_slice_instance_array(
             lane_idx = corridor_lanes_used[c_idx]
             corridor_lanes_used[c_idx] += 1
             col_center_x = snap_to_grid(start_x + c_idx * col_pitch, g)
-            trunk_x = col_center_x - 104.0 - lane_idx * 14.0
+            trunk_x = col_center_x - (142.0 if config.signal_stub_span_threshold > 0.0 else 104.0) - lane_idx * 14.0
             min_y = pts[0][1]
             max_y = pts[-1][1]
             internal_svg.append(

@@ -24,6 +24,10 @@ from cktir_flow.layer_d import (
 
 
 def _compile_spice_to_svg(compiler: FlowSchematicCompiler, spice_path: Path) -> str | None:
+    if spice_path.suffix.lower() == ".json":
+        design = load_design(spice_path)
+        mod = design.root
+        return compiler.compile(mod, solver="flow").svg if (mod.devices or mod.instances) else None
     with tempfile.TemporaryDirectory(prefix="cktir_cal_") as tmp:
         written = import_spice_file(spice_path, Path(tmp))
         for ckt_file in written:
@@ -51,6 +55,8 @@ def run_calibration(
     pairs = []
     svg_cache: dict[str, tuple[str, str]] = {}
     golden_vecs = []
+    failed_compile: list[dict[str, str]] = []
+
     for rec in records:
         rec_split = rec.get("split", "calibration")
         if split != "all" and rec_split != split:
@@ -59,10 +65,16 @@ def run_calibration(
         g_svg_path = Path(rec.get("svg_path") or rec["golden_svg"])
         sp_path = Path(rec.get("netlist_path") or rec["spice_path"])
         if not g_svg_path.exists() or not sp_path.exists():
+            failed_compile.append({"circuit_id": cid, "error": "missing_svg_or_netlist"})
             continue
         g_svg = g_svg_path.read_text(encoding="utf-8")
-        f_svg = _compile_spice_to_svg(compiler, sp_path)
+        try:
+            f_svg = _compile_spice_to_svg(compiler, sp_path)
+        except Exception as exc:
+            failed_compile.append({"circuit_id": cid, "error": f"{type(exc).__name__}: {exc}"})
+            continue
         if not f_svg:
+            failed_compile.append({"circuit_id": cid, "error": "empty_compiled_module"})
             continue
         g_vec = extract_layout_features(g_svg)
         f_vec = extract_layout_features(f_svg)
@@ -78,6 +90,11 @@ def run_calibration(
     report = evaluate_calibration_pairs(pairs, split=split, margin=margin, top_k=top_k, weights=weights)
     priors = extract_corpus_priors(golden_vecs)
     json_path, md_path = write_calibration_reports(report, out_dir)
+    # Attach failed_compile list to calibration_report.json for full batch transparency
+    rep_data = json.loads(json_path.read_text(encoding="utf-8"))
+    rep_data["failed_compile"] = failed_compile
+    json_path.write_text(json.dumps(rep_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
     (out_dir / "corpus_priors.json").write_text(
         json.dumps({"sample_count": priors.sample_count, "quantiles": priors.quantiles}, indent=2) + "\n",
         encoding="utf-8",
@@ -103,6 +120,7 @@ def run_calibration(
     return {
         "split": split,
         "pair_count": report.pair_count,
+        "failed_compile_count": len(failed_compile),
         "pairwise_accuracy": report.pairwise_accuracy,
         "inversion_rate": report.inversion_rate,
         "mean_gap": report.mean_gap,

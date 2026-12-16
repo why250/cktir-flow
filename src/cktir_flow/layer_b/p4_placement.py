@@ -273,6 +273,7 @@ def run_p4_placement(
         power_rails=power_rails,
         ground_rails=ground_rails,
         grid_unit=cfg.grid_unit,
+        has_box_wires=bool(placement.box_internal_svg),
     )
     return snap.evolve(
         "P4",

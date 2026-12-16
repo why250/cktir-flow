@@ -31,7 +31,6 @@ from ..layer_c.ortho_router import (
 from ..layer_c.ortho_router import (
     _count_perp_crossings,
     _index_prior_hv,
-    _is_bias_or_control_net,
 )
 from ..layer_c.ortho_router import (
     count_wire_crossings as _count_wire_crossings,
@@ -47,7 +46,9 @@ from .p6_svg_emit import (
     apply_bridge_hops_to_wires,
     classify_net_role,
     compute_full_extrema_viewbox,
+    is_output_port_name,
     render_vdd_safe_power_rails,
+    select_crossing_stub_candidates,
     tag_wire_svg_lines,
 )
 from .snapshot import PassSnapshot
@@ -253,7 +254,7 @@ def run_p6_closure(
             continue
 
         avg_y = sum(p[1] for p in pts) / len(pts)
-        if port.direction == "out":
+        if port.direction == "out" or (port.direction == "inout" and is_output_port_name(port.name)):
             rightmost_y = max(pts, key=lambda p: p[0])[1]
             target_y = rightmost_y if abs(rightmost_y - avg_y) <= 24.0 else avg_y
             pending_right.append((target_y, port.name))
@@ -471,30 +472,14 @@ def run_p6_closure(
         else (2 if (module.instances and len(module.instances) <= 10) else (3 if _total_el <= 45 else 5))
     )
     if _max_bias_stubs > len(stubbed_nets):
-        # Measure exact global wire-wire crossings per routed bias/control net
-        net_segs_map: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)
-        for wl in wires_svg:
-            if 'data-net="' in wl and 'd="' in wl:
-                n_name = wl.split('data-net="', 1)[1].split('"', 1)[0]
-                d_str = wl.split('d="', 1)[1].split('"', 1)[0]
-                net_segs_map[n_name].extend(_parse_svg_path_segments(d_str))
-        bias_candidates: list[tuple[int, float, str]] = []
-        for n_name, n_segs in net_segs_map.items():
-            if not n_segs or n_name in stubbed_nets or not _is_bias_or_control_net(n_name):
-                continue
-            pts_n = net_points.get(n_name, [])
-            if len(pts_n) < 2:
-                continue
-            other_segs = [s for k_n, seg_l in net_segs_map.items() if k_n != n_name for s in seg_l]
-            ph_o, pv_o = _index_prior_hv(other_segs)
-            nx = _count_perp_crossings(n_segs, ph_o, pv_o) if (ph_o or pv_o) else 0
-            hpwl_n = _net_hpwl(n_name)
-            if nx >= 4 and (hpwl_n >= cfg.signal_stub_span_threshold * 0.55 or nx >= 5):
-                bias_candidates.append((nx, hpwl_n, n_name))
-        if bias_candidates:
-            bias_candidates.sort(key=lambda item: (-item[0], -item[1], item[2]))
-            budget = _max_bias_stubs - len(stubbed_nets)
-            promote_set = frozenset(item[2] for item in bias_candidates[:budget])
+        promote_set = select_crossing_stub_candidates(
+            wires_svg,
+            net_points,
+            stubbed_nets,
+            span_threshold=cfg.signal_stub_span_threshold,
+            budget=_max_bias_stubs - len(stubbed_nets),
+        )
+        if promote_set:
             p_prom = _run_routing_pass(ordered_nets, force_stubs=promote_set)
             ph_old, pv_old = _index_prior_hv(all_segments)
             ph_new, pv_new = _index_prior_hv(p_prom[4])

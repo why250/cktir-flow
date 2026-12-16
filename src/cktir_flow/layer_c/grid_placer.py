@@ -160,7 +160,7 @@ class GridSlotPlacementSolver:
 
             _commit_dev(d_left, col_l - 16.0, dp_y, flip_x=False)
             _commit_dev(d_right, col_r + 16.0, dp_y, flip_x=True)
-            next_free_x = max(next_free_x, col_r + (260.0 if has_wing_rst else 165.0))
+            next_free_x = max(next_free_x, col_r + (260.0 if has_wing_rst else (120.0 if len(module.devices) >= 12 else 165.0)))
 
             gate_r_net = d_right.pins.get("G", "")
             if gate_r_net in module.ports and gate_r_net not in all_rails:
@@ -335,10 +335,12 @@ class GridSlotPlacementSolver:
             unplaced = [module.devices[r] for r in cm.devices if r not in placed_refs]
             if len(unplaced) >= 2:
                 base_y = 175.0 if unplaced[0].kind == "pmos" else 315.0
-                _commit_dev(unplaced[0], next_free_x + 30.0, base_y, flip_x=True)
+                cm_pitch = 125.0 if len(module.devices) >= 12 else 165.0
+                cm_pad = 16.0 if len(module.devices) >= 12 else 40.0
+                _commit_dev(unplaced[0], next_free_x + 24.0, base_y, flip_x=True)
                 for idx, dev in enumerate(unplaced[1:], start=1):
-                    _commit_dev(dev, next_free_x + 30.0 + idx * 165.0, base_y, flip_x=False)
-                next_free_x += 165.0 * len(unplaced) + 40.0
+                    _commit_dev(dev, next_free_x + 24.0 + idx * cm_pitch, base_y, flip_x=False)
+                next_free_x += cm_pitch * len(unplaced) + cm_pad
 
         # P3/P4-4: Vertical cascode stacks
         for cs in cascode_motifs:
@@ -352,7 +354,7 @@ class GridSlotPlacementSolver:
                 else:
                     _commit_dev(d_mid_side, axis_x - _channel_axis_dx(d_mid_side, flip_x=False), 265.0, flip_x=False)
                     _commit_dev(d_src_side, axis_x - _channel_axis_dx(d_src_side, flip_x=False), 400.0, flip_x=False)
-                next_free_x += 145.0
+                next_free_x += 125.0 if len(module.devices) >= 12 else 145.0
 
         # P3/P4-5: Vertical resistor ladders
         for rl in ladder_motifs:
