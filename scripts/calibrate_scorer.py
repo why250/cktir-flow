@@ -62,8 +62,11 @@ def run_calibration(
         if split != "all" and rec_split != split:
             continue
         cid = str(rec.get("id") or rec["circuit_id"])
-        g_svg_path = Path(rec.get("svg_path") or rec["golden_svg"])
-        sp_path = Path(rec.get("netlist_path") or rec["spice_path"])
+        manifest_dir = manifest_path.resolve().parent
+        raw_svg = Path(rec.get("svg_path") or rec["golden_svg"])
+        raw_sp = Path(rec.get("netlist_path") or rec["spice_path"])
+        g_svg_path = raw_svg if raw_svg.is_absolute() or raw_svg.exists() else (manifest_dir / raw_svg)
+        sp_path = raw_sp if raw_sp.is_absolute() or raw_sp.exists() else (manifest_dir / raw_sp)
         if not g_svg_path.exists() or not sp_path.exists():
             failed_compile.append({"circuit_id": cid, "error": "missing_svg_or_netlist"})
             continue

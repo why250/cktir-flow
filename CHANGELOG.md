@@ -2,6 +2,17 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.18.3] - 2026-12-16
+
+### Added
+- **PR-2 Continuous Calibration Loop Publisher (`scripts/publish_calibration_loop.py`)**: Runs both `calibration` (`70%`) and `heldout` (`30%`) golden corpus splits, appends structured trend records to `metrics_history.jsonl`, emits `dashboard.md` + `trigger_status.json` (`corpus_growth`, `inversion_alert`, `regression_alert`), and optionally renders Top-K side-by-side PNG visual diffs.
+- **PR-3 Bidirectional GitHub Actions Loop**: Added `.github/workflows/golden-calibration-loop.yml` (triggered on `release: [published]` & `workflow_dispatch`, shallow-cloning `why250/cktir-golden-schematics`, writing `dashboard.md` to `$GITHUB_STEP_SUMMARY`, uploading PNG diffs strictly as ephemeral Artifacts, and flagging held-out regressions) paired with upgraded weekly sync & calibration automation in `why250/cktir-golden-schematics`.
+- **v0.18 Test Suite (`tests/test_v018_continuous_calibration_loop.py`)**: End-to-end coverage for relative manifest resolution, transformed classless SVG geometry extraction, trend ledger/alert triggers, workflow contracts, and multi-band analog compaction.
+
+### Changed
+- **PR-1 Portable Manifest Paths & Classless Golden SVG Metric Accuracy (`scripts/calibrate_scorer.py`, `src/cktir_flow/layer_d/golden_metrics.py`)**: Resolves relative `svg_path`/`netlist_path` against `manifest_path.parent` (`164/165` compile rate from any CWD); propagates 2D SVG affine `transform`s, computes exact X-sweep rectangle-union `area_utilization` (`150/165` = `90.9%` in `[0.15, 0.65]`), deduplicates `conductor-ink` paths when `data-net-id` polylines are present, and excludes symbol subtrees from wire departure counts.
+- **PR-4 Closed-Loop Multi-Band Layout Compaction (`src/cktir_flow/layer_c/corridor_expand.py`, `src/cktir_flow/layer_b/p4_placement.py`, `src/cktir_flow/layer_d/golden_calibration.py`)**: Enables connectivity-ordered multi-band row wrapping (`N >= 10, AR > 1.85`), tighter intra-band spacing, stale `box_internal_svg` invalidation on wrap, and a zero-overlap guard, cutting 49-circuit Held-Out `aspect_ratio` delta by **-93.7%** (`+3.02 -> +0.19`), `wire_len_per_net` delta by **-36.4%** (`+749.7 -> +476.7`), and lifting Held-Out pairwise accuracy to **91.8%** with **16.3%** inversion rate while maintaining **39/39** internal benchmark passes.
+
 ## [0.17.3] - 2026-12-15
 
 ### Added

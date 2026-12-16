@@ -15,13 +15,13 @@ from .golden_metrics import LayoutFeatureVector
 DEFAULT_CALIBRATION_WEIGHTS: dict[str, float] = {
     "util_deficit": 24.0,
     "aspect_excess": 5.0,
-    "wire_bends_per_net": 2.8,
-    "wire_len_per_net": 0.014,
+    "wire_bends_per_net": 3.4,
+    "wire_len_per_net": 0.017,
     "wire_crossings_per_net": 5.2,
     "local_stub_excess": 3.5,
     "text_overlaps": 3.2,
     "text_clipping": 8.0,
-    "terminal_departures": 2.8,
+    "terminal_departures": 2.2,
     "symmetry_deficit": 5.5,
 }
 

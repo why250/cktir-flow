@@ -1,0 +1,79 @@
+name: Golden Calibration Loop (Held-Out Gate)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      render_top_k:
+        description: "Number of top held-out inversion PNG diffs to upload as artifacts"
+        required: false
+        default: "5"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: golden-calibration-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  golden-calibration:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout cktir-flow
+        uses: actions/checkout@v4
+
+      - name: Shallow-clone CC0-1.0 golden corpus
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir-golden-schematics
+          path: golden-corpus
+          fetch-depth: 1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install cktir-flow and dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install cktir .
+
+      - name: Run continuous calibration loop (calibration + 30% held-out split)
+        run: |
+          mkdir -p /tmp/cal-loop-out
+          if [ -f golden-corpus/reports/metrics_history.jsonl ]; then
+            cp golden-corpus/reports/metrics_history.jsonl /tmp/metrics_history.jsonl
+          fi
+          python3 scripts/publish_calibration_loop.py \
+            --manifest golden-corpus/manifest.json \
+            --history /tmp/metrics_history.jsonl \
+            --out /tmp/cal-loop-out \
+            --render-top-k "${{ github.event.inputs.render_top_k || '5' }}"
+
+      - name: Publish dashboard to GitHub Job Summary
+        run: |
+          cat /tmp/cal-loop-out/dashboard.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload calibration report & visual-diff PNGs (artifact only)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: golden-calibration-report-${{ github.run_number }}
+          path: /tmp/cal-loop-out
+          retention-days: 30
+
+      - name: Flag held-out regression or inversion alert
+        run: |
+          python3 - << 'EOF'
+          import json, sys
+          from pathlib import Path
+          status = json.loads(Path("/tmp/cal-loop-out/trigger_status.json").read_text(encoding="utf-8"))
+          print(json.dumps(status, indent=2))
+          if status.get("regression_alert") or status.get("inversion_alert"):
+              print("::warning::Held-out calibration alert triggered: " + "; ".join(status.get("reasons", [])))
+              if status.get("regression_alert"):
+                  sys.exit(1)
+          EOF

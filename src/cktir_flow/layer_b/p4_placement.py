@@ -264,7 +264,7 @@ def run_p4_placement(
         solver_mode=solver,
         config=cfg,
     )
-    final_devs, final_insts = compact_wide_grid_placement(
+    final_devs, final_insts, compacted = compact_wide_grid_placement(
         module,
         milp_res.placed_devs,
         placement.placed_insts,
@@ -275,6 +275,8 @@ def run_p4_placement(
         grid_unit=cfg.grid_unit,
         has_box_wires=bool(placement.box_internal_svg),
     )
+    box_svg = () if compacted else tuple(placement.box_internal_svg)
+    box_pairs = frozenset() if compacted else frozenset(placement.box_routed_pairs)
     return snap.evolve(
         "P4",
         column_map=tuple(sorted(col_map.items())),
@@ -282,7 +284,7 @@ def run_p4_placement(
         placed_insts=tuple(sorted(final_insts.items())),
         local_left_ports=tuple(sorted(placement.local_left_ports.items())),
         local_right_ports=tuple(sorted(placement.local_right_ports.items())),
-        box_internal_svg=tuple(placement.box_internal_svg),
-        box_routed_pairs=frozenset(placement.box_routed_pairs),
+        box_internal_svg=box_svg,
+        box_routed_pairs=box_pairs,
         internally_routed_nets=frozenset(),
     )
