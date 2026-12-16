@@ -257,7 +257,15 @@ def _build_circuit_v3(mod: Module, snapshot: PassSnapshot) -> dict[str, Any]:
         "nets": nets_v3,
         "ports": ports_v3,
         "instances": instances_v3,
-        "instanceGroups": [],
+        "instanceGroups": [
+            {
+                "id": grp.group_id,
+                "leaderId": f"inst:{grp.leader_ref}",
+                "memberIds": [f"inst:{m}" for m in grp.member_refs],
+                "collapsed": True,
+            }
+            for grp in snapshot.parallel_fold_groups
+        ],
         "sourceGeometry": {
             "coordinateSystem": _COORDINATE_SYSTEM,
             "bounds": {

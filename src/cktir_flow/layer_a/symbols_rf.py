@@ -114,3 +114,58 @@ def draw_tcoil(
         pins={"P1": p1, "P2": p2, "CT": ct},
         bbox=(cx - 36.0, cy - 30.0, cx + 36.0, cy + 36.0),
     )
+
+
+def draw_four_terminal(
+    cx: float,
+    cy: float,
+    *,
+    kind: str,
+    ref: str,
+    title: str,
+    subtitle: str,
+) -> SymbolRender:
+    """Draw a 4-terminal controlled source (VCVS/VCCS/CCVS/CCCS) or voltage switch (VSWITCH).
+
+    Pins sit on exact integer offsets from ``(cx, cy)``:
+    - Control terminals on left: ``CP`` at ``(cx - 34, cy - 14)``, ``CN`` at ``(cx - 34, cy + 14)``
+    - Output/channel terminals on right: ``P`` at ``(cx + 34, cy - 14)``, ``N`` at ``(cx + 34, cy + 14)``
+    """
+    stroke = "#0f172a"
+    klow = kind.lower()
+    cp = (cx - 34.0, cy - 14.0)
+    cn = (cx - 34.0, cy + 14.0)
+    p_out = (cx + 34.0, cy - 14.0)
+    n_out = (cx + 34.0, cy + 14.0)
+
+    if klow in ("vswitch", "switch"):
+        glyph = [
+            f'    <rect x="{cx - 18.0:.1f}" y="{cy - 20.0:.1f}" width="36.0" height="40.0" rx="4" fill="#ffffff" stroke="{stroke}" stroke-width="1.8"/>',
+            f'    <line x1="{cx + 6.0:.1f}" y1="{cy - 14.0:.1f}" x2="{cx - 4.0:.1f}" y2="{cy + 8.0:.1f}" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>',
+            f'    <circle cx="{cx + 6.0:.1f}" cy="{cy - 14.0:.1f}" r="2.2" fill="{stroke}"/>',
+            f'    <circle cx="{cx + 6.0:.1f}" cy="{cy + 14.0:.1f}" r="2.2" fill="{stroke}"/>',
+            f'    <text x="{cx - 10.0:.1f}" y="{cy + 3.0:.1f}" text-anchor="middle" font-size="8.5" font-weight="700" fill="{stroke}">SW</text>',
+        ]
+    else:
+        glyph = [
+            f'    <polygon points="{cx:.1f},{cy - 20.0:.1f} {cx + 20.0:.1f},{cy:.1f} {cx:.1f},{cy + 20.0:.1f} {cx - 20.0:.1f},{cy:.1f}" fill="#ffffff" stroke="{stroke}" stroke-width="1.8"/>',
+            f'    <text x="{cx:.1f}" y="{cy + 3.5:.1f}" text-anchor="middle" font-size="8.5" font-weight="700" fill="{stroke}">{escape(klow.upper())}</text>',
+        ]
+
+    lines = [
+        f'  <g class="device four-terminal {escape(klow)}" data-ref="{escape(ref)}">',
+        f"    <title>{escape(title)}</title>",
+        f'    <line x1="{cp[0]:.1f}" y1="{cp[1]:.1f}" x2="{cx - 18.0:.1f}" y2="{cp[1]:.1f}" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>',
+        f'    <line x1="{cn[0]:.1f}" y1="{cn[1]:.1f}" x2="{cx - 18.0:.1f}" y2="{cn[1]:.1f}" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>',
+        f'    <line x1="{cx + 18.0:.1f}" y1="{p_out[1]:.1f}" x2="{p_out[0]:.1f}" y2="{p_out[1]:.1f}" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>',
+        f'    <line x1="{cx + 18.0:.1f}" y1="{n_out[1]:.1f}" x2="{n_out[0]:.1f}" y2="{n_out[1]:.1f}" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>',
+        *glyph,
+        f'    <text class="device-ref" x="{cx:.1f}" y="{cy - 24.0:.1f}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">{escape(ref)}</text>',
+        f'    <text class="device-value" x="{cx:.1f}" y="{cy + 32.0:.1f}" text-anchor="middle" font-size="9.5" fill="#2563eb">{escape(subtitle)}</text>',
+        "  </g>",
+    ]
+    return SymbolRender(
+        svg="\n".join(lines),
+        pins={"CP": cp, "CN": cn, "P": p_out, "N": n_out},
+        bbox=(cx - 26.0, cy - 26.0, cx + 26.0, cy + 28.0),
+    )

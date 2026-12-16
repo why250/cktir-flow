@@ -75,6 +75,16 @@ def _load_modules(input_path: Path, *, subckt: str | None, pdk: str | None) -> t
     raise LookupError(f"Subcircuit/module '{subckt}' not found in {input_path.name}. Available: {available}")
 
 
+def _resolve_module_name(requested: str, all_modules: dict[str, Module], input_name: str) -> str:
+    if requested in all_modules:
+        return requested
+    ci_matches = [name for name in all_modules if name.lower() == requested.lower()]
+    if len(ci_matches) == 1:
+        return ci_matches[0]
+    available = ", ".join(sorted(all_modules.keys())) or "(none)"
+    raise LookupError(f"Module '{requested}' not found in {input_name}. Available: {available}")
+
+
 def _compile_recursive_submodules(
     root: Module,
     all_modules: dict[str, Module],
@@ -109,6 +119,9 @@ def _cmd_render(args: argparse.Namespace) -> int:
     try:
         design, module, all_modules = _load_modules(input_path, subckt=args.subckt, pdk=args.pdk)
         dc_op = _load_dc_op(args.dc_op)
+        eda_module_name: str | None = (
+            _resolve_module_name(args.module, all_modules, input_path.name) if args.module else None
+        )
     except LookupError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -129,7 +142,8 @@ def _cmd_render(args: argparse.Namespace) -> int:
     html_out: Path | None = args.html
     rnl_out: Path | None = args.rnl
     eda_out: Path | None = args.eda_source
-    if svg_out is None and html_out is None and rnl_out is None and eda_out is None:
+    eda_dir: Path | None = args.eda_source_dir
+    if svg_out is None and html_out is None and rnl_out is None and eda_out is None and eda_dir is None:
         svg_out = Path(f"{input_path.stem}.svg")
 
     if svg_out is not None:
@@ -154,8 +168,22 @@ def _cmd_render(args: argparse.Namespace) -> int:
 
     if eda_out is not None:
         eda_out.parent.mkdir(parents=True, exist_ok=True)
-        eda_payload = export_eda_source_v3(design, solver=args.solver, config=cfg)
+        eda_payload = export_eda_source_v3(
+            design, module_name=eda_module_name, solver=args.solver, config=cfg
+        )
         eda_out.write_text(json.dumps(eda_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    eda_dir_files: list[str] = []
+    if eda_dir is not None:
+        eda_dir.mkdir(parents=True, exist_ok=True)
+        for mod_name in sorted(all_modules.keys()):
+            cell_payload = export_eda_source_v3(
+                design, module_name=mod_name, solver=args.solver, config=cfg
+            )
+            safe_name = mod_name.replace("/", "_").replace("\\", "_")
+            out_file = eda_dir / f"{safe_name}.eda.json"
+            out_file.write_text(json.dumps(cell_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            eda_dir_files.append(str(out_file))
 
     summary = {
         "module": module.name,
@@ -166,12 +194,18 @@ def _cmd_render(args: argparse.Namespace) -> int:
         "html": str(html_out) if html_out is not None else None,
         "rnl": str(rnl_out) if rnl_out is not None else None,
         "eda_source": str(eda_out) if eda_out is not None else None,
+        "eda_source_dir": str(eda_dir) if eda_dir is not None else None,
+        "eda_source_files": eda_dir_files if eda_dir is not None else None,
     }
     if args.json:
         print(json.dumps(summary, ensure_ascii=False))
     else:
         gate_str = "PASS" if summary["hard_gates_passed"] else "FAIL"
-        outputs = [f"svg={svg_out}" if svg_out else "", f"html={html_out}" if html_out else ""]
+        outputs = [
+            f"svg={svg_out}" if svg_out else "",
+            f"html={html_out}" if html_out else "",
+            f"eda_dir={eda_dir}({len(eda_dir_files)})" if eda_dir else "",
+        ]
         out_desc = " ".join(x for x in outputs if x)
         print(f"{summary['module']} score={summary['score']:.1f} gates={gate_str} solver={summary['solver']} {out_desc}")
 
@@ -189,6 +223,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("-o", "--output", type=Path, default=None, help="Output SVG path (defaults to <stem>.svg if --html is omitted).")
     p_render.add_argument("--html", type=Path, default=None, help="Output self-contained offline HTML viewer path.")
     p_render.add_argument("--subckt", default=None, help="Target subcircuit/module name (defaults to top/root module).")
+    p_render.add_argument("--module", default=None, help="Target module/cell name for single-cell --eda-source export.")
     p_render.add_argument("--pdk", default=None, choices=["auto", "sky130", "gf180mcu", "ihp_sg13g2"], help="PDK profile for SPICE import.")
     p_render.add_argument("--solver", default="flow", choices=["flow", "milp", "fast"], help="Placement/alignment solver mode.")
     p_render.add_argument("--theme", default="classic", choices=list(VALID_THEMES), help="SVG visual theme skin (classic, paper, dark, xschem).")
@@ -196,6 +231,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--recursive", action="store_true", help="Recursively compile referenced subcircuits once per unique module for offline HTML drill-down.")
     p_render.add_argument("--rnl", type=Path, default=None, help="Output RNL 0.4 SPICE+RNL (.rnl.sp) file.")
     p_render.add_argument("--eda-source", type=Path, default=None, help="Output analog-canvas-eda-source-v3 JSON handoff file.")
+    p_render.add_argument("--eda-source-dir", type=Path, default=None, help="Batch-export every module in design.modules as <DIR>/<cellName>.eda.json (maxItems: 1 each).")
     p_render.add_argument("--dc-op", type=Path, default=None, help="Optional .dc_op.json operating-point sidecar file.")
     p_render.add_argument("--instance", default="", help="Optional hierarchical instance prefix for DC-OP overlay filtering.")
     p_render.add_argument("--strict", action="store_true", help="Exit with code 1 if any schematic hard gate fails.")

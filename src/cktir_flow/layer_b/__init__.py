@@ -12,11 +12,16 @@ from .candidates import choose_candidate
 from .p1_topology import run_p1_topology
 from .p2_symmetry import run_p2_symmetry
 from .p3_boxing import run_p3_boxing
+from .p4_parallel_fold import (
+    apply_parallel_fold_postprocess,
+    build_folded_module,
+    detect_parallel_fold_groups,
+)
 from .p4_placement import build_cross_coupled_x_svg, run_p4_placement
 from .p5_shunts import run_p5_shunts
 from .p6_closure import run_p6_closure
 from .p7_annotate import run_p7_annotate
-from .snapshot import FoldedArrayBank, FoldedArrayGroup, PassSnapshot, QuotientBox, SymmetryPair
+from .snapshot import FoldedArrayBank, FoldedArrayGroup, ParallelFoldGroup, PassSnapshot, QuotientBox, SymmetryPair
 
 
 def canonicalize_module(module: Module) -> Module:
@@ -103,19 +108,29 @@ def run_layer_b_pipeline(
     """Execute the full immutable P1 -> P7 Layer B compilation pipeline."""
     cfg = config or FlowConfig()
     canon = canonicalize_module(module)
-    s1 = run_p1_topology(canon)
-    s2 = run_p2_symmetry(canon, s1)
-    s3 = run_p3_boxing(canon, s2)
+    fold_groups = (
+        detect_parallel_fold_groups(canon, min_count=cfg.parallel_fold_min_count)
+        if cfg.fold_parallel_fingers
+        else ()
+    )
+    work_mod = build_folded_module(canon, fold_groups) if fold_groups else canon
+    s1 = run_p1_topology(work_mod)
+    s2 = run_p2_symmetry(work_mod, s1)
+    s3 = run_p3_boxing(work_mod, s2)
     resolved_dc = _instance_dc_op(dc_op, instance_prefix)
 
     primary = _run_p4_to_p7(
-        canon,
+        work_mod,
         s3,
         dc_op=resolved_dc,
         solver=solver,
         max_stub_span_x=max_stub_span_x,
         cfg=cfg,
     )
+    if fold_groups:
+        primary = apply_parallel_fold_postprocess(
+            canon, primary[0], primary[1], fold_groups, config=cfg
+        )
     primary_snap, primary_page = primary
 
     # Fast path for simple or already-clean low-stub pages
@@ -158,6 +173,7 @@ def run_layer_b_pipeline(
 __all__ = [
     "FoldedArrayBank",
     "FoldedArrayGroup",
+    "ParallelFoldGroup",
     "PassSnapshot",
     "QuotientBox",
     "SymmetryPair",

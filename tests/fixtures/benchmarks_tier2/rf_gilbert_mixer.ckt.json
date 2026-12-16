@@ -1,0 +1,54 @@
+{
+  "$schema": "cktir/v0.1",
+  "module": "RF_GILBERT_MIXER",
+  "kind": "module",
+  "desc": "Active double-balanced Gilbert cell RF mixer",
+  "ports": {
+    "VDD": "inout power v=1.2",
+    "VSS": "inout power v=0",
+    "RFP": "in signal",
+    "RFN": "in signal",
+    "LOP": "in signal",
+    "LON": "in signal",
+    "IFP": "out signal",
+    "IFN": "out signal",
+    "VBIAS": "in bias"
+  },
+  "devices": {
+    "M1": "nmos.svt (TA RFP S1 B=VSS) w=20u l=60n",
+    "M2": "nmos.svt (TB RFN S2 B=VSS) w=20u l=60n",
+    "LS1": "ind (S1 TAIL) 0.8n",
+    "LS2": "ind (S2 TAIL) 0.8n",
+    "M3": "nmos.svt (IFP LOP TA B=VSS) w=16u l=60n",
+    "M4": "nmos.svt (IFN LON TA B=VSS) w=16u l=60n",
+    "M5": "nmos.svt (IFP LON TB B=VSS) w=16u l=60n",
+    "M6": "nmos.svt (IFN LOP TB B=VSS) w=16u l=60n",
+    "M7": "nmos.svt (TAIL VBIAS VSS B=VSS) w=32u l=180n",
+    "RL1": "res (VDD IFP) 500",
+    "RL2": "res (VDD IFN) 500"
+  },
+  "constraints": {
+    "match": [
+      [
+        "M1",
+        "M2"
+      ],
+      [
+        "LS1",
+        "LS2"
+      ],
+      [
+        "M3",
+        "M4"
+      ],
+      [
+        "M5",
+        "M6"
+      ],
+      [
+        "RL1",
+        "RL2"
+      ]
+    ]
+  }
+}

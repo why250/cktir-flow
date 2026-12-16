@@ -54,6 +54,16 @@ class FoldedArrayGroup:
 
 
 @dataclass(frozen=True)
+class ParallelFoldGroup:
+    """Collapsed parallel multi-finger device group sharing identical kind and pin-to-net bindings."""
+
+    group_id: str
+    leader_ref: str
+    member_refs: tuple[str, ...]
+    device_kind: str
+
+
+@dataclass(frozen=True)
 class PassSnapshot:
     """Immutable pipeline state snapshot passed monotonically from P1 through P7."""
 
@@ -78,6 +88,7 @@ class PassSnapshot:
     # P3: Quotient boxes & folded multi-row passive arrays
     quotient_boxes: tuple[QuotientBox, ...] = ()
     folded_arrays: tuple[FoldedArrayGroup, ...] = ()
+    parallel_fold_groups: tuple[ParallelFoldGroup, ...] = ()
 
     # P4: Causal DAG columns & placed symbols
     column_map: tuple[tuple[str, int], ...] = ()

@@ -314,7 +314,7 @@ def run_p6_closure(
             d_val = rline.split('d="', 1)[1].split('"', 1)[0]
             base_prior_segs.extend(_parse_svg_path_segments(d_val))
 
-    is_single_page_analog = len(module.devices) <= 40 and len(module.instances) == 0
+    is_single_page_analog = len(module.devices) <= 45 and len(module.instances) <= 2
     if max_stub_span_x is not None:
         allow_stubs = True
         eff_stub_span = max_stub_span_x
@@ -425,20 +425,27 @@ def run_p6_closure(
     wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = _run_routing_pass(
         ordered_nets
     )
-    if stubbed_nets and len(ordered_nets) <= 80:
-        history_cost: dict[tuple[int, int], float] = {
-            cell: 3.0 * cnt for cell, cnt in occupancy.items() if cnt >= 1
-        }
+    max_rr_passes = max(1, cfg.max_reroute_passes) if (len(module.devices) + len(module.instances)) >= 25 else 1
+    history_cost: dict[tuple[int, int], float] = {}
+    for rr_idx in range(max_rr_passes):
+        if not (stubbed_nets and len(ordered_nets) <= 80):
+            break
+        for cell, cnt in occupancy.items():
+            if cnt >= 1:
+                history_cost[cell] = history_cost.get(cell, 0.0) + 3.0 * cnt
         stub_set = set(stubbed_nets)
-        pass2_order = sorted(stubbed_nets, key=lambda n: (_net_hpwl(n), n)) + [
+        pass_order = sorted(stubbed_nets, key=lambda n: (-len(net_points[n]), _net_hpwl(n), n)) + [
             n for n in ordered_nets if n not in stub_set
         ]
-        p2 = _run_routing_pass(pass2_order, hist_cost=history_cost)
-        p1_cross = _count_wire_crossings(all_segments, all_bboxes, aux_obstacles=aux_obstacles)
-        p2_cross = _count_wire_crossings(p2[4], all_bboxes, aux_obstacles=aux_obstacles)
-        if (p2_cross, len(p2[3]), p2[1]) < (p1_cross, len(stubbed_nets), total_wire_len):
-            wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = p2
-            routing_strategy = f"{routing_strategy}+ripup_pass2"
+        p_next = _run_routing_pass(pass_order, hist_cost=history_cost)
+        cur_cross = _count_wire_crossings(all_segments, all_bboxes, aux_obstacles=aux_obstacles)
+        nxt_cross = _count_wire_crossings(p_next[4], all_bboxes, aux_obstacles=aux_obstacles)
+        if (nxt_cross, len(p_next[3]), p_next[1]) < (cur_cross, len(stubbed_nets), total_wire_len):
+            wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = p_next
+            routing_strategy = f"{routing_strategy}+ripup_pass{rr_idx + 2}"
+        else:
+            break
+
 
     if port_bus_res is not None and port_bus_res.routed_nets and (set(stubbed_nets) & set(port_bus_res.routed_nets)):
         saved_extra_wires = list(extra_direct_wires)

@@ -1,0 +1,32 @@
+{
+  "$schema": "cktir/v0.1",
+  "module": "BJT_WILSON_MIRROR",
+  "kind": "module",
+  "desc": "Complementary BJT Wilson current mirror with PNP load",
+  "ports": {
+    "VCC": "inout power v=3.3",
+    "VEE": "inout power v=0",
+    "IREF": "in bias",
+    "IOUT": "out signal"
+  },
+  "devices": {
+    "Q1": "npn (N1 N2 VEE)",
+    "Q2": "npn (N2 N2 VEE)",
+    "Q3": "npn (IOUT N1 N2)",
+    "Q4": "pnp (N1 N1 VCC)",
+    "Q5": "pnp (IOUT N1 VCC)",
+    "RREF": "res (IREF N1) 1k"
+  },
+  "constraints": {
+    "match": [
+      [
+        "Q1",
+        "Q2"
+      ],
+      [
+        "Q4",
+        "Q5"
+      ]
+    ]
+  }
+}

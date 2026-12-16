@@ -82,6 +82,13 @@ def export_snapshot_canvas_json(
 
     placements, wires = extract_snapshot_geometry(snapshot, invert_y=invert_y)
     placed_dev_map = dict(snapshot.placed_devs)
+    for grp in snapshot.parallel_fold_groups:
+        leader_sym = placed_dev_map.get(grp.leader_ref)
+        if leader_sym is not None:
+            for mref in grp.member_refs[1:]:
+                placed_dev_map.setdefault(mref, leader_sym)
+                if grp.leader_ref in placements and mref not in placements:
+                    placements[mref] = placements[grp.leader_ref]
     placed_inst_map = dict(snapshot.placed_insts)
 
     components: list[dict[str, Any]] = []

@@ -1,0 +1,47 @@
+{
+  "$schema": "cktir/v0.1",
+  "module": "SERDES_CML_LATCH",
+  "kind": "module",
+  "desc": "High-speed current-mode logic (CML) D-latch with current source bias",
+  "ports": {
+    "VDD": "inout power v=1.2",
+    "VSS": "inout power v=0",
+    "DP": "in signal",
+    "DN": "in signal",
+    "CLKP": "in signal",
+    "CLKN": "in signal",
+    "QP": "out signal",
+    "QN": "out signal"
+  },
+  "devices": {
+    "M1": "nmos.svt (QN DP T_SAMP B=VSS) w=16u l=60n",
+    "M2": "nmos.svt (QP DN T_SAMP B=VSS) w=16u l=60n",
+    "M3": "nmos.svt (QN QP T_HOLD B=VSS) w=12u l=60n",
+    "M4": "nmos.svt (QP QN T_HOLD B=VSS) w=12u l=60n",
+    "M5": "nmos.svt (T_SAMP CLKP TAIL B=VSS) w=20u l=60n",
+    "M6": "nmos.svt (T_HOLD CLKN TAIL B=VSS) w=20u l=60n",
+    "R1": "res (VDD QN) 250",
+    "R2": "res (VDD QP) 250",
+    "ITAIL": "isrc.dc (TAIL VSS) 1m"
+  },
+  "constraints": {
+    "match": [
+      [
+        "M1",
+        "M2"
+      ],
+      [
+        "M3",
+        "M4"
+      ],
+      [
+        "M5",
+        "M6"
+      ],
+      [
+        "R1",
+        "R2"
+      ]
+    ]
+  }
+}

@@ -26,10 +26,15 @@ if TYPE_CHECKING:
 _DRIVER_PINS = frozenset({"D", "OUT", "OUTP", "OUTN", "Q", "QB", "Y", "C", "E", "VOUT"})
 _RECEIVER_PINS = frozenset({"G", "IN", "INP", "INN", "B", "CLK", "D_IN", "VIN", "VIP", "VINN"})
 
-# 3-terminal schematic MOSFET symbols omit the implicit bulk/body pin from pin_coords.
+# Standard schematic symbols omit implicit bulk/substrate terminals (MOSFET B, PDK passive/BJT SUB).
 _IMPLICIT_BULK_PINS: dict[str, frozenset[str]] = {
-    "nmos": frozenset({"B"}),
-    "pmos": frozenset({"B"}),
+    "nmos": frozenset({"B", "SUB"}),
+    "pmos": frozenset({"B", "SUB"}),
+    "npn": frozenset({"SUB", "S"}),
+    "pnp": frozenset({"SUB", "S"}),
+    "res": frozenset({"SUB", "B"}),
+    "cap": frozenset({"SUB", "B"}),
+    "ind": frozenset({"SUB", "B"}),
 }
 
 AUDITED_METRICS: tuple[str, ...] = (

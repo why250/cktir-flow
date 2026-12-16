@@ -68,6 +68,11 @@ def extract_snapshot_geometry(
         nx, ny = _norm_xy((sym.bbox[0] + sym.bbox[2]) / 2.0, (sym.bbox[1] + sym.bbox[3]) / 2.0)
         placements[ref] = (nx, ny, "MY" if ref in right_refs else "R0", role_map.get(ref, "general"))
 
+    for grp in snapshot.parallel_fold_groups:
+        if grp.leader_ref in placements:
+            for mref in grp.member_refs[1:]:
+                placements.setdefault(mref, placements[grp.leader_ref])
+
     for iname, sym in sorted(snapshot.placed_insts, key=lambda kv: kv[0]):
         nx, ny = _norm_xy((sym.bbox[0] + sym.bbox[2]) / 2.0, (sym.bbox[1] + sym.bbox[3]) / 2.0)
         placements[iname] = (nx, ny, "R0", "instance")

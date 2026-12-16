@@ -7,6 +7,7 @@ from cktir.model import Module
 
 from ..config import FlowConfig
 from ..layer_c import refine_slots_zero_regression, solve_vertical_jog_milp
+from ..layer_c.corridor_expand import compact_wide_grid_placement
 from ..layer_c.grid_placer import GridSlotPlacementSolver
 from ..solvers import HighsMilpPlacementSolver
 from .p1_topology import _build_directed_signal_graph
@@ -150,8 +151,11 @@ def run_p4_placement(
             internally_routed_nets=internal_nets,
         )
 
-    # 3. Single-DUT testbench (e.g., SAR_ADC_8B_TB)
-    if len(module.instances) == 1 and len(module.devices) >= 6:
+    # 3. Single-DUT testbench (e.g., SAR_ADC_8B_TB, OTA_CMFB_TB)
+    is_testbench_like = (not module.ports) or any(
+        d.kind in ("vsrc", "isrc") for d in module.devices.values()
+    )
+    if len(module.instances) == 1 and len(module.devices) >= 6 and is_testbench_like:
         placed_devs, placed_insts = _place_single_dut_testbench(module, power_rails, ground_rails, cfg)
         return snap.evolve(
             "P4",
@@ -260,11 +264,21 @@ def run_p4_placement(
         solver_mode=solver,
         config=cfg,
     )
+    final_devs, final_insts = compact_wide_grid_placement(
+        module,
+        milp_res.placed_devs,
+        placement.placed_insts,
+        motifs=snap.motifs,
+        symmetry_pairs=snap.symmetry_pairs,
+        power_rails=power_rails,
+        ground_rails=ground_rails,
+        grid_unit=cfg.grid_unit,
+    )
     return snap.evolve(
         "P4",
         column_map=tuple(sorted(col_map.items())),
-        placed_devs=tuple(sorted(milp_res.placed_devs.items())),
-        placed_insts=tuple(sorted(placement.placed_insts.items())),
+        placed_devs=tuple(sorted(final_devs.items())),
+        placed_insts=tuple(sorted(final_insts.items())),
         local_left_ports=tuple(sorted(placement.local_left_ports.items())),
         local_right_ports=tuple(sorted(placement.local_right_ports.items())),
         box_internal_svg=tuple(placement.box_internal_svg),

@@ -1,0 +1,21 @@
+{
+  "$schema": "cktir/v0.1",
+  "module": "OPAMP_MACROMODEL",
+  "kind": "module",
+  "desc": "Two-stage behavioral op-amp macromodel using VCCS, VCVS, RC pole and bias source",
+  "ports": {
+    "VDD": "inout power v=1.8",
+    "VSS": "inout power v=0",
+    "INP": "in signal",
+    "INM": "in signal",
+    "OUT": "out signal"
+  },
+  "devices": {
+    "G1": "vccs (N1 VSS INP INM) 1m",
+    "R1": "res (N1 VSS) 100k",
+    "C1": "cap (N1 VSS) 10p",
+    "E1": "vcvs (N2 VSS N1 VSS) 10",
+    "RO": "res (N2 OUT) 50",
+    "IBIAS": "isrc.dc (VDD VSS) 100u"
+  }
+}

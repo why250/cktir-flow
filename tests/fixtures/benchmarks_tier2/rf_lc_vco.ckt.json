@@ -1,0 +1,34 @@
+{
+  "$schema": "cktir/v0.1",
+  "module": "RF_LC_VCO",
+  "kind": "module",
+  "desc": "Complementary cross-coupled LC-tank VCO",
+  "ports": {
+    "VDD": "inout power v=1.2",
+    "VSS": "inout power v=0",
+    "VBIAS": "in bias",
+    "OUTP": "out signal",
+    "OUTN": "out signal"
+  },
+  "devices": {
+    "L1": "ind (OUTP OUTN) 2.2n",
+    "C1": "cap (OUTP OUTN) 450f",
+    "M1": "nmos.svt (OUTP OUTN TAIL B=VSS) w=24u l=60n",
+    "M2": "nmos.svt (OUTN OUTP TAIL B=VSS) w=24u l=60n",
+    "M3": "pmos.svt (OUTP OUTN VDD B=VDD) w=48u l=60n",
+    "M4": "pmos.svt (OUTN OUTP VDD B=VDD) w=48u l=60n",
+    "M5": "nmos.svt (TAIL VBIAS VSS B=VSS) w=40u l=180n"
+  },
+  "constraints": {
+    "match": [
+      [
+        "M1",
+        "M2"
+      ],
+      [
+        "M3",
+        "M4"
+      ]
+    ]
+  }
+}

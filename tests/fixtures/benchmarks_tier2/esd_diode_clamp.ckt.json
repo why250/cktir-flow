@@ -1,0 +1,22 @@
+{
+  "$schema": "cktir/v0.1",
+  "module": "ESD_DIODE_CLAMP",
+  "kind": "module",
+  "desc": "Dual-diode pad ESD protection with series resistor and active rail clamp",
+  "ports": {
+    "VDD": "inout power v=1.8",
+    "VSS": "inout power v=0",
+    "PAD": "in signal",
+    "CORE_IN": "out signal"
+  },
+  "devices": {
+    "D1": "diode (PAD VDD)",
+    "D2": "diode (VSS PAD)",
+    "R_ESD": "res (PAD CORE_IN) 200",
+    "D3": "diode (CORE_IN VDD)",
+    "D4": "diode (VSS CORE_IN)",
+    "R_TRIG": "res (VDD TRIG) 50k",
+    "C_TRIG": "cap (TRIG VSS) 5p",
+    "M_CLAMP": "nmos.svt (VDD TRIG VSS B=VSS) w=200u l=180n"
+  }
+}

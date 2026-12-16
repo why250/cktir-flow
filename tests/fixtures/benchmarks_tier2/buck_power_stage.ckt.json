@@ -1,0 +1,21 @@
+{
+  "$schema": "cktir/v0.1",
+  "module": "BUCK_POWER_STAGE",
+  "kind": "module",
+  "desc": "Synchronous buck DC-DC converter power stage with freewheel diode and LC filter",
+  "ports": {
+    "VDD": "inout power v=5.0",
+    "VSS": "inout power v=0",
+    "GATE_H": "in signal",
+    "GATE_L": "in signal",
+    "VOUT": "out signal"
+  },
+  "devices": {
+    "M_HS": "pmos.svt (SW GATE_H VDD B=VDD) w=400u l=180n",
+    "M_LS": "nmos.svt (SW GATE_L VSS B=VSS) w=200u l=180n",
+    "D_FW": "diode (VSS SW)",
+    "L_OUT": "ind (SW VOUT) 4.7u",
+    "C_OUT": "cap (VOUT VSS) 10u",
+    "R_LOAD": "res (VOUT VSS) 10"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "cktir/v0.1",
+  "module": "BJT_NPN_DIFF_PAIR",
+  "kind": "module",
+  "desc": "NPN bipolar differential pair with emitter degeneration and tail current source",
+  "ports": {
+    "VCC": "inout power v=3.3",
+    "VEE": "inout power v=0",
+    "INP": "in signal",
+    "INM": "in signal",
+    "OUTP": "out signal",
+    "OUTM": "out signal"
+  },
+  "devices": {
+    "Q1": "npn (OUTM INP E1)",
+    "Q2": "npn (OUTP INM E2)",
+    "RC1": "res (VCC OUTM) 2k",
+    "RC2": "res (VCC OUTP) 2k",
+    "RE1": "res (E1 TAIL) 200",
+    "RE2": "res (E2 TAIL) 200",
+    "ITAIL": "isrc.dc (TAIL VEE) 1m"
+  },
+  "constraints": {
+    "match": [
+      [
+        "Q1",
+        "Q2"
+      ],
+      [
+        "RC1",
+        "RC2"
+      ],
+      [
+        "RE1",
+        "RE2"
+      ]
+    ]
+  }
+}

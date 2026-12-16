@@ -1,0 +1,23 @@
+{
+  "$schema": "cktir/v0.1",
+  "module": "PLL_CHARGE_PUMP_LPF",
+  "kind": "module",
+  "desc": "PLL charge pump with voltage switches and 2nd-order passive loop filter",
+  "ports": {
+    "VDD": "inout power v=1.8",
+    "VSS": "inout power v=0",
+    "UP": "in signal",
+    "DN": "in signal",
+    "VBIAS": "in bias",
+    "VCTRL": "out signal"
+  },
+  "devices": {
+    "M_UP": "pmos.svt (N_UP VBIAS VDD B=VDD) w=16u l=360n",
+    "M_DN": "nmos.svt (N_DN VBIAS VSS B=VSS) w=8u l=360n",
+    "S_UP": "vswitch (N_UP VCTRL UP VSS)",
+    "S_DN": "vswitch (VCTRL N_DN DN VSS)",
+    "R1": "res (VCTRL N_LPF) 4k",
+    "C1": "cap (N_LPF VSS) 20p",
+    "C2": "cap (VCTRL VSS) 2p"
+  }
+}

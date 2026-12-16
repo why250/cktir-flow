@@ -34,6 +34,8 @@ class FlowConfig:
     aspect_ratio_hard_max: float = 6.0
     theme: str = "classic"
     minimal_frame: bool = False
+    fold_parallel_fingers: bool = True
+    parallel_fold_min_count: int = 2
 
     # MILP hierarchical objective weights: W_jog >> W_tee >> W_rail >> W_center >> W_stay
     w_jog: float = 1000.0
