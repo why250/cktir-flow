@@ -12,6 +12,7 @@ from .candidates import choose_candidate
 from .p1_topology import run_p1_topology
 from .p2_symmetry import run_p2_symmetry
 from .p3_boxing import run_p3_boxing
+from .p4_dummy_dock import attach_dummy_dock, build_active_core_module, detect_dummy_devices
 from .p4_parallel_fold import (
     apply_parallel_fold_postprocess,
     build_folded_module,
@@ -114,19 +115,25 @@ def run_layer_b_pipeline(
         else ()
     )
     work_mod = build_folded_module(canon, fold_groups) if fold_groups else canon
-    s1 = run_p1_topology(work_mod)
-    s2 = run_p2_symmetry(work_mod, s1)
-    s3 = run_p3_boxing(work_mod, s2)
+    dummy_refs = detect_dummy_devices(work_mod) if cfg.isolate_dummy_devices else frozenset()
+    core_mod = build_active_core_module(work_mod, dummy_refs) if dummy_refs else work_mod
+    s1 = run_p1_topology(core_mod)
+    s2 = run_p2_symmetry(core_mod, s1)
+    s3 = run_p3_boxing(core_mod, s2)
     resolved_dc = _instance_dc_op(dc_op, instance_prefix)
 
     primary = _run_p4_to_p7(
-        work_mod,
+        core_mod,
         s3,
         dc_op=resolved_dc,
         solver=solver,
         max_stub_span_x=max_stub_span_x,
         cfg=cfg,
     )
+    if dummy_refs:
+        primary = attach_dummy_dock(
+            work_mod, dummy_refs, primary[0], primary[1], config=cfg
+        )
     if fold_groups:
         primary = apply_parallel_fold_postprocess(
             canon, primary[0], primary[1], fold_groups, config=cfg

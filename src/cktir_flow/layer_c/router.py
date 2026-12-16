@@ -397,29 +397,25 @@ def try_direct_orthogonal_route(
             )
             return [svg], abs(xs[-1] - xs[0]), 0, [seg]
 
-    # 2. 2-pin net -> try both 1-bend L-routes
+    # 2. 2-pin net -> pick lowest-crossing clear 1-bend L-route (delegate if >= 2 crossings)
     if len(uniq) == 2:
+        from .ortho_router import _count_perp_crossings, _index_prior_hv
         (x1, y1), (x2, y2) = uniq
+        ph, pv = _index_prior_hv(prior_segs)
+        best: tuple[int, float, float, list[tuple[float, float, float, float]]] | None = None
         for cx, cy in ((x2, y1), (x1, y2)):
             if _corner_hits_prior(cx, cy, prior_segs):
                 continue
-            if _segment_is_clear(
-                x1, y1, cx, cy,
-                obstacles=obstacles, aux_obstacles=aux_obstacles,
-                other_pins=other_pins, prior_segs=prior_segs,
-            ) and _segment_is_clear(
-                cx, cy, x2, y2,
-                obstacles=obstacles, aux_obstacles=aux_obstacles,
-                other_pins=other_pins, prior_segs=prior_segs,
-            ):
+            if _segment_is_clear(x1, y1, cx, cy, obstacles=obstacles, aux_obstacles=aux_obstacles, other_pins=other_pins, prior_segs=prior_segs) and _segment_is_clear(cx, cy, x2, y2, obstacles=obstacles, aux_obstacles=aux_obstacles, other_pins=other_pins, prior_segs=prior_segs):
                 segs = [(x1, y1, cx, cy), (cx, cy, x2, y2)]
-                length = abs(cx - x1) + abs(cy - y1) + abs(x2 - cx) + abs(y2 - cy)
-                svg = (
-                    f'    <path d="M {x1:.1f} {y1:.1f} L {cx:.1f} {cy:.1f} L {x2:.1f} {y2:.1f}" '
-                    f'fill="none" stroke="{stroke}" stroke-width="1.6" '
-                    f'stroke-linecap="butt" stroke-linejoin="miter"/>'
-                )
-                return [svg], length, 1, segs
+                xings = _count_perp_crossings(segs, ph, pv)
+                if best is None or xings < best[0]:
+                    best = (xings, cx, cy, segs)
+        if best is not None:
+            _x, cx, cy, segs = best
+            length = abs(cx - x1) + abs(cy - y1) + abs(x2 - cx) + abs(y2 - cy)
+            svg = f'    <path d="M {x1:.1f} {y1:.1f} L {cx:.1f} {cy:.1f} L {x2:.1f} {y2:.1f}" fill="none" stroke="{stroke}" stroke-width="1.6" stroke-linecap="butt" stroke-linejoin="miter"/>'
+            return [svg], length, 1, segs
     return None
 
 

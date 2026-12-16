@@ -12,6 +12,7 @@ from ..layer_a.primitives import compute_compactness_metrics, count_overlaps
 from ..layer_a.theme import get_theme
 from ..layer_c.ortho_router import count_wire_crossings, segment_hits_box
 from ..layer_d import apply_score_to_metrics, evaluate_compiled_schematic
+from .p4_parallel_fold import apply_compact_labels, expand_viewbox_for_texts, reflow_collided_device_labels
 from .snapshot import PassSnapshot
 
 
@@ -273,7 +274,7 @@ def run_p7_annotate(
                 "</svg>",
             ]
         )
-        return "\n".join(svg_lines) + "\n"
+        return expand_viewbox_for_texts(reflow_collided_device_labels(apply_compact_labels("\n".join(svg_lines) + "\n", label_style=cfg.label_style)))
 
     prelim_metrics = LayoutMetrics(
         device_count=len(placed_devs),

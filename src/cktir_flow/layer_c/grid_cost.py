@@ -270,7 +270,7 @@ def place_shunts_banks_and_remaining(
         if len(unplaced_bank) < 2:
             continue
         bank_y = 170.0 if bkind == "pmos" else 400.0
-        col_pitch = 140.0
+        col_pitch = 128.0 if len(module.devices) >= 12 else 140.0
         for b_idx, mdev in enumerate(unplaced_bank):
             col_x = next_free_x + b_idx * col_pitch
             commit_dev(mdev, col_x, bank_y, flip_x=False)
@@ -314,7 +314,7 @@ def place_shunts_banks_and_remaining(
         sub_taps = []
     used_rows = {dc_rows.get(d.ref, 1) for d in remaining}
     row_ys = (170.0, 240.0, 310.0) if not placed_refs and used_rows == {0, 2} else (170.0, 305.0, 440.0)
-    col_step = 145.0
+    col_step = 132.0 if len(module.devices) >= 12 else 145.0
     if not placed_refs and len(remaining) >= 6 and len(used_rows) == 1:
         max_cols = max(4, math.ceil(math.sqrt(len(remaining) * 1.5)))
         base_y = row_ys[1]

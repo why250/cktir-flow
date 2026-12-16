@@ -19,6 +19,7 @@ from .defects import (
     audit_vdd_label_crossings,
     extract_svg_device_bboxes,
 )
+from .visual_audit import audit_terminal_departures, audit_wire_wire_crossings
 
 if TYPE_CHECKING:
     from ..layer_b.snapshot import PassSnapshot
@@ -377,14 +378,17 @@ def evaluate_compiled_schematic(
     for inst in module.instances.values():
         sig_nets.update(n for n in inst.pin_bindings.values() if n)
     routed_nets = max(1, len(sig_nets))
+    wire_crossings = audit_wire_wire_crossings(compiled.svg)
+    term_dep = audit_terminal_departures(compiled.svg, compiled.pin_coords or {}, device_bboxes or [])
     wire_defect = (
         (m.wire_bends / routed_nets) * 2.5
         + (m.total_wire_length / routed_nets) * 0.007
         + m.distant_net_stubs * 3.0
+        + min(6.0, max(0.0, (wire_crossings / routed_nets) - 0.75) * 0.6)
     )
     space_defect = max(0.0, (m.aspect_ratio - cfg.aspect_ratio_ideal_max) * 4.0)
-    if m.area_utilization < 0.20:
-        space_defect += (0.20 - m.area_utilization) * 20.0
+    if m.area_utilization < 0.26:
+        space_defect += (0.26 - m.area_utilization) * 5.0
     elif m.area_utilization > 0.65:
         space_defect += (m.area_utilization - 0.65) * 20.0
 
@@ -393,6 +397,8 @@ def evaluate_compiled_schematic(
     )
     geom_diag["routed_nets"] = float(routed_nets)
     geom_diag["wire_bends"] = float(m.wire_bends)
+    geom_diag["wire_wire_crossings"] = float(wire_crossings)
+    geom_diag["terminal_departure_defects"] = float(term_dep)
 
     defects = DefectVector(
         wire=round(max(0.0, wire_defect), 3),

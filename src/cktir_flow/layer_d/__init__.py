@@ -21,6 +21,15 @@ from .scorer import (
     count_missing_visible_pins,
     evaluate_compiled_schematic,
 )
+from .visual_audit import (
+    audit_svg_text_clipping,
+    audit_svg_text_overlaps,
+    audit_terminal_departures,
+    audit_wire_wire_crossings,
+    estimate_text_bbox,
+    extract_svg_text_boxes,
+    text_fragment_extents,
+)
 
 __all__ = [
     "AUDITED_METRICS",
@@ -30,7 +39,14 @@ __all__ = [
     "apply_score_to_metrics",
     "audit_devices_above_vdd",
     "audit_page",
+    "audit_svg_text_clipping",
+    "audit_svg_text_overlaps",
     "audit_svg_viewbox_clipping",
+    "audit_terminal_departures",
+    "audit_wire_wire_crossings",
+    "estimate_text_bbox",
+    "extract_svg_text_boxes",
+    "text_fragment_extents",
     "audit_text_crossings",
     "audit_vdd_label_crossings",
     "compute_tiered_score",

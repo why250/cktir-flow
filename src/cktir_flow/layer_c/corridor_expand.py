@@ -80,7 +80,8 @@ def compact_wide_grid_placement(
     for m in motifs:
         refs = [f"d:{r}" for r in m.devices if f"d:{r}" in parent]
         for r in refs[1:]:
-            _union(refs[0], r)
+            if abs(all_syms[refs[0]].bbox[0] - all_syms[r].bbox[0]) <= 600.0:
+                _union(refs[0], r)
 
     keys_sorted = sorted(all_syms.keys(), key=lambda k: (all_syms[k].bbox[0], k))
     for i, ka in enumerate(keys_sorted):
@@ -139,7 +140,7 @@ def compact_wide_grid_placement(
                 if prev_max_x is None:
                     c_dx = _snap(min_x - c_min, grid_unit)
                 else:
-                    eff_gap = min(c_min - prev_max_x, 200.0)
+                    eff_gap = max(80.0, min(c_min - prev_max_x, 180.0))
                     c_dx = _snap(cur_x + eff_gap - c_min, grid_unit)
                 for k in mems:
                     cluster_dx[k] = c_dx

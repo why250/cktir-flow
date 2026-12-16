@@ -197,6 +197,9 @@ def audit_svg_viewbox_clipping(svg: str, *, tol: float = 0.5) -> int:
                 if "," in pair:
                     px_s, py_s = pair.split(",", 1)
                     _check_pt(float(px_s), float(py_s))
+    from .visual_audit import audit_svg_text_clipping
+
+    clipped += audit_svg_text_clipping(svg, tol=tol)
     return clipped
 
 

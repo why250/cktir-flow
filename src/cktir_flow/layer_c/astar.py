@@ -25,6 +25,7 @@ def _astar_pair_orthogonal(
     prior_segs: list[tuple[float, float, float, float]] | None = None,
     aux_obstacles: list[tuple[float, float, float, float]] | None = None,
     history_cost: Mapping[tuple[int, int], float] | None = None, max_expansions: int = _ASTAR_MAX_EXPANSIONS,
+    crossing_penalty_weight: float = _ASTAR_WIRE_CROSS_COST,
 ) -> list[tuple[float, float]] | None:
     """State-aware orthogonal A* on 20px grid with off-grid pin snap stubs and legal perpendicular wire crossings."""
     step = _ASTAR_GRID
@@ -204,12 +205,12 @@ def _astar_pair_orthogonal(
             if edge in blocked_h_edges or ((ax, ay) in prior_h_cells and (bx, by) in prior_h_cells):
                 return True, 0.0
             crosses = cross_h_edges.get(edge, 0) + (1 if (bx, by) in prior_v_cells else 0)
-            return False, crosses * _ASTAR_WIRE_CROSS_COST
+            return False, crosses * min(crossing_penalty_weight, 5.0)
         edge = (ax, ay if ay < by else by)
         if edge in blocked_v_edges or ((ax, ay) in prior_v_cells and (bx, by) in prior_v_cells):
             return True, 0.0
         crosses = cross_v_edges.get(edge, 0) + (1 if (bx, by) in prior_h_cells else 0)
-        return False, crosses * _ASTAR_WIRE_CROSS_COST
+        return False, crosses * min(crossing_penalty_weight, 5.0)
 
     # Heap entries: (f_score, g_score, x, y, direction) where direction: 0=H, 1=V, -1=start
     open_heap: list[tuple[float, float, int, int, int]] = []

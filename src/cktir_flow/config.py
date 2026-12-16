@@ -11,6 +11,7 @@ GRID_UNIT: int = 20
 MILP_NODE_LIMIT: int = 800
 
 SUPPORTED_THEMES: frozenset[str] = frozenset({"classic", "paper", "dark", "xschem"})
+SUPPORTED_LABEL_STYLES: frozenset[str] = frozenset({"compact", "verbose"})
 
 
 class CrossingStyle(StrEnum):
@@ -36,6 +37,10 @@ class FlowConfig:
     minimal_frame: bool = False
     fold_parallel_fingers: bool = True
     parallel_fold_min_count: int = 2
+    isolate_dummy_devices: bool = True
+    crossing_penalty_weight: float = 12.0
+    local_rail_span_threshold: float = 420.0
+    label_style: str = "compact"
 
     # MILP hierarchical objective weights: W_jog >> W_tee >> W_rail >> W_center >> W_stay
     w_jog: float = 1000.0
@@ -51,3 +56,10 @@ class FlowConfig:
             raise ValueError(f"Unknown schematic theme {self.theme!r}. Supported themes: {supported}")
         if key != self.theme:
             object.__setattr__(self, "theme", key)
+
+        lstyle = (self.label_style or "compact").strip().lower()
+        if lstyle not in SUPPORTED_LABEL_STYLES:
+            supported_l = ", ".join(sorted(SUPPORTED_LABEL_STYLES))
+            raise ValueError(f"Unknown label_style {self.label_style!r}. Supported: {supported_l}")
+        if lstyle != self.label_style:
+            object.__setattr__(self, "label_style", lstyle)

@@ -114,16 +114,53 @@ def _channel_axis_dx(dev: Device, *, flip_x: bool = False) -> float:
     return 0.0
 
 
+def _count_perp_crossings(
+    segs: list[tuple[float, float, float, float]],
+    prior_h: list[tuple[float, float, float]],
+    prior_v: list[tuple[float, float, float]],
+    tol: float = 1.0,
+) -> int:
+    """Count strict interior perpendicular crossings of ``segs`` against pre-indexed prior H/V segments."""
+    xings = 0
+    for x1, y1, x2, y2 in segs:
+        if abs(y1 - y2) <= 0.5 and abs(x2 - x1) > 2.0 * tol:
+            lo, hi = (x1, x2) if x1 <= x2 else (x2, x1)
+            for vx, vy1, vy2 in prior_v:
+                if (lo + tol < vx < hi - tol) and (vy1 + tol < y1 < vy2 - tol):
+                    xings += 1
+        elif abs(x1 - x2) <= 0.5 and abs(y2 - y1) > 2.0 * tol:
+            lo, hi = (y1, y2) if y1 <= y2 else (y2, y1)
+            for hy, hx1, hx2 in prior_h:
+                if (hx1 + tol < x1 < hx2 - tol) and (lo + tol < hy < hi - tol):
+                    xings += 1
+    return xings
+
+
+def _index_prior_hv(
+    prior_segs: list[tuple[float, float, float, float]],
+) -> tuple[list[tuple[float, float, float]], list[tuple[float, float, float]]]:
+    prior_h: list[tuple[float, float, float]] = []
+    prior_v: list[tuple[float, float, float]] = []
+    for ax1, ay1, ax2, ay2 in prior_segs:
+        if abs(ay1 - ay2) <= 0.5 and abs(ax2 - ax1) > 2.0:
+            prior_h.append((ay1, min(ax1, ax2), max(ax1, ax2)))
+        elif abs(ax1 - ax2) <= 0.5 and abs(ay2 - ay1) > 2.0:
+            prior_v.append((ax1, min(ay1, ay2), max(ay1, ay2)))
+    return prior_h, prior_v
+
+
 def _pick_clear_trunk_y(
     candidate_y: float, min_x: float, max_x: float, obstacles: list[tuple[float, float, float, float]],
     points: list[tuple[float, float]] | None = None, *, other_pins: list[tuple[float, float]] | None = None,
     prior_segs: list[tuple[float, float, float, float]] | None = None,
     aux_obstacles: list[tuple[float, float, float, float]] | None = None,
+    crossing_penalty_weight: float = 12.0,
 ) -> float:
-    """Shift a horizontal routing trunk Y away from device bodies, flags/ports, unrelated pins, and prior wires."""
+    """Pick an obstacle-free trunk Y minimizing (prior_wire_crossings * weight) + vertical detour."""
     opins = other_pins or []
     psegs = prior_segs or []
     aobs = aux_obstacles or []
+    prior_h, prior_v = _index_prior_hv(psegs)
 
     def _hits(y: float) -> bool:
         if _segment_hits_other_pin(min_x, y, max_x, y, opins):
@@ -143,22 +180,39 @@ def _pick_clear_trunk_y(
                         return True
         return False
 
-    if not _hits(candidate_y):
-        return candidate_y
+    def _score(y: float) -> tuple[float, int, float]:
+        segs = [(min_x, y, max_x, y)]
+        if points:
+            for px, py in points:
+                if abs(py - y) >= 0.5:
+                    segs.append((px, py, px, y))
+        xings = _count_perp_crossings(segs, prior_h, prior_v) if (prior_h or prior_v) else 0
+        detour = abs(y - candidate_y)
+        return (xings * crossing_penalty_weight + detour * 0.08, xings, detour)
+
     candidates: list[float] = [
-        candidate_y + d
-        for d in (14.0, -14.0, 24.0, -24.0, 36.0, -36.0, 48.0, -48.0, 64.0, -64.0, 84.0, -84.0, 108.0, -108.0, 140.0, -140.0)
+        candidate_y,
+        *[candidate_y + d for d in (14.0, -14.0, 24.0, -24.0, 36.0, -36.0, 48.0, -48.0, 64.0, -64.0, 84.0, -84.0, 108.0, -108.0)],
     ]
     if obstacles:
         top_y = min(b[1] for b in obstacles)
         bot_y = max(b[3] for b in obstacles)
-        for off in (22.0, 34.0, 46.0, 58.0):
+        for off in (22.0, 34.0, 46.0, 58.0, 72.0):
             candidates.append(top_y - off)
             candidates.append(bot_y + off)
-    for cand in candidates:
-        if not _hits(cand):
+
+    best_y: float | None = None
+    best_key: tuple[float, int, float] | None = None
+    for idx, cand in enumerate(candidates):
+        if _hits(cand):
+            continue
+        sc = _score(cand)
+        if idx == 0 and sc[1] == 0:
             return cand
-    return candidate_y
+        if best_key is None or sc < best_key:
+            best_key = sc
+            best_y = cand
+    return best_y if best_y is not None else candidate_y
 
 
 def _place_label_clear(
@@ -194,6 +248,7 @@ def _route_net_orthogonal(
     aux_obstacles: list[tuple[float, float, float, float]] | None = None, allow_distant_stubs: bool = True,
     min_stub_span_x: float = 900.0, history_cost: Mapping[tuple[int, int], float] | None = None,
     max_expansions: int = _ASTAR_MAX_EXPANSIONS,
+    crossing_penalty_weight: float = 12.0,
 ) -> tuple[list[str], float, int, bool, list[tuple[float, float, float, float]]]:
     """Route a multi-terminal net orthogonally, escalating to state-aware A* when obstacles interfere."""
     from .astar import _astar_pair_orthogonal
@@ -249,43 +304,56 @@ def _route_net_orthogonal(
             segs.append((x1, y1, x2, y2))
             wire_len += abs(x2 - x1) + abs(y2 - y1)
             lx, ly = (x1 + x2) / 2, (y1 + y2) / 2
-        elif not hits_direct and not (
-            _segment_hits_any_obstacle(x1, y1, x1, y2, obs, aobs)
-            or _segment_hits_any_obstacle(x1, y2, x2, y2, obs, aobs)
-            or _segment_hits_other_pin(x1, y1, x1, y2, opins)
-            or _segment_hits_other_pin(x1, y2, x2, y2, opins)
-            or _segment_conflicts_prior_wires(x1, y1, x1, y2, psegs)
-            or _segment_conflicts_prior_wires(x1, y2, x2, y2, psegs)
-        ):
-            subpaths.append(f"M {x1:.1f} {y1:.1f} L {x1:.1f} {y2:.1f} L {x2:.1f} {y2:.1f}")
-            segs.extend([(x1, y1, x1, y2), (x1, y2, x2, y2)])
-            wire_len += abs(y2 - y1) + abs(x2 - x1)
-            bends += 1
-            lx, ly = (x1 + x2) / 2, y2
-        elif not hits_direct and not (
-            _segment_hits_any_obstacle(x1, y1, x2, y1, obs, aobs)
-            or _segment_hits_any_obstacle(x2, y1, x2, y2, obs, aobs)
-            or _segment_hits_other_pin(x1, y1, x2, y1, opins)
-            or _segment_hits_other_pin(x2, y1, x2, y2, opins)
-            or _segment_conflicts_prior_wires(x1, y1, x2, y1, psegs)
-            or _segment_conflicts_prior_wires(x2, y1, x2, y2, psegs)
-        ):
-            subpaths.append(f"M {x1:.1f} {y1:.1f} L {x2:.1f} {y1:.1f} L {x2:.1f} {y2:.1f}")
-            segs.extend([(x1, y1, x2, y1), (x2, y1, x2, y2)])
-            wire_len += abs(x2 - x1) + abs(y2 - y1)
-            bends += 1
-            lx, ly = (x1 + x2) / 2, y1
         else:
-            trunk_y = _pick_clear_trunk_y((y1 + y2) / 2.0, min_x, max_x, obs, uniq, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs)
-            subpaths.append(f"M {x1:.1f} {y1:.1f} L {x1:.1f} {trunk_y:.1f} L {x2:.1f} {trunk_y:.1f} L {x2:.1f} {y2:.1f}")
-            segs.extend([(x1, y1, x1, trunk_y), (x1, trunk_y, x2, trunk_y), (x2, trunk_y, x2, y2)])
-            wire_len += abs(trunk_y - y1) + abs(x2 - x1) + abs(y2 - trunk_y)
-            bends += 2
-            lx, ly = (x1 + x2) / 2, trunk_y
+            vh_clear = not hits_direct and not (
+                _segment_hits_any_obstacle(x1, y1, x1, y2, obs, aobs)
+                or _segment_hits_any_obstacle(x1, y2, x2, y2, obs, aobs)
+                or _segment_hits_other_pin(x1, y1, x1, y2, opins)
+                or _segment_hits_other_pin(x1, y2, x2, y2, opins)
+                or _segment_conflicts_prior_wires(x1, y1, x1, y2, psegs)
+                or _segment_conflicts_prior_wires(x1, y2, x2, y2, psegs)
+            )
+            hv_clear = not hits_direct and not (
+                _segment_hits_any_obstacle(x1, y1, x2, y1, obs, aobs)
+                or _segment_hits_any_obstacle(x2, y1, x2, y2, obs, aobs)
+                or _segment_hits_other_pin(x1, y1, x2, y1, opins)
+                or _segment_hits_other_pin(x2, y1, x2, y2, opins)
+                or _segment_conflicts_prior_wires(x1, y1, x2, y1, psegs)
+                or _segment_conflicts_prior_wires(x2, y1, x2, y2, psegs)
+            )
+            if vh_clear or hv_clear:
+                ph, pv = _index_prior_hv(psegs)
+                vh_segs = [(x1, y1, x1, y2), (x1, y2, x2, y2)]
+                hv_segs = [(x1, y1, x2, y1), (x2, y1, x2, y2)]
+                vh_x = _count_perp_crossings(vh_segs, ph, pv) if vh_clear else 10**6
+                hv_x = _count_perp_crossings(hv_segs, ph, pv) if hv_clear else 10**6
+                if vh_clear and vh_x <= hv_x:
+                    subpaths.append(f"M {x1:.1f} {y1:.1f} L {x1:.1f} {y2:.1f} L {x2:.1f} {y2:.1f}")
+                    segs.extend(vh_segs)
+                    wire_len += abs(y2 - y1) + abs(x2 - x1)
+                    bends += 1
+                    lx, ly = (x1 + x2) / 2, y2
+                else:
+                    subpaths.append(f"M {x1:.1f} {y1:.1f} L {x2:.1f} {y1:.1f} L {x2:.1f} {y2:.1f}")
+                    segs.extend(hv_segs)
+                    wire_len += abs(x2 - x1) + abs(y2 - y1)
+                    bends += 1
+                    lx, ly = (x1 + x2) / 2, y1
+            else:
+                trunk_y = _pick_clear_trunk_y(
+                    (y1 + y2) / 2.0, min_x, max_x, obs, uniq,
+                    other_pins=opins, prior_segs=psegs, aux_obstacles=aobs,
+                    crossing_penalty_weight=crossing_penalty_weight,
+                )
+                subpaths.append(f"M {x1:.1f} {y1:.1f} L {x1:.1f} {trunk_y:.1f} L {x2:.1f} {trunk_y:.1f} L {x2:.1f} {y2:.1f}")
+                segs.extend([(x1, y1, x1, trunk_y), (x1, trunk_y, x2, trunk_y), (x2, trunk_y, x2, y2)])
+                wire_len += abs(trunk_y - y1) + abs(x2 - x1) + abs(y2 - trunk_y)
+                bends += 2
+                lx, ly = (x1 + x2) / 2, trunk_y
     else:
         sorted_ys = sorted(ys)
         cand_y = (min(b[1] for b in obs) - 22.0) if (prefer_outer_lane and obs) else sorted_ys[len(sorted_ys) // 2]
-        trunk_y = _pick_clear_trunk_y(cand_y, min_x, max_x, obs, uniq, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs)
+        trunk_y = _pick_clear_trunk_y(cand_y, min_x, max_x, obs, uniq, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs, crossing_penalty_weight=crossing_penalty_weight)
         subpaths.append(f"M {min_x:.1f} {trunk_y:.1f} L {max_x:.1f} {trunk_y:.1f}")
         segs.append((min_x, trunk_y, max_x, trunk_y))
         wire_len += max_x - min_x
@@ -308,8 +376,11 @@ def _route_net_orthogonal(
             for x1, y1, x2, y2 in cand_segs
         )
 
-    # P6 Escalation: if simple trunk route hits an obstacle, unrelated pin, or prior wire, invoke A*
-    if _segs_have_conflict(segs):
+    # P6 Escalation: invoke A* on conflict, or opportunistically when trunk crosses >= 2 prior wires
+    _has_conflict = _segs_have_conflict(segs)
+    _ph_cur, _pv_cur = _index_prior_hv(psegs) if (not _has_conflict and crossing_penalty_weight > 0 and len(uniq) <= 6 and psegs) else ([], [])
+    _trunk_xings = _count_perp_crossings(segs, _ph_cur, _pv_cur) if (_ph_cur or _pv_cur) else 0
+    if _has_conflict or _trunk_xings >= 3:
         bounds = (
             min([min_x] + [b[0] for b in obs]) - 100.0, min([min_y] + [b[1] for b in obs]) - 100.0,
             max([max_x] + [b[2] for b in obs]) + 100.0, max([max_y] + [b[3] for b in obs]) + 100.0,
@@ -328,7 +399,7 @@ def _route_net_orthogonal(
                 key=lambda item: item[0],
             )
             _dist, src_pt, dst_pt = best_pair
-            path = _astar_pair_orthogonal(src_pt, dst_pt, obs, occ, bounds, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs, history_cost=history_cost, max_expansions=max_expansions)
+            path = _astar_pair_orthogonal(src_pt, dst_pt, obs, occ, bounds, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs, history_cost=history_cost, max_expansions=max_expansions, crossing_penalty_weight=crossing_penalty_weight)
             if path is None or len(path) < 2:
                 astar_ok = False
                 break
@@ -344,7 +415,11 @@ def _route_net_orthogonal(
             connected.append(dst_pt)
             remaining.remove(dst_pt)
 
-        if astar_ok and astar_segs:
+        _adopt_astar = astar_ok and bool(astar_segs)
+        if _adopt_astar and not _has_conflict:
+            _astar_xings = _count_perp_crossings(astar_segs, _ph_cur, _pv_cur)
+            _adopt_astar = _astar_xings < _trunk_xings and astar_bends <= bends + 1 and astar_len <= wire_len * 1.6 + 80.0
+        if _adopt_astar:
             subpaths = astar_subpaths
             segs = astar_segs
             wire_len = astar_len
@@ -352,7 +427,7 @@ def _route_net_orthogonal(
             junction_dots = []
             mid_seg = segs[len(segs) // 2]
             lx, ly = (mid_seg[0] + mid_seg[2]) / 2.0, (mid_seg[1] + mid_seg[3]) / 2.0
-        else:
+        elif _has_conflict:
             stub_svg, stub_len, stub_bends, stub_segs = _render_distant_stubs(
                 net, uniq, stroke=stroke, dc_val=dc_val, obstacles=obs, used_labels=ulabels, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs
             )

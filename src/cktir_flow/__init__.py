@@ -16,7 +16,7 @@ from .export import (
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 from .viewer import build_viewer_html, serve_web_viewer
 
-__version__ = "0.14.3"
+__version__ = "0.15.3"
 
 __all__ = [
     "CrossingStyle",

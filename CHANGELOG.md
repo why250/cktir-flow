@@ -2,6 +2,14 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.15.3] - 2026-12-15
+
+### Added
+- **Visual Honesty Audit & Text-Aware ViewBox (`v0.15.0`)**: Added `src/cktir_flow/layer_d/visual_audit.py` (`audit_wire_wire_crossings`, `audit_svg_text_clipping`, `audit_svg_text_overlaps`, `audit_terminal_departures`), integrated `<text>` viewBox clipping into `audit_svg_viewbox_clipping`, extended `compute_full_extrema_viewbox` and post-fold label reflow + viewBox expansion, and added a calibrated soft wire-crossing penalty in `layer_d/scorer.py`. Eliminated all text viewBox clipping (`2 -> 0`) and reduced SVG text overlaps across 39 benchmarks by `74%` (`27 -> 7`, `0` on `opamp_cascode`).
+- **Dummy-Device Isolation Dock (`v0.15.1`)**: Added `src/cktir_flow/layer_b/p4_dummy_dock.py` and `FlowConfig.isolate_dummy_devices: bool = True`. Deterministically isolates layout-matching `D == S` shorted dummy MOS devices (excluding diode-connected `G == D` loads and rail-tied MOS decoupling caps) into a labeled bottom **"Dummy Devices"** dock with SVS-verified local named stub pills and rail flags (`0` opens / `0` shorts, full `isolate_dummy_devices=False` opt-out preserved).
+- **Crossing-Aware Orthogonal Trunk Router & Local Rail Flag Promotion (`v0.15.2`)**: Added `FlowConfig.crossing_penalty_weight: float = 12.0` and `FlowConfig.local_rail_span_threshold: float = 420.0`. Upgraded `layer_c/ortho_router.py`, `layer_c/astar.py`, and `layer_c/router.py` with crossing-aware trunk Y selection, lowest-crossing 1-bend L-elbow selection, and bend-bounded crossing-aware A* routing; upgraded `layer_b/p6_svg_emit.py:render_vdd_safe_power_rails` to promote isolated wide-span rail taps to local power flags.
+- **Compact Textbook Labels, Density Tuning & Env-Gated Tier 4 Stress Suite (`v0.15.3`)**: Added `FlowConfig.label_style: str = "compact"` (`"compact"` | `"verbose"`) and CLI `--label-style`, shortening verbose dummy/folded prefixes in display text while preserving exact `data-ref` / `data-folded-refs` attributes; tuned `layer_c/corridor_expand.py` & `layer_c/grid_cost.py` compaction and raised `scorer.py` graduated soft utilization floor to `0.26`; added `tests/test_v015_visual_fidelity.py` and env-gated `tests/test_benchmarks_tier4_external.py`.
+
 ## [0.14.3] - 2026-12-15
 
 ### Added

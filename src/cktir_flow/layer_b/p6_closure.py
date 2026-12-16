@@ -145,6 +145,7 @@ def run_p6_closure(
             flag_bboxes=flag_bboxes,
             vdd_label_boxes=vdd_label_boxes,
             min_active_y=min_active_y,
+            local_rail_span_threshold=cfg.local_rail_span_threshold,
         )
     )
 
@@ -395,6 +396,7 @@ def run_p6_closure(
                     allow_distant_stubs=allow_stubs,
                     min_stub_span_x=eff_stub_span,
                     history_cost=hist_cost,
+                    crossing_penalty_weight=cfg.crossing_penalty_weight,
                     max_expansions=(
                         3000
                         if len(module.instances) > 10

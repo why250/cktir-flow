@@ -10,6 +10,7 @@ from cktir.schematic.api import parse_svg_path_segments as _parse_svg_path_segme
 from ..layer_a.primitives import draw_power_flag
 from ..layer_a.primitives import power_flag_bbox as _power_flag_bbox
 from ..layer_c.ortho_router import segment_hits_box as _segment_hits_box
+from ..layer_d.visual_audit import text_fragment_extents
 
 _ATTR_NUM_RE = re.compile(r'\b(x|y|x1|y1|x2|y2|cx|cy|width|height)="(-?\d+(?:\.\d+)?)"')
 _POINTS_RE = re.compile(r'\bpoints="([^"]+)"')
@@ -180,6 +181,7 @@ def render_vdd_safe_power_rails(
     flag_bboxes: list[tuple[float, float, float, float]],
     vdd_label_boxes: list[tuple[float, float, float, float]],
     min_active_y: float | None,
+    local_rail_span_threshold: float = 420.0,
 ) -> list[str]:
     """Render unified power rails with semantic data-net/data-net-class tags and record label obstacles."""
     lines: list[str] = []
@@ -204,23 +206,34 @@ def render_vdd_safe_power_rails(
                 else:
                     bus_pts.append((px, py))
             if len(bus_pts) >= 2:
-                min_x = min(p[0] for p in bus_pts) - 18.0
-                max_x = max(p[0] for p in bus_pts) + 18.0
-                mid_x = (min_x + max_x) / 2.0
-                subpaths = [f"M {min_x:.1f} {rail_y:.1f} L {max_x:.1f} {rail_y:.1f}"]
-                for px, py in bus_pts:
-                    subpaths.append(f"M {px:.1f} {py:.1f} L {px:.1f} {rail_y:.1f}")
-                lines.append(
-                    f'    <path d="{" ".join(subpaths)}" data-net="{escape(net)}" data-net-class="power" '
-                    f'fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="miter"/>'
-                )
-                text_y = rail_y - 7.0
-                lines.append(
-                    f'    <text data-net="{escape(net)}" data-net-class="power" x="{mid_x:.1f}" y="{text_y:.1f}" '
-                    f'text-anchor="middle" font-size="11" font-weight="bold" fill="#dc2626">{escape(net)}</text>'
-                )
-                half_w = max(18.0, len(net) * 4.5 + 8.0)
-                vdd_label_boxes.append((mid_x - half_w, text_y - 14.0, mid_x + half_w, rail_y + 2.0))
+                sorted_bus = sorted(bus_pts, key=lambda p: p[0])
+                clusters: list[list[tuple[float, float]]] = [[sorted_bus[0]]]
+                for pt in sorted_bus[1:]:
+                    if pt[0] - clusters[-1][-1][0] > local_rail_span_threshold:
+                        clusters.append([pt])
+                    else:
+                        clusters[-1].append(pt)
+                for cl in clusters:
+                    if len(cl) < 2:
+                        flag_pts.extend(cl)
+                        continue
+                    min_x = min(p[0] for p in cl) - 18.0
+                    max_x = max(p[0] for p in cl) + 18.0
+                    mid_x = (min_x + max_x) / 2.0
+                    subpaths = [f"M {min_x:.1f} {rail_y:.1f} L {max_x:.1f} {rail_y:.1f}"]
+                    for px, py in cl:
+                        subpaths.append(f"M {px:.1f} {py:.1f} L {px:.1f} {rail_y:.1f}")
+                    lines.append(
+                        f'    <path d="{" ".join(subpaths)}" data-net="{escape(net)}" data-net-class="power" '
+                        f'fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="miter"/>'
+                    )
+                    text_y = rail_y - 7.0
+                    lines.append(
+                        f'    <text data-net="{escape(net)}" data-net-class="power" x="{mid_x:.1f}" y="{text_y:.1f}" '
+                        f'text-anchor="middle" font-size="11" font-weight="bold" fill="#dc2626">{escape(net)}</text>'
+                    )
+                    half_w = max(18.0, len(net) * 4.5 + 8.0)
+                    vdd_label_boxes.append((mid_x - half_w, text_y - 14.0, mid_x + half_w, rail_y + 2.0))
             else:
                 flag_pts.extend(bus_pts)
             for px, py in flag_pts:
@@ -275,6 +288,9 @@ def compute_full_extrema_viewbox(
             rh = float(attrs.get("height", "0"))
             xs.extend((rx, rx + rw))
             ys.extend((ry, ry + rh))
+        for tx1, ty1, tx2, ty2 in text_fragment_extents(frag):
+            xs.extend((tx1, tx2))
+            ys.extend((ty1, ty2))
 
     min_x = min(0.0, math.floor(min(xs) - margin))
     content_ys = [y for y in ys[1:]] if len(ys) > 1 else ys
