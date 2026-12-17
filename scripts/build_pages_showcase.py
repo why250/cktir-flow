@@ -10,11 +10,12 @@ from __future__ import annotations
 import argparse
 import html
 import json
-import re
+import os
 import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from cktir.parser import load_design
@@ -38,6 +39,46 @@ class ShowcaseSpec:
     title: str
     category: str
     blurb: str
+
+
+CURATED_CALIBRATION: tuple[ShowcaseSpec, ...] = (
+    ShowcaseSpec(
+        "efx8jakksk",
+        "5T OTA (Current-Mirror Bias)",
+        "Analog OTA",
+        "6-transistor five-transistor OTA with current-mirror bias compiled deterministically from coordinate-free SPICE.",
+    ),
+    ShowcaseSpec(
+        "s5rbxwx9e9",
+        "Cascode LNA",
+        "RF / Analog",
+        "9-device cascode low-noise amplifier demonstrating clean vertical signal stacking and inductive matching.",
+    ),
+    ShowcaseSpec(
+        "jpqq8zh7r4",
+        "StrongARM Comparator",
+        "Mixed-Signal",
+        "15-device StrongARM dynamic latched comparator with symmetric differential pair and cross-coupled regeneration.",
+    ),
+    ShowcaseSpec(
+        "e2gfbh8ef6",
+        "Feedforward Two-Stage OTA",
+        "Analog OpAmp",
+        "16-device two-stage feedforward-compensated OTA with multi-stage left-to-right signal flow and zero overlaps.",
+    ),
+    ShowcaseSpec(
+        "y79rxtyrc6",
+        "Widlar Bandgap Reference",
+        "Analog Reference",
+        "15-device Widlar bandgap voltage reference with cascoded self-bias loop and orthogonal feedback routing.",
+    ),
+    ShowcaseSpec(
+        "9gywtcdpjz",
+        "Folded-Cascode Op-Amp (Ahuja)",
+        "Analog Multi-Stage",
+        "24-device two-stage folded-cascode operational amplifier with Ahuja compensation compiled with 100% SVS soundness.",
+    ),
+)
 
 
 CURATED_HELDOUT: tuple[ShowcaseSpec, ...] = (
@@ -487,16 +528,95 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
     return records
 
 
-def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str) -> str:
-    """Render a self-contained, zero-CDN 2-way Human Golden vs cktir-flow (Semantic Plan) HTML page."""
+def _resolve_git_sha() -> str:
+    env_sha = os.environ.get("GITHUB_SHA", "").strip()
+    if env_sha:
+        return env_sha[:7]
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=5,
+        )
+        return proc.stdout.strip()[:7]
+    except Exception:
+        return ""
+
+
+def _compute_heldout_aggregate(manifest_path: Path) -> dict[str, object] | None:
+    """Compute aggregate-only blind held-out KPIs without ever exposing individual circuit IDs or SVGs."""
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    corpus_root = manifest_path.parent
+    held_entries = [e for e in manifest.get("entries", []) if str(e.get("split") or "") == "heldout"]
+    if not held_entries:
+        return None
+    comp = FlowSchematicCompiler(FlowConfig(theme="classic"))
+    total = 0
+    passed = 0
+    zero_ov = 0
+    scores: list[float] = []
+    for entry in held_entries:
+        netlist_path = corpus_root / str(entry.get("netlist_path") or "")
+        if not netlist_path.is_file():
+            continue
+        try:
+            mod = _load_module_from_netlist(netlist_path)
+            if mod is None:
+                continue
+            res = comp.compile(mod, solver="flow")
+            total += 1
+            if bool(res.metrics.hard_gates_passed):
+                passed += 1
+            if int(res.metrics.device_overlaps) == 0:
+                zero_ov += 1
+            scores.append(float(res.metrics.layout_score))
+        except Exception:
+            total += 1
+    if total == 0:
+        return None
+    mean_score = round(sum(scores) / len(scores), 1) if scores else 0.0
+    return {
+        "total": total,
+        "hardGatesPassed": passed,
+        "zeroOverlaps": zero_ov,
+        "meanScore": mean_score,
+    }
+
+
+def render_golden_vs_flow_html(
+    records: list[dict[str, object]],
+    *,
+    version: str,
+    git_sha: str = "",
+    built_at: str = "",
+    heldout_summary: dict[str, object] | None = None,
+) -> str:
+    """Render a self-contained, zero-CDN Milestone Human Golden vs cktir-flow comparison page."""
     data_json = json.dumps(records, ensure_ascii=False).replace("</script>", "<\\/script>")
     ver_esc = html.escape(version)
+    sha_badge = f" · <code>{html.escape(git_sha)}</code>" if git_sha else ""
+    built_badge = f" · Built {html.escape(built_at)}" if built_at else ""
+    cal_total = len(records)
+    cal_pass = sum(1 for r in records if r.get("hardGatesPassed"))
+    cal_mean = round(sum(float(r.get("flowInternalScore", 0.0)) for r in records) / max(1, cal_total), 1)
+    held_pill = ""
+    if heldout_summary:
+        h_tot = int(heldout_summary["total"])
+        h_pass = int(heldout_summary["hardGatesPassed"])
+        h_ov = int(heldout_summary["zeroOverlaps"])
+        h_mean = float(heldout_summary["meanScore"])
+        held_pill = (
+            f'<span class="pill pass" title="Aggregate-only blind evaluation; no held-out circuits are shown">'
+            f'Blind Held-Out Aggregate: {h_pass}/{h_tot} SVS · {h_ov}/{h_tot} 0-Overlap · Mean {h_mean:.1f}</span>'
+        )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Human Golden vs cktir-flow v{ver_esc} (Semantic Plan) — Side-by-Side Comparison</title>
+<title>cktir-flow v{ver_esc} — Milestone Golden vs Compiled Schematic Comparison</title>
 <style>
   :root {{
     --bg:#0b1120; --panel:#111827; --card:#1e293b; --border:#334155;
@@ -504,6 +624,15 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
   }}
   * {{ box-sizing:border-box; }}
   html, body {{ margin:0; height:100%; background:var(--bg); color:var(--fg); font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; display:flex; flex-direction:column; overflow:hidden; }}
+  .milestone-bar {{
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
+    padding:9px 14px; background:#090f1d; border-bottom:1px solid var(--border);
+  }}
+  .milestone-brand {{ display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:#f8fafc; }}
+  .milestone-brand a {{ color:#f8fafc; text-decoration:none; }}
+  .milestone-brand a:hover {{ color:var(--accent); }}
+  .milestone-sub {{ font-size:11px; font-weight:400; color:var(--muted); }}
+  .milestone-kpis {{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; }}
   .topbar {{
     display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 14px;
     background:var(--panel); border-bottom:1px solid var(--border);
@@ -567,6 +696,18 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
 </style>
 </head>
 <body>
+  <header class="milestone-bar">
+    <div class="milestone-brand">
+      <a href="https://github.com/why250/cktir-flow" target="_blank" rel="noopener">cktir-flow</a>
+      <span class="pill pass">Milestone v{ver_esc}</span>
+      <span class="milestone-sub">Human Golden (CC0-1.0, Calibration Split) vs Live Compiled Schematics{sha_badge}{built_badge}</span>
+    </div>
+    <div class="milestone-kpis">
+      <span class="pill">Curated Calibration: {cal_pass}/{cal_total} SVS · Mean {cal_mean:.1f}</span>
+      {held_pill}
+      <a class="pill" href="golden_vs_flow.html" style="text-decoration:none;color:#38bdf8;">Permalink</a>
+    </div>
+  </header>
   <div class="topbar">
     <div class="chips" id="chips"></div>
   </div>
@@ -589,7 +730,7 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
   </div>
   <div class="blurb">
     <span id="blurb-text"></span>
-    <span>Golden source: <a id="source-link" href="https://github.com/why250/cktir-golden-schematics" target="_blank" rel="noopener">why250/cktir-golden-schematics (CC0-1.0)</a> · Compiler: <code>cktir-flow v{ver_esc}</code> (<code>semantic-layout-plan-v1</code>)</span>
+    <span>Golden source: <a id="source-link" href="https://github.com/why250/cktir-golden-schematics" target="_blank" rel="noopener">why250/cktir-golden-schematics (CC0-1.0)</a> · Compiler: <code>cktir-flow v{ver_esc}</code> (Deterministic P1–P7 · Zero-Trust SVS)</span>
   </div>
   <div class="workspace" id="workspace">
     <div class="pane" id="pane-golden">
@@ -597,7 +738,7 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
       <div class="viewport" id="vp-golden"><div class="stage" id="stage-golden"></div></div>
     </div>
     <div class="pane" id="pane-flow">
-      <div class="pane-head" id="head-flow">cktir-flow v{ver_esc} · Semantic Plan</div>
+      <div class="pane-head" id="head-flow">cktir-flow v{ver_esc}</div>
       <div class="viewport" id="vp-flow"><div class="stage" id="stage-flow"></div></div>
     </div>
     <div class="slider-bar" id="slider-bar"><div class="slider-knob">↔</div></div>
@@ -683,7 +824,7 @@ function renderChips() {{
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "chip" + (idx === curIdx ? " active" : "");
-    btn.innerHTML = `<span class="cat">${{r.category}}</span><strong>${{r.title}}</strong><span class="sc">${{r.deviceCount}}T</span>`;
+    btn.innerHTML = `<span class="cat">${{r.category}}</span><strong>${{r.title}}</strong><span class="sc">${{r.flowInternalScore}}</span>`;
     btn.onclick = () => selectCircuit(idx);
     chipsEl.appendChild(btn);
   }});
@@ -840,36 +981,38 @@ def build_showcase(
     *,
     copy_demo_dir: Path | None = None,
     benchmarks_dir: Path | None = None,
+    include_heldout_aggregate: bool = True,
 ) -> Path:
-    """Build the complete Pages artifact directory with live golden_vs_flow.html and demo schematics."""
+    """Build the Milestone Golden-vs-Flow comparison site directly at index.html (and golden_vs_flow.html)."""
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Archive optional legacy demo files under archive/ so the homepage stays focused on Milestone Golden vs Flow
     if copy_demo_dir is not None and copy_demo_dir.is_dir():
+        archive_dir = out_dir / "archive"
+        archive_dir.mkdir(parents=True, exist_ok=True)
         for item in copy_demo_dir.iterdir():
-            dest = out_dir / item.name
             if item.is_file():
-                shutil.copy2(item, dest)
+                shutil.copy2(item, archive_dir / item.name)
+        if benchmarks_dir is not None and benchmarks_dir.is_dir():
+            _rebuild_demo_benchmarks(benchmarks_dir, archive_dir)
 
-    live_scores: dict[str, float] = {}
-    if benchmarks_dir is not None and benchmarks_dir.is_dir():
-        live_scores = _rebuild_demo_benchmarks(benchmarks_dir, out_dir)
-
-    index_path = out_dir / "index.html"
-    if index_path.exists():
-        txt = index_path.read_text(encoding="utf-8").replace("__CKTIR_FLOW_VERSION__", f"v{__version__}")
-        for badge_id, sc in live_scores.items():
-            txt = re.sub(
-                rf'(<span class="badge" id="{re.escape(badge_id)}">)[^<]*(</span>)',
-                rf'\g<1>{sc:.1f} · PASS\g<2>',
-                txt,
-            )
-        index_path.write_text(txt, encoding="utf-8")
-
-    records = _build_circuit_records(manifest_path, CURATED_HELDOUT)
+    records = _build_circuit_records(manifest_path, CURATED_CALIBRATION)
     if not records:
         raise RuntimeError(f"No golden circuits could be compiled from manifest: {manifest_path}")
 
+    heldout_summary = _compute_heldout_aggregate(manifest_path) if include_heldout_aggregate else None
+    rendered = render_golden_vs_flow_html(
+        records,
+        version=__version__,
+        git_sha=_resolve_git_sha(),
+        built_at=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+        heldout_summary=heldout_summary,
+    )
+
+    index_html = out_dir / "index.html"
+    index_html.write_text(rendered, encoding="utf-8")
     out_html = out_dir / "golden_vs_flow.html"
-    out_html.write_text(render_golden_vs_flow_html(records, version=__version__), encoding="utf-8")
+    out_html.write_text(rendered, encoding="utf-8")
     return out_html
 
 
