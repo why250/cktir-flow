@@ -14,14 +14,13 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from cktir.import_spice import import_spice_file
 from cktir.parser import load_design
 
 from cktir_flow import FlowConfig, FlowSchematicCompiler, __version__
+from cktir_flow.cli import _import_spice_modules
 from cktir_flow.layer_d import (
     DEFAULT_CALIBRATION_WEIGHTS,
     evaluate_calibration_pairs,
@@ -46,52 +45,51 @@ CURATED_HELDOUT: tuple[ShowcaseSpec, ...] = (
         "ss2hsg8c7j",
         "High-Slew-Rate Op-Amp",
         "Analog OpAmp",
-        "15-transistor analog operational amplifier compiled from coordinate-free SPICE with near-parity to human layout.",
+        "15-transistor analog operational amplifier compiled via semantic-layout-plan-v1 with clean left-to-right signal flow.",
     ),
     ShowcaseSpec(
         "mqqfbj7x4j",
         "Ring Amplifier (RingAmp)",
         "Analog Multi-Stage",
-        "29-transistor multi-stage ring amplifier with compact multi-band folding and clean orthogonal routing.",
+        "29-device 3-stage ring amplifier with 2-band semantic layout (signal path above, enable inverter and bias switches below).",
     ),
     ShowcaseSpec(
         "849btky2jj",
         "26T CMOS Full Adder",
         "CMOS Combinational",
-        "26-transistor pure combinational full adder with aligned PMOS-over-NMOS complementary gate columns.",
+        "26-transistor static CMOS full adder with aligned PMOS-over-NMOS pull-up/pull-down SUM and CARRY blocks.",
     ),
     ShowcaseSpec(
         "es22ayzew3",
         "35T Approx Sum Circuit",
         "CMOS Combinational",
-        "35-transistor approximate arithmetic cell demonstrating compact multi-band combinational placement.",
+        "35-transistor approximate sum cell organized left-to-right from C/CLK input trees through transmission-gate muxes to SUM.",
     ),
     ShowcaseSpec(
         "xbgk9x4qcy",
         "Limiting Amplifier",
         "Analog Differential",
-        "24-transistor limiting amplifier with offset cancellation and multi-stage differential ordering.",
+        "24-device 3-stage differential limiting amplifier with offset-cancellation loop folded into two balanced horizontal bands.",
     ),
     ShowcaseSpec(
         "gw67crty84",
         "Rail-to-Rail Input Amp",
         "Analog Rail-to-Rail",
-        "29-transistor high-gain rail-to-rail input amplifier with balanced multi-band compaction.",
+        "29-device rail-to-rail input operational amplifier folded cleanly across complementary input and summing/Miller output bands.",
     ),
     ShowcaseSpec(
         "gx36d3sre9",
         "Clock Edge Generator",
         "Mixed-Signal Clocking",
-        "8-transistor non-overlapping clock generator with clean left-to-right signal flow.",
+        "Switched-capacitor sample-and-hold clock edge generator pairing top-row signal switches/opamp with bottom-row inverter delay chain.",
     ),
     ShowcaseSpec(
         "9snpnsxfw5",
         "Class-AB CCII+ Conveyor",
         "Complex Analog (41T)",
-        "41-transistor current conveyor included transparently to show complex multi-stage routing headroom.",
+        "41-device Class-AB current conveyor cleanly split into Y-to-X voltage follower (upper band) and X-to-Z current conveyor (lower band).",
     ),
 )
-
 
 
 CURATED_SEMANTIC_PLANS: dict[str, dict[str, object]] = {
@@ -125,6 +123,268 @@ CURATED_SEMANTIC_PLANS: dict[str, dict[str, object]] = {
             {"ref": "XM6",  "col": 6.9, "tier": 2.0, "flip_x": True},
         ],
     },
+    "mqqfbj7x4j": {
+        "schema": "semantic-layout-plan-v1",
+        "circuit_role": "3-stage Ring Amplifier (Band 1: 3-stage signal path; Band 2: enable inverter + dead-zone bias switches)",
+        "placements": [
+            {"ref": "XM1",     "col": 0.0, "tier": 0.0},
+            {"ref": "XM2",     "col": 0.0, "tier": 2.0},
+            {"ref": "XM7",     "col": 1.0, "tier": 0.0},
+            {"ref": "XM15",    "col": 1.0, "tier": 1.0},
+            {"ref": "XM8",     "col": 1.0, "tier": 2.0},
+            {"ref": "XM5",     "col": 2.0, "tier": 0.0},
+            {"ref": "XM14",    "col": 2.0, "tier": 1.0},
+            {"ref": "XM6",     "col": 2.0, "tier": 2.0},
+            {"ref": "XM9",     "col": 3.0, "tier": 0.0},
+            {"ref": "XM4",     "col": 3.0, "tier": 1.0},
+            {"ref": "XM20",    "col": 3.0, "tier": 2.0},
+            {"ref": "XM12",    "col": 4.0, "tier": 0.0},
+            {"ref": "XM3",     "col": 4.0, "tier": 1.0},
+            {"ref": "XM11",    "col": 4.0, "tier": 2.0},
+            {"ref": "XM17",    "col": 5.0, "tier": 0.0},
+            {"ref": "XM13",    "col": 5.0, "tier": 1.0},
+            {"ref": "XM18",    "col": 5.0, "tier": 2.0},
+            {"ref": "XM10",    "col": 6.0, "tier": 0.0},
+            {"ref": "XM16",    "col": 6.0, "tier": 1.0},
+            {"ref": "XM19",    "col": 6.0, "tier": 2.0},
+            {"ref": "inst:X1", "col": 0.0, "tier": 3.5},
+            {"ref": "S5",      "col": 1.0, "tier": 3.2},
+            {"ref": "S6",      "col": 1.0, "tier": 4.2},
+            {"ref": "S7",      "col": 2.0, "tier": 3.2},
+            {"ref": "S8",      "col": 2.0, "tier": 4.2},
+            {"ref": "S3",      "col": 3.0, "tier": 3.2},
+            {"ref": "S4",      "col": 3.0, "tier": 4.2},
+            {"ref": "S1",      "col": 4.0, "tier": 3.2},
+            {"ref": "S2",      "col": 4.0, "tier": 4.2},
+        ],
+    },
+    "849btky2jj": {
+        "schema": "semantic-layout-plan-v1",
+        "circuit_role": "26-transistor static CMOS full adder (SUM PUN/PDN left, CARRY PUN/PDN right)",
+        "placements": [
+            {"ref": "XM1",  "col": 0.0, "tier": 0.0},
+            {"ref": "XM2",  "col": 0.0, "tier": 1.0},
+            {"ref": "XM5",  "col": 1.0, "tier": 0.5, "flip_x": True},
+            {"ref": "XM3",  "col": 2.0, "tier": 0.0},
+            {"ref": "XM4",  "col": 2.0, "tier": 1.0},
+            {"ref": "XM8",  "col": 3.0, "tier": 0.5, "flip_x": True},
+            {"ref": "XM6",  "col": 4.0, "tier": 0.0},
+            {"ref": "XM7",  "col": 4.0, "tier": 1.0},
+            {"ref": "XM9",  "col": 0.0, "tier": 2.0},
+            {"ref": "XM10", "col": 0.0, "tier": 3.0},
+            {"ref": "XM13", "col": 1.0, "tier": 2.5},
+            {"ref": "XM11", "col": 2.0, "tier": 2.0},
+            {"ref": "XM12", "col": 2.0, "tier": 3.0},
+            {"ref": "XM16", "col": 3.0, "tier": 2.5},
+            {"ref": "XM14", "col": 4.0, "tier": 2.0},
+            {"ref": "XM15", "col": 4.0, "tier": 3.0},
+            {"ref": "XM18", "col": 5.5, "tier": 0.0},
+            {"ref": "XM19", "col": 5.5, "tier": 1.0},
+            {"ref": "XM17", "col": 6.5, "tier": 0.5, "flip_x": True},
+            {"ref": "XM20", "col": 7.5, "tier": 0.0},
+            {"ref": "XM21", "col": 7.5, "tier": 1.0},
+            {"ref": "XM22", "col": 5.5, "tier": 2.0},
+            {"ref": "XM23", "col": 5.5, "tier": 3.0},
+            {"ref": "XM26", "col": 6.5, "tier": 2.5},
+            {"ref": "XM24", "col": 7.5, "tier": 2.0},
+            {"ref": "XM25", "col": 7.5, "tier": 3.0},
+        ],
+    },
+    "es22ayzew3": {
+        "schema": "semantic-layout-plan-v1",
+        "circuit_role": "35-transistor ternary/approximate sum circuit ordered left-to-right from C/CLK -> B -> A -> SUM",
+        "placements": [
+            {"ref": "XM1",  "col": 0.0, "tier": 0.0},
+            {"ref": "XM10", "col": 0.0, "tier": 3.0},
+            {"ref": "XM3",  "col": 1.0, "tier": 0.0},
+            {"ref": "XM2",  "col": 1.0, "tier": 3.0},
+            {"ref": "XM5",  "col": 2.0, "tier": 0.0},
+            {"ref": "XM6",  "col": 2.0, "tier": 1.0},
+            {"ref": "XM4",  "col": 2.0, "tier": 3.0},
+            {"ref": "XM7",  "col": 3.0, "tier": 0.0},
+            {"ref": "XM9",  "col": 3.0, "tier": 2.0},
+            {"ref": "XM8",  "col": 3.0, "tier": 3.0},
+            {"ref": "XM22", "col": 4.2, "tier": 0.0},
+            {"ref": "XM21", "col": 4.2, "tier": 1.0},
+            {"ref": "XM24", "col": 4.2, "tier": 2.0},
+            {"ref": "XM23", "col": 4.2, "tier": 3.0},
+            {"ref": "XM26", "col": 5.2, "tier": 0.0},
+            {"ref": "XM25", "col": 5.2, "tier": 1.0},
+            {"ref": "XM32", "col": 5.2, "tier": 2.0},
+            {"ref": "XM31", "col": 5.2, "tier": 3.0},
+            {"ref": "XM34", "col": 6.2, "tier": 0.0},
+            {"ref": "XM33", "col": 6.2, "tier": 1.0},
+            {"ref": "XM36", "col": 6.2, "tier": 2.0},
+            {"ref": "XM35", "col": 6.2, "tier": 3.0},
+            {"ref": "XM38", "col": 7.2, "tier": 0.0},
+            {"ref": "XM37", "col": 7.2, "tier": 1.0},
+            {"ref": "XM42", "col": 7.2, "tier": 2.0},
+            {"ref": "XM41", "col": 7.2, "tier": 3.0},
+            {"ref": "XM28", "col": 8.4, "tier": 0.0},
+            {"ref": "XM27", "col": 8.4, "tier": 1.0},
+            {"ref": "XM30", "col": 9.4, "tier": 0.0},
+            {"ref": "XM29", "col": 9.4, "tier": 1.0},
+            {"ref": "XM40", "col": 8.4, "tier": 2.0},
+            {"ref": "XM39", "col": 8.4, "tier": 3.0},
+            {"ref": "XM12", "col": 9.4, "tier": 2.0},
+            {"ref": "XM11", "col": 9.4, "tier": 3.0},
+            {"ref": "XM43", "col": 10.4, "tier": 1.0},
+        ],
+    },
+    "xbgk9x4qcy": {
+        "schema": "semantic-layout-plan-v1",
+        "circuit_role": "3-stage differential limiting amplifier with RC low-pass offset cancellation loop (2 balanced bands)",
+        "symmetry_pairs": [
+            ["XM1a", "XM1b"],
+            ["R1a", "R1b"],
+            ["XMo2", "XMo1"],
+            ["XM2a", "XM2b"],
+            ["R2a", "R2b"],
+            ["XM3a", "XM3b"],
+            ["R3a", "R3b"],
+            ["Rf1", "Rf2"],
+            ["Cf1", "Cf2"],
+        ],
+        "placements": [
+            {"ref": "R1a",  "col": 0.0, "tier": 0.0},
+            {"ref": "XM1a", "col": 0.0, "tier": 1.0, "flip_x": False},
+            {"ref": "R1b",  "col": 1.0, "tier": 0.0},
+            {"ref": "XM1b", "col": 1.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XMT1", "col": 0.5, "tier": 2.0},
+            {"ref": "XMo2", "col": 2.2, "tier": 1.0, "flip_x": False},
+            {"ref": "XMo1", "col": 3.2, "tier": 1.0, "flip_x": True},
+            {"ref": "XMTo", "col": 2.7, "tier": 2.0},
+            {"ref": "IREF", "col": 4.4, "tier": 0.0},
+            {"ref": "XMB",  "col": 4.4, "tier": 2.0},
+            {"ref": "R2a",  "col": 0.0, "tier": 4.0},
+            {"ref": "XM2a", "col": 0.0, "tier": 5.0, "flip_x": False},
+            {"ref": "R2b",  "col": 1.0, "tier": 4.0},
+            {"ref": "XM2b", "col": 1.0, "tier": 5.0, "flip_x": True},
+            {"ref": "XMT2", "col": 0.5, "tier": 6.0},
+            {"ref": "R3a",  "col": 2.2, "tier": 4.0},
+            {"ref": "XM3a", "col": 2.2, "tier": 5.0, "flip_x": False},
+            {"ref": "R3b",  "col": 3.2, "tier": 4.0},
+            {"ref": "XM3b", "col": 3.2, "tier": 5.0, "flip_x": True},
+            {"ref": "XMT3", "col": 2.7, "tier": 6.0},
+            {"ref": "Rf1",  "col": 4.4, "tier": 5.0},
+            {"ref": "Cf1",  "col": 4.4, "tier": 6.0},
+            {"ref": "Rf2",  "col": 5.4, "tier": 5.0},
+            {"ref": "Cf2",  "col": 5.4, "tier": 6.0},
+        ],
+    },
+    "gw67crty84": {
+        "schema": "semantic-layout-plan-v1",
+        "circuit_role": "High-gain rail-to-rail input operational amplifier (Band 1: complementary input + bias; Band 2: summing cascode + Miller output)",
+        "symmetry_pairs": [
+            ["XM6", "XM7"],
+            ["XM5", "XM11"],
+            ["XM4", "XM13"],
+            ["XM3", "XM14"],
+            ["XM8", "XM9"],
+            ["XM15", "XM16"],
+            ["XM18", "XM21"],
+            ["XM19", "XM22"],
+        ],
+        "placements": [
+            {"ref": "XM5",  "col": 0.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM6",  "col": 0.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XM11", "col": 1.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM7",  "col": 1.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XM10", "col": 0.5, "tier": 2.0},
+            {"ref": "XM4",  "col": 2.2, "tier": 1.0},
+            {"ref": "XM3",  "col": 2.2, "tier": 2.0},
+            {"ref": "XM13", "col": 3.2, "tier": 1.0, "flip_x": True},
+            {"ref": "XM14", "col": 3.2, "tier": 2.0},
+            {"ref": "XM12", "col": 4.7, "tier": 0.0},
+            {"ref": "XM8",  "col": 4.2, "tier": 1.0},
+            {"ref": "XM9",  "col": 5.2, "tier": 1.0, "flip_x": True},
+            {"ref": "XM1",  "col": 6.4, "tier": 0.0},
+            {"ref": "Rb1",  "col": 6.4, "tier": 2.0},
+            {"ref": "Rb2",  "col": 0.0, "tier": 4.0},
+            {"ref": "XM2",  "col": 0.0, "tier": 6.0},
+            {"ref": "XM15", "col": 1.2, "tier": 4.0},
+            {"ref": "XM17", "col": 2.2, "tier": 4.0},
+            {"ref": "XM18", "col": 1.7, "tier": 5.0},
+            {"ref": "XM19", "col": 1.7, "tier": 6.0},
+            {"ref": "XM16", "col": 3.4, "tier": 4.0},
+            {"ref": "XM20", "col": 4.4, "tier": 4.0},
+            {"ref": "XM21", "col": 3.9, "tier": 5.0},
+            {"ref": "XM22", "col": 3.9, "tier": 6.0},
+            {"ref": "R3",   "col": 5.4, "tier": 5.0, "horizontal": True},
+            {"ref": "C1",   "col": 6.4, "tier": 5.0, "horizontal": True},
+            {"ref": "XM23", "col": 7.4, "tier": 4.0},
+            {"ref": "XM24", "col": 7.4, "tier": 6.0},
+            {"ref": "CL",   "col": 8.4, "tier": 6.0},
+        ],
+    },
+    "gx36d3sre9": {
+        "schema": "semantic-layout-plan-v1",
+        "circuit_role": "Switched-capacitor sample-and-hold clock edge generator with 3-inverter delay chain",
+        "placements": [
+            {"ref": "XM1",     "col": 0.0, "tier": 0.0, "flip_x": False},
+            {"ref": "CH",      "col": 1.0, "tier": 0.0, "horizontal": True},
+            {"ref": "XM2",     "col": 2.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM3",     "col": 1.0, "tier": 1.0, "flip_x": False},
+            {"ref": "inst:X1", "col": 2.0, "tier": 1.0},
+            {"ref": "inst:X4", "col": 0.0, "tier": 2.0},
+            {"ref": "inst:X3", "col": 1.0, "tier": 2.0},
+            {"ref": "inst:X2", "col": 2.0, "tier": 2.0},
+        ],
+    },
+    "9snpnsxfw5": {
+        "schema": "semantic-layout-plan-v1",
+        "circuit_role": "41-device Class-AB CCII+ current conveyor (Band 1: Y->X voltage follower; Band 2: X->Z current conveyor)",
+        "symmetry_pairs": [
+            ["XM3", "XM4"],
+            ["XM5", "XM6"],
+            ["XM17", "XM18"],
+            ["XM21", "XM22"],
+            ["XM19", "XM20"],
+        ],
+        "placements": [
+            {"ref": "XM5",  "col": 0.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM3",  "col": 0.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XM6",  "col": 1.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM4",  "col": 1.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XM2",  "col": 0.5, "tier": 2.0},
+            {"ref": "I1",   "col": 2.0, "tier": 0.0},
+            {"ref": "XM1",  "col": 2.0, "tier": 2.0},
+            {"ref": "XM8",  "col": 3.0, "tier": 0.0},
+            {"ref": "I3",   "col": 3.0, "tier": 2.0},
+            {"ref": "XM9",  "col": 4.0, "tier": 0.0},
+            {"ref": "XM11", "col": 4.0, "tier": 2.0},
+            {"ref": "XM10", "col": 5.0, "tier": 0.0},
+            {"ref": "XM12", "col": 5.0, "tier": 2.0},
+            {"ref": "I2",   "col": 6.0, "tier": 0.0},
+            {"ref": "XM7",  "col": 6.0, "tier": 2.0},
+            {"ref": "XM13", "col": 7.0, "tier": 0.0},
+            {"ref": "XM14", "col": 7.0, "tier": 2.0},
+            {"ref": "R1",   "col": 8.0, "tier": 1.0, "horizontal": True},
+            {"ref": "C1",   "col": 8.0, "tier": 2.0},
+            {"ref": "I4",   "col": 0.0, "tier": 4.0},
+            {"ref": "XM15", "col": 0.0, "tier": 6.0},
+            {"ref": "XM19", "col": 1.0, "tier": 4.0, "flip_x": True},
+            {"ref": "XM21", "col": 1.0, "tier": 5.0, "flip_x": False},
+            {"ref": "XM20", "col": 2.0, "tier": 4.0, "flip_x": False},
+            {"ref": "XM22", "col": 2.0, "tier": 5.0, "flip_x": True},
+            {"ref": "XM23", "col": 1.5, "tier": 6.0},
+            {"ref": "XM17", "col": 3.2, "tier": 5.0, "flip_x": False},
+            {"ref": "XM18", "col": 4.2, "tier": 5.0, "flip_x": True},
+            {"ref": "XM16", "col": 3.7, "tier": 6.0},
+            {"ref": "XM26", "col": 5.2, "tier": 4.0},
+            {"ref": "I5",   "col": 5.2, "tier": 6.0},
+            {"ref": "XM25", "col": 6.2, "tier": 4.0},
+            {"ref": "XM27", "col": 6.2, "tier": 6.0},
+            {"ref": "XM29", "col": 7.2, "tier": 4.0},
+            {"ref": "XM30", "col": 7.2, "tier": 6.0},
+            {"ref": "I6",   "col": 8.2, "tier": 4.0},
+            {"ref": "XM31", "col": 8.2, "tier": 6.0},
+            {"ref": "XM24", "col": 9.2, "tier": 4.0},
+            {"ref": "XM28", "col": 9.2, "tier": 6.0},
+            {"ref": "R2",   "col": 10.2, "tier": 5.0, "horizontal": True},
+            {"ref": "C2",   "col": 10.2, "tier": 6.0},
+        ],
+    },
 }
 
 
@@ -132,14 +392,8 @@ def _load_module_from_netlist(netlist_path: Path):
     if netlist_path.suffix.lower() == ".json":
         design = load_design(netlist_path)
         return design.root if (design.root.devices or design.root.instances) else None
-    with tempfile.TemporaryDirectory(prefix="cktir_pages_") as tmp:
-        written = import_spice_file(netlist_path, Path(tmp))
-        for ckt_file in written:
-            design = load_design(ckt_file)
-            mod = design.root
-            if mod.devices or mod.instances:
-                return mod
-    return None
+    _, mod, _ = _import_spice_modules(netlist_path, None)
+    return mod if (mod.devices or mod.instances) else None
 
 
 def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...]) -> list[dict[str, object]]:
@@ -178,11 +432,20 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
             continue
         golden_svg = svg_path.read_text(encoding="utf-8")
 
+        sem_plan = CURATED_SEMANTIC_PLANS.get(spec.circuit_id)
         theme_svgs: dict[str, str] = {}
         classic_res = None
         for theme in THEMES:
             comp = FlowSchematicCompiler(FlowConfig(theme=theme))
-            res = comp.compile(mod, solver="flow")
+            if sem_plan is not None:
+                res = comp.compile(
+                    mod,
+                    solver="flow",
+                    semantic_plan=sem_plan,
+                    strict_semantic_plan=True,
+                )
+            else:
+                res = comp.compile(mod, solver="flow")
             theme_svgs[theme] = res.svg
             if theme == "classic":
                 classic_res = res
@@ -197,38 +460,6 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
         )
         pair = eval_res.entries[0]
 
-        sem_fields: dict[str, object] = {}
-        sem_plan = CURATED_SEMANTIC_PLANS.get(spec.circuit_id)
-        if sem_plan is not None:
-            sem_svgs: dict[str, str] = {}
-            sem_classic = None
-            for theme in THEMES:
-                s_comp = FlowSchematicCompiler(FlowConfig(theme=theme))
-                s_res = s_comp.compile(
-                    mod,
-                    solver="flow",
-                    semantic_plan=sem_plan,
-                    strict_semantic_plan=True,
-                )
-                sem_svgs[theme] = s_res.svg
-                if theme == "classic":
-                    sem_classic = s_res
-            if sem_classic is not None:
-                feat_s = extract_layout_features(sem_classic.svg)
-                eval_s = evaluate_calibration_pairs(
-                    [(spec.circuit_id, str(entry.get("split") or "heldout"), feat_g, feat_s)],
-                    split=str(entry.get("split") or "heldout"),
-                    weights=DEFAULT_CALIBRATION_WEIGHTS,
-                )
-                sem_fields = {
-                    "semanticScore": round(eval_s.entries[0].flow_score, 1),
-                    "semanticInternalScore": round(sem_classic.metrics.layout_score, 1),
-                    "semanticWireLength": round(sem_classic.metrics.total_wire_length, 0),
-                    "semanticWireBends": int(sem_classic.metrics.wire_bends),
-                    "semanticAspectRatio": round(sem_classic.metrics.aspect_ratio, 2),
-                    "semanticSvgs": sem_svgs,
-                }
-
         records.append(
             {
                 "id": spec.circuit_id,
@@ -238,7 +469,8 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
                 "blurb": spec.blurb,
                 "split": str(entry.get("split") or "heldout"),
                 "license": str(entry.get("license") or "CC0-1.0"),
-                "deviceCount": len(mod.devices),
+                "deviceCount": len(mod.devices) + len(mod.instances),
+                "placementStrategy": "semantic_plan_v1" if sem_plan is not None else "flow_auto",
                 "goldenScore": round(pair.golden_score, 1),
                 "flowScore": round(pair.flow_score, 1),
                 "flowInternalScore": round(classic_res.metrics.layout_score, 1),
@@ -250,14 +482,13 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
                 "goldenSvg": golden_svg,
                 "flowSvgs": theme_svgs,
                 "sourceUrl": f"https://github.com/why250/cktir-golden-schematics/tree/main/{Path(str(entry['svg_path'])).parent.as_posix()}",
-                **sem_fields,
             }
         )
     return records
 
 
 def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str) -> str:
-    """Render a self-contained, zero-CDN side-by-side Golden vs cktir-flow comparison HTML page."""
+    """Render a self-contained, zero-CDN 2-way Human Golden vs cktir-flow (Semantic Plan) HTML page."""
     data_json = json.dumps(records, ensure_ascii=False).replace("</script>", "<\\/script>")
     ver_esc = html.escape(version)
     return f"""<!DOCTYPE html>
@@ -265,7 +496,7 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Human Golden vs cktir-flow v{ver_esc} — Side-by-Side Comparison</title>
+<title>Human Golden vs cktir-flow v{ver_esc} (Semantic Plan) — Side-by-Side Comparison</title>
 <style>
   :root {{
     --bg:#0b1120; --panel:#111827; --card:#1e293b; --border:#334155;
@@ -310,9 +541,6 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
   .blurb a:hover {{ text-decoration:underline; }}
   .workspace {{ flex:1 1 auto; position:relative; display:grid; grid-template-columns:1fr 1fr; gap:2px; background:var(--border); min-height:0; }}
   .workspace.slider-mode {{ display:block; }}
-  .workspace.three-mode {{ grid-template-columns:1fr 1fr 1fr; }}
-  #pane-semantic {{ display:none; }}
-  .workspace.three-mode #pane-semantic {{ display:flex; }}
   .pane {{ position:relative; background:#ffffff; overflow:hidden; display:flex; flex-direction:column; min-height:0; }}
   .pane.dark-bg {{ background:#0f172a; }}
   .pane-head {{
@@ -347,7 +575,6 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
     <div class="controls">
       <button class="ctrl active" id="mode-side" type="button">Side-by-Side</button>
       <button class="ctrl" id="mode-slider" type="button">Split Slider</button>
-      <button class="ctrl" id="mode-three" type="button" style="display:none">3-Way (Semantic Plan)</button>
       <select class="ctrl" id="theme-select" title="cktir-flow render theme">
         <option value="classic">Theme: classic</option>
         <option value="paper">Theme: paper</option>
@@ -362,7 +589,7 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
   </div>
   <div class="blurb">
     <span id="blurb-text"></span>
-    <span>Golden source: <a id="source-link" href="https://github.com/why250/cktir-golden-schematics" target="_blank" rel="noopener">why250/cktir-golden-schematics (CC0-1.0)</a> · Compiler: <code>cktir-flow v{ver_esc}</code></span>
+    <span>Golden source: <a id="source-link" href="https://github.com/why250/cktir-golden-schematics" target="_blank" rel="noopener">why250/cktir-golden-schematics (CC0-1.0)</a> · Compiler: <code>cktir-flow v{ver_esc}</code> (<code>semantic-layout-plan-v1</code>)</span>
   </div>
   <div class="workspace" id="workspace">
     <div class="pane" id="pane-golden">
@@ -370,12 +597,8 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
       <div class="viewport" id="vp-golden"><div class="stage" id="stage-golden"></div></div>
     </div>
     <div class="pane" id="pane-flow">
-      <div class="pane-head" id="head-flow">cktir-flow v{ver_esc} (Zero-Coordinate SPICE → SVG)</div>
+      <div class="pane-head" id="head-flow">cktir-flow v{ver_esc} · Semantic Plan</div>
       <div class="viewport" id="vp-flow"><div class="stage" id="stage-flow"></div></div>
-    </div>
-    <div class="pane" id="pane-semantic">
-      <div class="pane-head" id="head-semantic">Semantic Plan (semantic-layout-plan-v1)</div>
-      <div class="viewport" id="vp-semantic"><div class="stage" id="stage-semantic"></div></div>
     </div>
     <div class="slider-bar" id="slider-bar"><div class="slider-knob">↔</div></div>
   </div>
@@ -388,9 +611,8 @@ let mode = "side";
 let splitPct = 50;
 
 const state = {{
-  golden:   {{ scale: 1, tx: 0, ty: 0 }},
-  flow:     {{ scale: 1, tx: 0, ty: 0 }},
-  semantic: {{ scale: 1, tx: 0, ty: 0 }},
+  golden: {{ scale: 1, tx: 0, ty: 0 }},
+  flow:   {{ scale: 1, tx: 0, ty: 0 }},
 }};
 
 const chipsEl = document.getElementById("chips");
@@ -399,14 +621,10 @@ const blurbEl = document.getElementById("blurb-text");
 const srcLinkEl = document.getElementById("source-link");
 const wsEl = document.getElementById("workspace");
 const paneFlow = document.getElementById("pane-flow");
-const paneSem = document.getElementById("pane-semantic");
-const modeThreeBtn = document.getElementById("mode-three");
 const vpG = document.getElementById("vp-golden");
 const vpF = document.getElementById("vp-flow");
 const stG = document.getElementById("stage-golden");
 const stF = document.getElementById("stage-flow");
-const vpS = document.getElementById("vp-semantic");
-const stS = document.getElementById("stage-semantic");
 const syncEl = document.getElementById("sync-toggle");
 const themeEl = document.getElementById("theme-select");
 
@@ -423,18 +641,18 @@ function parseSvgDims(svgEl) {{
 }}
 
 function activeKeys() {{
-  return mode === "three" ? ["golden", "flow", "semantic"] : ["golden", "flow"];
+  return ["golden", "flow"];
 }}
 
 function applyTransform(which) {{
   const s = state[which];
-  const el = which === "golden" ? stG : (which === "semantic" ? stS : stF);
+  const el = which === "golden" ? stG : stF;
   el.style.transform = `translate(${{s.tx}}px, ${{s.ty}}px) scale(${{s.scale}})`;
 }}
 
 function fitOne(which) {{
-  const vp = which === "golden" ? vpG : (which === "semantic" ? vpS : vpF);
-  const st = which === "golden" ? stG : (which === "semantic" ? stS : stF);
+  const vp = which === "golden" ? vpG : vpF;
+  const st = which === "golden" ? stG : stF;
   const svg = st.querySelector("svg");
   if (!svg) return;
   const dims = parseSvgDims(svg);
@@ -454,6 +672,11 @@ function fitOne(which) {{
 
 function fitBoth() {{ activeKeys().forEach(fitOne); }}
 
+function flowHeaderText(r) {{
+  const tag = r.placementStrategy === "semantic_plan_v1" ? "Semantic Plan" : "cktir-flow";
+  return `${{tag}} v{ver_esc} (${{curTheme}} · Int ${{r.flowInternalScore}} · Wire ${{r.wireLength}} px)`;
+}}
+
 function renderChips() {{
   chipsEl.innerHTML = "";
   RECORDS.forEach((r, idx) => {{
@@ -471,14 +694,8 @@ function renderFlowTheme() {{
   if (!r) return;
   stF.innerHTML = r.flowSvgs[curTheme] || r.flowSvgs.classic;
   paneFlow.classList.toggle("dark-bg", curTheme === "dark");
-  document.getElementById("head-flow").textContent = `Baseline Flow v{ver_esc} (${{curTheme}} · Score ${{r.flowScore}})`;
+  document.getElementById("head-flow").textContent = flowHeaderText(r);
   fitOne("flow");
-  if (r.semanticSvgs) {{
-    stS.innerHTML = r.semanticSvgs[curTheme] || r.semanticSvgs.classic;
-    paneSem.classList.toggle("dark-bg", curTheme === "dark");
-    document.getElementById("head-semantic").textContent = `Semantic Plan (${{curTheme}} · Int ${{r.semanticInternalScore}} · Wire ${{r.semanticWireLength}} px)`;
-    if (mode === "three") fitOne("semantic");
-  }}
 }}
 
 function selectCircuit(idx) {{
@@ -487,35 +704,20 @@ function selectCircuit(idx) {{
   if (!r) return;
   renderChips();
   stG.innerHTML = r.goldenSvg;
-  const hasSem = Boolean(r.semanticSvgs);
-  modeThreeBtn.style.display = hasSem ? "" : "none";
-  if (!hasSem && mode === "three") {{
-    mode = "side";
-    wsEl.classList.remove("three-mode");
-    document.getElementById("mode-side").classList.add("active");
-    modeThreeBtn.classList.remove("active");
-  }}
   stF.innerHTML = r.flowSvgs[curTheme] || r.flowSvgs.classic;
   paneFlow.classList.toggle("dark-bg", curTheme === "dark");
   document.getElementById("head-golden").textContent = `Human Golden (${{r.license}} · Score ${{r.goldenScore}})`;
-  document.getElementById("head-flow").textContent = `Baseline Flow v{ver_esc} (${{curTheme}} · Score ${{r.flowScore}})`;
-  if (hasSem) {{
-    stS.innerHTML = r.semanticSvgs[curTheme] || r.semanticSvgs.classic;
-    paneSem.classList.toggle("dark-bg", curTheme === "dark");
-    document.getElementById("head-semantic").textContent = `Semantic Plan (${{curTheme}} · Int ${{r.semanticInternalScore}} · Wire ${{r.semanticWireLength}} px)`;
-  }} else {{
-    stS.innerHTML = "";
-  }}
+  document.getElementById("head-flow").textContent = flowHeaderText(r);
   blurbEl.textContent = r.blurb;
   srcLinkEl.href = r.sourceUrl;
-  const semPill = hasSem
-    ? `<span class="pill pass">Semantic Plan: Int ${{r.semanticInternalScore}} · Wire ${{r.semanticWireLength}} px · AR ${{r.semanticAspectRatio}}</span>`
+  const stratPill = r.placementStrategy === "semantic_plan_v1"
+    ? `<span class="pill pass">Semantic Plan · Strict Verified</span>`
     : "";
   metaEl.innerHTML = `
     <span class="pill pass">${{r.hardGatesPassed ? "HARD GATES PASS · 0 overlaps" : "AUDIT CHECK"}}</span>
+    ${{stratPill}}
     <span class="pill gold">Golden: ${{r.goldenScore}}</span>
     <span class="pill">Flow Cal: ${{r.flowScore}} (Internal: ${{r.flowInternalScore}})</span>
-    ${{semPill}}
     <span class="pill">${{r.deviceCount}} devices</span>
     <span class="pill">Wire: ${{r.wireLength}} px · ${{r.wireBends}} bends · AR ${{r.aspectRatio}}</span>
   `;
@@ -558,7 +760,6 @@ function attachPanZoom(vp, which) {{
 
 attachPanZoom(vpG, "golden");
 attachPanZoom(vpF, "flow");
-attachPanZoom(vpS, "semantic");
 
 document.getElementById("zoom-in").onclick = () => {{
   activeKeys().forEach((t) => {{ state[t].scale = Math.min(8, state[t].scale * 1.2); applyTransform(t); }});
@@ -573,15 +774,12 @@ themeEl.onchange = () => {{ curTheme = themeEl.value; renderFlowTheme(); }};
 function setMode(next) {{
   mode = next;
   wsEl.classList.toggle("slider-mode", mode === "slider");
-  wsEl.classList.toggle("three-mode", mode === "three");
   document.getElementById("mode-side").classList.toggle("active", mode === "side");
   document.getElementById("mode-slider").classList.toggle("active", mode === "slider");
-  modeThreeBtn.classList.toggle("active", mode === "three");
   requestAnimationFrame(fitBoth);
 }}
 document.getElementById("mode-side").onclick = () => setMode("side");
 document.getElementById("mode-slider").onclick = () => setMode("slider");
-modeThreeBtn.onclick = () => setMode("three");
 
 const sliderBar = document.getElementById("slider-bar");
 let sliding = false;
@@ -600,7 +798,6 @@ if (RECORDS.length > 0) selectCircuit(0);
 </body>
 </html>
 """
-
 
 
 DEMO_BENCHMARKS: tuple[tuple[str, str, bool, str], ...] = (
