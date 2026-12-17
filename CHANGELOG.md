@@ -2,6 +2,14 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.26.0] - 2026-12-16
+
+### Added
+- **Layer D Mirror-Gate Orientation Audit (`layer_d/orientation_audit.py`):** Detects horizontally paired shared-gate MOSFETs whose gates face outward (`outward_mirror_gates`) and reports them in `SemanticReadabilityReport`.
+- **Stdlib JSON Structured Rulebook (`data/semantic_rules.json`, `layer_b/rulebook.py`, `scripts/build_semantic_prompt.py`):** Single source of truth for LLM semantic layout rules with exact `flip_x` pin convention, motif filtering, `--disable-rules` ablation, and CI-validated embedded unit examples.
+- **Backward-Compatible `semantic-layout-plan-v2` (`layer_b/semantic_plan.py`, `p4_semantic.py`, `p6_closure.py`, `layer_d/scorer.py`):** Adds optional `groups` inter-stage spacing, `align_x`, `net_hints.stub_nets` (restricted to bias/clock/control or high-fanout nets, wired to `force_stubs` and exempted from involuntary stub score penalty), and `port_sides`.
+- **Golden-Driven Prompt Eval & Dynamic Few-Shot Casebook (`scripts/eval_semantic_prompt.py`, `scripts/generate_semantic_plan.py`):** Corpus-level evaluator (`pass_at_1`, `pass_at_2`, `mirror_orientation_agreement`, `col_order_kendall_tau`, `symmetry_pair_f1`, routing complexity) plus `detect_motifs`-indexed few-shot retrieval from external `cal` splits.
+
 ## [0.25.0] - 2026-12-16
 ### Added
 - **Semantic–MILP Unification (`layer_b/p4_placement.py`, `config.py`)**: `semantic_plan_v1` placements now run symmetry-locked `solve_vertical_jog_milp` micro-refinement with zero-overlap and readability non-regression guards (`enable_semantic_plan_milp=True`).

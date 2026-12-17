@@ -106,6 +106,7 @@ def _run_p4_to_p7(
         max_stub_span_x=max_stub_span_x,
         config=cfg,
         enable_bus_corridors=enable_bus_corridors,
+        forced_stub_nets=(semantic_plan.net_hints.stub_nets if semantic_plan is not None else ()),
     )
     res_snap, res_page = run_p7_annotate(canon, s6, dc_op=dc_op, config=cfg)
 
@@ -178,6 +179,7 @@ def run_layer_b_pipeline(
                 raw_plan,
                 canon.devices.keys(),
                 valid_instance_refs=canon.instances.keys(),
+                module=canon,
             )
         except SemanticPlanError:
             if strict_semantic_plan:
@@ -212,6 +214,7 @@ def run_layer_b_pipeline(
                             set(cand[0].power_rails),
                             set(cand[0].ground_rails),
                             placed_insts=dict(cand[0].placed_insts),
+                            sym_pairs=parsed_plan.symmetry_pairs,
                         )
                         if not sem_rep.passed:
                             raise SemanticPlanError(

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cktir-flow"
-version = "0.25.0"
+version = "0.26.0"
 description = "Industrial-grade deterministic schematic compiler plugin for CktIR (Box IR, P1–P7 pipeline, MILP alignment, negotiated orthogonal routing)"
 readme = "README.md"
 license = "Apache-2.0"
@@ -57,6 +57,9 @@ milp = "cktir_flow.solvers:HighsMilpPlacementSolver"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+cktir_flow = ["data/*.json"]
 
 [tool.ruff]
 target-version = "py311"

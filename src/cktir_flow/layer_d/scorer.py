@@ -380,7 +380,9 @@ def evaluate_compiled_schematic(
     routed_nets = max(1, len(sig_nets))
     wire_crossings = audit_wire_wire_crossings(compiled.svg)
     term_dep = audit_terminal_departures(compiled.svg, compiled.pin_coords or {}, device_bboxes or [])
-    stub_pen = min(m.distant_net_stubs, 3) * 0.55 + max(0, m.distant_net_stubs - 3) * 2.5
+    declared_stubs = set(getattr(snapshot, "declared_stub_nets", ())) if snapshot is not None else set()
+    involuntary_stubs = max(0, m.distant_net_stubs - len(declared_stubs))
+    stub_pen = min(involuntary_stubs, 3) * 0.55 + max(0, involuntary_stubs - 3) * 2.5
     wire_defect = (
         (m.wire_bends / routed_nets) * 2.4
         + (m.total_wire_length / routed_nets) * 0.007

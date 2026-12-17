@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from cktir.model import Device, Module
 
 from ..layer_a.primitives import SymbolRender
+from .orientation_audit import audit_mirror_gate_orientation
 
 _INPUT_PORT_PREFIXES: tuple[str, ...] = ("VIN", "VIP", "IN", "CLK")
 _BIAS_PORT_PREFIXES: tuple[str, ...] = ("VB", "IB", "BIAS", "VREF", "IREF")
@@ -28,6 +29,7 @@ class SemanticReadabilityReport:
     bridge_span_violations: tuple[str, ...] = ()
     bias_colinearity_violations: tuple[tuple[str, tuple[str, ...]], ...] = ()
     switch_driver_violations: tuple[tuple[str, str], ...] = ()
+    outward_mirror_gates: tuple[str, ...] = ()
 
     @property
     def passed(self) -> bool:
@@ -39,6 +41,7 @@ class SemanticReadabilityReport:
             len(self.bridge_span_violations)
             + len(self.bias_colinearity_violations)
             + len(self.switch_driver_violations)
+            + len(self.outward_mirror_gates)
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -51,6 +54,7 @@ class SemanticReadabilityReport:
                 {"net": net, "refs": list(refs)} for net, refs in self.bias_colinearity_violations
             ],
             "switch_driver_violations": [list(pair) for pair in self.switch_driver_violations],
+            "outward_mirror_gates": list(self.outward_mirror_gates),
             "aesthetic_warning_count": self.aesthetic_warning_count,
         }
 
@@ -424,6 +428,7 @@ def audit_semantic_readability(
     ground_rails: Collection[str],
     *,
     placed_insts: Mapping[str, SymbolRender] = (),
+    sym_pairs: Sequence[tuple[str, str]] = (),
 ) -> SemanticReadabilityReport:
     """Run DC monotonicity, input signal-flow intrusion, and universal circuit aesthetic audits."""
     inst_map: Mapping[str, SymbolRender] = dict(placed_insts) if placed_insts else {}
@@ -437,6 +442,9 @@ def audit_semantic_readability(
         switch_driver_violations=audit_switch_driver_adjacency(
             module, placed_devs, inst_map, power_rails, ground_rails
         ),
+        outward_mirror_gates=audit_mirror_gate_orientation(
+            module, placed_devs, power_rails, ground_rails, sym_pairs=sym_pairs
+        ),
     )
 
 
@@ -446,6 +454,7 @@ __all__ = [
     "audit_common_gate_bias_colinearity",
     "audit_dc_flow_monotonicity",
     "audit_input_signal_intrusion",
+    "audit_mirror_gate_orientation",
     "audit_semantic_readability",
     "audit_switch_driver_adjacency",
     "find_passive_bridge_chains",
