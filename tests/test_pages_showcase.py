@@ -1,4 +1,4 @@
-"""Tests for scripts/build_pages_showcase.py and GitHub Pages Golden vs cktir-flow workflow."""
+"""Tests for scripts/build_pages_showcase.py and GitHub Pages Milestone Golden vs cktir-flow workflow."""
 from __future__ import annotations
 
 import importlib.util
@@ -17,64 +17,77 @@ def _load_showcase_module():
     return mod
 
 
-def test_build_pages_showcase_generates_self_contained_comparison(tmp_path: Path) -> None:
-    """build_showcase compiles a synthetic SPICE + Golden SVG manifest into an offline comparison HTML."""
+def test_build_pages_showcase_generates_milestone_comparison_homepage(tmp_path: Path) -> None:
+    """build_showcase renders the Milestone Golden vs Flow comparison directly at index.html with blind aggregate KPIs."""
     mod = _load_showcase_module()
     corpus_dir = tmp_path / "corpus"
-    (corpus_dir / "circuits/demo_inv").mkdir(parents=True)
+    (corpus_dir / "circuits/cal_inv").mkdir(parents=True)
+    (corpus_dir / "circuits/secret_heldout_xyz").mkdir(parents=True)
 
-    spice_path = corpus_dir / "circuits/demo_inv/demo_inv.spice"
-    spice_path.write_text(
+    spice_txt = (
         ".subckt DEMO_INV IN OUT VDD VSS\n"
         "MP1 OUT IN VDD VDD pmos W=2u L=0.18u\n"
         "MN1 OUT IN VSS VSS nmos W=1u L=0.18u\n"
-        ".ends DEMO_INV\n",
-        encoding="utf-8",
+        ".ends DEMO_INV\n"
     )
-    svg_path = corpus_dir / "circuits/demo_inv/demo_inv.svg"
-    svg_path.write_text(
+    svg_txt = (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">'
         '<rect x="40" y="40" width="40" height="40" fill="none" stroke="#000"/>'
         '<line x1="10" y1="60" x2="40" y2="60" stroke="#000"/>'
-        "</svg>",
-        encoding="utf-8",
+        "</svg>"
     )
+    (corpus_dir / "circuits/cal_inv/cal_inv.spice").write_text(spice_txt, encoding="utf-8")
+    (corpus_dir / "circuits/cal_inv/cal_inv.svg").write_text(svg_txt, encoding="utf-8")
+    (corpus_dir / "circuits/secret_heldout_xyz/secret.spice").write_text(spice_txt, encoding="utf-8")
+    (corpus_dir / "circuits/secret_heldout_xyz/secret.svg").write_text(svg_txt, encoding="utf-8")
+
     manifest_path = corpus_dir / "manifest.json"
     manifest_path.write_text(
         json.dumps(
             {
                 "entries": [
                     {
-                        "id": "demo_inv",
-                        "name": "Demo CMOS Inverter",
+                        "id": "efx8jakksk",
+                        "name": "Demo Cal Inverter",
+                        "license": "CC0-1.0",
+                        "split": "calibration",
+                        "svg_path": "circuits/cal_inv/cal_inv.svg",
+                        "netlist_path": "circuits/cal_inv/cal_inv.spice",
+                        "componentCount": 2,
+                    },
+                    {
+                        "id": "secret_heldout_xyz",
+                        "name": "Secret Blind Circuit",
                         "license": "CC0-1.0",
                         "split": "heldout",
-                        "svg_path": "circuits/demo_inv/demo_inv.svg",
-                        "netlist_path": "circuits/demo_inv/demo_inv.spice",
+                        "svg_path": "circuits/secret_heldout_xyz/secret.svg",
+                        "netlist_path": "circuits/secret_heldout_xyz/secret.spice",
                         "componentCount": 2,
-                    }
+                    },
                 ]
             }
         ),
         encoding="utf-8",
     )
 
-    repo_root = Path(__file__).resolve().parents[1]
     out_dir = tmp_path / "_site"
-    out_html = mod.build_showcase(manifest_path, out_dir, copy_demo_dir=repo_root / "demo")
+    out_html = mod.build_showcase(manifest_path, out_dir)
 
     assert out_html.exists()
-    content = out_html.read_text(encoding="utf-8")
-    assert "Demo CMOS Inverter" in content
-    assert "Sync Pan/Zoom" in content
-    assert "Split Slider" in content
-    assert "CC0-1.0" in content
-    for theme in ("classic", "paper", "dark", "xschem"):
-        assert f'"{theme}"' in content
-
     index_html = (out_dir / "index.html").read_text(encoding="utf-8")
-    assert "__CKTIR_FLOW_VERSION__" not in index_html
+    assert index_html == out_html.read_text(encoding="utf-8")
+    assert "Milestone v" in index_html
+    assert "5T OTA (Current-Mirror Bias)" in index_html
+    assert "Blind Held-Out Aggregate: 1/1 SVS" in index_html
+    # Strict blind-set isolation: never expose held-out circuit IDs or names in public HTML
+    assert "secret_heldout_xyz" not in index_html
+    assert "Secret Blind Circuit" not in index_html
+    assert "Sync Pan/Zoom" in index_html
+    assert "Split Slider" in index_html
+    assert "CC0-1.0" in index_html
     assert "golden_vs_flow.html" in index_html
+    for theme in ("classic", "paper", "dark", "xschem"):
+        assert f'"{theme}"' in index_html
 
 
 def test_pages_workflow_builds_from_golden_corpus_without_vendoring() -> None:
