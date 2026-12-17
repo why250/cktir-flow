@@ -86,3 +86,33 @@ def test_src_modules_raw_line_ceiling() -> None:
         if len(p.read_text(encoding="utf-8").splitlines()) > 600
     ]
     assert not offenders, f"Modules exceeding 600 raw lines: {offenders}"
+
+
+def test_anti_patch_guardrails_no_benchmark_special_cases() -> None:
+    """Enforce v0.25 anti-patch guardrail: no held-out IDs or narrow device-count hacks in src/."""
+    src_root = REPO_ROOT / "src" / "cktir_flow"
+    if not src_root.is_dir():
+        pytest.skip("Running outside source checkout")
+
+    forbidden_ids = (
+        "ss2hsg8c7j",
+        "mqqfbj7x4j",
+        "849btky2jj",
+        "es22ayzew3",
+        "xbgk9x4qcy",
+        "gw67crty84",
+        "gx36d3sre9",
+        "9snpnsxfw5",
+    )
+    exact_dev_count_re = re.compile(r"len\(\s*\w+\.devices\s*\)\s*==\s*([2-9]|[1-9][0-9]+)")
+    violations: list[str] = []
+    for py_file in sorted(src_root.rglob("*.py")):
+        rel = str(py_file.relative_to(src_root))
+        text = py_file.read_text(encoding="utf-8")
+        low = text.lower()
+        for cid in forbidden_ids:
+            if cid in low:
+                violations.append(f"{rel}: hardcoded held-out circuit ID {cid!r}")
+        for m in exact_dev_count_re.finditer(text):
+            violations.append(f"{rel}: narrow exact device-count branch {m.group(0)!r}")
+    assert not violations, f"Anti-patch guardrail violations: {violations}"

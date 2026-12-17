@@ -54,6 +54,9 @@ class FlowConfig:
     semantic_plan_col_pitch: int = 140
     semantic_plan_row_pitch: int = 140
     semantic_plan_max_pitch_steps: int = 4
+    enable_semantic_plan_milp: bool = True
+    enable_bridge_chord_placement: bool = True
+    enable_congestion_feedback: bool = True
 
     # MILP hierarchical objective weights: W_jog >> W_tee >> W_rail >> W_center >> W_stay
     w_jog: float = 1000.0

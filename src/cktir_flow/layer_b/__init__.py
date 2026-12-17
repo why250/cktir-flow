@@ -8,6 +8,7 @@ from cktir.model import Module
 from cktir.schematic import CompiledSchematic
 
 from ..config import FlowConfig
+from ..layer_c.congestion_feedback import detect_congested_columns, widen_congested_columns
 from ..layer_d import audit_page, audit_semantic_readability
 from .candidates import choose_candidate
 from .p1_topology import run_p1_topology
@@ -106,7 +107,51 @@ def _run_p4_to_p7(
         config=cfg,
         enable_bus_corridors=enable_bus_corridors,
     )
-    return run_p7_annotate(canon, s6, dc_op=dc_op, config=cfg)
+    res_snap, res_page = run_p7_annotate(canon, s6, dc_op=dc_op, config=cfg)
+
+    # Bounded 1-round P6 routing-congestion feedback for flat auto-flow placements
+    if (
+        semantic_plan is None
+        and cfg.enable_congestion_feedback
+        and not canon.instances
+        and s4.placed_devs
+    ):
+        congested = detect_congested_columns(canon, dict(s4.placed_devs), res_page)
+        if congested:
+            widened_devs = widen_congested_columns(canon, dict(s4.placed_devs), congested)
+            if widened_devs != dict(s4.placed_devs):
+                s4_wide = s4.evolve("P4", placed_devs=tuple(sorted(widened_devs.items())))
+                s5_wide = run_p5_shunts(canon, s4_wide)
+                s6_wide = run_p6_closure(
+                    canon,
+                    s5_wide,
+                    dc_op=dc_op,
+                    max_stub_span_x=max_stub_span_x,
+                    config=cfg,
+                    enable_bus_corridors=enable_bus_corridors,
+                )
+                alt_snap, alt_page = run_p7_annotate(canon, s6_wide, dc_op=dc_op, config=cfg)
+                base_defects = (
+                    int(res_page.metrics.wire_device_crossings)
+                    + int(res_page.metrics.label_collisions)
+                    + int(res_page.metrics.device_overlaps)
+                )
+                alt_defects = (
+                    int(alt_page.metrics.wire_device_crossings)
+                    + int(alt_page.metrics.label_collisions)
+                    + int(alt_page.metrics.device_overlaps)
+                )
+                if (
+                    (bool(alt_page.metrics.hard_gates_passed) and not bool(res_page.metrics.hard_gates_passed))
+                    or (alt_defects < base_defects and bool(alt_page.metrics.hard_gates_passed))
+                    or (
+                        alt_defects == base_defects
+                        and bool(alt_page.metrics.hard_gates_passed)
+                        and alt_page.metrics.layout_score > res_page.metrics.layout_score + 0.5
+                    )
+                ):
+                    return alt_snap, alt_page
+    return res_snap, res_page
 
 
 def run_layer_b_pipeline(
@@ -166,6 +211,7 @@ def run_layer_b_pipeline(
                             dict(cand[0].placed_devs),
                             set(cand[0].power_rails),
                             set(cand[0].ground_rails),
+                            placed_insts=dict(cand[0].placed_insts),
                         )
                         if not sem_rep.passed:
                             raise SemanticPlanError(

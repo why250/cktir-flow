@@ -2,6 +2,13 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.25.0] - 2026-12-16
+### Added
+- **Semantic–MILP Unification (`layer_b/p4_placement.py`, `config.py`)**: `semantic_plan_v1` placements now run symmetry-locked `solve_vertical_jog_milp` micro-refinement with zero-overlap and readability non-regression guards (`enable_semantic_plan_milp=True`).
+- **Universal Layer D Circuit Aesthetic Audits (`layer_d/semantic_audit.py`)**: Added `audit_bridge_chord_spans` (with series 2-terminal passive chain collapsing via `find_passive_bridge_chains`), `audit_common_gate_bias_colinearity` (same-band rail-tied bias/mirror alignment), and `audit_switch_driver_adjacency`.
+- **SPQR Passive Bridge Placement & 1-Round Bounded P6 Congestion Feedback (`layer_c/bridge_place.py`, `layer_c/congestion_feedback.py`)**: Automatically centers drifting interior passive bridge chains within `[x_u, x_v]` and performs a single bounded local column-widening pass when P6 detects routing congestion or defects.
+- **Anti-Patch CI Guardrails (`tests/test_packaging_hygiene.py`)**: Automated static check forbidding held-out circuit IDs and narrow `len(module.devices) == N` special-case branches in `src/cktir_flow/`.
+
 ## [0.24.0] - 2026-12-16
 
 ### Added
