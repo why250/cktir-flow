@@ -8,7 +8,11 @@ from cktir.model import Module
 from cktir.schematic import CompiledSchematic
 
 from ..config import FlowConfig
-from ..layer_c.congestion_feedback import detect_congested_columns, widen_congested_columns
+from ..layer_c.congestion_feedback import (
+    CongestionHotspot,
+    detect_congested_columns,
+    widen_congested_columns,
+)
 from ..layer_d import audit_page, audit_semantic_readability
 from .candidates import choose_candidate
 from .p1_topology import run_p1_topology
@@ -120,7 +124,20 @@ def _run_p4_to_p7(
         and not canon.instances
         and s4.placed_devs
     ):
-        congested = detect_congested_columns(canon, dict(s4.placed_devs), res_page)
+        hotspots = tuple(
+            CongestionHotspot(
+                x=round(gx * float(cfg.grid_unit), 1),
+                y=round(gy * float(cfg.grid_unit), 1),
+                grid_x=gx,
+                grid_y=gy,
+                cost=cost,
+                occupancy=occ,
+            )
+            for gx, gy, cost, occ in s6.congestion_hotspots
+        )
+        congested = detect_congested_columns(
+            canon, dict(s4.placed_devs), res_page, congestion_hotspots=hotspots
+        )
         if congested:
             widened_devs = widen_congested_columns(canon, dict(s4.placed_devs), congested)
             if widened_devs != dict(s4.placed_devs):

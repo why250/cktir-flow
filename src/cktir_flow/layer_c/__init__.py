@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .bus_corridor import BusCorridorResult, route_multi_instance_bus_corridors, route_port_bundles
+from .congestion_feedback import CongestionHotspot, extract_congestion_hotspots
 from .general_flow import FlowColumnSlot, build_general_flow_columns, place_general_flow_backbone
 from .lbfgs_refine import (
     RefinementResult,
@@ -26,6 +27,7 @@ from .slot_actions import (
 
 __all__ = [
     "BusCorridorResult",
+    "CongestionHotspot",
     "DiscreteActionStats",
     "FlowColumnSlot",
     "MilpAlignResult",
@@ -36,6 +38,7 @@ __all__ = [
     "apply_v3_polarity_flips",
     "build_general_flow_columns",
     "compute_lbfgs_continuous_prior",
+    "extract_congestion_hotspots",
     "is_highspy_available",
     "negotiate_ripup_reroute",
     "order_motifs_by_signal_flow",
