@@ -87,7 +87,17 @@ def place_from_semantic_plan(
     p_rails = set(power_rails)
     g_rails = set(ground_rails)
     all_rails = p_rails | g_rails
-    min_col = min(s.col for s in plan.placements)
+    group_col_offset: dict[str, float] = {}
+    if plan.groups:
+        distinct_orders = sorted({g.order for g in plan.groups})
+        if len(distinct_orders) >= 2:
+            rank_map = {ord_val: idx for idx, ord_val in enumerate(distinct_orders)}
+            for grp in plan.groups:
+                off = rank_map[grp.order] * 0.6
+                for ref in grp.refs:
+                    group_col_offset[ref] = off
+    eff_cols: dict[str, float] = {s.ref: s.col + group_col_offset.get(s.ref, 0.0) for s in plan.placements}
+    min_col = min(eff_cols.values())
     min_tier = min(s.tier for s in plan.placements)
 
     has_insts = any(
@@ -165,7 +175,7 @@ def place_from_semantic_plan(
             # Group by column and stack in exact tier order so tall blocks never waste empty gaps or overlap
             by_col: dict[float, list] = defaultdict(list)
             for slot in plan.placements:
-                by_col[slot.col].append(slot)
+                by_col[eff_cols[slot.ref]].append(slot)
             for col_val in sorted(by_col):
                 cx = _snap_to_grid(origin_x + (col_val - min_col) * col_pitch, grid_u)
                 cur_bottom = float(_ORIGIN_Y - 40)
@@ -209,7 +219,7 @@ def place_from_semantic_plan(
                         cur_bottom = sym.bbox[3]
         else:
             for slot in plan.placements:
-                cx = _snap_to_grid(origin_x + (slot.col - min_col) * col_pitch, grid_u)
+                cx = _snap_to_grid(origin_x + (eff_cols[slot.ref] - min_col) * col_pitch, grid_u)
                 cy = _snap_to_grid(_ORIGIN_Y + (slot.tier - min_tier) * row_pitch, grid_u)
                 dev = module.devices[slot.ref]
                 placed_devs[slot.ref] = render_device_symbol(

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 from cktir.model import Module
 from cktir.schematic.api import parse_svg_path_segments as _parse_svg_path_segments
@@ -51,6 +51,7 @@ def run_p6_closure(
     max_stub_span_x: float | None = None,
     config: FlowConfig | None = None,
     enable_bus_corridors: bool = True,
+    forced_stub_nets: Collection[str] = (),
 ) -> PassSnapshot:
     """Execute P6: close feedback corridors, route nets avoiding VDD labels, and compute full-extrema viewBox."""
     cfg = config or FlowConfig()
@@ -321,8 +322,9 @@ def run_p6_closure(
         p_wires.append("  </g>")
         return p_wires, p_len, p_bends, p_stubbed, p_segs, p_occ, p_labels
 
+    forced_stub_set = frozenset(n for n in forced_stub_nets if n in net_points)
     wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = _run_routing_pass(
-        ordered_nets
+        ordered_nets, force_stubs=forced_stub_set
     )
     max_rr_passes = max(1, cfg.max_reroute_passes) if (len(module.devices) + len(module.instances)) >= 25 else 1
     history_cost: dict[tuple[int, int], float] = {}
@@ -336,7 +338,7 @@ def run_p6_closure(
         pass_order = sorted(stubbed_nets, key=lambda n: (-len(net_points[n]), _net_hpwl(n), n)) + [
             n for n in ordered_nets if n not in stub_set
         ]
-        p_next = _run_routing_pass(pass_order, hist_cost=history_cost)
+        p_next = _run_routing_pass(pass_order, hist_cost=history_cost, force_stubs=forced_stub_set)
         cur_cross = _count_wire_crossings(all_segments, all_bboxes, aux_obstacles=aux_obstacles)
         nxt_cross = _count_wire_crossings(p_next[4], all_bboxes, aux_obstacles=aux_obstacles)
         if (nxt_cross, len(p_next[3]), p_next[1]) < (cur_cross, len(stubbed_nets), total_wire_len):
@@ -359,7 +361,7 @@ def run_p6_closure(
             budget=_max_bias_stubs - len(stubbed_nets),
         )
         if promote_set:
-            p_prom = _run_routing_pass(ordered_nets, force_stubs=promote_set)
+            p_prom = _run_routing_pass(ordered_nets, force_stubs=forced_stub_set | promote_set)
             ph_old, pv_old = _index_prior_hv(all_segments)
             ph_new, pv_new = _index_prior_hv(p_prom[4])
             if _count_perp_crossings(p_prom[4], ph_new, pv_new) < _count_perp_crossings(all_segments, ph_old, pv_old):
@@ -412,6 +414,7 @@ def run_p6_closure(
         total_wire_length=round(total_wire_len, 1),
         wire_bends=total_bends,
         stubbed_nets=tuple(stubbed_nets),
+        declared_stub_nets=tuple(sorted(forced_stub_set)),
         routing_strategy=routing_strategy,
         used_labels=tuple(used_labels),
         aux_obstacles=tuple(aux_obstacles),
