@@ -80,6 +80,54 @@ def _find_active_wire_anchor(svg: str, net: str) -> tuple[float, float] | None:
     return None
 
 
+
+_ML_COORD_RE = re.compile(r"[ML]\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)")
+
+
+def _extract_foreign_wire_segs(svg: str, own_net: str) -> list[tuple[float, float, float, float]]:
+    """Extract orthogonal wire segments belonging to nets other than ``own_net``."""
+    esc_own = escape(own_net)
+    segs: list[tuple[float, float, float, float]] = []
+    seen_spans: set[tuple[int, int]] = set()
+    for pat, d_idx, n_idx in ((_NET_PATH_RE, 1, 2), (_NET_PATH_ALT_RE, 2, 1)):
+        for m in pat.finditer(svg):
+            if m.span() in seen_spans:
+                continue
+            seen_spans.add(m.span())
+            net_attr = m.group(n_idx)
+            if net_attr in (own_net, esc_own):
+                continue
+            for sub in re.split(r"(?=[Mm])", m.group(d_idx)):
+                pts = [(float(x), float(y)) for x, y in _ML_COORD_RE.findall(sub)]
+                for i in range(len(pts) - 1):
+                    segs.append((pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]))
+    return segs
+
+
+def _seg_near_foreign(
+    ax: float, ay: float, bx: float, by: float, foreign: list[tuple[float, float, float, float]], tol: float = 4.0
+) -> bool:
+    """Return True if candidate stub (ax,ay)->(bx,by) approaches within ``tol`` px of any foreign segment."""
+    lo_x, hi_x = min(ax, bx) - tol, max(ax, bx) + tol
+    lo_y, hi_y = min(ay, by) - tol, max(ay, by) + tol
+    for x1, y1, x2, y2 in foreign:
+        if max(x1, x2) < lo_x or min(x1, x2) > hi_x or max(y1, y2) < lo_y or min(y1, y2) > hi_y:
+            continue
+        return True
+    return False
+
+
+def _pick_safe_anchor_stub(svg: str, snet: str, ax: float, ay: float) -> tuple[float, float, str]:
+    """Choose a 6px stub direction from (ax, ay) that stays clear of foreign active-core wires."""
+    foreign = _extract_foreign_wire_segs(svg, snet)
+    candidates = ((0.0, -6.0, "right"), (0.0, 6.0, "right"), (6.0, 0.0, "right"), (-6.0, 0.0, "left"))
+    for dx, dy, side in candidates:
+        tx, ty = ax + dx, ay + dy
+        if not _seg_near_foreign(ax, ay, tx, ty, foreign):
+            return tx, ty, side
+    return ax, ay - 6.0, "right"
+
+
 def _emit_stub_pill(tip_x: float, tip_y: float, net: str, *, side: str = "left") -> list[str]:
     """Emit a compact SVS-compatible named net stub pill (<rect> + <text>) anchored at (tip_x, tip_y)."""
     esc = escape(net)
@@ -238,12 +286,12 @@ def attach_dummy_dock(
         if anchor is not None:
             ax, ay = anchor
             esc_s = escape(snet)
-            tip_x, tip_y = ax, ay - 6.0
+            tip_x, tip_y, stub_side = _pick_safe_anchor_stub(compiled.svg, snet, ax, ay)
             dock_wire_lines.append(
                 f'    <path d="M {ax:.1f} {ay:.1f} L {tip_x:.1f} {tip_y:.1f}" '
                 f'fill="none" stroke="#0369a1" stroke-width="1.8" data-net="{esc_s}" data-net-class="signal"/>'
             )
-            dock_wire_lines.extend(_emit_stub_pill(tip_x, tip_y, snet, side="right"))
+            dock_wire_lines.extend(_emit_stub_pill(tip_x, tip_y, snet, side=stub_side))
 
     dock_wire_lines.append("  </g>")
 
