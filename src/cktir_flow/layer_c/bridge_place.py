@@ -93,11 +93,16 @@ def align_passive_bridge_chords(
         min_y = min(anchor_ys)
         max_y = max(anchor_ys)
 
-        # Try clean horizontal corridors: middle between anchors, below anchors, above anchors
+        # Keep bridge chords at or below the topmost active tier so they never float above VDD.
+        top_active_y = min(
+            (_center_xy(sym)[1] for r, sym in result.items() if module.devices.get(r) and module.devices[r].kind.lower() not in _TWO_TERM_PASSIVE_KINDS),
+            default=120.0,
+        )
+        # Try clean horizontal corridors: middle between anchors, below anchors, above anchors (clamped to top_active_y)
         cand_ys = [
             _snap(avg_y, grid_unit),
             _snap(max_y + 100.0, grid_unit),
-            _snap(max(120.0, min_y - 100.0), grid_unit),
+            _snap(max(top_active_y, min_y - 100.0), grid_unit),
             _snap(max_y + 160.0, grid_unit),
         ]
         step_x = 120.0

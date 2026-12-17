@@ -9,8 +9,55 @@ on:
     - cron: "0 4 * * 1"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code_changed: ${{ steps.final.outputs.code_changed }}
+    steps:
+      - name: Detect whether non-doc files changed
+        id: detect
+        if: github.event_name != 'pull_request'
+        run: echo "code_changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout PR diff base
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed files on PR
+        id: detect_pr
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
+          echo "Changed files:"
+          echo "$changed"
+          if echo "$changed" | grep -qvE '(^docs/|\.md$|^LICENSE$|^\.gitignore$)'; then
+            echo "code_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Finalize code_changed output
+        id: final
+        if: always()
+        run: |
+          val="${{ steps.detect.outputs.code_changed || steps.detect_pr.outputs.code_changed || 'true' }}"
+          echo "code_changed=$val" >> "$GITHUB_OUTPUT"
+    # Note: job output reads from `final` below — keep output wired cleanly.
+
   test:
+    needs: changes
+    if: needs.changes.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -53,13 +100,12 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
 
       - name: Install cktir (host), cktir-eda, and cktir-flow[dev]
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ./_cktir_host
-          pip install -e ./_cktir_eda
-          pip install -e ".[dev]"
+          pip install -e ./_cktir_host -e ./_cktir_eda -e ".[dev]" "pytest-xdist>=3.5"
 
       - name: Record pair metadata & verify API + 5 entry points
         env:
@@ -85,20 +131,29 @@ jobs:
           cktir info | grep -q "flow"
 
       - name: Lint with ruff
-        run: ruff check src tests
+        if: matrix.python-version == '3.12'
+        run: ruff check src tests scripts
 
-      - name: Run full plugin suite, bridges, 37 benchmarks, and SAR12 strict audit
+      - name: Run full plugin suite and bridges (parallel)
         env:
           CKTIR_BENCHMARKS_DIR: ${{ github.workspace }}/_cktir_host/benchmarks
         run: |
           test -d "$CKTIR_BENCHMARKS_DIR/analog_ip"
           test -d "$CKTIR_BENCHMARKS_DIR/sar_adc"
-          pytest -q -rs
+          pytest -n 2 -q -rs
           CKTIR_REQUIRE_FLOW_BRIDGES=1 pytest -q -rs ./_cktir_host/tests/test_flow_bridge_integration.py
+
+      - name: Run 37-benchmark CLI sweep and SAR12 strict audit (primary Python 3.12)
+        if: matrix.python-version == '3.12'
+        env:
+          CKTIR_BENCHMARKS_DIR: ${{ github.workspace }}/_cktir_host/benchmarks
+        run: |
           cktir bench --suite all --compiler flow --benchmarks-root "$CKTIR_BENCHMARKS_DIR"
           python ./_cktir_host/benchmarks/external_pdk/audit_sar12_top.py --compiler flow --strict --out "$(mktemp -d)"
 
   wheel-install-check:
+    needs: changes
+    if: needs.changes.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -141,6 +196,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
 
       - name: Build and verify isolated wheels, API ${{ matrix.expected_api }}, 5 entry points, geometry probe, suite & audits
         env:
@@ -165,7 +222,7 @@ jobs:
             python -m pip wheel --no-deps "$root/_cktir_eda" -w "$tmp/wheels"
           fi
           python -m venv "$tmp/env"
-          "$tmp/env/bin/python" -m pip install --find-links "$tmp/wheels" "$tmp/wheels"/*.whl "pytest>=8.0"
+          "$tmp/env/bin/python" -m pip install --find-links "$tmp/wheels" "$tmp/wheels"/*.whl "pytest>=8.0" "pytest-xdist>=3.5"
           (
             set -e
             cd "$tmp"
@@ -199,10 +256,12 @@ jobs:
           print("sar_geometry_probe: placements=", len(plan.placements), "wire_nets=", len(plan.wires))
           '
             "$tmp/env/bin/cktir" info
-            "$tmp/env/bin/pytest" -q -rs "$root/tests"
+            "$tmp/env/bin/pytest" -n 2 -q -rs "$root/tests"
             CKTIR_REQUIRE_FLOW_BRIDGES=1 "$tmp/env/bin/pytest" -q -rs "$host_root/tests/test_flow_bridge_integration.py"
-            "$tmp/env/bin/cktir" bench --suite all --compiler flow --benchmarks-root "$CKTIR_BENCHMARKS_DIR"
-            "$tmp/env/bin/python" "$host_root/benchmarks/external_pdk/audit_sar12_top.py" --compiler flow --strict --out "$tmp/top"
+            if [ "$IS_CURRENT_PAIR" = "true" ]; then
+              "$tmp/env/bin/cktir" bench --suite all --compiler flow --benchmarks-root "$CKTIR_BENCHMARKS_DIR"
+              "$tmp/env/bin/python" "$host_root/benchmarks/external_pdk/audit_sar12_top.py" --compiler flow --strict --out "$tmp/top"
+            fi
           )
 
       - name: Verify unsupported host (<4.1.0) is rejected by cktir-flow

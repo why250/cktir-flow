@@ -190,7 +190,7 @@ def render_vdd_safe_power_rails(
         if len(uniq) >= 2:
             rail_y = min(p[1] for p in uniq) - 24.0
             if min_active_y is not None:
-                rail_y = max(86.0, min(rail_y, min_active_y - 16.0))
+                rail_y = min(rail_y, min_active_y - 16.0)
             bus_pts: list[tuple[float, float]] = []
             flag_pts: list[tuple[float, float]] = []
             for px, py in uniq:
