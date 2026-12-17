@@ -16,6 +16,12 @@ from ..layer_c import (
     straighten_u_detours_in_path,
     try_direct_orthogonal_route,
 )
+from ..layer_c.corridor_guide import (
+    build_diff_pair_mirror_bonus,
+    build_waypoint_bonus_map,
+    merge_bonus_maps,
+    order_nets_with_diff_pairs,
+)
 from ..layer_c.ortho_router import (
     ASTAR_MAX_EXPANSIONS as _ASTAR_MAX_EXPANSIONS,
 )
@@ -39,6 +45,7 @@ from .p6_svg_emit import (
     select_crossing_stub_candidates,
     tag_wire_svg_lines,
 )
+from .semantic_plan import SemanticNetHints
 from .snapshot import PassSnapshot
 
 
@@ -52,6 +59,9 @@ def run_p6_closure(
     config: FlowConfig | None = None,
     enable_bus_corridors: bool = True,
     forced_stub_nets: Collection[str] = (),
+    net_hints: SemanticNetHints | None = None,
+    preferred_port_sides: Mapping[str, tuple[str, ...]] | None = None,
+    preferred_port_anchors: Mapping[str, tuple[int, int]] | None = None,
 ) -> PassSnapshot:
     """Execute P6: close feedback corridors, route nets avoiding VDD labels, and compute full-extrema viewBox."""
     cfg = config or FlowConfig()
@@ -148,6 +158,8 @@ def run_p6_closure(
         folded_common_nets=folded_common_nets,
         bus_nets=bus_nets,
         bus_res=bus_res,
+        preferred_port_sides=preferred_port_sides,
+        preferred_port_anchors=preferred_port_anchors,
     )
     port_badges_svg = port_res.port_badges_svg
     port_badge_boxes = port_res.port_badge_boxes
@@ -219,6 +231,16 @@ def run_p6_closure(
         return (max(xs_n) - min(xs_n)) + (max(ys_n) - min(ys_n))
 
     ordered_nets = sorted(net_points, key=lambda n: (_net_hpwl(n), n))
+    if net_hints is not None and net_hints.diff_pairs:
+        ordered_nets = order_nets_with_diff_pairs(ordered_nets, net_hints.diff_pairs)
+    waypoint_bonuses: dict[str, dict[tuple[int, int], float]] = {
+        net_w: build_waypoint_bonus_map(pts_w, grid_unit=int(cfg.grid_unit))
+        for net_w, pts_w in (net_hints.waypoints if net_hints is not None else ())
+    }
+    diff_partner_prev: dict[str, str] = {}
+    if net_hints is not None:
+        for net_a, net_b in net_hints.diff_pairs:
+            diff_partner_prev[net_b] = net_a
 
     def _run_routing_pass(
         net_order: list[str],
@@ -241,6 +263,7 @@ def run_p6_closure(
         p_occ: dict[tuple[int, int], int] = {}
         p_labels: list[tuple[float, float, float, float]] = list(port_badge_boxes)
         p_prior: list[tuple[float, float, float, float]] = list(base_prior_segs)
+        routed_segs_by_net: dict[str, list[tuple[float, float, float, float]]] = {}
         total_elems = len(module.devices) + len(module.instances)
         if snap.folded_arrays or snap.placement_strategy in ("cmos_digital", "single_dut_tb") or cfg.signal_stub_span_threshold <= 0.0 or total_elems < 14 and len(module.instances) <= 2:
             max_sig_stubs = 0
@@ -258,6 +281,18 @@ def run_p6_closure(
                 for pt in all_pin_pts
                 if not any(abs(pt[0] - p[0]) < 1.0 and abs(pt[1] - p[1]) < 1.0 for p in net_pts_cur)
             ]
+            partner_net = diff_partner_prev.get(net)
+            mirror_bonus = (
+                build_diff_pair_mirror_bonus(
+                    routed_segs_by_net[partner_net],
+                    net_points[partner_net],
+                    net_pts_cur,
+                    grid_unit=int(cfg.grid_unit),
+                )
+                if partner_net and partner_net in routed_segs_by_net and partner_net in net_points
+                else None
+            )
+            pref_cells = merge_bonus_maps(waypoint_bonuses.get(net), mirror_bonus)
             direct = (
                 try_direct_orthogonal_route(
                     net_pts_cur,
@@ -266,7 +301,7 @@ def run_p6_closure(
                     other_pins=other_pin_pts,
                     prior_segs=p_prior,
                 )
-                if dc_val is None and net not in force_stubs
+                if dc_val is None and net not in force_stubs and not pref_cells
                 else None
             )
             if direct is not None:
@@ -290,6 +325,7 @@ def run_p6_closure(
                     crossing_penalty_weight=cfg.crossing_penalty_weight,
                     signal_stub_span_threshold=(cfg.signal_stub_span_threshold if len(p_stubbed) < max_sig_stubs else 0.0),
                     force_local_stub=(net in force_stubs),
+                    preferred_cells=pref_cells or None,
                     max_expansions=(
                         3000
                         if len(module.instances) > 10
@@ -312,6 +348,7 @@ def run_p6_closure(
             p_bends += w_bends
             p_segs.extend(segs)
             p_prior.extend(segs)
+            routed_segs_by_net[net] = list(segs)
             if is_stub:
                 p_stubbed.append(net)
         p_wires.append("  </g>")

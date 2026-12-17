@@ -26,6 +26,7 @@ def _astar_pair_orthogonal(
     aux_obstacles: list[tuple[float, float, float, float]] | None = None,
     history_cost: Mapping[tuple[int, int], float] | None = None, max_expansions: int = _ASTAR_MAX_EXPANSIONS,
     crossing_penalty_weight: float = _ASTAR_WIRE_CROSS_COST,
+    preferred_cells: Mapping[tuple[int, int], float] | None = None,
 ) -> list[tuple[float, float]] | None:
     """State-aware orthogonal A* on 20px grid with off-grid pin snap stubs and legal perpendicular wire crossings."""
     step = _ASTAR_GRID
@@ -129,8 +130,11 @@ def _astar_pair_orthogonal(
         goal_map[gcell].append((list(reversed(gpts)), gdir))
     goal_cells = list(goal_map.keys())
 
+    pref_map = preferred_cells or {}
+    heur_scale = 0.55 if pref_map else 1.0
+
     def _heur(cx: int, cy: int) -> float:
-        return float(min(abs(gx_t - cx) + abs(gy_t - cy) for gx_t, gy_t in goal_cells))
+        return heur_scale * float(min(abs(gx_t - cx) + abs(gy_t - cy) for gx_t, gy_t in goal_cells))
 
     # Pre-rasterize blocked grid edges & perpendicular crossing counts for O(1) A* expansion
     blocked_h_edges: set[tuple[int, int]] = set()  # (min_gx, gy) for horizontal step (min_gx, gy)-(min_gx+1, gy)
@@ -265,7 +269,8 @@ def _astar_pair_orthogonal(
                 continue
             bend_cost = _ASTAR_BEND_COST if (cdir != -1 and ndir != cdir) else 0.0
             cong_cost = 2.0 * occupancy.get((nx, ny), 0) + (history_cost.get((nx, ny), 0.0) if history_cost else 0.0)
-            ng = g + _ASTAR_STEP_COST + bend_cost + cross_cost + cong_cost
+            step_cost = max(0.55, _ASTAR_STEP_COST - pref_map.get((nx, ny), 0.0)) if pref_map else _ASTAR_STEP_COST
+            ng = g + step_cost + bend_cost + cross_cost + cong_cost
             nstate = (nx, ny, ndir)
             if ng < best_g.get(nstate, float("inf")):
                 best_g[nstate] = ng
