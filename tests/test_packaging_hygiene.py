@@ -104,7 +104,12 @@ def test_anti_patch_guardrails_no_benchmark_special_cases() -> None:
         "gx36d3sre9",
         "9snpnsxfw5",
     )
-    exact_dev_count_re = re.compile(r"len\(\s*\w+\.devices\s*\)\s*==\s*([2-9]|[1-9][0-9]+)")
+    exact_dev_count_re = re.compile(
+        r"len\(\s*(?:\w+\.devices|placed_devs)\s*\)\s*==\s*([2-9]|[1-9][0-9]+)"
+    )
+    corpus_id_cmp_re = re.compile(
+        r"(?:circuit_id|module\.name)\s*(?:==|!=|in)\s*[{\[\(]?\s*['\"][a-z0-9]{10}['\"]"
+    )
     violations: list[str] = []
     for py_file in sorted(src_root.rglob("*.py")):
         rel = str(py_file.relative_to(src_root))
@@ -115,4 +120,6 @@ def test_anti_patch_guardrails_no_benchmark_special_cases() -> None:
                 violations.append(f"{rel}: hardcoded held-out circuit ID {cid!r}")
         for m in exact_dev_count_re.finditer(text):
             violations.append(f"{rel}: narrow exact device-count branch {m.group(0)!r}")
+        for m in corpus_id_cmp_re.finditer(text):
+            violations.append(f"{rel}: hardcoded corpus ID branch {m.group(0)!r}")
     assert not violations, f"Anti-patch guardrail violations: {violations}"
