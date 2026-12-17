@@ -240,9 +240,10 @@ def test_e3_hierarchical_sar_adc_top_semantic_plan(cktir_benchmarks_dir: Path | 
     assert compiled.metrics.device_overlaps == 0
 
 
-def test_e4_three_way_showcase_html_renders_semantic_toggle() -> None:
+def test_e4_two_way_semantic_showcase_html_omits_baseline_panel() -> None:
     showcase = _load_script_module("build_pages_showcase.py")
-    assert "ss2hsg8c7j" in showcase.CURATED_SEMANTIC_PLANS
+    heldout_ids = {spec.circuit_id for spec in showcase.CURATED_HELDOUT}
+    assert heldout_ids == set(showcase.CURATED_SEMANTIC_PLANS.keys())
     sample_records = [
         {
             "id": "ss2hsg8c7j",
@@ -253,26 +254,22 @@ def test_e4_three_way_showcase_html_renders_semantic_toggle() -> None:
             "split": "heldout",
             "license": "CC0-1.0",
             "deviceCount": 15,
+            "placementStrategy": "semantic_plan_v1",
             "goldenScore": 78.3,
-            "flowScore": 75.8,
-            "flowInternalScore": 89.7,
+            "flowScore": 76.5,
+            "flowInternalScore": 91.3,
             "hardGatesPassed": True,
             "overlaps": 0,
-            "wireLength": 6530,
-            "wireBends": 28,
-            "aspectRatio": 1.63,
+            "wireLength": 5220,
+            "wireBends": 24,
+            "aspectRatio": 2.94,
             "goldenSvg": '<svg viewBox="0 0 100 100"></svg>',
             "flowSvgs": {"classic": '<svg viewBox="0 0 100 100"></svg>'},
-            "semanticScore": 74.0,
-            "semanticInternalScore": 91.2,
-            "semanticWireLength": 4574,
-            "semanticWireBends": 25,
-            "semanticAspectRatio": 1.35,
-            "semanticSvgs": {"classic": '<svg viewBox="0 0 100 100"></svg>'},
             "sourceUrl": "https://github.com/why250/cktir-golden-schematics",
         }
     ]
-    html_out = showcase.render_golden_vs_flow_html(sample_records, version="0.23.0")
-    assert "3-Way (Semantic Plan)" in html_out
-    assert 'id="pane-semantic"' in html_out
-    assert '"semanticSvgs"' in html_out
+    html_out = showcase.render_golden_vs_flow_html(sample_records, version="0.24.0")
+    assert "Semantic Plan" in html_out
+    assert '"semantic_plan_v1"' in html_out
+    assert "Baseline Flow" not in html_out
+    assert "3-Way (Semantic Plan)" not in html_out

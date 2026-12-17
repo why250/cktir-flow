@@ -173,3 +173,40 @@ def test_curated_showcase_plan_passes_strict_schema_and_readability(tmp_path: Pa
     assert rep.passed is True
     assert rep.dc_inversions == ()
     assert rep.input_intrusions == ()
+
+
+def test_all_eight_curated_showcase_plans_validate_strictly() -> None:
+    plans = _load_curated_showcase_plans()
+    assert len(plans) == 8
+    for cid, plan in plans.items():
+        placements = plan["placements"]
+        dev_refs = [p["ref"] for p in placements if not str(p["ref"]).startswith("inst:")]
+        inst_refs = [str(p["ref"])[5:] for p in placements if str(p["ref"]).startswith("inst:")]
+        parsed = parse_semantic_plan(plan, dev_refs, valid_instance_refs=inst_refs)
+        assert len(parsed.placements) == len(placements), cid
+
+
+def test_vswitch_auto_orients_supply_top_and_ground_bottom(tmp_path: Path) -> None:
+    spice = """\
+.subckt sw_test VDD VSS EN EN_bar OUT
+.model ideal_switch SW(RON=1 ROFF=1e12 VT=0.5 VH=0)
+S3 OUT VDD EN_bar VSS ideal_switch
+S2 VSS OUT EN VSS ideal_switch
+.ends sw_test
+"""
+    sp_path = tmp_path / "sw_test.sp"
+    sp_path.write_text(spice, encoding="utf-8")
+    _, mod, _ = _import_spice_modules(sp_path, None)
+    plan = {
+        "schema": SEMANTIC_PLAN_SCHEMA,
+        "placements": [
+            {"ref": "S3", "col": 0.0, "tier": 0.0},
+            {"ref": "S2", "col": 0.0, "tier": 1.0},
+        ],
+    }
+    compiler = FlowSchematicCompiler(FlowConfig(theme="classic"))
+    snap, page = compiler.compile_with_snapshot(mod, semantic_plan=plan, strict_semantic_plan=True)
+    assert snap.placement_strategy == "semantic_plan_v1"
+    assert page.metrics.hard_gates_passed is True
+    assert page.metrics.wire_device_crossings == 0
+    assert page.metrics.label_collisions == 0

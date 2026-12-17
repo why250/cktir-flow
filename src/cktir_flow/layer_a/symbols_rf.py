@@ -124,6 +124,7 @@ def draw_four_terminal(
     ref: str,
     title: str,
     subtitle: str,
+    swap_pn: bool = False,
 ) -> SymbolRender:
     """Draw a 4-terminal controlled source (VCVS/VCCS/CCVS/CCCS) or voltage switch (VSWITCH).
 
@@ -135,8 +136,8 @@ def draw_four_terminal(
     klow = kind.lower()
     cp = (cx - 34.0, cy - 14.0)
     cn = (cx - 34.0, cy + 14.0)
-    p_out = (cx + 34.0, cy - 14.0)
-    n_out = (cx + 34.0, cy + 14.0)
+    p_out = (cx + 34.0, cy + 14.0) if swap_pn else (cx + 34.0, cy - 14.0)
+    n_out = (cx + 34.0, cy - 14.0) if swap_pn else (cx + 34.0, cy + 14.0)
 
     if klow in ("vswitch", "switch"):
         glyph = [

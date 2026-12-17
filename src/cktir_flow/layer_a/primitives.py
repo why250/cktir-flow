@@ -404,7 +404,17 @@ def render_device_symbol(
     if dev.kind in ("vcvs", "vccs", "ccvs", "cccs", "vswitch", "switch") and len(dev.pins) >= 4:
         from .symbols_rf import draw_four_terminal as _draw_four_terminal
 
-        return _draw_four_terminal(cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub)
+        swap_pn = False
+        if dev.kind in ("vswitch", "switch"):
+            p_net = str(dev.pins.get("P", "")).upper()
+            n_net = str(dev.pins.get("N", "")).upper()
+            pwr = {"VDD", "AVDD", "DVDD", "VCC", "VPWR", "VDDIO"}
+            gnd = {"VSS", "AVSS", "DVSS", "GND", "VGND", "0"}
+            if (n_net in pwr and p_net not in pwr) or (p_net in gnd and n_net not in gnd):
+                swap_pn = True
+        return _draw_four_terminal(
+            cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, swap_pn=swap_pn
+        )
     return draw_two_terminal(cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, horizontal=horizontal)
 
 
