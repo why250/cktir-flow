@@ -140,6 +140,8 @@ Apache-2.0
 
 ## Architecture Plans & Roadmap
 
+- [Algorithm Learning Roadmap: Five Disciplines Behind Publication-Grade Schematic Synthesis](docs/algorithm-learning-roadmap.md)
+- [v0.25 Semantic–MILP Unification, Layer D Circuit Audits & Anti-Patch Plan](docs/v025-semantic-milp-unification-and-anti-patch-plan.md)
 - [v0.23 Sidecar Auto-Discovery, LLM Loop & Hierarchical Semantic Plans (`v0.23.0`)](docs/v023-sidecar-llm-loop-and-hierarchy-plan.md)
 - [v0.22 Coordinate-Free `semantic-layout-plan-v1` Hybrid Compiler (`v0.22.0`)](docs/v022-semantic-layout-plan-and-hybrid-compiler-plan.md)
 - [v0.21 Motif Signal-Flow Ordering, CMOS Combinational Placer & Inter-Band Min-Cut (`v0.21.3`)](docs/v021-motif-order-cmos-comb-and-interband-plan.md)
