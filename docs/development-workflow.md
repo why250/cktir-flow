@@ -3,21 +3,21 @@
 - Status: Draft, pending maintainer approval
 - Date: 2026-12-17
 - Scope: `why250/cktir`, `why250/cktir-flow`, `why250/cktir-eda`, and future repositories in the same ecosystem
-- Suggested location: `docs/development-workflow.md` in each repository, or maintained once in the ecosystem's main repository and linked from the others
+- Proposed home after adoption: `why250/cktir` at `docs/development-workflow.md` (see Section 13). This Flow draft does not activate policy in other repositories.
 
 ## 1. Purpose
 
-This document governs how the maintainer and LLMs develop software together. The maintainer is an analog/RF IC engineer who owns circuit semantics, architectural direction, and final sign-off. LLMs handle design elaboration, implementation, testing, and documentation. The goal is not to ban vibe coding, but to turn it into verifiable, reversible, and reproducible AI-assisted engineering.
+The maintainer owns circuit semantics, architecture and final decisions. LLMs develop plans, implement changes, test them and document the evidence. Each change should be reproducible and reversible.
 
-Two facts shape this workflow:
+Two choices keep review manageable.
 
-- **A PR is primarily a change record, not a line-by-line review task for the maintainer.** The maintainer does not read every diff in detail. Quality therefore has to come from automated gates, independent LLM review, and a short sign-off packet the maintainer actually reads.
-- **PR count is a cost.** Slicing work must not multiply PRs. The default unit is **one milestone, one PR**; slices live inside that PR as separate, individually verifiable commits.
+- **The PR is the change record.** The maintainer reviews evidence, risks and representative outputs. CI and an independent reviewer check implementation details for functional changes.
+- **One milestone, one PR per affected repository** by default. Keep related work together in small commits with explicit dependencies and rollback instructions.
 
 Core principles:
 
-1. **Plan first, then implement, inside a single milestone PR.**
-2. **Evidence over claims.** Any conclusion without an actual run behind it must be marked "not verified".
+1. **Choose the path by impact** (Section 3). Agree on milestone scope before implementation.
+2. **Evidence over claims.** Distinguish checks that passed, failed, did not run or do not apply (Section 8).
 3. **The maintainer owns merge and release decisions.** LLMs do not auto-merge or auto-release unless the current task explicitly authorizes it.
 4. **The maintainer signs off circuit correctness and readability.** Passing automated metrics does not mean a schematic is sensible.
 
@@ -35,66 +35,67 @@ All in-repository documentation, plans, specifications, code comments, commit me
 | Review LLM | Independently review the diff, find counterexamples, audit evidence, produce the sign-off packet | Share the implementation conversation and rubber-stamp it |
 | CI / automation | Run tests, benchmarks, compatibility matrices, release checks | Replace human circuit judgment |
 
-Planning, implementation, and review should use separate conversations. Where possible, review should use a different model than implementation. A fresh conversation with the same model reduces context pollution but does not remove correlated bias.
+Use separate conversations for milestone planning, implementation and review. A fresh review conversation can inspect the repository, reproduce failures and rerun checks. Keep the implementation conversation private to reduce anchoring. Prefer a different reviewer model when available.
 
-## 3. Overall flow and the three gates
+## 3. Choose the development path
 
-```text
-Issue pool (evidence)
-  -> Draft milestone PR, first commit = plan only (plan gate)
-  -> Maintainer approves direction
-  -> Slice commits pushed to the same PR branch
-  -> Independent review + sign-off packet + human spot-check (merge gate)
-  -> Milestone close-out (release gate)
-  -> Retrospective: update rulebook / templates / backlog
-```
+Classify by behavior and risk before starting. Use the highest applicable path for mixed changes. Reclassify if the scope grows. Release is a separate decision after merge.
 
-All three gates are mandatory:
+| Path | Scope | Plan gate | Merge or release evidence |
+|---|---|---|---|
+| Docs | Prose, links, plans and policy proposals with no runtime or enforcement change | State intent and scope in the PR | Check changed documents, references and affected consistency rules. Independent review optional |
+| Patch | Local fixes or refactors within an existing contract | Short PR plan with reproduction, expected result and rollback | L1-L3, independent review and a short decision summary |
+| Milestone | Features, algorithms, circuit semantics, connectivity, public APIs, schemas or scoring | Open a draft with a plan-only commit. Obtain maintainer approval before implementation | L1-L4, independent review and the Section 7 packet |
+| Release | Publication of a specific candidate | Identify the candidate, paired versions and release scope | L1-L5 and maintainer authorization under Section 9 |
 
-- **Plan gate**: direction, scope, and acceptance criteria are approved before implementation starts. The plan is the first commit of the milestone PR, opened as a draft. A separate plan PR is the exception, not the default (Section 5.1).
-- **Merge gate**: full verification, independent review, and human spot-check pass before merging.
-- **Release gate**: version, documentation, packages, and compatibility pairing are consistent before publishing.
+A generated document can have a contract. For example, a change to Flow's `docs/semantic-layout-plan-prompt.md` requires `python scripts/build_semantic_prompt.py --check` even if CI skips Python jobs. Changing the underlying rules or their behavior takes the Milestone path. Treat changes to CI enforcement as at least Patch. Never lower a gate in the same change it is intended to assess without separate maintainer approval.
+
+For each functional PR, reproduce the problem, implement in slices, verify the candidate, request independent review and obtain a maintainer decision. Require a human schematic check whenever drawing behavior changes. Use Section 12 for urgent P0 fixes.
 
 ## 4. WIP limits and prioritization
 
-1. Only **one functional milestone** is actively pursued at a time. Longer-term ideas go to a backlog list in the repository (for example `docs/backlog.md`) and do **not** get their own PR until they become the next milestone.
-2. Each repository should have at most two open functional PRs. Beyond that, merge, close, or downgrade to draft first. Documentation-only and roadmap PRs count against this budget; batch them into the milestone PR or the backlog instead of opening new ones.
-3. New issues enter the issue pool with evidence attached. Priority order:
+1. Work on one functional milestone at a time. Keep future ideas in the backlog until selected for implementation.
+2. Aim for at most two open PRs per repository, including drafts and documentation. Finish or close stale work and move deferred ideas to the backlog. Changing a PR to draft does not free a slot.
+3. Prioritize issues with supporting evidence in this order.
    - P0: wrong data, broken connectivity, broken on install, broken release chain, already-broken compatibility
    - P1: structural defects recurring across circuits, verification blind spots, interface drift
    - P2: single-circuit cosmetics, new features, long-term architecture ideas
-4. Algorithmic changes normally require the defect to recur in at least three distinct circuits (`min_support >= 3`). Single-circuit issues are handled with sidecar plans or local configuration first, not by polluting the general compiler.
+4. **Correctness fixes** need one reproducible violation of an explicit invariant, a passing control and counterexamples that bound the fix. **Heuristics** such as spacing preferences or score weights normally need support from at least three distinct calibration circuits (`min_support >= 3`). Use a local sidecar for isolated preferences. Count distinct circuits, not renamed copies or parameter sweeps.
+
+**Worked case: 5T OTA tail inversion.** A missing orientation diagnostic is a Milestone because it changes a circuit-semantic check. Reproduce the inversion on the current baseline and compare with a correctly placed tail. Reverse the expected ordering for PMOS and test an ambiguous switched topology. Judge final symbol positions after refinement. A drawing violation alone says nothing about electrical failure. One confirmed counterexample justifies proposing the fix. Obtain plan approval before implementation. A new preferred spacing rule still needs broader evidence.
 
 ## 5. Plans (plan gate)
 
 ### 5.1 One milestone, one PR
 
-- The default is a single milestone PR: commit 1 is the plan document only, opened as a draft; after the maintainer approves the direction, implementation slice commits are pushed to the same branch and the PR is marked ready.
-- A separate plan PR is justified only when the plan is cross-repository, controversial enough to need its own discussion, or expected to sit unimplemented for a long time. In that case the implementation PR references the plan PR and the plan PR is closed or merged when implementation starts, so plan PRs do not accumulate.
-- Long-term vision and roadmaps are separate from execution plans: vision documents change rarely and are updated inside milestone PRs; execution plans must be directly actionable.
+- Start the milestone with a plan-only commit on a draft PR. Revise the plan on that branch until approved. Keep the PR in draft during implementation. Mark it ready for independent review once the required pre-review checks have passed.
+- A separate plan PR is reserved for cross-repository coordination or a disputed design requiring its own decision. Link it to the implementation PR and close or merge it when implementation starts.
+- Keep long-term vision separate from actionable plans. Put deferred work in the backlog.
 
 ### 5.2 Plan template
 
-Every execution plan contains at least:
+Every Milestone plan contains at least the following sections.
 
 ```markdown
 # <Milestone> Improvement Plan
 
 - Baseline: main@<SHA> (<version>), verified <YYYY-MM-DD>
+- Workflow revision: <repository and commit SHA>
 - Target repositories and compatibility constraints: <e.g. cktir>=4.1.0, API_VERSION == 2>
 
 ## 1. Problem and evidence
-<Real failure cases, reproducing circuits, current metrics; separate measurements from inferences>
+<Describe the reproducer and baseline metrics. Separate observations from inferences.>
 
 ## 2. Goals and non-goals
-<What this milestone does; explicitly what it does not do>
+<Describe included and excluded behavior.>
 
 ## 3. Invariants
-<What must hold: hard gates, determinism, backward compatibility, license boundary, LOC ceilings, etc.>
+<List hard gates, determinism, compatibility, licensing and size constraints.>
 
 ## 4. Approach and slice commits
 | Slice commit | Scope | Depends on | Estimated change size | Risk |
 |---|---|---|---|---|
+| <commit> | <change> | <prerequisites> | <lines> | <risk> |
 
 ## 5. Acceptance criteria (definition of done)
 <Quantified target metric + non-regressing guardrails + human spot-check items>
@@ -103,7 +104,7 @@ Every execution plan contains at least:
 <What runs at unit / integration / benchmark / blind-test / clean-install level>
 
 ## 7. Risks, rollback, and stop conditions
-<When to stop and revise the plan; how each slice commit is reverted>
+<Describe when to stop and how to roll back each slice or dependent series.>
 ```
 
 ### 5.3 Plan validity
@@ -116,31 +117,34 @@ Every execution plan contains at least:
 
 ### 6.1 Handoff packet
 
-Implementation runs in a fresh conversation with a fixed handoff:
+Start milestone implementation in a fresh conversation. Copy the following fields into the handoff and keep the approval record in the PR, outside the files under review.
 
 ```text
-Milestone PR link and plan location:
-Baseline commit:
+Repository, PR, branch and expected head SHA:
+Plan path, approved plan commit SHA and maintainer decision reference:
+Baseline commit and dependency revisions:
 Slice commits to implement, in order:
 Out-of-scope areas that must not change:
 Acceptance criteria and verification commands:
 Known risks and stop conditions:
 ```
 
-### 6.2 Slice commits, not slice PRs
+Before writing, compare the remote head to the expected SHA. If it changed, inspect the intervening diff and refresh the handoff before continuing. Do not overwrite another contributor's work. A material change to scope, invariants or acceptance criteria requires a revised plan and renewed approval. Ordinary implementation commits leave the approved plan reference intact.
 
-Slicing exists for bisectability and rollback, not for multiplying PRs:
+### 6.2 Slice commits and rollback
 
-1. Each slice is one logical commit (or a short commit series) on the milestone branch. Tests pass at every slice commit, so any slice can be reverted or bisected independently.
-2. Excluding documentation and generated files, a single slice commit should stay within a soft limit of 300-500 changed lines. A milestone PR may total more than that; size alone is not a reason to split the PR.
+Keep the history useful for bisecting and rollback.
+
+1. Keep each slice buildable and run its relevant checks before moving on. Record dependencies. For a dependent series, revert in reverse dependency order or revert the milestone as a unit.
+2. Aim for a soft ceiling of 300-500 changed lines per slice, excluding documentation and generated files. Split PRs by risk or release needs.
 3. Refactors and functional changes are separate slice commits.
-4. Commit messages explain why, not only what changed.
+4. Explain the reason for each change in its commit message.
 5. No special-casing benchmark circuit IDs, file names, or exact device counts. General rules require counterexample tests.
-6. Slices are ordered by risk: land the core, low-risk slices first. If a late slice fails verification, drop it from the milestone and merge the rest, rather than holding the whole milestone hostage.
+6. Land low-risk prerequisites first. Drop a failed optional slice only if the remaining work still satisfies the approved plan. Otherwise return to the plan gate.
 
-Mechanically, a PR is a view of its head branch against the base branch, so any LLM with write access to that branch can add slice commits to the same open PR at any time, including while it is a draft and across separate conversations. Each push updates the PR diff and re-triggers CI, so slices are verified locally first and pushed in batches rather than one push per small fix. The handoff packet records the branch name and expected head SHA so a later conversation continues the same PR instead of opening a new one. To preserve slice commits in `main` history for revert and bisect, milestone PRs are merged with a merge commit or rebase merge, not squash merge.
+Push verified batches to the same branch. Check which jobs actually ran for the new head. Use a merge commit or rebase merge to preserve milestone slices for bisecting. After a rebase merge, use the resulting main-branch commit IDs for rollback.
 
-Split into multiple PRs only when at least one of these holds:
+Split into multiple PRs only for one of the following reasons.
 
 - A breaking API or schema change that needs its own compatibility discussion
 - Cross-repository changes that must land in a specific order
@@ -151,19 +155,19 @@ Split into multiple PRs only when at least one of these holds:
 ### 6.3 Implementation order
 
 1. Reproduce the problem first, or write a failing test/audit first, then change the implementation.
-2. Make the smallest change that satisfies the slice's acceptance criteria. If the plan turns out to be wrong, stop and report; revise the plan first instead of quietly expanding scope.
-3. Run full verification (Section 8) before marking the PR ready. Running only a related subset does not justify a "passing" claim.
-4. The PR description maps each acceptance criterion to its evidence: command, result, and anything not verified. This description is the permanent change record, so it is written for a future reader, not for the merge decision alone.
+2. Make the smallest change that satisfies the slice's acceptance criteria. If an assumption fails, stop and revise the plan before expanding scope.
+3. Before marking the PR ready, run the required automated checks for its path (Section 8). Complete any remaining human or blind checks before the merge decision.
+4. Map each acceptance criterion in the PR description to its status, evidence and remaining limitations.
 
 ### 6.4 Acceptance criteria are not self-editable
 
-The implementer must not change acceptance criteria, loosen thresholds, or delete failing cases to make tests pass. If a change is truly necessary, the PR description must contain a dedicated section explaining why the old criterion was wrong, and the maintainer approves it separately. Flaky assertions such as performance timing gates become trend records or isolated runs, rather than repeatedly raised thresholds that hide the problem.
+Do not loosen thresholds, remove failing cases or revise acceptance criteria to obtain a pass. Explain any proposed exception in a dedicated PR section and obtain separate maintainer approval first. For unstable timing tests, investigate variance and propose isolated runs or trend tracking.
 
 ## 7. Independent review and sign-off packet (merge gate)
 
 ### 7.1 Independent review
 
-The review conversation receives only the plan, the diff, and the verification evidence. Its job is to find problems, not to endorse. It checks at least:
+Start with the approved plan or PR scope, diff and evidence. Inspect related code and tests independently. Look for counterexamples and check at least the following.
 
 - Whether the approved scope was expanded
 - Benchmark special-casing or metric gaming
@@ -171,85 +175,131 @@ The review conversation receives only the plan, the diff, and the verification e
 - Whether the tests actually prove the PR's claims, including "subset-only" verification
 - Whether documentation, CHANGELOG, and version numbers match the code
 
-The review verdict is one of `mergeable`, `mergeable after minor fixes`, or `send back for rework`, with evidence for each finding. Findings are fixed as additional slice commits on the same PR, not as new PRs.
+Use `mergeable`, `mergeable after minor fixes` or `send back for rework` with evidence. Address findings on the same branch and review the resulting diff. A conditional verdict stays open until the fixes have been verified.
 
 ### 7.2 Sign-off packet for the maintainer
 
-Because the maintainer does not line-review diffs, the review LLM produces a short sign-off packet (in chat, in Chinese; the PR itself stays in English). It must fit in about five minutes of reading:
+For a Milestone, the independent reviewer prepares a five-minute summary in Chinese for the maintainer. Keep the evidence and decision record in English on the PR. For a Patch, condense this to the change, proof, remaining risk, rollback and recommendation.
 
-- What changed, in three to five plain-language bullets
-- Evidence table: acceptance criteria, verification results, anything not verified
-- Top risks and worst-case examples, not only averages
-- Two or three before/after schematic images for visual spot-check
-- Rollback: which slice commit to revert if this misbehaves
-- Explicit recommendation: merge, merge after fixes, or send back
+```markdown
+## Decision requested
+- Recommendation and open trade-offs:
+- Approved plan / candidate head / reviewed head / verified head:
+- What changed and how data flows (three to five bullets):
+
+| Criterion | Baseline | Candidate | Status | Evidence or N/A reason |
+|---|---|---|---|---|
+| <invariant or target> | <before> | <after> | <status> | <command or run link> |
+
+## Risks and recovery
+- Worst regression, likely failure mode and test that detects it:
+- Visual samples and maintainer decision, if applicable:
+- Rollback commits, order and affected behavior:
+```
+
+For visual changes, compare the largest improvement, the worst regression and a seeded random example from the non-blind evaluation set. Record the selection metric and seed. If nothing regressed, show the smallest gain. If fewer than three cases exist, show all of them. Keep blind examples in the restricted review channel.
 
 ### 7.3 Human circuit spot-check
 
-The maintainer spot-checks the schematics in the sign-off packet against circuit intuition:
+For changes to schematic output, the maintainer checks the following items on the paired images.
 
-- Signal flow left to right; stage ordering sensible
+- Left-to-right signal flow and sensible stage ordering
 - Symmetry and gate orientation of differential pairs, current mirrors, and cascodes
 - Bias branches, bulk/substrate ties, supply/ground symbols correct
 - Port placement, labels, and device size annotations readable
-- If metrics improve but the drawing gets harder to read, the drawing wins: send it back
+- Return a harder-to-read drawing for rework even when the metrics improve.
 
 ### 7.4 Merge conditions
 
-All of the following must hold: CI fully green, full verification evidence present, no unresolved blocking review findings, sign-off packet delivered and spot-check passed, and unverified items explicitly stated. The merge decision belongs to the maintainer; an LLM's "recommend merging" is not an approval.
+Record `verified_head` and, where required, `reviewed_head` in the PR alongside the run links and review verdict. Both applicable SHAs must match the current PR head. Record the base SHA and actual tested revision as well when CI builds a synthetic merge. After a push, recheck the diff, rerun affected checks and refresh the verdict. Explain any reuse of unaffected evidence with its original SHA. Reassess integration if the base or paired dependencies change.
+
+Merge only when all required checks pass, blocking findings are closed, applicable human checks are recorded and the maintainer agrees. When review is required, the final verdict must be `mergeable`. A green workflow alone cannot establish this.
 
 ## 8. Verification layers
 
-| Layer | Content | When |
+### 8.1 Evidence and applicability
+
+| Layer | What to verify | When |
 |---|---|---|
-| L1 Unit | ruff, unit tests, contract tests | Every PR |
-| L2 Integration | Cross-repository bridges, entry points, geometry handoff | Every PR |
-| L3 Benchmark | Full internal benchmark suite, hard gates, strict audits (e.g. SAR) | Every functional PR |
-| L4 Blind test | Held-out circuits never used for tuning, human pairwise spot-checks | Milestone close-out |
-| L5 Release verification | Clean-environment install, wheel smoke test, compatibility matrix, documentation consistency | Before release |
+| L1 Unit | Lint, unit tests, contract tests | Patch, Milestone, Release |
+| L2 Integration | Cross-repository bridges, entry points, geometry handoff | Patch, Milestone, Release |
+| L3 Benchmark | Full internal suite, hard gates and strict audits such as SAR | Patch, Milestone, Release |
+| L4 Blind test | Frozen held-out evaluation and independent human comparisons | Milestone before merge, Release |
+| L5 Release | Clean wheel install, smoke test, compatibility matrix and documentation consistency | Release before publishing |
 
-Rules:
+Use these states for each check, including Docs checks. A skipped job needs classification.
 
-1. PR descriptions distinguish structural checks, synthetic tests, real simulation, and unverified items. Skipped tests state why they were skipped.
-2. Metric reports include both averages and worst cases. Averages alone are not sufficient.
-3. Each milestone has one primary target metric plus non-regressing guardrails, to prevent Goodhart effects.
-4. Once a held-out set has been repeatedly used for tuning, it is demoted to a regression set and a fresh blind set is frozen. Blind-set IDs and per-circuit results never enter implementation conversations.
-5. Cross-repository compatibility is verified at three levels: minimum supported version, current paired version, and host `main`. The pinned current-pair versions are updated at every release.
+| State | Meaning | Decision |
+|---|---|---|
+| `PASS` | Executed and met the criterion | Provide command, result and revision |
+| `FAIL` | Executed and missed the criterion | Block until corrected and rerun |
+| `NOT_RUN` | Required evidence missing, skipped, cancelled or stale | Block until verified |
+| `N/A` | Outside this path or no relevant surface exists | Explain why. Get maintainer agreement for an exception within a required layer |
+
+Missing tools, data or time never justify `N/A`. Distinguish structural checks, synthetic fixtures and real simulation. For a prose-only policy edit, verify the document and references. L1-L5 can be `N/A` because no executable or package contract changed.
+
+For cross-repository checks, distinguish the minimum supported host, the pinned release pair and moving host `main`. Record resolved SHAs, versions, API level and which plugins participated in each run. A test against host `main` cannot certify a released pair.
+
+### 8.2 Algorithm experiments
+
+1. State the hypothesis, primary metric, guardrails and evaluation set before tuning. Pin baseline and candidate revisions, dependencies, dataset revision, split, seeds, solver settings and commands.
+2. Change one factor at a time. Disable the new mechanism for an ablation when possible. For a deterministic defect, show a failing baseline, a passing fix and negative controls.
+3. Report distributions or averages alongside worst cases, regressions, runtime, peak memory and repeatability. Identify unmeasured quantities. Keep electrical connectivity checks separate from drawing conventions.
+4. If both layout and scoring change, freeze both output sets and evaluate all four combinations on the same inputs.
+
+| Frozen output | Original scorer | Candidate scorer |
+|---|---|---|
+| Baseline layout | A | B |
+| Candidate layout | C | D |
+
+Compare C with A to isolate layout quality under the old scorer. Compare B with A and D with C to measure scoring changes on fixed drawings. A change from A to D alone cannot demonstrate a layout improvement.
+
+### 8.3 Blind evaluation
+
+Freeze the held-out set before tuning. A separate evaluator runs it on the candidate and returns only aggregates and gate outcomes to implementers. Keep circuit IDs, individual results and images out of implementation conversations and public PR evidence. If samples leak or results guide further tuning, retire the affected set to regression use and freeze a fresh one before claiming blind performance. Reuse an L4 report at release only if the evaluated behavior, dependencies and inputs are unchanged and documented.
 
 ## 9. Versioning and releases (release gate)
 
-1. Merging features and releasing are separate acts. Day-to-day merges update the `Unreleased` section of the CHANGELOG; version numbers are not bumped per feature.
-2. The version number is fixed at release close-out. Code corresponding to a published version never changes afterwards; fixes merged after a release go into the next version and are recorded in the CHANGELOG.
-3. Release checklist (all boxes checked before publishing):
-   - [ ] `pyproject.toml` version, CHANGELOG, and README metrics/features agree
-   - [ ] Git tag, GitHub Release, and PyPI version all match
-   - [ ] Clean-environment `pip install` succeeds and the smoke test passes
-   - [ ] Ecosystem pairing (cktir / cktir-flow / cktir-eda) compatibility matrix updated
-   - [ ] L1-L5 verification all pass; unverified items stated in the release notes
-   - [ ] Existing install paths are not misled by new declarations (e.g. if a dependency floor is already broken, ship the fix first)
-4. Release cadence follows milestones, not merge counts. Fewer, accurate releases beat a PyPI version that lags far behind README claims.
+1. Update `Unreleased` in the CHANGELOG for user-visible changes. Merging a feature does not publish it or require a version bump.
+2. Set the version at release close-out. Keep published artifacts immutable and record subsequent fixes in the next version.
+3. Before publication, verify the candidate.
+   - [ ] `pyproject.toml`, package version, planned tag, CHANGELOG and README agree.
+   - [ ] Build the distribution from the recorded revision. Install the wheel in a clean environment and run the smoke test.
+   - [ ] Verify the minimum supported host, pinned release pair and moving host. Update the pairing record and check existing install paths.
+   - [ ] Record L1-L5 evidence for the candidate under Section 8. Resolve all required failures and missing runs.
+   - [ ] Obtain explicit maintainer authorization to publish.
+4. After publication, check the Git tag, GitHub Release, published PyPI version and clean install from the index. Record discrepancies immediately and follow up with a new version if a published artifact needs correction.
+5. Release cadence follows milestones. Keep unreleased behavior clearly labeled until publication.
 
 ## 10. Documentation lifecycle
 
-- Plan document states: `Draft -> Approved -> Implementing -> Done / Superseded`, recorded in the document header.
+- Track execution plans through `Draft -> Approved -> Implementing -> Done / Superseded`. Record transitions on the PR and finalize the plan header at close-out. Keep approval and verification SHAs in PR metadata to avoid commits that invalidate their own evidence.
 - The README describes only the real state of the current release or current `main`. Roadmap content is labeled separately from current state.
 - Metric numbers carry version and date, e.g. "v0.25.0, 2026-12-17, held-out n=49". Stale metrics are updated or removed.
-- After each milestone, run a short retrospective: which plan assumptions were wrong, which verification layer failed to catch a problem, what the templates or rulebook should gain. Conclusions are written back into this workflow or the rulebook, not left only in chat history.
+- After each milestone, record incorrect assumptions, missed failures and proposed changes to the workflow, templates or rulebook. Keep the retrospective in the PR or backlog.
 
 ## 11. Maintainer learning loop
 
-The sign-off packet answers three questions in plain language, so the maintainer can follow the design without reading the diff:
+The decision summary should let the maintainer trace the change without reading the whole diff.
 
 1. The core data flow of this change
 2. Where it is most likely to break, and which test catches that
 3. What exactly to roll back if needed, and what that affects
 
-One fixed slot per week is reserved for reading code and failure cases only, with no new features. This is where deeper understanding is built, not in per-PR diff review.
+Reserve one weekly session for reading code and studying failure cases.
 
 ## 12. Exception: hotfixes
 
-P0 problems that break installation or corrupt results may use the hotfix path: skip the full plan, but still require a minimal reproduction, full L1-L3 verification, independent review, and the release checklist. A short post-hoc record explains the root cause and the prevention measure. Hotfixes never smuggle in new features.
+For P0 failures such as corrupted results, broken connectivity or installation failures, use a minimal reproduction and recovery plan in the PR. Keep L1-L3, independent review and applicable human checks. Use Section 9 for publication. Record root cause and prevention afterward. Keep unrelated features out of the fix.
 
-## 13. Amending this workflow
+## 13. Adoption and amendments
 
-This workflow is amended through the same milestone PR process: propose, discuss, then merge. When practice and rules diverge, change one of them; "written one way, done another" is not an acceptable steady state.
+After approval, maintain one shared workflow in `why250/cktir` at `docs/development-workflow.md`. Until that document lands, this proposal remains a Flow draft. During adoption, replace the Flow copy with a link and reference the shared policy from each repository's `AGENTS.md`. Keep repository-specific commands and acceptance checks local.
+
+| Repository | Local responsibilities |
+|---|---|
+| `cktir` | IR, public contracts, simulation and host compatibility |
+| `cktir-flow` | Layout experiments, schematic audits, Golden evaluation and visual checks |
+| `cktir-eda` | Import/export round trips, geometry handoff and tool-specific validation |
+
+Record the shared policy revision in each milestone plan. Propose policy amendments as documentation PRs with a rationale and worked cases. Obtain maintainer approval before adoption. Changes to enforcement follow Section 3 separately.
