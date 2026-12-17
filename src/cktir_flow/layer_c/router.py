@@ -208,6 +208,7 @@ def negotiate_ripup_reroute(
     blocked_cells: set[GridPoint],
     max_passes: int = 3,
     config: FlowConfig | None = None,
+    history_out: dict[GridPoint, float] | None = None,
 ) -> dict[str, RoutedNetPath]:
     """Multi-pass congestion-negotiated Rip-up & Reroute over state-aware orthogonal A*."""
     cfg = config or FlowConfig()
@@ -268,6 +269,9 @@ def negotiate_ripup_reroute(
         failed_names = {f[0] for f in failed}
         net_order = failed + [n for n in net_order if n[0] not in failed_names]
 
+    if history_out is not None:
+        history_out.clear()
+        history_out.update(history)
     return best_solution
 
 
