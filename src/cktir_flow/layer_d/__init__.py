@@ -34,6 +34,12 @@ from .scorer import (
     count_missing_visible_pins,
     evaluate_compiled_schematic,
 )
+from .semantic_audit import (
+    SemanticReadabilityReport,
+    audit_dc_flow_monotonicity,
+    audit_input_signal_intrusion,
+    audit_semantic_readability,
+)
 from .visual_audit import (
     audit_svg_text_clipping,
     audit_svg_text_overlaps,
@@ -52,11 +58,15 @@ __all__ = [
     "DefectVector",
     "HardGateViolations",
     "LayoutFeatureVector",
+    "SemanticReadabilityReport",
     "PairwiseAuditEntry",
     "TieredScoreReport",
     "apply_score_to_metrics",
     "audit_devices_above_vdd",
+    "audit_dc_flow_monotonicity",
+    "audit_input_signal_intrusion",
     "audit_page",
+    "audit_semantic_readability",
     "audit_svg_text_clipping",
     "audit_svg_text_overlaps",
     "audit_svg_viewbox_clipping",

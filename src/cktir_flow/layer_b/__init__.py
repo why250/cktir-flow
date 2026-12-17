@@ -8,7 +8,7 @@ from cktir.model import Module
 from cktir.schematic import CompiledSchematic
 
 from ..config import FlowConfig
-from ..layer_d import audit_page
+from ..layer_d import audit_page, audit_semantic_readability
 from .candidates import choose_candidate
 from .p1_topology import run_p1_topology
 from .p2_symmetry import run_p2_symmetry
@@ -160,6 +160,19 @@ def run_layer_b_pipeline(
                 last_audit["wire_device_crossings"] = int(cand[1].metrics.wire_device_crossings)
                 last_audit["label_collisions"] = int(cand[1].metrics.label_collisions)
                 if bool(cand[1].metrics.hard_gates_passed) and all(v == 0 for v in last_audit.values()):
+                    if strict_semantic_plan and cand[0].placed_devs and not canon.instances:
+                        sem_rep = audit_semantic_readability(
+                            canon,
+                            dict(cand[0].placed_devs),
+                            set(cand[0].power_rails),
+                            set(cand[0].ground_rails),
+                        )
+                        if not sem_rep.passed:
+                            raise SemanticPlanError(
+                                "semantic_readability_failed",
+                                f"Semantic plan failed readability audit: {sem_rep.to_dict()}",
+                                details=sem_rep.to_dict(),
+                            )
                     return cand
             if strict_semantic_plan:
                 raise SemanticPlanError(

@@ -2,6 +2,13 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.24.0] - 2026-12-16
+
+### Added
+- **Strict `semantic-layout-plan-v1` Schema Enforcement (`src/cktir_flow/layer_b/semantic_plan.py`)**: Rejects unknown top-level and per-placement keys (e.g., `"orient"`, `"mirror"`, `"x"`) with structured `SemanticPlanError(reason="unknown_field")` and actionable hints, and enforces strict boolean types on `flip_x` and `horizontal` so orientation intent is never silently dropped.
+- **Layer D Semantic Readability Audits (`src/cktir_flow/layer_d/semantic_audit.py`, `layer_d/__init__.py`, `layer_b/__init__.py`)**: Added `audit_dc_flow_monotonicity` (detects VDD-to-VSS DC conduction inversions such as tail current sources placed below PMOS diff pairs or PMOS drains below VSS-tied NMOS active loads) and `audit_input_signal_intrusion` (detects non-input-stage devices placed strictly left of primary signal input devices), wired into `strict_semantic_plan=True` as `SemanticPlanError(reason="semantic_readability_failed")` for 1-turn LLM self-repair.
+- **Updated LLM Prompt Priority Hierarchy & Strict Showcase Validation (`docs/semantic-layout-plan-prompt.md`, `scripts/build_pages_showcase.py`)**: Codified strict layout priority (Left-to-Right Signal Flow > Top-to-Bottom DC Monotonicity > Intra-Stage Bilateral Symmetry using `flip_x`), updated `CURATED_SEMANTIC_PLANS["ss2hsg8c7j"]` to the verified 2-stage textbook plan with valid `flip_x` flags, and enabled `strict_semantic_plan=True` during Pages showcase builds.
+
 ## [0.23.0] - 2026-12-16
 
 ### Added

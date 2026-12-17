@@ -23,7 +23,7 @@ from .layer_b.semantic_plan import (
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 from .viewer import build_viewer_html, serve_web_viewer
 
-__version__ = "0.23.0"
+__version__ = "0.24.0"
 
 __all__ = [
     "CrossingStyle",
