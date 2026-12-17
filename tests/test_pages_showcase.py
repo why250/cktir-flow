@@ -26,8 +26,8 @@ def test_build_pages_showcase_generates_milestone_comparison_homepage(tmp_path: 
 
     spice_txt = (
         ".subckt DEMO_INV IN OUT VDD VSS\n"
-        "MP1 OUT IN VDD VDD pmos W=2u L=0.18u\n"
-        "MN1 OUT IN VSS VSS nmos W=1u L=0.18u\n"
+        "MP1 OUT IN VDD VDD sky130_fd_pr__pfet_01v8 W=2u L=0.18u\n"
+        "MN1 OUT IN VSS VSS sky130_fd_pr__nfet_01v8 W=1u L=0.18u\n"
         ".ends DEMO_INV\n"
     )
     svg_txt = (
@@ -97,3 +97,58 @@ def test_pages_workflow_builds_from_golden_corpus_without_vendoring() -> None:
     assert "why250/cktir-golden-schematics" in wf
     assert "scripts/build_pages_showcase.py" in wf
     assert "path: _site" in wf
+
+
+def test_curated_calibration_plans_cover_all_six_and_compile_strictly(tmp_path: Path) -> None:
+    """Every CURATED_CALIBRATION circuit has a semantic-layout-plan-v2 plan and compiles with semantic_plan_v2."""
+    mod = _load_showcase_module()
+    cal_ids = {spec.circuit_id for spec in mod.CURATED_CALIBRATION}
+    assert set(mod.CURATED_CALIBRATION_PLANS.keys()) == cal_ids
+    for cid, plan in mod.CURATED_CALIBRATION_PLANS.items():
+        assert plan["schema"] == "semantic-layout-plan-v2", f"{cid} must use semantic-layout-plan-v2"
+        assert plan.get("placements"), f"{cid} must define placements"
+
+    # Compile a full 6T efx8jakksk netlist end-to-end through build_showcase to verify strict semantic_plan_v2
+    corpus_dir = tmp_path / "corpus_5t"
+    (corpus_dir / "circuits/ota_5t").mkdir(parents=True)
+    spice_5t = (
+        ".subckt ota_5t VDD VSS vinp vinn vout ibias\n"
+        "XM1 net0 vinp net1 VSS sky130_fd_pr__nfet_01v8 W=96 L=1\n"
+        "XM2 vout vinn net1 VSS sky130_fd_pr__nfet_01v8 W=96 L=1\n"
+        "XM3 net0 net0 VDD VDD sky130_fd_pr__pfet_01v8 W=64 L=1\n"
+        "XM4 vout net0 VDD VDD sky130_fd_pr__pfet_01v8 W=64 L=1\n"
+        "XM5 net1 ibias VSS VSS sky130_fd_pr__nfet_01v8 W=200 L=3\n"
+        "XM6 ibias ibias VSS VSS sky130_fd_pr__nfet_01v8 W=60 L=3\n"
+        ".ends ota_5t\n"
+    )
+    svg_txt = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">'
+        '<rect x="40" y="40" width="40" height="40" fill="none" stroke="#000"/>'
+        "</svg>"
+    )
+    (corpus_dir / "circuits/ota_5t/ota_5t.spice").write_text(spice_5t, encoding="utf-8")
+    (corpus_dir / "circuits/ota_5t/ota_5t.svg").write_text(svg_txt, encoding="utf-8")
+    manifest_path = corpus_dir / "manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {
+                        "id": "efx8jakksk",
+                        "name": "Five-transistor OTA with current-mirror bias",
+                        "license": "CC0-1.0",
+                        "split": "calibration",
+                        "svg_path": "circuits/ota_5t/ota_5t.svg",
+                        "netlist_path": "circuits/ota_5t/ota_5t.spice",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    out_dir = tmp_path / "_site_5t"
+    mod.build_showcase(manifest_path, out_dir, include_heldout_aggregate=False)
+    html_out = (out_dir / "index.html").read_text(encoding="utf-8")
+    assert '"placementStrategy": "semantic_plan_v2"' in html_out
+    assert '"semanticReadabilityPassed": true' in html_out
+    assert "Semantic Plan v2" in html_out
