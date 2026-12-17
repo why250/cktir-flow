@@ -8,6 +8,8 @@ from typing import Any
 
 SEMANTIC_PLAN_SCHEMA: str = "semantic-layout-plan-v1"
 _SLOT_COLLISION_EPS: float = 0.25
+_ALLOWED_TOP_KEYS: frozenset[str] = frozenset({"schema", "circuit_role", "symmetry_pairs", "placements"})
+_ALLOWED_PLACEMENT_KEYS: frozenset[str] = frozenset({"ref", "col", "tier", "flip_x", "horizontal"})
 
 
 class SemanticPlanError(ValueError):
@@ -146,6 +148,14 @@ def parse_semantic_plan(
             f"Semantic plan must be a JSON object/mapping, got {type(raw).__name__}.",
         )
 
+    unknown_top = sorted(str(k) for k in raw_dict if str(k) not in _ALLOWED_TOP_KEYS)
+    if unknown_top:
+        raise SemanticPlanError(
+            "unknown_field",
+            f"Unknown top-level field(s) in semantic plan: {', '.join(unknown_top)}.",
+            details={"unknown_fields": unknown_top, "allowed_fields": sorted(_ALLOWED_TOP_KEYS)},
+        )
+
     schema = raw_dict.get("schema")
     if schema != SEMANTIC_PLAN_SCHEMA:
         raise SemanticPlanError(
@@ -170,6 +180,24 @@ def parse_semantic_plan(
                 f"Placement entry #{idx} must be an object, got {type(entry).__name__}.",
                 details={"index": idx},
             )
+        unknown_entry = sorted(str(k) for k in entry if str(k) not in _ALLOWED_PLACEMENT_KEYS)
+        if unknown_entry:
+            hint = (
+                "Use boolean 'flip_x' instead of 'orient'/'mirror'."
+                if any(k in {"orient", "mirror", "rotation"} for k in unknown_entry)
+                else f"Allowed placement fields: {', '.join(sorted(_ALLOWED_PLACEMENT_KEYS))}."
+            )
+            raise SemanticPlanError(
+                "unknown_field",
+                f"Placement entry #{idx} has unknown field(s): {', '.join(unknown_entry)}. {hint}",
+                details={
+                    "index": idx,
+                    "ref": entry.get("ref"),
+                    "unknown_fields": unknown_entry,
+                    "allowed_fields": sorted(_ALLOWED_PLACEMENT_KEYS),
+                    "hint": hint,
+                },
+            )
         ref, is_inst = _resolve_ref(entry.get("ref"), dev_set, dev_ci, inst_set, inst_ci)
         key = (is_inst, ref)
         if key in seen_keys:
@@ -181,8 +209,22 @@ def parse_semantic_plan(
         seen_keys.add(key)
         col = _require_finite_float(entry.get("col"), "col", ref)
         tier = _require_finite_float(entry.get("tier"), "tier", ref)
-        flip_x = bool(entry.get("flip_x", False))
-        horizontal = bool(entry.get("horizontal", False))
+        raw_flip = entry.get("flip_x", False)
+        if not isinstance(raw_flip, bool):
+            raise SemanticPlanError(
+                "invalid_flag",
+                f"Placement {ref!r} field 'flip_x' must be a boolean, got {raw_flip!r}.",
+                details={"ref": ref, "field": "flip_x", "value": raw_flip},
+            )
+        raw_horiz = entry.get("horizontal", False)
+        if not isinstance(raw_horiz, bool):
+            raise SemanticPlanError(
+                "invalid_flag",
+                f"Placement {ref!r} field 'horizontal' must be a boolean, got {raw_horiz!r}.",
+                details={"ref": ref, "field": "horizontal", "value": raw_horiz},
+            )
+        flip_x = raw_flip
+        horizontal = raw_horiz
         slots.append(
             SemanticDeviceSlot(
                 ref=ref,

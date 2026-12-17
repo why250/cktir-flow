@@ -97,22 +97,32 @@ CURATED_HELDOUT: tuple[ShowcaseSpec, ...] = (
 CURATED_SEMANTIC_PLANS: dict[str, dict[str, object]] = {
     "ss2hsg8c7j": {
         "schema": "semantic-layout-plan-v1",
+        "circuit_role": "PMOS-input differential OTA with symmetric push-pull current-mirror output stages",
+        "symmetry_pairs": [
+            ["XM9", "XM10"],
+            ["XM11", "XM12"],
+            ["XM7", "XM8"],
+            ["XM2", "XM4"],
+            ["XM5", "XM6"],
+            ["XM1", "XM3"],
+            ["CL", "C2"],
+        ],
         "placements": [
-            {"ref": "XM4",  "col": 0, "tier": 0, "orient": "R0"},
-            {"ref": "XM3",  "col": 0, "tier": 1, "orient": "R0"},
-            {"ref": "C2",   "col": 0, "tier": 2, "orient": "R0"},
-            {"ref": "XM8",  "col": 1, "tier": 0, "orient": "MY"},
-            {"ref": "XM9",  "col": 1, "tier": 1, "orient": "R0"},
-            {"ref": "XM5",  "col": 1, "tier": 2, "orient": "MY"},
-            {"ref": "XM11", "col": 1, "tier": 3, "orient": "R0"},
-            {"ref": "ISS",  "col": 2, "tier": 0, "orient": "R0"},
-            {"ref": "XM7",  "col": 3, "tier": 0, "orient": "R0"},
-            {"ref": "XM10", "col": 3, "tier": 1, "orient": "MY"},
-            {"ref": "XM6",  "col": 3, "tier": 2, "orient": "R0"},
-            {"ref": "XM12", "col": 3, "tier": 3, "orient": "MY"},
-            {"ref": "XM2",  "col": 4, "tier": 0, "orient": "MY"},
-            {"ref": "XM1",  "col": 4, "tier": 1, "orient": "MY"},
-            {"ref": "CL",   "col": 4, "tier": 2, "orient": "R0"},
+            {"ref": "ISS",  "col": 0.5, "tier": 0.0, "flip_x": False},
+            {"ref": "XM9",  "col": 0.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XM10", "col": 1.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XM11", "col": 0.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM12", "col": 1.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM7",  "col": 2.2, "tier": 0.0, "flip_x": True},
+            {"ref": "XM5",  "col": 2.2, "tier": 2.0, "flip_x": False},
+            {"ref": "XM2",  "col": 3.2, "tier": 0.0, "flip_x": False},
+            {"ref": "XM1",  "col": 3.2, "tier": 2.0, "flip_x": False},
+            {"ref": "CL",   "col": 4.1, "tier": 2.0, "flip_x": False},
+            {"ref": "C2",   "col": 5.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM4",  "col": 5.9, "tier": 0.0, "flip_x": True},
+            {"ref": "XM3",  "col": 5.9, "tier": 2.0, "flip_x": True},
+            {"ref": "XM8",  "col": 6.9, "tier": 0.0, "flip_x": False},
+            {"ref": "XM6",  "col": 6.9, "tier": 2.0, "flip_x": True},
         ],
     },
 }
@@ -192,20 +202,17 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
         if sem_plan is not None:
             sem_svgs: dict[str, str] = {}
             sem_classic = None
-            prev_hint = mod.hints.get("semantic_plan")
-            mod.hints["semantic_plan"] = sem_plan
-            try:
-                for theme in THEMES:
-                    s_comp = FlowSchematicCompiler(FlowConfig(theme=theme))
-                    s_res = s_comp.compile(mod, solver="flow")
-                    sem_svgs[theme] = s_res.svg
-                    if theme == "classic":
-                        sem_classic = s_res
-            finally:
-                if prev_hint is None:
-                    mod.hints.pop("semantic_plan", None)
-                else:
-                    mod.hints["semantic_plan"] = prev_hint
+            for theme in THEMES:
+                s_comp = FlowSchematicCompiler(FlowConfig(theme=theme))
+                s_res = s_comp.compile(
+                    mod,
+                    solver="flow",
+                    semantic_plan=sem_plan,
+                    strict_semantic_plan=True,
+                )
+                sem_svgs[theme] = s_res.svg
+                if theme == "classic":
+                    sem_classic = s_res
             if sem_classic is not None:
                 feat_s = extract_layout_features(sem_classic.svg)
                 eval_s = evaluate_calibration_pairs(

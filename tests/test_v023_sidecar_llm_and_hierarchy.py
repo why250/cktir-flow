@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ def _load_script_module(script_name: str):
     spec = importlib.util.spec_from_file_location(script_name.replace(".py", ""), path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
     return mod
 
@@ -40,8 +42,8 @@ def _make_inv_plan(col_p: int = 0, col_n: int = 0) -> dict[str, object]:
     return {
         "schema": "semantic-layout-plan-v1",
         "placements": [
-            {"ref": "MP1", "col": col_p, "tier": 0, "orient": "R0"},
-            {"ref": "MN1", "col": col_n, "tier": 1, "orient": "R0"},
+            {"ref": "MP1", "col": col_p, "tier": 0, "flip_x": False},
+            {"ref": "MN1", "col": col_n, "tier": 1, "flip_x": False},
         ],
     }
 
@@ -156,7 +158,7 @@ def test_e2_llm_plan_verify_repair_loop_mocked(tmp_path: Path) -> None:
             # First attempt misses MN1 -> triggers --strict-plan exit code 2
             return json.dumps({
                 "schema": "semantic-layout-plan-v1",
-                "placements": [{"ref": "MP1", "col": 0, "tier": 0, "orient": "R0"}],
+                "placements": [{"ref": "MP1", "col": 0, "tier": 0, "flip_x": False}],
             })
         # Second attempt repairs missing ref
         return f"```json\n{json.dumps(_make_inv_plan())}\n```"
@@ -181,9 +183,9 @@ def test_e3_mixed_device_and_instance_semantic_plan() -> None:
     plan = {
         "schema": "semantic-layout-plan-v1",
         "placements": [
-            {"ref": "R1", "col": 0, "tier": 0, "orient": "R0"},
+            {"ref": "R1", "col": 0, "tier": 0, "flip_x": False},
             {"ref": "inst:XBUF", "col": 1, "tier": 0},
-            {"ref": "C1", "col": 2, "tier": 0, "orient": "R0"},
+            {"ref": "C1", "col": 2, "tier": 0, "flip_x": False},
         ],
     }
     parsed = parse_semantic_plan(plan, mod.devices.keys(), valid_instance_refs=mod.instances.keys())
