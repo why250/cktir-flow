@@ -13,20 +13,40 @@ runs ``run_plan_verify_repair_loop`` across ``cal`` or ``heldout`` splits, and c
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
+import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from cktir.parser import load_design
-from scripts.generate_semantic_plan import LlmTransport, run_plan_verify_repair_loop
 
 from cktir_flow.layer_b import run_layer_b_pipeline
 from cktir_flow.layer_b.p6_closure import _count_perp_crossings, _index_prior_hv
 from cktir_flow.layer_b.rulebook import compile_system_prompt, load_semantic_rulebook
 from cktir_flow.layer_b.semantic_plan import parse_semantic_plan
 from cktir_flow.layer_d.orientation_audit import audit_mirror_gate_orientation
+
+
+def _load_generate_semantic_plan():
+    mod_name = "generate_semantic_plan"
+    if mod_name in sys.modules:
+        return sys.modules[mod_name]
+    path = Path(__file__).resolve().with_name("generate_semantic_plan.py")
+    spec = importlib.util.spec_from_file_location(mod_name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot load {path}")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[mod_name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_gen_mod = _load_generate_semantic_plan()
+LlmTransport = _gen_mod.LlmTransport
+run_plan_verify_repair_loop = _gen_mod.run_plan_verify_repair_loop
 
 
 def kendall_tau_col_order(pred_cols: dict[str, float], gold_cols: dict[str, float]) -> float:

@@ -197,9 +197,25 @@ def test_f3_plan_v2_validation_and_folded_cascode_improvement() -> None:
 
 # --- F4: Eval harness metrics & strict cal-only few-shot isolation ---
 
+def _load_script_module(script_name: str):
+    import importlib.util
+    import sys
+
+    path = Path(__file__).resolve().parent.parent / "scripts" / script_name
+    spec = importlib.util.spec_from_file_location(script_name.replace(".py", ""), path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def test_f4_eval_metrics_and_few_shot_cal_isolation(tmp_path: Path) -> None:
-    from scripts.eval_semantic_prompt import kendall_tau_col_order, symmetry_pair_f1
-    from scripts.generate_semantic_plan import retrieve_few_shot_examples
+    eval_mod = _load_script_module("eval_semantic_prompt.py")
+    gen_mod = _load_script_module("generate_semantic_plan.py")
+    kendall_tau_col_order = eval_mod.kendall_tau_col_order
+    symmetry_pair_f1 = eval_mod.symmetry_pair_f1
+    retrieve_few_shot_examples = gen_mod.retrieve_few_shot_examples
 
     assert kendall_tau_col_order({"M1": 0.0, "M2": 1.0, "M3": 2.0}, {"M1": 0.0, "M2": 1.0, "M3": 2.0}) == 1.0
     assert kendall_tau_col_order({"M1": 2.0, "M2": 1.0, "M3": 0.0}, {"M1": 0.0, "M2": 1.0, "M3": 2.0}) == -1.0

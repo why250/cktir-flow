@@ -375,12 +375,23 @@ def parse_semantic_plan(
     for idx, entry in enumerate(raw_placements):
         if not isinstance(entry, Mapping):
             raise SemanticPlanError("invalid_placement_entry", f"Placement entry #{idx} must be a JSON object.")
-        unknown_keys = sorted(set(entry.keys()) - _ALLOWED_PLACEMENT_KEYS)
+        unknown_keys = sorted(str(k) for k in entry if str(k) not in _ALLOWED_PLACEMENT_KEYS)
         if unknown_keys:
+            hint = (
+                "Use boolean 'flip_x' instead of 'orient'/'mirror'."
+                if any(k in {"orient", "mirror", "rotation"} for k in unknown_keys)
+                else f"Allowed placement fields: {', '.join(sorted(_ALLOWED_PLACEMENT_KEYS))}."
+            )
             raise SemanticPlanError(
                 "unknown_field",
-                f"Unknown field(s) in placement #{idx}: {', '.join(unknown_keys)}.",
-                details={"index": idx, "unknown_fields": unknown_keys},
+                f"Placement entry #{idx} has unknown field(s): {', '.join(unknown_keys)}. {hint}",
+                details={
+                    "index": idx,
+                    "ref": entry.get("ref"),
+                    "unknown_fields": unknown_keys,
+                    "allowed_fields": sorted(_ALLOWED_PLACEMENT_KEYS),
+                    "hint": hint,
+                },
             )
         ref, is_inst = _resolve_ref(entry.get("ref"), dev_set, dev_ci, inst_set, inst_ci)
         key = (is_inst, ref)
