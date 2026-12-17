@@ -36,9 +36,13 @@ from .scorer import (
 )
 from .semantic_audit import (
     SemanticReadabilityReport,
+    audit_bridge_chord_spans,
+    audit_common_gate_bias_colinearity,
     audit_dc_flow_monotonicity,
     audit_input_signal_intrusion,
     audit_semantic_readability,
+    audit_switch_driver_adjacency,
+    find_passive_bridge_chains,
 )
 from .visual_audit import (
     audit_svg_text_clipping,
@@ -63,10 +67,14 @@ __all__ = [
     "TieredScoreReport",
     "apply_score_to_metrics",
     "audit_devices_above_vdd",
+    "audit_bridge_chord_spans",
+    "audit_common_gate_bias_colinearity",
     "audit_dc_flow_monotonicity",
     "audit_input_signal_intrusion",
     "audit_page",
     "audit_semantic_readability",
+    "audit_switch_driver_adjacency",
+    "find_passive_bridge_chains",
     "audit_svg_text_clipping",
     "audit_svg_text_overlaps",
     "audit_svg_viewbox_clipping",

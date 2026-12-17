@@ -6,10 +6,13 @@ from collections import defaultdict, deque
 from cktir.model import Module
 
 from ..config import FlowConfig
+from ..layer_a.primitives import count_overlaps
 from ..layer_c import refine_slots_zero_regression, solve_vertical_jog_milp
+from ..layer_c.bridge_place import align_passive_bridge_chords
 from ..layer_c.corridor_expand import compact_wide_grid_placement
 from ..layer_c.grid_placer import GridSlotPlacementSolver
 from ..layer_c.pin_orientation import optimize_device_orientations, refine_band_x_order
+from ..layer_d.semantic_audit import audit_semantic_readability
 from ..solvers import HighsMilpPlacementSolver
 from .p1_topology import _build_directed_signal_graph
 from .p4_arrays import (
@@ -126,10 +129,37 @@ def run_p4_placement(
             if key not in seen_sym:
                 seen_sym.add(key)
                 merged_sym.append(SymmetryPair(left_ref=left_ref, right_ref=right_ref, kind="semantic"))
+        sem_devs = dict(sem_res.placed_devs)
+        if cfg.enable_semantic_plan_milp and sem_devs and not module.instances:
+            all_rails = power_rails | ground_rails
+            sym_locked = frozenset(
+                {sp.left_ref for sp in merged_sym}
+                | {sp.right_ref for sp in merged_sym}
+                | {
+                    ref
+                    for ref, dev in module.devices.items()
+                    if any(net in module.ports and net not in all_rails for net in dev.pins.values())
+                }
+            )
+            pre_read = audit_semantic_readability(module, sem_devs, power_rails, ground_rails)
+            milp_sem = solve_vertical_jog_milp(
+                module,
+                sem_devs,
+                all_rails,
+                solver_mode=solver,
+                config=cfg,
+                bias_locked_refs=sym_locked,
+            )
+            if count_overlaps([sr.bbox for sr in milp_sem.placed_devs.values()]) == 0:
+                post_read = audit_semantic_readability(
+                    module, milp_sem.placed_devs, power_rails, ground_rails
+                )
+                if post_read.passed or not pre_read.passed:
+                    sem_devs = milp_sem.placed_devs
         return snap.evolve(
             "P4",
             column_map=tuple(sorted(sem_res.col_map.items())),
-            placed_devs=tuple(sorted(sem_res.placed_devs.items())),
+            placed_devs=tuple(sorted(sem_devs.items())),
             placed_insts=tuple(sorted(sem_res.placed_insts.items())),
             symmetry_pairs=tuple(merged_sym),
             local_left_ports=(),
@@ -328,9 +358,18 @@ def run_p4_placement(
         config=cfg,
         locked_refs=locked_refs,
     )
+    pre_milp_devs = refined.placed_devs
+    if cfg.enable_bridge_chord_placement and pre_milp_devs and not module.instances:
+        pre_milp_devs, _ = align_passive_bridge_chords(
+            module,
+            pre_milp_devs,
+            power_rails,
+            ground_rails,
+            grid_unit=cfg.grid_unit,
+        )
     milp_res = solve_vertical_jog_milp(
         module,
-        refined.placed_devs,
+        pre_milp_devs,
         all_rails,
         solver_mode=solver,
         config=cfg,
