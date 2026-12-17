@@ -270,6 +270,7 @@ def _route_net_orthogonal(
     signal_stub_span_threshold: float = 0.0,
     signal_stub_min_crossings: int = 4,
     force_local_stub: bool = False,
+    preferred_cells: Mapping[tuple[int, int], float] | None = None,
 ) -> tuple[list[str], float, int, bool, list[tuple[float, float, float, float]]]:
     """Route a multi-terminal net orthogonally, escalating to state-aware A* when obstacles interfere."""
     from .astar import _astar_pair_orthogonal
@@ -324,7 +325,7 @@ def _route_net_orthogonal(
             uniq, obs, _index_prior_hv(psegs), opins,
             crossing_penalty=crossing_penalty_weight, aux_obstacles=aobs, prior_segs=psegs,
         )
-        if len(uniq) in (2, 3)
+        if len(uniq) in (2, 3) and not preferred_cells
         else None
     )
     if fast_segs is not None:
@@ -385,9 +386,10 @@ def _route_net_orthogonal(
 
     # P6 Escalation: invoke A* on conflict, or opportunistically when trunk crosses >= 2 prior wires
     _has_conflict = _segs_have_conflict(segs)
+    _has_pref = bool(preferred_cells)
     _ph_cur, _pv_cur = _index_prior_hv(psegs) if (not _has_conflict and crossing_penalty_weight > 0 and len(uniq) <= 6 and psegs) else ([], [])
     _trunk_xings = _count_perp_crossings(segs, _ph_cur, _pv_cur) if (_ph_cur or _pv_cur) else 0
-    if _has_conflict or (fast_segs is None and _trunk_xings >= 3):
+    if _has_conflict or _has_pref or (fast_segs is None and _trunk_xings >= 3):
         bounds = (
             min([min_x] + [b[0] for b in obs]) - 100.0, min([min_y] + [b[1] for b in obs]) - 100.0,
             max([max_x] + [b[2] for b in obs]) + 100.0, max([max_y] + [b[3] for b in obs]) + 100.0,
@@ -406,7 +408,7 @@ def _route_net_orthogonal(
                 key=lambda item: item[0],
             )
             _dist, src_pt, dst_pt = best_pair
-            path = _astar_pair_orthogonal(src_pt, dst_pt, obs, occ, bounds, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs, history_cost=history_cost, max_expansions=max_expansions, crossing_penalty_weight=crossing_penalty_weight)
+            path = _astar_pair_orthogonal(src_pt, dst_pt, obs, occ, bounds, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs, history_cost=history_cost, max_expansions=max_expansions, crossing_penalty_weight=crossing_penalty_weight, preferred_cells=preferred_cells)
             if path is None or len(path) < 2:
                 astar_ok = False
                 break
@@ -423,7 +425,7 @@ def _route_net_orthogonal(
             remaining.remove(dst_pt)
 
         _adopt_astar = astar_ok and bool(astar_segs)
-        if _adopt_astar and not _has_conflict:
+        if _adopt_astar and not _has_conflict and not _has_pref:
             _astar_xings = _count_perp_crossings(astar_segs, _ph_cur, _pv_cur)
             _adopt_astar = _astar_xings < _trunk_xings and astar_bends <= bends + 1 and astar_len <= wire_len * 1.6 + 80.0
         if _adopt_astar:
