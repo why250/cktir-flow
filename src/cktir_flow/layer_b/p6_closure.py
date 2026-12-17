@@ -122,12 +122,7 @@ def run_p6_closure(
     all_pin_pts = [
         pt for sym in (*placed_devs.values(), *placed_insts.values()) for pt in sym.pins.values()
     ]
-    active_ys = [
-        sym.bbox[1]
-        for ref, sym in placed_devs.items()
-        if module.devices[ref].kind in ("nmos", "pmos", "npn", "pnp")
-    ]
-    min_active_y = min(active_ys) if active_ys else None
+    min_active_y = min((b[1] for b in all_bboxes), default=None)
 
     rail_flags_svg.extend(
         render_vdd_safe_power_rails(
