@@ -1,21 +1,22 @@
-"""Layer B — P6 Ports: Port badge placement, local port stubs, and anchor registration."""
+"""Layer B — P6 Ports: Port badge placement, explicit port_sides/port_anchors, and anchor registration."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from html import escape
 
 from cktir.model import Module
 
-from ..layer_a.primitives import (
-    draw_port_badge,
-)
-from ..layer_a.primitives import (
-    port_badge_bbox as _port_badge_bbox,
-)
+from ..config import GRID_UNIT
+from ..layer_a.primitives import draw_port_badge
+from ..layer_a.primitives import port_badge_bbox as _port_badge_bbox
 from ..layer_c.bus_corridor import BusCorridorResult
 from ..layer_c.ortho_router import stagger_y as _stagger_y
 from .p6_svg_emit import classify_net_role, is_output_port_name
 from .snapshot import PassSnapshot
+
+_ORIGIN_X: int = 180
+_ORIGIN_Y: int = 140
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,22 @@ class PortBadgePlacement:
     port_anchors: dict[str, tuple[float, float]]
 
 
+def _stagger_x(target_x: float, used_xs: list[float], min_gap: float = 84.0) -> float:
+    x = max(120.0, target_x)
+    if all(abs(x - u) >= min_gap for u in used_xs):
+        used_xs.append(x)
+        return x
+    step = max(86.0, min_gap + 4.0)
+    for k in range(1, 60):
+        for sign in (1.0, -1.0):
+            cand = x + sign * k * step
+            if cand >= 120.0 and all(abs(cand - u) >= min_gap for u in used_xs):
+                used_xs.append(cand)
+                return cand
+    used_xs.append(x)
+    return x
+
+
 def place_port_badges(
     module: Module,
     snap: PassSnapshot,
@@ -42,19 +59,34 @@ def place_port_badges(
     folded_common_nets: set[str],
     bus_nets: set[str],
     bus_res: BusCorridorResult | None,
+    preferred_port_sides: Mapping[str, tuple[str, ...]] | None = None,
+    preferred_port_anchors: Mapping[str, tuple[int, int]] | None = None,
 ) -> PortBadgePlacement:
-    """Place left/right port badges, emit direct local port wires, and register anchors."""
+    """Place port badges honoring optional ``port_sides`` / ``port_anchors``, emit local wires, and register anchors."""
     all_rails = power_rails | ground_rails
     local_left = dict(snap.local_left_ports)
     local_right = dict(snap.local_right_ports)
     prelim_width = max(720.0, max((b[2] for b in all_bboxes), default=500.0) + 140.0)
+    min_box_y = min((b[1] for b in all_bboxes), default=120.0)
+    max_box_y = max((b[3] for b in all_bboxes), default=420.0)
+
+    port_side_pref: dict[str, tuple[str, int]] = {}
+    if preferred_port_sides:
+        for side, plist in preferred_port_sides.items():
+            for order_idx, pname in enumerate(plist):
+                port_side_pref[pname] = (side, order_idx)
+    anchor_pref = dict(preferred_port_anchors or {})
 
     port_badges_svg: list[str] = []
     port_badge_boxes: list[tuple[float, float, float, float]] = []
     used_left_y: list[float] = []
     used_right_y: list[float] = []
-    pending_left: list[tuple[float, str]] = []
-    pending_right: list[tuple[float, str]] = []
+    used_top_x: list[float] = []
+    used_bottom_x: list[float] = []
+    pending_left: list[tuple[int, float, str]] = []
+    pending_right: list[tuple[int, float, str]] = []
+    pending_top: list[tuple[int, float, str]] = []
+    pending_bottom: list[tuple[int, float, str]] = []
     extra_direct_wires: list[str] = list(bus_res.svg_paths) if bus_res is not None else []
     extra_wire_segs: list[tuple[float, float, float, float]] = list(bus_res.segments) if bus_res is not None else []
     extra_wire_len = bus_res.total_length if bus_res is not None else 0.0
@@ -102,6 +134,35 @@ def place_port_badges(
         pts = net_points.get(port.name, [])
         if not pts:
             continue
+
+        # Level 2 explicit port_anchors override
+        if port.name in anchor_pref:
+            gx, gy = anchor_pref[port.name]
+            bx = max(82.0, float(_ORIGIN_X + gx * GRID_UNIT))
+            by = max(60.0, float(_ORIGIN_Y + gy * GRID_UNIT))
+            pref_side = port_side_pref[port.name][0] if port.name in port_side_pref else None
+            badge_side = "right" if (pref_side == "right" or (pref_side is None and bx > prelim_width / 2.0)) else "left"
+            port_badges_svg.append(draw_port_badge(bx, by, port.name, side=badge_side))
+            port_badge_boxes.append(_port_badge_bbox(bx, by, port.name, side=badge_side))
+            net_points[port.name].append((bx, by))
+            port_anchors[port.name] = (bx, by)
+            continue
+
+        # Level 2 explicit port_sides override
+        if port.name in port_side_pref:
+            req_side, req_order = port_side_pref[port.name]
+            avg_x = sum(p[0] for p in pts) / len(pts)
+            avg_y = sum(p[1] for p in pts) / len(pts)
+            if req_side == "left":
+                pending_left.append((req_order, avg_y, port.name))
+            elif req_side == "right":
+                pending_right.append((req_order, avg_y, port.name))
+            elif req_side == "top":
+                pending_top.append((req_order, avg_x, port.name))
+            else:
+                pending_bottom.append((req_order, avg_x, port.name))
+            continue
+
         if port.name in local_left:
             gx, gy = local_left[port.name]
             if snap.folded_arrays and len(pts) == 1:
@@ -132,6 +193,7 @@ def place_port_badges(
                 port_badge_boxes.append(cand_bb)
                 net_points[port.name].append((bx, gy))
                 used_left_y.append(gy)
+                port_anchors[port.name] = (bx, gy)
                 continue
         if port.name in local_right and (len(pts) == 1 or port.direction == "out"):
             gx, gy = local_right[port.name]
@@ -163,31 +225,54 @@ def place_port_badges(
                 port_badge_boxes.append(cand_bb)
                 net_points[port.name].append((bx, gy))
                 used_right_y.append(gy)
+                port_anchors[port.name] = (bx, gy)
                 continue
 
         avg_y = sum(p[1] for p in pts) / len(pts)
         if port.direction == "out" or (port.direction == "inout" and is_output_port_name(port.name)):
             rightmost_y = max(pts, key=lambda p: p[0])[1]
             target_y = rightmost_y if abs(rightmost_y - avg_y) <= 24.0 else avg_y
-            pending_right.append((target_y, port.name))
+            pending_right.append((10_000, target_y, port.name))
         else:
-            pending_left.append((avg_y, port.name))
+            pending_left.append((10_000, avg_y, port.name))
 
-    left_iter = sorted(pending_left, key=lambda item: item[0]) if module.instances else pending_left
-    for target_y, pname in left_iter:
+    has_explicit_left = any(item[0] < 10_000 for item in pending_left)
+    left_iter = (
+        sorted(pending_left, key=lambda item: (item[0], item[1]))
+        if (has_explicit_left or module.instances)
+        else pending_left
+    )
+    for _ord, target_y, pname in left_iter:
         by = _stagger_y(target_y, used_left_y)
         bx = 82.0
         port_badges_svg.append(draw_port_badge(bx, by, pname, side="left"))
         port_badge_boxes.append(_port_badge_bbox(bx, by, pname, side="left"))
         net_points[pname].append((bx, by))
         port_anchors[pname] = (bx, by)
-    for target_y, pname in sorted(pending_right, key=lambda item: item[0]):
+
+    for _ord, target_y, pname in sorted(pending_right, key=lambda item: (item[0], item[1])):
         by = _stagger_y(target_y, used_right_y, min_gap=20.0)
         bx = prelim_width - 82.0
         port_badges_svg.append(draw_port_badge(bx, by, pname, side="right"))
         port_badge_boxes.append(_port_badge_bbox(bx, by, pname, side="right"))
         net_points[pname].append((bx, by))
         port_anchors[pname] = (bx, by)
+
+    top_y = max(48.0, min_box_y - 44.0)
+    for _ord, target_x, pname in sorted(pending_top, key=lambda item: (item[0], item[1])):
+        bx = _stagger_x(target_x, used_top_x)
+        port_badges_svg.append(draw_port_badge(bx, top_y, pname, side="left"))
+        port_badge_boxes.append(_port_badge_bbox(bx, top_y, pname, side="left"))
+        net_points[pname].append((bx, top_y))
+        port_anchors[pname] = (bx, top_y)
+
+    bot_y = max_box_y + 44.0
+    for _ord, target_x, pname in sorted(pending_bottom, key=lambda item: (item[0], item[1])):
+        bx = _stagger_x(target_x, used_bottom_x)
+        port_badges_svg.append(draw_port_badge(bx, bot_y, pname, side="left"))
+        port_badge_boxes.append(_port_badge_bbox(bx, bot_y, pname, side="left"))
+        net_points[pname].append((bx, bot_y))
+        port_anchors[pname] = (bx, bot_y)
 
     for _pname, _ppts in net_points.items():
         if _pname in module.ports and _pname not in all_rails and _ppts:
