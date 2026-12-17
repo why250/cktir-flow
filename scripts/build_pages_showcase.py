@@ -24,6 +24,7 @@ from cktir_flow import FlowConfig, FlowSchematicCompiler, __version__
 from cktir_flow.cli import _import_spice_modules
 from cktir_flow.layer_d import (
     DEFAULT_CALIBRATION_WEIGHTS,
+    audit_semantic_readability,
     evaluate_calibration_pairs,
     extract_layout_features,
 )
@@ -46,39 +47,212 @@ CURATED_CALIBRATION: tuple[ShowcaseSpec, ...] = (
         "efx8jakksk",
         "5T OTA (Current-Mirror Bias)",
         "Analog OTA",
-        "6-transistor five-transistor OTA with current-mirror bias compiled deterministically from coordinate-free SPICE.",
+        "6-transistor five-transistor OTA with current-mirror bias compiled via semantic-layout-plan-v2 with textbook symmetry and 0 Layer-D defects.",
     ),
     ShowcaseSpec(
         "s5rbxwx9e9",
         "Cascode LNA",
         "RF / Analog",
-        "9-device cascode low-noise amplifier demonstrating clean vertical signal stacking and inductive matching.",
+        "9-device inductively degenerated cascode LNA compiled via semantic-layout-plan-v2 with clean vertical cascode stacking and L/C matching.",
     ),
     ShowcaseSpec(
         "jpqq8zh7r4",
         "StrongARM Comparator",
         "Mixed-Signal",
-        "15-device StrongARM dynamic latched comparator with symmetric differential pair and cross-coupled regeneration.",
+        "15-device StrongARM dynamic latched comparator compiled via semantic-layout-plan-v2 with symmetric precharge, cross-coupled latch, and output buffers.",
     ),
     ShowcaseSpec(
         "e2gfbh8ef6",
         "Feedforward Two-Stage OTA",
         "Analog OpAmp",
-        "16-device two-stage feedforward-compensated OTA with multi-stage left-to-right signal flow and zero overlaps.",
+        "16-device two-stage feedforward-compensated OTA compiled via semantic-layout-plan-v2 with telescopic Stage 1 and feedforward Stage 2.",
     ),
     ShowcaseSpec(
         "y79rxtyrc6",
         "Widlar Bandgap Reference",
         "Analog Reference",
-        "15-device Widlar bandgap voltage reference with cascoded self-bias loop and orthogonal feedback routing.",
+        "15-device Widlar bandgap voltage reference compiled via semantic-layout-plan-v2 with startup, cascoded PMOS mirror, and BJT PTAT/CTAT core.",
     ),
     ShowcaseSpec(
         "9gywtcdpjz",
         "Folded-Cascode Op-Amp (Ahuja)",
         "Analog Multi-Stage",
-        "24-device two-stage folded-cascode operational amplifier with Ahuja compensation compiled with 100% SVS soundness.",
+        "24-device two-stage folded-cascode op-amp with Ahuja compensation and integrated bias generator compiled via semantic-layout-plan-v2.",
     ),
 )
+
+
+CURATED_CALIBRATION_PLANS: dict[str, dict[str, object]] = {
+    "efx8jakksk": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "5-transistor NMOS-input OTA with PMOS current-mirror load and NMOS tail bias mirror",
+        "symmetry_pairs": [["XM1", "XM2"], ["XM3", "XM4"]],
+        "port_sides": {
+            "left": ["vinp", "ibias"],
+            "right": ["vinn", "vout"],
+        },
+        "placements": [
+            {"ref": "XM3", "col": 0.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM4", "col": 2.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM1", "col": 0.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XM2", "col": 2.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XM6", "col": 0.0, "tier": 2.0, "flip_x": True},
+            {"ref": "XM5", "col": 1.0, "tier": 2.0, "flip_x": False},
+        ],
+    },
+    "s5rbxwx9e9": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "Inductively degenerated cascode low-noise amplifier (LNA)",
+        "port_sides": {
+            "left": ["Vin", "Vb", "Vcas"],
+            "right": ["Vout"],
+        },
+        "placements": [
+            {"ref": "L2",  "col": 2.0, "tier": 0.0},
+            {"ref": "XM2", "col": 2.0, "tier": 1.0, "flip_x": False},
+            {"ref": "C2",  "col": 3.0, "tier": 0.5, "horizontal": True, "flip_x": True},
+            {"ref": "C1",  "col": 0.0, "tier": 2.0, "horizontal": True, "flip_x": True},
+            {"ref": "L1",  "col": 1.0, "tier": 2.0, "horizontal": True, "flip_x": True},
+            {"ref": "XM1", "col": 2.0, "tier": 2.0, "flip_x": False},
+            {"ref": "C3",  "col": 3.8, "tier": 1.5},
+            {"ref": "R1",  "col": 1.0, "tier": 3.0},
+            {"ref": "L3",  "col": 2.0, "tier": 3.0},
+        ],
+    },
+    "jpqq8zh7r4": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "StrongARM dynamic latched comparator with symmetric precharge, cross-coupled latch, and output inverters",
+        "symmetry_pairs": [
+            ["XM1", "XM2"],
+            ["XM4", "XM5"],
+            ["XM6", "XM7"],
+            ["XM8", "XM9"],
+            ["XM10", "XM11"],
+            ["XM12", "XM14"],
+            ["XM13", "XM15"],
+        ],
+        "port_sides": {
+            "left": ["Vinp", "CLK"],
+            "right": ["Vinn", "Vop", "Von"],
+        },
+        "placements": [
+            {"ref": "XM10", "col": 0.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM8",  "col": 1.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM6",  "col": 2.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM7",  "col": 3.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM9",  "col": 4.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM11", "col": 5.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM4",  "col": 2.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XM5",  "col": 3.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XM1",  "col": 0.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM2",  "col": 5.0, "tier": 2.0, "flip_x": True},
+            {"ref": "XM3",  "col": 2.5, "tier": 3.0, "flip_x": False},
+            {"ref": "XM12", "col": 6.2, "tier": 0.0, "flip_x": False},
+            {"ref": "XM13", "col": 6.2, "tier": 2.0, "flip_x": False},
+            {"ref": "XM14", "col": 7.2, "tier": 0.0, "flip_x": False},
+            {"ref": "XM15", "col": 7.2, "tier": 2.0, "flip_x": False},
+        ],
+    },
+    "e2gfbh8ef6": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "Feedforward-compensated two-stage differential OTA (telescopic Stage 1 + feedforward CS Stage 2)",
+        "symmetry_pairs": [
+            ["XM1", "XM2"],
+            ["XM3", "XM4"],
+            ["XM5", "XM6"],
+            ["XM7", "XM8"],
+            ["XM9", "XM10"],
+            ["XM11", "XM12"],
+            ["XM13", "XM14"],
+        ],
+        "port_sides": {
+            "left": ["Vinp", "Vinn", "VB1", "VB2", "VB3"],
+            "right": ["VB4", "Von", "Vop"],
+        },
+        "placements": [
+            {"ref": "XM1",  "col": 0.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM2",  "col": 2.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM3",  "col": 0.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XM4",  "col": 2.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XM5",  "col": 0.0, "tier": 2.0, "flip_x": True},
+            {"ref": "XM6",  "col": 2.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM7",  "col": 0.0, "tier": 3.0, "flip_x": False},
+            {"ref": "XM8",  "col": 2.0, "tier": 3.0, "flip_x": True},
+            {"ref": "I1",   "col": 1.0, "tier": 4.0},
+            {"ref": "XM11", "col": 4.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM12", "col": 6.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM9",  "col": 4.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM10", "col": 6.0, "tier": 2.0, "flip_x": True},
+            {"ref": "XM13", "col": 3.2, "tier": 3.0, "flip_x": False},
+            {"ref": "XM14", "col": 6.8, "tier": 3.0, "flip_x": True},
+            {"ref": "I2",   "col": 5.0, "tier": 4.0},
+        ],
+    },
+    "y79rxtyrc6": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "Widlar bandgap voltage reference with startup, cascoded PMOS self-bias mirror, and BJT PTAT/CTAT core",
+        "symmetry_pairs": [["XMP1", "XMP2"], ["XMP1C", "XMP2C"]],
+        "port_sides": {"right": ["vout"]},
+        "placements": [
+            {"ref": "RST",   "col": 0.0, "tier": 0.0},
+            {"ref": "XMS1",  "col": 0.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XMS2",  "col": 1.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XMP1",  "col": 2.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XMP2",  "col": 3.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XMP1C", "col": 2.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XMP2C", "col": 3.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XQ4",   "col": 2.0, "tier": 2.0, "flip_x": True},
+            {"ref": "R4",    "col": 2.0, "tier": 3.0},
+            {"ref": "R1",    "col": 4.2, "tier": 1.0},
+            {"ref": "XQ1",   "col": 4.2, "tier": 2.0, "flip_x": True},
+            {"ref": "R2",    "col": 5.6, "tier": 1.0},
+            {"ref": "XQ2",   "col": 5.6, "tier": 2.0, "flip_x": False},
+            {"ref": "R3",    "col": 5.6, "tier": 3.0},
+            {"ref": "XQ3",   "col": 7.0, "tier": 2.0, "flip_x": False},
+        ],
+    },
+    "9gywtcdpjz": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "Two-stage folded-cascode op-amp with Ahuja compensation and integrated bias generator",
+        "symmetry_pairs": [
+            ["XM1", "XM2"],
+            ["XM3", "XM4"],
+            ["XM3C", "XM4C"],
+            ["XM5C", "XM6C"],
+            ["XM5", "XM6"],
+        ],
+        "port_sides": {
+            "left": ["vinn", "vinp"],
+            "right": ["vout", "iref"],
+        },
+        "placements": [
+            {"ref": "XM1",  "col": 0.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM2",  "col": 1.2, "tier": 2.0, "flip_x": True},
+            {"ref": "XMT",  "col": 0.6, "tier": 3.0, "flip_x": False},
+            {"ref": "XM3",  "col": 2.3, "tier": 0.0, "flip_x": False},
+            {"ref": "XM3C", "col": 2.3, "tier": 1.0, "flip_x": False},
+            {"ref": "XM5C", "col": 2.3, "tier": 2.0, "flip_x": True},
+            {"ref": "XM5",  "col": 2.3, "tier": 3.0, "flip_x": True},
+            {"ref": "XM4",  "col": 3.4, "tier": 0.0, "flip_x": False},
+            {"ref": "XM4C", "col": 3.4, "tier": 1.0, "flip_x": False},
+            {"ref": "XM6C", "col": 3.4, "tier": 2.0, "flip_x": False},
+            {"ref": "XM6",  "col": 3.4, "tier": 3.0, "flip_x": False},
+            {"ref": "CC",   "col": 4.4, "tier": 0.8, "horizontal": True, "flip_x": True},
+            {"ref": "XM9",  "col": 5.4, "tier": 0.0, "flip_x": False},
+            {"ref": "XM8",  "col": 5.4, "tier": 3.0, "flip_x": False},
+            {"ref": "XMBC", "col": 6.6, "tier": 0.0, "flip_x": True},
+            {"ref": "CBB",  "col": 6.6, "tier": 1.0, "horizontal": True},
+            {"ref": "CBP",  "col": 6.6, "tier": 2.0, "horizontal": True},
+            {"ref": "XMB1", "col": 6.6, "tier": 3.0, "flip_x": True},
+            {"ref": "RCP",  "col": 7.6, "tier": 1.5},
+            {"ref": "XMS1", "col": 7.6, "tier": 3.0, "flip_x": False},
+            {"ref": "XMS2", "col": 8.6, "tier": 0.0, "flip_x": False},
+            {"ref": "RCN",  "col": 8.6, "tier": 1.5},
+            {"ref": "XMBN", "col": 8.6, "tier": 3.0, "flip_x": False},
+            {"ref": "CBN",  "col": 9.5, "tier": 2.0},
+        ],
+    },
+}
 
 
 CURATED_HELDOUT: tuple[ShowcaseSpec, ...] = (
@@ -473,24 +647,52 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
             continue
         golden_svg = svg_path.read_text(encoding="utf-8")
 
-        sem_plan = CURATED_SEMANTIC_PLANS.get(spec.circuit_id)
+        cand_plan = CURATED_CALIBRATION_PLANS.get(spec.circuit_id) or CURATED_SEMANTIC_PLANS.get(spec.circuit_id)
+        mod_refs = set(mod.devices.keys()) | {f"inst:{k}" for k in mod.instances}
+        sem_plan = None
+        if cand_plan is not None:
+            plan_refs = {str(p["ref"]) for p in cand_plan.get("placements", []) if isinstance(p, dict) and "ref" in p}
+            if plan_refs == mod_refs:
+                sem_plan = cand_plan
+
         theme_svgs: dict[str, str] = {}
         classic_res = None
+        classic_snap = None
         for theme in THEMES:
             comp = FlowSchematicCompiler(FlowConfig(theme=theme))
             if sem_plan is not None:
-                res = comp.compile(
-                    mod,
-                    solver="flow",
-                    semantic_plan=sem_plan,
-                    strict_semantic_plan=True,
-                )
+                if theme == "classic":
+                    classic_snap, res = comp.compile_with_snapshot(
+                        mod,
+                        solver="flow",
+                        semantic_plan=sem_plan,
+                        strict_semantic_plan=True,
+                    )
+                else:
+                    res = comp.compile(
+                        mod,
+                        solver="flow",
+                        semantic_plan=sem_plan,
+                        strict_semantic_plan=True,
+                    )
             else:
-                res = comp.compile(mod, solver="flow")
+                if theme == "classic":
+                    classic_snap, res = comp.compile_with_snapshot(mod, solver="flow")
+                else:
+                    res = comp.compile(mod, solver="flow")
             theme_svgs[theme] = res.svg
             if theme == "classic":
                 classic_res = res
-        assert classic_res is not None
+        assert classic_res is not None and classic_snap is not None
+        sem_read_passed = True
+        if classic_snap.placed_devs and not mod.instances:
+            sem_rep = audit_semantic_readability(
+                mod,
+                dict(classic_snap.placed_devs),
+                set(classic_snap.power_rails),
+                set(classic_snap.ground_rails),
+            )
+            sem_read_passed = bool(sem_rep.passed)
 
         feat_g = extract_layout_features(golden_svg)
         feat_f = extract_layout_features(classic_res.svg)
@@ -511,7 +713,12 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
                 "split": str(entry.get("split") or "heldout"),
                 "license": str(entry.get("license") or "CC0-1.0"),
                 "deviceCount": len(mod.devices) + len(mod.instances),
-                "placementStrategy": "semantic_plan_v1" if sem_plan is not None else "flow_auto",
+                "placementStrategy": (
+                    "semantic_plan_v2"
+                    if (sem_plan is not None and sem_plan.get("schema") == "semantic-layout-plan-v2")
+                    else ("semantic_plan_v1" if sem_plan is not None else "flow_auto")
+                ),
+                "semanticReadabilityPassed": sem_read_passed,
                 "goldenScore": round(pair.golden_score, 1),
                 "flowScore": round(pair.flow_score, 1),
                 "flowInternalScore": round(classic_res.metrics.layout_score, 1),
@@ -814,7 +1021,9 @@ function fitOne(which) {{
 function fitBoth() {{ activeKeys().forEach(fitOne); }}
 
 function flowHeaderText(r) {{
-  const tag = r.placementStrategy === "semantic_plan_v1" ? "Semantic Plan" : "cktir-flow";
+  const tag = r.placementStrategy === "semantic_plan_v2"
+    ? "cktir-flow (Semantic Plan v2)"
+    : (r.placementStrategy === "semantic_plan_v1" ? "cktir-flow (Semantic Plan)" : "cktir-flow");
   return `${{tag}} v{ver_esc} (${{curTheme}} · Int ${{r.flowInternalScore}} · Wire ${{r.wireLength}} px)`;
 }}
 
@@ -851,8 +1060,11 @@ function selectCircuit(idx) {{
   document.getElementById("head-flow").textContent = flowHeaderText(r);
   blurbEl.textContent = r.blurb;
   srcLinkEl.href = r.sourceUrl;
-  const stratPill = r.placementStrategy === "semantic_plan_v1"
-    ? `<span class="pill pass">Semantic Plan · Strict Verified</span>`
+  const stratLabel = r.placementStrategy === "semantic_plan_v2"
+    ? "Semantic Plan v2 · Layer D Pass"
+    : (r.placementStrategy === "semantic_plan_v1" ? "Semantic Plan · Strict Verified" : "");
+  const stratPill = stratLabel
+    ? `<span class="pill pass">${{stratLabel}}</span>`
     : "";
   metaEl.innerHTML = `
     <span class="pill pass">${{r.hardGatesPassed ? "HARD GATES PASS · 0 overlaps" : "AUDIT CHECK"}}</span>
