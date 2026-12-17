@@ -11,6 +11,8 @@ from ..layer_a.primitives import SymbolRender
 
 if TYPE_CHECKING:
     from ..layer_d.scorer import TieredScoreReport
+    from .spqr_decomp import SPQRComponent
+    from .wl_symmetry import WLMirrorOrbit
 
 
 @dataclass(frozen=True)
@@ -19,7 +21,7 @@ class SymmetryPair:
 
     left_ref: str
     right_ref: str
-    kind: str  # "diff_pair" | "current_mirror" | "cross_coupled" | "match"
+    kind: str  # "diff_pair" | "current_mirror" | "cross_coupled" | "match" | "wl_mirror"
 
 
 @dataclass(frozen=True)
@@ -79,14 +81,16 @@ class PassSnapshot:
     signal_islands: tuple[frozenset[str], ...] = ()
     feedback_cuts: frozenset[str] = field(default_factory=frozenset)
 
-    # P2: Symmetry axes & explicit flow spine
+    # P2: Symmetry axes, bipartite 1-WL mirror orbits & explicit flow spine
     motifs: tuple[Motif, ...] = ()
     cktir_boxes: tuple[SchematicBox, ...] = ()
     symmetry_pairs: tuple[SymmetryPair, ...] = ()
+    wl_mirror_orbits: tuple[WLMirrorOrbit, ...] = ()
     flow_spine: tuple[str, ...] = ()
 
-    # P3: Quotient boxes & folded multi-row passive arrays
+    # P3: Quotient boxes, 3-pole SPQR components & folded multi-row passive arrays
     quotient_boxes: tuple[QuotientBox, ...] = ()
+    spqr_components: tuple[SPQRComponent, ...] = ()
     folded_arrays: tuple[FoldedArrayGroup, ...] = ()
     parallel_fold_groups: tuple[ParallelFoldGroup, ...] = ()
 

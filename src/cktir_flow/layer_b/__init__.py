@@ -9,6 +9,7 @@ from cktir.schematic import CompiledSchematic
 
 from ..config import FlowConfig
 from ..layer_c.congestion_feedback import detect_congested_columns, widen_congested_columns
+from ..layer_c.joint_milp_2d import solve_joint_2d_milp
 from ..layer_d import audit_page, audit_semantic_readability
 from .candidates import choose_candidate
 from .p1_topology import run_p1_topology
@@ -32,6 +33,8 @@ from .semantic_plan import (
     parse_semantic_plan,
 )
 from .snapshot import FoldedArrayBank, FoldedArrayGroup, ParallelFoldGroup, PassSnapshot, QuotientBox, SymmetryPair
+from .spqr_decomp import SPQRComponent, SPQRDecomposition, SPQRRole, run_3pole_spqr_decomposition
+from .wl_symmetry import WLMirrorOrbit, WLRefinementResult, run_bipartite_1wl_refinement
 
 
 def canonicalize_module(module: Module) -> Module:
@@ -98,6 +101,25 @@ def _run_p4_to_p7(
         semantic_plan=semantic_plan,
         semantic_pitch_step=semantic_pitch_step,
     )
+    if (
+        cfg.enable_joint_milp_2d
+        and s4.placed_devs
+        and not canon.instances
+        and not s4.box_internal_svg
+        and solver != "fast"
+    ):
+        joint_res = solve_joint_2d_milp(
+            canon,
+            dict(s4.placed_devs),
+            set(s4.power_rails | s4.ground_rails),
+            symmetry_pairs=s4.symmetry_pairs,
+            column_map=dict(s4.column_map),
+            solver_mode=solver,
+            config=cfg,
+        )
+        if joint_res.moved_devices > 0:
+            s4 = s4.evolve("P4", placed_devs=tuple(sorted(joint_res.placed_devs.items())))
+
     s5 = run_p5_shunts(canon, s4)
     s6 = run_p6_closure(
         canon,
@@ -304,14 +326,21 @@ __all__ = [
     "PassSnapshot",
     "QuotientBox",
     "SEMANTIC_PLAN_SCHEMA",
+    "SPQRComponent",
+    "SPQRDecomposition",
+    "SPQRRole",
     "SemanticDeviceSlot",
     "SemanticLayoutPlan",
     "SemanticPlanError",
     "SymmetryPair",
-    "parse_semantic_plan",
+    "WLMirrorOrbit",
+    "WLRefinementResult",
     "build_cross_coupled_x_svg",
     "canonicalize_module",
     "choose_candidate",
+    "parse_semantic_plan",
+    "run_3pole_spqr_decomposition",
+    "run_bipartite_1wl_refinement",
     "run_layer_b_pipeline",
     "run_p1_topology",
     "run_p2_symmetry",
