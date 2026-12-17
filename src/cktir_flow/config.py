@@ -62,10 +62,10 @@ class FlowConfig:
     enable_wl_symmetry: bool = True
     enable_spqr_decomp: bool = True
     enable_affine_kinematics: bool = True
-    enable_joint_milp_2d: bool = False
+    enable_joint_milp_2d: bool = True
     enable_left_edge_packing: bool = True
     enable_pathfinder_routing: bool = False
-    enable_hanan_steiner: bool = False
+    enable_hanan_steiner: bool = True
     tension_loop_max_rounds: int = 2
 
     # MILP hierarchical objective weights: W_jog >> W_tee >> W_rail >> W_center >> W_stay

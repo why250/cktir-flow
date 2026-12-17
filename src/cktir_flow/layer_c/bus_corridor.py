@@ -10,6 +10,7 @@ from cktir.model import Module
 
 from ..layer_a.bus import split_bus_bit
 from ..layer_a.primitives import SymbolRender
+from .left_edge import plan_bundle_left_edge_lanes
 from .ortho_router import segment_hits_box as _segment_hits_box
 
 
@@ -123,6 +124,7 @@ def route_multi_instance_bus_corridors(
     *,
     min_bus_width: int = 4,
     track_pitch: float = 10.0,
+    use_left_edge: bool = True,
 ) -> BusCorridorResult:
     """Detect indexed multi-bit buses (>= 4 bits) between instances and route as a clean corridor bundle."""
     if len(placed_insts) < 2 or module.devices:
@@ -171,6 +173,13 @@ def route_multi_instance_bus_corridors(
 
     track_idx = 0
     side_lane_count: dict[tuple[str, str], int] = defaultdict(int)
+    le_lanes = (
+        plan_bundle_left_edge_lanes(
+            pair_bundles, min_bus_width=min_bus_width, base_coord=base_corridor_y, track_pitch=track_pitch
+        )
+        if use_left_edge
+        else {}
+    )
     def _bundle_sort_key(k: tuple[tuple[str, str], tuple[str, str]]) -> tuple[int, float, tuple[tuple[str, str], tuple[str, str]]]:
         ents = pair_bundles[k]
         (ia, ib), _ = k
@@ -258,53 +267,23 @@ def route_multi_instance_bus_corridors(
                     pts = cand_pts
 
             if pts is None:
-                lane_y = base_corridor_y + track_idx * track_pitch
                 start_xa = (bbox_a[0] - 14.0 - la * 6.0) if side_a == "L" else (bbox_a[2] + 14.0 + la * 6.0)
-                step_a = -6.0 if side_a == "L" else 6.0
-                out_x1 = _find_clear_vertical_x(
-                    (x1, y1),
-                    lane_y,
-                    start_xa,
-                    step_a,
-                    obstacles=obstacles,
-                    foreign_pins=foreign_pins,
-                    prior_segs=segments,
-                )
-                if out_x1 is None:
-                    continue
                 start_xb = (bbox_b[0] - 14.0 - lb * 6.0) if side_b == "L" else (bbox_b[2] + 14.0 + lb * 6.0)
-                step_b = -6.0 if side_b == "L" else 6.0
-                out_x2 = _find_clear_vertical_x(
-                    (x2, y2),
-                    lane_y,
-                    start_xb,
-                    step_b,
-                    obstacles=obstacles,
-                    foreign_pins=foreign_pins,
-                    prior_segs=segments,
-                )
-                if out_x2 is None:
+                step_a, step_b = (-6.0 if side_a == "L" else 6.0), (-6.0 if side_b == "L" else 6.0)
+                fallback_y = base_corridor_y + track_idx * track_pitch
+                try_lanes = [(le_lanes[net], False), (fallback_y, True)] if net in le_lanes else [(fallback_y, True)]
+                for lane_y, bump_track in try_lanes:
+                    out_x1 = _find_clear_vertical_x((x1, y1), lane_y, start_xa, step_a, obstacles=obstacles, foreign_pins=foreign_pins, prior_segs=segments)
+                    out_x2 = _find_clear_vertical_x((x2, y2), lane_y, start_xb, step_b, obstacles=obstacles, foreign_pins=foreign_pins, prior_segs=segments) if out_x1 is not None else None
+                    if out_x1 is None or out_x2 is None:
+                        continue
+                    cand_pts = [(x1, y1), (out_x1, y1), (out_x1, lane_y), (out_x2, lane_y), (out_x2, y2), (x2, y2)]
+                    cand_segs = [(cand_pts[k][0], cand_pts[k][1], cand_pts[k + 1][0], cand_pts[k + 1][1]) for k in range(len(cand_pts) - 1) if abs(cand_pts[k][0] - cand_pts[k + 1][0]) > 1e-6 or abs(cand_pts[k][1] - cand_pts[k + 1][1]) > 1e-6]
+                    if _validate_candidate_segments(cand_segs, obstacles=obstacles, foreign_pins=foreign_pins, prior_segs=segments):
+                        pts, used_corridor_track = cand_pts, bump_track
+                        break
+                if pts is None:
                     continue
-                cand_pts = [
-                    (x1, y1),
-                    (out_x1, y1),
-                    (out_x1, lane_y),
-                    (out_x2, lane_y),
-                    (out_x2, y2),
-                    (x2, y2),
-                ]
-                cand_segs = [
-                    (cand_pts[k][0], cand_pts[k][1], cand_pts[k + 1][0], cand_pts[k + 1][1])
-                    for k in range(len(cand_pts) - 1)
-                    if abs(cand_pts[k][0] - cand_pts[k + 1][0]) > 1e-6
-                    or abs(cand_pts[k][1] - cand_pts[k + 1][1]) > 1e-6
-                ]
-                if not _validate_candidate_segments(
-                    cand_segs, obstacles=obstacles, foreign_pins=foreign_pins, prior_segs=segments
-                ):
-                    continue
-                pts = cand_pts
-                used_corridor_track = True
 
             d_str = f"M {pts[0][0]:.1f} {pts[0][1]:.1f} " + " ".join(f"L {px:.1f} {py:.1f}" for px, py in pts[1:])
             svg_paths.append(

@@ -8,6 +8,7 @@ from cktir.model import Module
 from cktir.schematic import CompiledSchematic
 
 from ..config import FlowConfig
+from ..layer_c.affine_kinematics import enforce_affine_invariants
 from ..layer_c.congestion_feedback import detect_congested_columns, widen_congested_columns
 from ..layer_c.joint_milp_2d import solve_joint_2d_milp
 from ..layer_d import audit_page, audit_semantic_readability
@@ -101,6 +102,8 @@ def _run_p4_to_p7(
         semantic_plan=semantic_plan,
         semantic_pitch_step=semantic_pitch_step,
     )
+    s4_base = s4
+    joint_applied = False
     if (
         cfg.enable_joint_milp_2d
         and s4.placed_devs
@@ -119,6 +122,7 @@ def _run_p4_to_p7(
         )
         if joint_res.moved_devices > 0:
             s4 = s4.evolve("P4", placed_devs=tuple(sorted(joint_res.placed_devs.items())))
+            joint_applied = True
 
     s5 = run_p5_shunts(canon, s4)
     s6 = run_p6_closure(
@@ -132,6 +136,22 @@ def _run_p4_to_p7(
     )
     res_snap, res_page = run_p7_annotate(canon, s6, dc_op=dc_op, config=cfg)
 
+    # Zero-regression guard: if 2D joint MILP caused a hard-gate failure, roll back to s4_base
+    if joint_applied and not bool(res_page.metrics.hard_gates_passed):
+        s5_rb = run_p5_shunts(canon, s4_base)
+        s6_rb = run_p6_closure(
+            canon,
+            s5_rb,
+            dc_op=dc_op,
+            max_stub_span_x=max_stub_span_x,
+            config=cfg,
+            enable_bus_corridors=enable_bus_corridors,
+            forced_stub_nets=(semantic_plan.net_hints.stub_nets if semantic_plan is not None else ()),
+        )
+        rb_snap, rb_page = run_p7_annotate(canon, s6_rb, dc_op=dc_op, config=cfg)
+        if bool(rb_page.metrics.hard_gates_passed) or rb_page.metrics.layout_score > res_page.metrics.layout_score:
+            s4, res_snap, res_page = s4_base, rb_snap, rb_page
+
     # Bounded 1-round P6 routing-congestion feedback for flat auto-flow placements
     if (
         semantic_plan is None
@@ -142,6 +162,10 @@ def _run_p4_to_p7(
         congested = detect_congested_columns(canon, dict(s4.placed_devs), res_page)
         if congested:
             widened_devs = widen_congested_columns(canon, dict(s4.placed_devs), congested)
+            if cfg.enable_affine_kinematics and s4.symmetry_pairs:
+                widened_devs, _, _ = enforce_affine_invariants(
+                    canon, widened_devs, s4.symmetry_pairs, set(s4.power_rails | s4.ground_rails), grid_unit=cfg.grid_unit
+                )
             if widened_devs != dict(s4.placed_devs):
                 s4_wide = s4.evolve("P4", placed_devs=tuple(sorted(widened_devs.items())))
                 s5_wide = run_p5_shunts(canon, s4_wide)

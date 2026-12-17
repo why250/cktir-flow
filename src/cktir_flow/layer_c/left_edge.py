@@ -179,4 +179,29 @@ __all__ = [
     "TrackAssignment",
     "allocate_left_edge_tracks",
     "intervals_from_net_pins",
+    "plan_bundle_left_edge_lanes",
 ]
+
+
+def plan_bundle_left_edge_lanes(
+    pair_bundles: dict,
+    *,
+    min_bus_width: int,
+    base_coord: float,
+    track_pitch: float,
+    pad_x: float = 18.0,
+    min_clearance: float = 12.0,
+) -> dict[str, float]:
+    """Compute Left-Edge packed corridor lane Y coordinates for multi-instance bus bundles."""
+    ivs = [
+        ChannelInterval(net, min(x1, x2) - pad_x, max(x1, x2) + pad_x)
+        for _k, ents in sorted(pair_bundles.items())
+        if len(ents) >= min_bus_width
+        for _, net, (x1, _y1), (x2, _y2) in ents
+    ]
+    if not ivs:
+        return {}
+    res = allocate_left_edge_tracks(
+        ivs, base_coord=base_coord, track_pitch=track_pitch, min_clearance=min_clearance
+    )
+    return {net: assign.track_coord for net, assign in res.assignments.items()}

@@ -72,7 +72,7 @@ def solve_joint_2d_milp(
     symmetry_pairs: Sequence[SymmetryPair] = (),
     column_map: Mapping[str, int] | None = None,
     locked_refs: Collection[str] = (),
-    min_channel_gap: float = 20.0,
+    min_channel_gap: float = 40.0,
     max_step_x: int = 3,
     max_step_y: int = 3,
     solver_mode: str = "flow",
@@ -196,7 +196,7 @@ def solve_joint_2d_milp(
             if x_overlap > -min_channel_gap and y_overlap <= 2.0:
                 # Vertically separated in same/adjacent column -> preserve vertical order + gap
                 top_r, bot_r = (ra, rb) if cya <= cyb else (rb, ra)
-                slack = (placed_devs[bot_r].bbox[1] - placed_devs[top_r].bbox[3]) - 4.0
+                slack = (placed_devs[bot_r].bbox[1] - placed_devs[top_r].bbox[3]) - 24.0
                 if slack >= 0.0:
                     cols, vals = _combine_linear(
                         _coord_shift_terms(top_r, 1), _coord_shift_terms(bot_r, 1), -1.0
@@ -211,7 +211,7 @@ def solve_joint_2d_milp(
             )
             if enforce_horiz:
                 left_r, right_r = (ra, rb) if cxa <= cxb else (rb, ra)
-                req_gap = min_channel_gap if (ca is not None and cb is not None and ca != cb) else 8.0
+                req_gap = max(min_channel_gap, 40.0)
                 slack_x = (placed_devs[right_r].bbox[0] - placed_devs[left_r].bbox[2]) - req_gap
                 if slack_x >= 0.0:
                     cols, vals = _combine_linear(
@@ -288,6 +288,20 @@ def solve_joint_2d_milp(
             moved += 1
         else:
             updated[ref] = old_sym
+
+    # Protect top VDD rail / header ceiling: never push devices above initial min Y
+    min_y_before = min(s.bbox[1] for s in placed_devs.values())
+    min_y_after = min(s.bbox[1] for s in updated.values())
+    if min_y_after < min_y_before - 1.0:
+        return JointMilp2DResult(
+            placed_devs=dict(placed_devs),
+            solver_used="highspy_2d",
+            hpwl_before=hpwl_before,
+            hpwl_after=hpwl_before,
+            moved_devices=0,
+            node_limit=cfg.milp_node_limit,
+            invariants=base_inv,
+        )
 
     # Strict zero-overlap guard
     has_overlap = any(
