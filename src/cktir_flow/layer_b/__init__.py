@@ -11,6 +11,8 @@ from ..config import FlowConfig
 from ..layer_c.affine_kinematics import enforce_affine_invariants
 from ..layer_c.congestion_feedback import detect_congested_columns, widen_congested_columns
 from ..layer_c.joint_milp_2d import solve_joint_2d_milp
+from ..layer_c.sugiyama_sweep import minimize_column_crossings_barycenter
+from ..layer_c.vpsc_legalize import legalize_2d_vpsc
 from ..layer_d import audit_page, audit_semantic_readability
 from .candidates import choose_candidate
 from .p1_topology import run_p1_topology
@@ -80,6 +82,31 @@ def _instance_dc_op(nodes: Mapping[str, float] | None, prefix: str) -> Mapping[s
     return dict(fallback.values())
 
 
+def _is_better_repair(base_page: CompiledSchematic, alt_page: CompiledSchematic) -> bool:
+    """Return True when a congestion/VPSC repair strictly improves gate status, defects, or score."""
+    base_ok = bool(base_page.metrics.hard_gates_passed)
+    alt_ok = bool(alt_page.metrics.hard_gates_passed)
+    base_defects = (
+        int(base_page.metrics.wire_device_crossings)
+        + int(base_page.metrics.label_collisions)
+        + int(base_page.metrics.device_overlaps)
+    )
+    alt_defects = (
+        int(alt_page.metrics.wire_device_crossings)
+        + int(alt_page.metrics.label_collisions)
+        + int(alt_page.metrics.device_overlaps)
+    )
+    return (
+        (alt_ok and not base_ok)
+        or (alt_defects < base_defects and (alt_ok or not base_ok))
+        or (
+            alt_defects == base_defects
+            and alt_ok
+            and alt_page.metrics.layout_score > base_page.metrics.layout_score + 0.5
+        )
+    )
+
+
 def _run_p4_to_p7(
     canon: Module,
     s3: PassSnapshot,
@@ -103,7 +130,25 @@ def _run_p4_to_p7(
         semantic_pitch_step=semantic_pitch_step,
     )
     s4_base = s4
-    joint_applied = False
+    post_p4_applied = False
+    if (
+        cfg.enable_sugiyama_sweep
+        and s4.placed_devs
+        and not canon.instances
+        and not s4.box_internal_svg
+        and solver != "fast"
+    ):
+        sweep_res = minimize_column_crossings_barycenter(
+            canon,
+            dict(s4.placed_devs),
+            s4.power_rails,
+            s4.ground_rails,
+            symmetry_pairs=s4.symmetry_pairs,
+        )
+        if sweep_res.swaps_applied > 0:
+            s4 = s4.evolve("P4", placed_devs=tuple(sorted(sweep_res.placed_devs.items())))
+            post_p4_applied = True
+
     if (
         cfg.enable_joint_milp_2d
         and s4.placed_devs
@@ -122,37 +167,30 @@ def _run_p4_to_p7(
         )
         if joint_res.moved_devices > 0:
             s4 = s4.evolve("P4", placed_devs=tuple(sorted(joint_res.placed_devs.items())))
-            joint_applied = True
+            post_p4_applied = True
 
-    s5 = run_p5_shunts(canon, s4)
-    s6 = run_p6_closure(
-        canon,
-        s5,
-        dc_op=dc_op,
-        max_stub_span_x=max_stub_span_x,
-        config=cfg,
-        enable_bus_corridors=enable_bus_corridors,
-        forced_stub_nets=(semantic_plan.net_hints.stub_nets if semantic_plan is not None else ()),
-    )
-    res_snap, res_page = run_p7_annotate(canon, s6, dc_op=dc_op, config=cfg)
-
-    # Zero-regression guard: if 2D joint MILP caused a hard-gate failure, roll back to s4_base
-    if joint_applied and not bool(res_page.metrics.hard_gates_passed):
-        s5_rb = run_p5_shunts(canon, s4_base)
-        s6_rb = run_p6_closure(
+    def _run_p5_p7(snap4: PassSnapshot) -> tuple[PassSnapshot, CompiledSchematic]:
+        s5_loc = run_p5_shunts(canon, snap4)
+        s6_loc = run_p6_closure(
             canon,
-            s5_rb,
+            s5_loc,
             dc_op=dc_op,
             max_stub_span_x=max_stub_span_x,
             config=cfg,
             enable_bus_corridors=enable_bus_corridors,
             forced_stub_nets=(semantic_plan.net_hints.stub_nets if semantic_plan is not None else ()),
         )
-        rb_snap, rb_page = run_p7_annotate(canon, s6_rb, dc_op=dc_op, config=cfg)
+        return run_p7_annotate(canon, s6_loc, dc_op=dc_op, config=cfg)
+
+    res_snap, res_page = _run_p5_p7(s4)
+
+    # Zero-regression guard: if post-P4 refinement caused a hard-gate failure, roll back to s4_base
+    if post_p4_applied and not bool(res_page.metrics.hard_gates_passed):
+        rb_snap, rb_page = _run_p5_p7(s4_base)
         if bool(rb_page.metrics.hard_gates_passed) or rb_page.metrics.layout_score > res_page.metrics.layout_score:
             s4, res_snap, res_page = s4_base, rb_snap, rb_page
 
-    # Bounded 1-round P6 routing-congestion feedback for flat auto-flow placements
+    # Bounded P6 routing-congestion & 2D VPSC defect repair for flat auto-flow placements
     if (
         semantic_plan is None
         and cfg.enable_congestion_feedback
@@ -168,36 +206,40 @@ def _run_p4_to_p7(
                 )
             if widened_devs != dict(s4.placed_devs):
                 s4_wide = s4.evolve("P4", placed_devs=tuple(sorted(widened_devs.items())))
-                s5_wide = run_p5_shunts(canon, s4_wide)
-                s6_wide = run_p6_closure(
+                alt_snap, alt_page = _run_p5_p7(s4_wide)
+                if _is_better_repair(res_page, alt_page):
+                    s4, res_snap, res_page = s4_wide, alt_snap, alt_page
+
+        # If hard gates still fail or label/wire-device collisions remain, escalate through 2D VPSC ladder
+        cur_defects = (
+            int(res_page.metrics.wire_device_crossings)
+            + int(res_page.metrics.label_collisions)
+            + int(res_page.metrics.device_overlaps)
+        )
+        if (
+            cfg.enable_vpsc_repair
+            and not s4.box_internal_svg
+            and (not bool(res_page.metrics.hard_gates_passed) or cur_defects > 0)
+        ):
+            for gap_x, gap_y in ((60.0, 44.0), (80.0, 60.0)):
+                vpsc_devs = legalize_2d_vpsc(
                     canon,
-                    s5_wide,
-                    dc_op=dc_op,
-                    max_stub_span_x=max_stub_span_x,
-                    config=cfg,
-                    enable_bus_corridors=enable_bus_corridors,
+                    dict(s4.placed_devs),
+                    min_gap_x=gap_x,
+                    min_gap_y=gap_y,
+                    grid_unit=cfg.grid_unit,
                 )
-                alt_snap, alt_page = run_p7_annotate(canon, s6_wide, dc_op=dc_op, config=cfg)
-                base_defects = (
-                    int(res_page.metrics.wire_device_crossings)
-                    + int(res_page.metrics.label_collisions)
-                    + int(res_page.metrics.device_overlaps)
-                )
-                alt_defects = (
-                    int(alt_page.metrics.wire_device_crossings)
-                    + int(alt_page.metrics.label_collisions)
-                    + int(alt_page.metrics.device_overlaps)
-                )
-                if (
-                    (bool(alt_page.metrics.hard_gates_passed) and not bool(res_page.metrics.hard_gates_passed))
-                    or (alt_defects < base_defects and bool(alt_page.metrics.hard_gates_passed))
-                    or (
-                        alt_defects == base_defects
-                        and bool(alt_page.metrics.hard_gates_passed)
-                        and alt_page.metrics.layout_score > res_page.metrics.layout_score + 0.5
+                if cfg.enable_affine_kinematics and s4.symmetry_pairs:
+                    vpsc_devs, _, _ = enforce_affine_invariants(
+                        canon, vpsc_devs, s4.symmetry_pairs, set(s4.power_rails | s4.ground_rails), grid_unit=cfg.grid_unit
                     )
-                ):
-                    return alt_snap, alt_page
+                if vpsc_devs != dict(s4.placed_devs):
+                    s4_vpsc = s4.evolve("P4", placed_devs=tuple(sorted(vpsc_devs.items())))
+                    vpsc_snap, vpsc_page = _run_p5_p7(s4_vpsc)
+                    if _is_better_repair(res_page, vpsc_page):
+                        s4, res_snap, res_page = s4_vpsc, vpsc_snap, vpsc_page
+                if bool(res_page.metrics.hard_gates_passed):
+                    break
     return res_snap, res_page
 
 

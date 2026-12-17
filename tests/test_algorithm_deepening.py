@@ -301,3 +301,90 @@ def test_congestion_tension_loop_and_end_to_end_pipeline(five_t_ota_module: Modu
     # Verify corridor tension helper handles synthetic heatmaps cleanly
     tensions = compute_corridor_tension({(6, 4): 2.5, (10, 4): 1.0}, placed)
     assert sum(tensions.values()) == 3.5
+
+
+def test_vpsc_1d_separation_constraints_exact_and_minimum_displacement() -> None:
+    from cktir_flow.layer_c import SeparationConstraint, solve_vpsc_1d
+
+    # Three colliding points near x=100 requiring gap >= 40
+    desired = [100.0, 105.0, 110.0]
+    constraints = [
+        SeparationConstraint(left=0, right=1, gap=40.0),
+        SeparationConstraint(left=1, right=2, gap=40.0),
+    ]
+    sol = solve_vpsc_1d(desired, constraints)
+    assert sol[1] - sol[0] >= 40.0 - 1e-6
+    assert sol[2] - sol[1] >= 40.0 - 1e-6
+    # Weighted mean of desired positions is 105.0 -> symmetric spread [65, 105, 145]
+    assert abs(sol[1] - 105.0) < 1e-5
+    assert abs(sol[0] - 65.0) < 1e-5
+    assert abs(sol[2] - 145.0) < 1e-5
+
+
+def test_legalize_2d_vpsc_eliminates_tight_clearance_without_overlaps() -> None:
+    from cktir_flow.layer_a.primitives import count_overlaps, render_device_symbol
+    from cktir_flow.layer_c import legalize_2d_vpsc
+
+    mod = Module(
+        name="vpsc_pair",
+        kind="circuit",
+        ports={"VDD": Port(name="VDD", direction="in"), "VSS": Port(name="VSS", direction="in")},
+        devices={
+            "R1": Device(ref="R1", kind="res", variant="ideal", pins={"p": "VDD", "n": "mid"}),
+            "R2": Device(ref="R2", kind="res", variant="ideal", pins={"p": "mid", "n": "VSS"}),
+            "R3": Device(ref="R3", kind="res", variant="ideal", pins={"p": "VDD", "n": "VSS"}),
+        },
+    )
+    placed = {
+        "R1": render_device_symbol(mod.devices["R1"], 100.0, 100.0),
+        "R2": render_device_symbol(mod.devices["R2"], 100.0, 110.0),
+        "R3": render_device_symbol(mod.devices["R3"], 120.0, 100.0),
+    }
+    legal = legalize_2d_vpsc(mod, placed, min_gap_x=60.0, min_gap_y=40.0, grid_unit=20)
+    assert count_overlaps([s.bbox for s in legal.values()]) == 0
+    # R2 must remain strictly below R1 with >= 40px clearance
+    assert legal["R2"].bbox[1] - legal["R1"].bbox[3] >= 39.0
+
+
+def test_sugiyama_sweep_reduces_crossings_while_preserving_dc_tiers_and_locks() -> None:
+    from cktir_flow.layer_a.primitives import render_device_symbol
+    from cktir_flow.layer_c import minimize_column_crossings_barycenter
+
+    # Two columns of passives (same DC tier=1) whose wires cross:
+    # Col 0: R1 (top, y=100) -> net_bot -> R4 (bottom, y=220)
+    # Col 0: R2 (bot, y=220) -> net_top -> R3 (top, y=100)
+    mod = Module(
+        name="sugiyama_crossing",
+        kind="circuit",
+        ports={"IN": Port(name="IN", direction="in"), "OUT": Port(name="OUT", direction="out")},
+        devices={
+            "R1": Device(ref="R1", kind="res", variant="ideal", pins={"p": "IN", "n": "n_bot"}),
+            "R2": Device(ref="R2", kind="res", variant="ideal", pins={"p": "IN", "n": "n_top"}),
+            "R3": Device(ref="R3", kind="res", variant="ideal", pins={"p": "n_top", "n": "OUT"}),
+            "R4": Device(ref="R4", kind="res", variant="ideal", pins={"p": "n_bot", "n": "OUT"}),
+        },
+    )
+    placed = {
+        "R1": render_device_symbol(mod.devices["R1"], 100.0, 100.0),
+        "R2": render_device_symbol(mod.devices["R2"], 100.0, 220.0),
+        "R3": render_device_symbol(mod.devices["R3"], 260.0, 100.0),
+        "R4": render_device_symbol(mod.devices["R4"], 260.0, 220.0),
+    }
+    res = minimize_column_crossings_barycenter(mod, placed, {"VDD"}, {"VSS"})
+    assert res.crossings_before == 1
+    assert res.crossings_after == 0
+    assert res.swaps_applied >= 1
+    # Determinism check
+    res2 = minimize_column_crossings_barycenter(mod, placed, {"VDD"}, {"VSS"})
+    assert {k: v.bbox for k, v in res.placed_devs.items()} == {k: v.bbox for k, v in res2.placed_devs.items()}
+
+
+def test_pipeline_default_enables_sugiyama_and_vpsc_deterministically(five_t_ota_module: Module) -> None:
+    cfg = FlowConfig()
+    assert cfg.enable_sugiyama_sweep is True
+    assert cfg.enable_vpsc_repair is True
+    compiler = FlowSchematicCompiler(cfg)
+    _, page1 = compiler.compile_with_snapshot(five_t_ota_module)
+    _, page2 = compiler.compile_with_snapshot(five_t_ota_module)
+    assert page1.metrics.hard_gates_passed is True
+    assert page1.svg == page2.svg

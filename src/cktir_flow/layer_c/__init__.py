@@ -1,4 +1,4 @@
-"""Layer C exports: kinematics, 2D MILP, Left-Edge, PathFinder, Hanan Steiner, tension loop, and A*."""
+"""Layer C exports: kinematics, 2D MILP, VPSC, Sugiyama, Left-Edge, PathFinder, Hanan Steiner, and A*."""
 from __future__ import annotations
 
 from .affine_kinematics import (
@@ -52,6 +52,8 @@ from .slot_actions import (
     apply_v2_column_series_swaps,
     apply_v3_polarity_flips,
 )
+from .sugiyama_sweep import SugiyamaSweepResult, minimize_column_crossings_barycenter
+from .vpsc_legalize import SeparationConstraint, legalize_2d_vpsc, solve_vpsc_1d
 
 __all__ = [
     "AffineDofSpec",
@@ -69,7 +71,9 @@ __all__ = [
     "PathFinderResult",
     "RefinementResult",
     "RoutedNetPath",
+    "SeparationConstraint",
     "SteinerTreeResult",
+    "SugiyamaSweepResult",
     "TensionLoopResult",
     "TrackAssignment",
     "allocate_left_edge_tracks",
@@ -85,6 +89,8 @@ __all__ = [
     "enforce_affine_invariants",
     "intervals_from_net_pins",
     "is_highspy_available",
+    "legalize_2d_vpsc",
+    "minimize_column_crossings_barycenter",
     "negotiate_ripup_reroute",
     "order_motifs_by_signal_flow",
     "place_general_flow_backbone",
@@ -96,6 +102,7 @@ __all__ = [
     "run_congestion_tension_loop",
     "solve_joint_2d_milp",
     "solve_vertical_jog_milp",
+    "solve_vpsc_1d",
     "straighten_u_detours_in_path",
     "try_direct_orthogonal_route",
     "widen_congested_columns",
