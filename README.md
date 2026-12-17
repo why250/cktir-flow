@@ -6,6 +6,15 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 
 `cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture — deterministically out of the box, or guided by coordinate-free `semantic-layout-plan-v1` sidecar plans.
 
+## Long-Term Vision & Positioning
+
+`cktir-flow` is designed to be **the LaTeX / browser layout engine for analog & mixed-signal schematics**—a deterministic typesetting kernel, SVS referee, and multi-EDA geometry compiler that gets **more valuable as frontier LLMs/VLMs grow stronger**, rather than competing with them on raw aesthetic intuition:
+
+- **Upward-Open Control (3-Level Progressive Override):** Smoothly scales from zero-coordinate macro semantics (`Level 1`), to optional fine-grained geometric/routing overrides where `cktir-flow` acts as a Legalizer + Completer (`Level 2`), to VLM-in-the-loop visual critique & incremental refinement (`Level 3`).
+- **Deterministic Guarantees That Models Cannot Replace:** Strict integer-grid snapping (`GRID_UNIT = 20`), zero-overlap legalization, negotiated orthogonal routing, zero-trust Layer D SVS verification (`0` opens / `0` shorts / `0` crossings), and deterministic `ModuleGeometryPlan` handoff into real EDA tools (KiCad, Xschem, LTspice, RNL).
+
+See [v0.27+ Progressive Override & VLM-in-the-Loop Roadmap](docs/v027-progressive-override-and-vlm-loop-plan.md).
+
 ## Installation
 
 ```bash
@@ -140,6 +149,8 @@ Apache-2.0
 
 ## Architecture Plans & Roadmap
 
+- [v0.27+ 3-Level Progressive Override & VLM-in-the-Loop Roadmap](docs/v027-progressive-override-and-vlm-loop-plan.md)
+- [v0.26 Semantic Layout Plan v2, Structured Rulebook & Golden Prompt Eval Plan](docs/v026-semantic-plan-v2-rulebook-and-golden-eval-plan.md)
 - [Semantic Readability & Plan Integrity (post-v0.25)](docs/semantic-readability-and-plan-integrity-plan.md)
 - [Autonomous Golden-Driven Schematic Improvement Loop (`v0.26+` Architecture Plan)](docs/autonomous-golden-improvement-loop-plan.md)
 - [Algorithm Learning Roadmap: Five Disciplines Behind Publication-Grade Schematic Synthesis](docs/algorithm-learning-roadmap.md)
