@@ -140,6 +140,8 @@ Apache-2.0
 
 ## Architecture Plans & Roadmap
 
+- [Semantic Readability & Plan Integrity (post-v0.25)](docs/semantic-readability-and-plan-integrity-plan.md)
+- [Autonomous Golden-Driven Schematic Improvement Loop (`v0.26+` Architecture Plan)](docs/autonomous-golden-improvement-loop-plan.md)
 - [Algorithm Learning Roadmap: Five Disciplines Behind Publication-Grade Schematic Synthesis](docs/algorithm-learning-roadmap.md)
 - [v0.25 Semantic–MILP Unification, Layer D Circuit Audits & Anti-Patch Plan](docs/v025-semantic-milp-unification-and-anti-patch-plan.md)
 - [v0.23 Sidecar Auto-Discovery, LLM Loop & Hierarchical Semantic Plans (`v0.23.0`)](docs/v023-sidecar-llm-loop-and-hierarchy-plan.md)
