@@ -58,14 +58,17 @@ def align_passive_bridge_chords(
 
     result = dict(placed_devs)
     net_anchors: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    active_top_ys: list[float] = []
     for ref, sym in result.items():
         dev = module.devices.get(ref)
         if dev is None or dev.kind.lower() in _TWO_TERM_PASSIVE_KINDS:
             continue
+        active_top_ys.append(sym.bbox[1])
         cx, cy = _center_xy(sym)
         for net in dev.pins.values():
             if net and net not in all_rails:
                 net_anchors[net].append((cx, cy))
+    min_ceiling_y = min(active_top_ys) if (power_rails and active_top_ys) else None
 
     moved_count = 0
     for chain_refs, net_a, net_b in chains:
@@ -118,6 +121,8 @@ def align_passive_bridge_chords(
                     flip_x=False,
                     horizontal=True,
                 )
+            if min_ceiling_y is not None and any(trial[r].bbox[1] < min_ceiling_y for r in chain_refs):
+                continue
             if count_overlaps([sr.bbox for sr in trial.values()]) == 0:
                 cand_hpwl = _chain_hpwl(trial, chain_refs, pts_a, pts_b)
                 if cand_hpwl < best_hpwl:
