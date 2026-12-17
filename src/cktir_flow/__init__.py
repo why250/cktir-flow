@@ -13,8 +13,11 @@ from .export import (
     export_snapshot_canvas_json,
     export_snapshot_rnl,
 )
+from .layer_b.legalizer import legalize_override_placements
 from .layer_b.semantic_plan import (
     SEMANTIC_PLAN_SCHEMA,
+    SEMANTIC_PLAN_V2_SCHEMA,
+    SEMANTIC_PLAN_V3_SCHEMA,
     SemanticDeviceSlot,
     SemanticLayoutPlan,
     SemanticPlanError,
@@ -23,7 +26,7 @@ from .layer_b.semantic_plan import (
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 from .viewer import build_viewer_html, serve_web_viewer
 
-__version__ = "0.26.0"
+__version__ = "0.28.0"
 
 __all__ = [
     "CrossingStyle",
@@ -35,6 +38,9 @@ __all__ = [
     "ModuleGeometryPlan",
     "PlacedSymbolPlan",
     "SEMANTIC_PLAN_SCHEMA",
+    "SEMANTIC_PLAN_V2_SCHEMA",
+    "SEMANTIC_PLAN_V3_SCHEMA",
+    "legalize_override_placements",
     "SemanticDeviceSlot",
     "SemanticLayoutPlan",
     "SemanticPlanError",

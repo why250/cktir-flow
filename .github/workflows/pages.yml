@@ -4,9 +4,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "demo/**"
       - "scripts/build_pages_showcase.py"
       - "src/cktir_flow/**"
+      - "pyproject.toml"
+      - "CHANGELOG.md"
       - ".github/workflows/pages.yml"
   release:
     types: [published]
@@ -35,7 +36,7 @@ jobs:
           path: golden-corpus
           fetch-depth: 1
 
-      - name: Shallow-clone why250/cktir benchmarks (for live demo re-rendering)
+      - name: Shallow-clone why250/cktir host
         uses: actions/checkout@v4
         with:
           repository: why250/cktir
@@ -47,14 +48,12 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install cktir-flow and build live Golden vs Flow & demo showcase
+      - name: Install cktir-flow and build Milestone Golden vs Flow comparison page
         run: |
           python3 -m pip install --upgrade pip
           pip install ./cktir-host .
           python3 scripts/build_pages_showcase.py \
             --manifest golden-corpus/manifest.json \
-            --copy-demo-dir demo \
-            --benchmarks-dir cktir-host/benchmarks \
             --out-dir _site
 
       - uses: actions/configure-pages@v5

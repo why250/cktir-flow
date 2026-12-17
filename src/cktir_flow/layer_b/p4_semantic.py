@@ -1,4 +1,4 @@
-"""Layer B — P4 Semantic Layout Plan compiler with deterministic lattice pitch-stepping."""
+"""Layer B — P4 Semantic Layout Plan compiler with deterministic lattice pitch-stepping & Level 2 legalizer."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -9,10 +9,12 @@ from cktir.model import Module
 
 from ..config import GRID_UNIT, FlowConfig
 from ..layer_a.primitives import SymbolRender, count_overlaps, draw_subckt_block, render_device_symbol
+from .legalizer import legalize_override_placements
 from .semantic_plan import SemanticLayoutPlan
 
 _ORIGIN_X: int = 180
 _ORIGIN_Y: int = 140
+_MAX_OVERRIDE_SPAN_PX: float = 6000.0
 
 
 @dataclass(frozen=True)
@@ -26,6 +28,7 @@ class SemanticPlacementResult:
     row_pitch: int
     overlaps: int
     placed_insts: dict[str, SymbolRender] = field(default_factory=dict)
+    legalizer_l1_steps: int = 0
 
 
 def _snap_to_grid(val: float, grid_unit: int = GRID_UNIT) -> int:
@@ -79,8 +82,8 @@ def place_from_semantic_plan(
     """Map a validated SemanticLayoutPlan onto ``GRID_UNIT`` coordinates with deterministic overlap stepping.
 
     Supports flat device modules, pure hierarchical instance modules, and mixed device+instance modules.
-    Computes column-directed port sides and dynamic pitch floors for instance blocks before stepping
-    ``col_pitch`` and ``row_pitch`` by ``cfg.grid_unit`` up to ``cfg.semantic_plan_max_pitch_steps``.
+    Honors optional Level 2 overrides (``grid_dx``/``grid_dy`` or ``grid_xy``) and invokes the minimal-L1
+    legalizer whenever overrides introduce overlaps.
     """
     cfg = config or FlowConfig()
     grid_u = int(cfg.grid_unit)
@@ -99,12 +102,21 @@ def place_from_semantic_plan(
     eff_cols: dict[str, float] = {s.ref: s.col + group_col_offset.get(s.ref, 0.0) for s in plan.placements}
     min_col = min(eff_cols.values())
     min_tier = min(s.tier for s in plan.placements)
+    slot_map = {s.ref: s for s in plan.placements}
+
+    has_grid_overrides = any(
+        s.grid_xy is not None or s.grid_dx != 0 or s.grid_dy != 0 for s in plan.placements
+    )
+    grid_xy_slots = [s for s in plan.placements if s.grid_xy is not None]
+    min_gxy_x = min((s.grid_xy[0] for s in grid_xy_slots if s.grid_xy is not None), default=0)
+    min_gxy_y = min((s.grid_xy[1] for s in grid_xy_slots if s.grid_xy is not None), default=0)
+    gxy_shift_x = -min_gxy_x if min_gxy_x < 0 else 0
+    gxy_shift_y = -min_gxy_y if min_gxy_y < 0 else 0
 
     has_insts = any(
         s.is_instance or (s.ref not in module.devices and s.ref in module.instances)
         for s in plan.placements
     )
-    # Build normalized integer column map per net for directional instance port placement
     slot_col_idx: dict[str, int] = {s.ref: int(round(s.col - min_col)) for s in plan.placements}
     max_col_idx = max(slot_col_idx.values(), default=0)
     net_cols: dict[str, set[int]] = defaultdict(set)
@@ -116,7 +128,6 @@ def place_from_semantic_plan(
             if net and net not in all_rails:
                 net_cols[net].add(c_idx)
 
-    # Pre-classify instance ports and measure dynamic block-size pitch floor
     inst_port_sides: dict[str, tuple[list[str], list[str], list[str], list[str]]] = {}
     max_inst_w = 0.0
     max_inst_h = 0.0
@@ -172,15 +183,20 @@ def place_from_semantic_plan(
         col_map: dict[str, int] = {}
 
         if has_insts:
-            # Group by column and stack in exact tier order so tall blocks never waste empty gaps or overlap
             by_col: dict[float, list] = defaultdict(list)
             for slot in plan.placements:
                 by_col[eff_cols[slot.ref]].append(slot)
             for col_val in sorted(by_col):
-                cx = _snap_to_grid(origin_x + (col_val - min_col) * col_pitch, grid_u)
+                base_cx = _snap_to_grid(origin_x + (col_val - min_col) * col_pitch, grid_u)
                 cur_bottom = float(_ORIGIN_Y - 40)
                 for slot in sorted(by_col[col_val], key=lambda s: (s.tier, s.ref)):
                     target_cy = _snap_to_grid(_ORIGIN_Y + (slot.tier - min_tier) * row_pitch, grid_u)
+                    cx = base_cx + slot.grid_dx * grid_u
+                    if slot.grid_xy is not None:
+                        cx = origin_x + (slot.grid_xy[0] + gxy_shift_x) * grid_u
+                        target_cy = _ORIGIN_Y + (slot.grid_xy[1] + gxy_shift_y) * grid_u
+                    else:
+                        target_cy = target_cy + slot.grid_dy * grid_u
                     is_inst = slot.is_instance or (slot.ref not in module.devices and slot.ref in module.instances)
                     if is_inst:
                         inst = module.instances[slot.ref]
@@ -188,7 +204,7 @@ def place_from_semantic_plan(
                         rows = max(len(l_p), len(r_p), 1)
                         half_h = max(86.0, 26.0 + rows * 22.0) / 2.0
                         min_cy = _snap_to_grid(cur_bottom + 72.0 + half_h, grid_u)
-                        cy = max(target_cy, min_cy)
+                        cy = target_cy if slot.grid_xy is not None else max(target_cy, min_cy)
                         sym = draw_subckt_block(
                             cx,
                             cy,
@@ -206,7 +222,7 @@ def place_from_semantic_plan(
                     else:
                         dev = module.devices[slot.ref]
                         min_cy = _snap_to_grid(cur_bottom + 80.0, grid_u)
-                        cy = max(target_cy, min_cy)
+                        cy = target_cy if slot.grid_xy is not None else max(target_cy, min_cy)
                         sym = render_device_symbol(
                             dev,
                             cx,
@@ -219,8 +235,12 @@ def place_from_semantic_plan(
                         cur_bottom = sym.bbox[3]
         else:
             for slot in plan.placements:
-                cx = _snap_to_grid(origin_x + (eff_cols[slot.ref] - min_col) * col_pitch, grid_u)
-                cy = _snap_to_grid(_ORIGIN_Y + (slot.tier - min_tier) * row_pitch, grid_u)
+                if slot.grid_xy is not None:
+                    cx = origin_x + (slot.grid_xy[0] + gxy_shift_x) * grid_u
+                    cy = _ORIGIN_Y + (slot.grid_xy[1] + gxy_shift_y) * grid_u
+                else:
+                    cx = _snap_to_grid(origin_x + (eff_cols[slot.ref] - min_col) * col_pitch, grid_u) + slot.grid_dx * grid_u
+                    cy = _snap_to_grid(_ORIGIN_Y + (slot.tier - min_tier) * row_pitch, grid_u) + slot.grid_dy * grid_u
                 dev = module.devices[slot.ref]
                 placed_devs[slot.ref] = render_device_symbol(
                     dev,
@@ -230,6 +250,33 @@ def place_from_semantic_plan(
                     horizontal=slot.horizontal,
                 )
                 col_map[slot.ref] = int(round(slot.col - min_col))
+
+        legalizer_steps = 0
+        if has_grid_overrides and placed_devs and not placed_insts:
+            xs = [b for sr in placed_devs.values() for b in (sr.bbox[0], sr.bbox[2])]
+            ys = [b for sr in placed_devs.values() for b in (sr.bbox[1], sr.bbox[3])]
+            scatter_exceeded = (
+                (max(xs) - min(xs) > _MAX_OVERRIDE_SPAN_PX)
+                or (max(ys) - min(ys) > _MAX_OVERRIDE_SPAN_PX)
+            )
+            if scatter_exceeded:
+                # Guard against wildly scattered grid_xy: fall back to clean pitch-stepped slots
+                for slot in plan.placements:
+                    cx = _snap_to_grid(origin_x + (eff_cols[slot.ref] - min_col) * col_pitch, grid_u)
+                    cy = _snap_to_grid(_ORIGIN_Y + (slot.tier - min_tier) * row_pitch, grid_u)
+                    placed_devs[slot.ref] = render_device_symbol(
+                        module.devices[slot.ref], cx, cy, flip_x=slot.flip_x, horizontal=slot.horizontal,
+                    )
+            else:
+                overlaps_pre = count_overlaps([sr.bbox for sr in placed_devs.values()])
+                if overlaps_pre > 0 or min(xs) < 60.0 or min(ys) < 60.0:
+                    placed_devs, legalizer_steps = legalize_override_placements(
+                        placed_devs,
+                        module=module,
+                        slot_map=slot_map,
+                        grid_unit=grid_u,
+                        min_clearance=grid_u,
+                    )
 
         all_bboxes = [sr.bbox for sr in placed_devs.values()] + [sr.bbox for sr in placed_insts.values()]
         overlaps = count_overlaps(all_bboxes)
@@ -241,6 +288,7 @@ def place_from_semantic_plan(
             col_pitch=col_pitch,
             row_pitch=row_pitch,
             overlaps=overlaps,
+            legalizer_l1_steps=legalizer_steps,
         )
         if best_result is None or overlaps < best_result.overlaps:
             best_result = result

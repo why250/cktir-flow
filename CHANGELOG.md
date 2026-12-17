@@ -2,6 +2,14 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [0.28.0] - 2026-12-17
+
+### Added
+- **Level 2 Placement Legalizer & Grid Override Schema (`layer_b/legalizer.py`, `layer_b/plan_overrides.py`, `layer_b/semantic_plan.py`, `layer_b/p4_semantic.py`, G1):** Adds optional `grid_dx`/`grid_dy` and `grid_xy` per-device overrides for `semantic-layout-plan-v2` and `semantic-layout-plan-v3` with minimal-L1-displacement overlap legalization (`legalize_override_placements`), bounding-box scatter guard, and `GRID_UNIT` alignment.
+- **Level 2 Soft Routing Corridors (`layer_c/corridor_guide.py`, `layer_c/astar.py`, `layer_c/ortho_router.py`, `layer_b/p6_closure.py`, G2):** Adds `net_hints.waypoints` soft A* attractors (admissible cost discount capped at `0.45`, obstacle keepouts stay hard-blocked) and consecutive `net_hints.diff_pairs` mirrored corridor guidance.
+- **Level 2 Explicit Port Sides & Anchors (`layer_b/p6_ports.py`, `layer_b/p6_closure.py`, G3):** Honors `port_sides` (`left`/`right`/`top`/`bottom` with declared ordering) and `port_anchors` (`[gx, gy]`) in P6 port badge placement with verified `ModuleGeometryPlan` roundtrip fidelity.
+- **Level 3 VLM-in-the-Loop Visual Self-Reflection CLI (`scripts/vlm_refine_plan.py`, G4):** Stdlib-only multimodal critique loop with optional PNG rasterization, bounded JSON delta patch contract (`set_placements`, `add_stub_nets`, `add_groups`, `set_waypoints`, `set_port_sides`), and monotonic Layer D SVS acceptance gating (`--max-iters 2`).
+
 ## [0.26.0] - 2026-12-16
 
 ### Added

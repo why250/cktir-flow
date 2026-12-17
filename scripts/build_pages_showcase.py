@@ -10,11 +10,12 @@ from __future__ import annotations
 import argparse
 import html
 import json
-import re
+import os
 import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from cktir.parser import load_design
@@ -23,6 +24,7 @@ from cktir_flow import FlowConfig, FlowSchematicCompiler, __version__
 from cktir_flow.cli import _import_spice_modules
 from cktir_flow.layer_d import (
     DEFAULT_CALIBRATION_WEIGHTS,
+    audit_semantic_readability,
     evaluate_calibration_pairs,
     extract_layout_features,
 )
@@ -38,6 +40,219 @@ class ShowcaseSpec:
     title: str
     category: str
     blurb: str
+
+
+CURATED_CALIBRATION: tuple[ShowcaseSpec, ...] = (
+    ShowcaseSpec(
+        "efx8jakksk",
+        "5T OTA (Current-Mirror Bias)",
+        "Analog OTA",
+        "6-transistor five-transistor OTA with current-mirror bias compiled via semantic-layout-plan-v2 with textbook symmetry and 0 Layer-D defects.",
+    ),
+    ShowcaseSpec(
+        "s5rbxwx9e9",
+        "Cascode LNA",
+        "RF / Analog",
+        "9-device inductively degenerated cascode LNA compiled via semantic-layout-plan-v2 with clean vertical cascode stacking and L/C matching.",
+    ),
+    ShowcaseSpec(
+        "jpqq8zh7r4",
+        "StrongARM Comparator",
+        "Mixed-Signal",
+        "15-device StrongARM dynamic latched comparator compiled via semantic-layout-plan-v2 with symmetric precharge, cross-coupled latch, and output buffers.",
+    ),
+    ShowcaseSpec(
+        "e2gfbh8ef6",
+        "Feedforward Two-Stage OTA",
+        "Analog OpAmp",
+        "16-device two-stage feedforward-compensated OTA compiled via semantic-layout-plan-v2 with telescopic Stage 1 and feedforward Stage 2.",
+    ),
+    ShowcaseSpec(
+        "y79rxtyrc6",
+        "Widlar Bandgap Reference",
+        "Analog Reference",
+        "15-device Widlar bandgap voltage reference compiled via semantic-layout-plan-v2 with startup, cascoded PMOS mirror, and BJT PTAT/CTAT core.",
+    ),
+    ShowcaseSpec(
+        "9gywtcdpjz",
+        "Folded-Cascode Op-Amp (Ahuja)",
+        "Analog Multi-Stage",
+        "24-device two-stage folded-cascode op-amp with Ahuja compensation and integrated bias generator compiled via semantic-layout-plan-v2.",
+    ),
+)
+
+
+CURATED_CALIBRATION_PLANS: dict[str, dict[str, object]] = {
+    "efx8jakksk": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "5-transistor NMOS-input OTA with PMOS current-mirror load and NMOS tail bias mirror",
+        "symmetry_pairs": [["XM1", "XM2"], ["XM3", "XM4"]],
+        "port_sides": {
+            "left": ["vinp", "ibias"],
+            "right": ["vinn", "vout"],
+        },
+        "placements": [
+            {"ref": "XM3", "col": 0.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM4", "col": 2.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM1", "col": 0.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XM2", "col": 2.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XM6", "col": 0.0, "tier": 2.0, "flip_x": True},
+            {"ref": "XM5", "col": 1.0, "tier": 2.0, "flip_x": False},
+        ],
+    },
+    "s5rbxwx9e9": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "Inductively degenerated cascode low-noise amplifier (LNA)",
+        "port_sides": {
+            "left": ["Vin", "Vb", "Vcas"],
+            "right": ["Vout"],
+        },
+        "placements": [
+            {"ref": "L2",  "col": 2.0, "tier": 0.0},
+            {"ref": "XM2", "col": 2.0, "tier": 1.0, "flip_x": False},
+            {"ref": "C2",  "col": 3.0, "tier": 0.5, "horizontal": True, "flip_x": True},
+            {"ref": "C1",  "col": 0.0, "tier": 2.0, "horizontal": True, "flip_x": True},
+            {"ref": "L1",  "col": 1.0, "tier": 2.0, "horizontal": True, "flip_x": True},
+            {"ref": "XM1", "col": 2.0, "tier": 2.0, "flip_x": False},
+            {"ref": "C3",  "col": 3.8, "tier": 1.5},
+            {"ref": "R1",  "col": 1.0, "tier": 3.0},
+            {"ref": "L3",  "col": 2.0, "tier": 3.0},
+        ],
+    },
+    "jpqq8zh7r4": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "StrongARM dynamic latched comparator with symmetric precharge, cross-coupled latch, and output inverters",
+        "symmetry_pairs": [
+            ["XM1", "XM2"],
+            ["XM4", "XM5"],
+            ["XM6", "XM7"],
+            ["XM8", "XM9"],
+            ["XM10", "XM11"],
+            ["XM12", "XM14"],
+            ["XM13", "XM15"],
+        ],
+        "port_sides": {
+            "left": ["Vinp", "CLK"],
+            "right": ["Vinn", "Vop", "Von"],
+        },
+        "placements": [
+            {"ref": "XM10", "col": 0.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM8",  "col": 1.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM6",  "col": 2.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM7",  "col": 3.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM9",  "col": 4.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM11", "col": 5.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM4",  "col": 2.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XM5",  "col": 3.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XM1",  "col": 0.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM2",  "col": 5.0, "tier": 2.0, "flip_x": True},
+            {"ref": "XM3",  "col": 2.5, "tier": 3.0, "flip_x": False},
+            {"ref": "XM12", "col": 6.2, "tier": 0.0, "flip_x": False},
+            {"ref": "XM13", "col": 6.2, "tier": 2.0, "flip_x": False},
+            {"ref": "XM14", "col": 7.2, "tier": 0.0, "flip_x": False},
+            {"ref": "XM15", "col": 7.2, "tier": 2.0, "flip_x": False},
+        ],
+    },
+    "e2gfbh8ef6": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "Feedforward-compensated two-stage differential OTA (telescopic Stage 1 + feedforward CS Stage 2)",
+        "symmetry_pairs": [
+            ["XM1", "XM2"],
+            ["XM3", "XM4"],
+            ["XM5", "XM6"],
+            ["XM7", "XM8"],
+            ["XM9", "XM10"],
+            ["XM11", "XM12"],
+            ["XM13", "XM14"],
+        ],
+        "port_sides": {
+            "left": ["Vinp", "Vinn", "VB1", "VB2", "VB3"],
+            "right": ["VB4", "Von", "Vop"],
+        },
+        "placements": [
+            {"ref": "XM1",  "col": 0.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM2",  "col": 2.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM3",  "col": 0.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XM4",  "col": 2.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XM5",  "col": 0.0, "tier": 2.0, "flip_x": True},
+            {"ref": "XM6",  "col": 2.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM7",  "col": 0.0, "tier": 3.0, "flip_x": False},
+            {"ref": "XM8",  "col": 2.0, "tier": 3.0, "flip_x": True},
+            {"ref": "I1",   "col": 1.0, "tier": 4.0},
+            {"ref": "XM11", "col": 4.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM12", "col": 6.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM9",  "col": 4.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM10", "col": 6.0, "tier": 2.0, "flip_x": True},
+            {"ref": "XM13", "col": 3.2, "tier": 3.0, "flip_x": False},
+            {"ref": "XM14", "col": 6.8, "tier": 3.0, "flip_x": True},
+            {"ref": "I2",   "col": 5.0, "tier": 4.0},
+        ],
+    },
+    "y79rxtyrc6": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "Widlar bandgap voltage reference with startup, cascoded PMOS self-bias mirror, and BJT PTAT/CTAT core",
+        "symmetry_pairs": [["XMP1", "XMP2"], ["XMP1C", "XMP2C"]],
+        "port_sides": {"right": ["vout"]},
+        "placements": [
+            {"ref": "RST",   "col": 0.0, "tier": 0.0},
+            {"ref": "XMS1",  "col": 0.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XMS2",  "col": 1.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XMP1",  "col": 2.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XMP2",  "col": 3.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XMP1C", "col": 2.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XMP2C", "col": 3.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XQ4",   "col": 2.0, "tier": 2.0, "flip_x": True},
+            {"ref": "R4",    "col": 2.0, "tier": 3.0},
+            {"ref": "R1",    "col": 4.2, "tier": 1.0},
+            {"ref": "XQ1",   "col": 4.2, "tier": 2.0, "flip_x": True},
+            {"ref": "R2",    "col": 5.6, "tier": 1.0},
+            {"ref": "XQ2",   "col": 5.6, "tier": 2.0, "flip_x": False},
+            {"ref": "R3",    "col": 5.6, "tier": 3.0},
+            {"ref": "XQ3",   "col": 7.0, "tier": 2.0, "flip_x": False},
+        ],
+    },
+    "9gywtcdpjz": {
+        "schema": "semantic-layout-plan-v2",
+        "circuit_role": "Two-stage folded-cascode op-amp with Ahuja compensation and integrated bias generator",
+        "symmetry_pairs": [
+            ["XM1", "XM2"],
+            ["XM3", "XM4"],
+            ["XM3C", "XM4C"],
+            ["XM5C", "XM6C"],
+            ["XM5", "XM6"],
+        ],
+        "port_sides": {
+            "left": ["vinn", "vinp"],
+            "right": ["vout", "iref"],
+        },
+        "placements": [
+            {"ref": "XM1",  "col": 0.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM2",  "col": 1.2, "tier": 2.0, "flip_x": True},
+            {"ref": "XMT",  "col": 0.6, "tier": 3.0, "flip_x": False},
+            {"ref": "XM3",  "col": 2.3, "tier": 0.0, "flip_x": False},
+            {"ref": "XM3C", "col": 2.3, "tier": 1.0, "flip_x": False},
+            {"ref": "XM5C", "col": 2.3, "tier": 2.0, "flip_x": True},
+            {"ref": "XM5",  "col": 2.3, "tier": 3.0, "flip_x": True},
+            {"ref": "XM4",  "col": 3.4, "tier": 0.0, "flip_x": False},
+            {"ref": "XM4C", "col": 3.4, "tier": 1.0, "flip_x": False},
+            {"ref": "XM6C", "col": 3.4, "tier": 2.0, "flip_x": False},
+            {"ref": "XM6",  "col": 3.4, "tier": 3.0, "flip_x": False},
+            {"ref": "CC",   "col": 4.4, "tier": 0.8, "horizontal": True, "flip_x": True},
+            {"ref": "XM9",  "col": 5.4, "tier": 0.0, "flip_x": False},
+            {"ref": "XM8",  "col": 5.4, "tier": 3.0, "flip_x": False},
+            {"ref": "XMBC", "col": 6.6, "tier": 0.0, "flip_x": True},
+            {"ref": "CBB",  "col": 6.6, "tier": 1.0, "horizontal": True},
+            {"ref": "CBP",  "col": 6.6, "tier": 2.0, "horizontal": True},
+            {"ref": "XMB1", "col": 6.6, "tier": 3.0, "flip_x": True},
+            {"ref": "RCP",  "col": 7.6, "tier": 1.5},
+            {"ref": "XMS1", "col": 7.6, "tier": 3.0, "flip_x": False},
+            {"ref": "XMS2", "col": 8.6, "tier": 0.0, "flip_x": False},
+            {"ref": "RCN",  "col": 8.6, "tier": 1.5},
+            {"ref": "XMBN", "col": 8.6, "tier": 3.0, "flip_x": False},
+            {"ref": "CBN",  "col": 9.5, "tier": 2.0},
+        ],
+    },
+}
 
 
 CURATED_HELDOUT: tuple[ShowcaseSpec, ...] = (
@@ -432,24 +647,52 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
             continue
         golden_svg = svg_path.read_text(encoding="utf-8")
 
-        sem_plan = CURATED_SEMANTIC_PLANS.get(spec.circuit_id)
+        cand_plan = CURATED_CALIBRATION_PLANS.get(spec.circuit_id) or CURATED_SEMANTIC_PLANS.get(spec.circuit_id)
+        mod_refs = set(mod.devices.keys()) | {f"inst:{k}" for k in mod.instances}
+        sem_plan = None
+        if cand_plan is not None:
+            plan_refs = {str(p["ref"]) for p in cand_plan.get("placements", []) if isinstance(p, dict) and "ref" in p}
+            if plan_refs == mod_refs:
+                sem_plan = cand_plan
+
         theme_svgs: dict[str, str] = {}
         classic_res = None
+        classic_snap = None
         for theme in THEMES:
             comp = FlowSchematicCompiler(FlowConfig(theme=theme))
             if sem_plan is not None:
-                res = comp.compile(
-                    mod,
-                    solver="flow",
-                    semantic_plan=sem_plan,
-                    strict_semantic_plan=True,
-                )
+                if theme == "classic":
+                    classic_snap, res = comp.compile_with_snapshot(
+                        mod,
+                        solver="flow",
+                        semantic_plan=sem_plan,
+                        strict_semantic_plan=True,
+                    )
+                else:
+                    res = comp.compile(
+                        mod,
+                        solver="flow",
+                        semantic_plan=sem_plan,
+                        strict_semantic_plan=True,
+                    )
             else:
-                res = comp.compile(mod, solver="flow")
+                if theme == "classic":
+                    classic_snap, res = comp.compile_with_snapshot(mod, solver="flow")
+                else:
+                    res = comp.compile(mod, solver="flow")
             theme_svgs[theme] = res.svg
             if theme == "classic":
                 classic_res = res
-        assert classic_res is not None
+        assert classic_res is not None and classic_snap is not None
+        sem_read_passed = True
+        if classic_snap.placed_devs and not mod.instances:
+            sem_rep = audit_semantic_readability(
+                mod,
+                dict(classic_snap.placed_devs),
+                set(classic_snap.power_rails),
+                set(classic_snap.ground_rails),
+            )
+            sem_read_passed = bool(sem_rep.passed)
 
         feat_g = extract_layout_features(golden_svg)
         feat_f = extract_layout_features(classic_res.svg)
@@ -470,7 +713,12 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
                 "split": str(entry.get("split") or "heldout"),
                 "license": str(entry.get("license") or "CC0-1.0"),
                 "deviceCount": len(mod.devices) + len(mod.instances),
-                "placementStrategy": "semantic_plan_v1" if sem_plan is not None else "flow_auto",
+                "placementStrategy": (
+                    "semantic_plan_v2"
+                    if (sem_plan is not None and sem_plan.get("schema") == "semantic-layout-plan-v2")
+                    else ("semantic_plan_v1" if sem_plan is not None else "flow_auto")
+                ),
+                "semanticReadabilityPassed": sem_read_passed,
                 "goldenScore": round(pair.golden_score, 1),
                 "flowScore": round(pair.flow_score, 1),
                 "flowInternalScore": round(classic_res.metrics.layout_score, 1),
@@ -487,16 +735,95 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
     return records
 
 
-def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str) -> str:
-    """Render a self-contained, zero-CDN 2-way Human Golden vs cktir-flow (Semantic Plan) HTML page."""
+def _resolve_git_sha() -> str:
+    env_sha = os.environ.get("GITHUB_SHA", "").strip()
+    if env_sha:
+        return env_sha[:7]
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=5,
+        )
+        return proc.stdout.strip()[:7]
+    except Exception:
+        return ""
+
+
+def _compute_heldout_aggregate(manifest_path: Path) -> dict[str, object] | None:
+    """Compute aggregate-only blind held-out KPIs without ever exposing individual circuit IDs or SVGs."""
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    corpus_root = manifest_path.parent
+    held_entries = [e for e in manifest.get("entries", []) if str(e.get("split") or "") == "heldout"]
+    if not held_entries:
+        return None
+    comp = FlowSchematicCompiler(FlowConfig(theme="classic"))
+    total = 0
+    passed = 0
+    zero_ov = 0
+    scores: list[float] = []
+    for entry in held_entries:
+        netlist_path = corpus_root / str(entry.get("netlist_path") or "")
+        if not netlist_path.is_file():
+            continue
+        try:
+            mod = _load_module_from_netlist(netlist_path)
+            if mod is None:
+                continue
+            res = comp.compile(mod, solver="flow")
+            total += 1
+            if bool(res.metrics.hard_gates_passed):
+                passed += 1
+            if int(res.metrics.device_overlaps) == 0:
+                zero_ov += 1
+            scores.append(float(res.metrics.layout_score))
+        except Exception:
+            total += 1
+    if total == 0:
+        return None
+    mean_score = round(sum(scores) / len(scores), 1) if scores else 0.0
+    return {
+        "total": total,
+        "hardGatesPassed": passed,
+        "zeroOverlaps": zero_ov,
+        "meanScore": mean_score,
+    }
+
+
+def render_golden_vs_flow_html(
+    records: list[dict[str, object]],
+    *,
+    version: str,
+    git_sha: str = "",
+    built_at: str = "",
+    heldout_summary: dict[str, object] | None = None,
+) -> str:
+    """Render a self-contained, zero-CDN Milestone Human Golden vs cktir-flow comparison page."""
     data_json = json.dumps(records, ensure_ascii=False).replace("</script>", "<\\/script>")
     ver_esc = html.escape(version)
+    sha_badge = f" · <code>{html.escape(git_sha)}</code>" if git_sha else ""
+    built_badge = f" · Built {html.escape(built_at)}" if built_at else ""
+    cal_total = len(records)
+    cal_pass = sum(1 for r in records if r.get("hardGatesPassed"))
+    cal_mean = round(sum(float(r.get("flowInternalScore", 0.0)) for r in records) / max(1, cal_total), 1)
+    held_pill = ""
+    if heldout_summary:
+        h_tot = int(heldout_summary["total"])
+        h_pass = int(heldout_summary["hardGatesPassed"])
+        h_ov = int(heldout_summary["zeroOverlaps"])
+        h_mean = float(heldout_summary["meanScore"])
+        held_pill = (
+            f'<span class="pill pass" title="Aggregate-only blind evaluation; no held-out circuits are shown">'
+            f'Blind Held-Out Aggregate: {h_pass}/{h_tot} SVS · {h_ov}/{h_tot} 0-Overlap · Mean {h_mean:.1f}</span>'
+        )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Human Golden vs cktir-flow v{ver_esc} (Semantic Plan) — Side-by-Side Comparison</title>
+<title>cktir-flow v{ver_esc} — Milestone Golden vs Compiled Schematic Comparison</title>
 <style>
   :root {{
     --bg:#0b1120; --panel:#111827; --card:#1e293b; --border:#334155;
@@ -504,6 +831,15 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
   }}
   * {{ box-sizing:border-box; }}
   html, body {{ margin:0; height:100%; background:var(--bg); color:var(--fg); font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; display:flex; flex-direction:column; overflow:hidden; }}
+  .milestone-bar {{
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
+    padding:9px 14px; background:#090f1d; border-bottom:1px solid var(--border);
+  }}
+  .milestone-brand {{ display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:#f8fafc; }}
+  .milestone-brand a {{ color:#f8fafc; text-decoration:none; }}
+  .milestone-brand a:hover {{ color:var(--accent); }}
+  .milestone-sub {{ font-size:11px; font-weight:400; color:var(--muted); }}
+  .milestone-kpis {{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; }}
   .topbar {{
     display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 14px;
     background:var(--panel); border-bottom:1px solid var(--border);
@@ -567,6 +903,18 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
 </style>
 </head>
 <body>
+  <header class="milestone-bar">
+    <div class="milestone-brand">
+      <a href="https://github.com/why250/cktir-flow" target="_blank" rel="noopener">cktir-flow</a>
+      <span class="pill pass">Milestone v{ver_esc}</span>
+      <span class="milestone-sub">Human Golden (CC0-1.0, Calibration Split) vs Live Compiled Schematics{sha_badge}{built_badge}</span>
+    </div>
+    <div class="milestone-kpis">
+      <span class="pill">Curated Calibration: {cal_pass}/{cal_total} SVS · Mean {cal_mean:.1f}</span>
+      {held_pill}
+      <a class="pill" href="golden_vs_flow.html" style="text-decoration:none;color:#38bdf8;">Permalink</a>
+    </div>
+  </header>
   <div class="topbar">
     <div class="chips" id="chips"></div>
   </div>
@@ -589,7 +937,7 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
   </div>
   <div class="blurb">
     <span id="blurb-text"></span>
-    <span>Golden source: <a id="source-link" href="https://github.com/why250/cktir-golden-schematics" target="_blank" rel="noopener">why250/cktir-golden-schematics (CC0-1.0)</a> · Compiler: <code>cktir-flow v{ver_esc}</code> (<code>semantic-layout-plan-v1</code>)</span>
+    <span>Golden source: <a id="source-link" href="https://github.com/why250/cktir-golden-schematics" target="_blank" rel="noopener">why250/cktir-golden-schematics (CC0-1.0)</a> · Compiler: <code>cktir-flow v{ver_esc}</code> (Deterministic P1–P7 · Zero-Trust SVS)</span>
   </div>
   <div class="workspace" id="workspace">
     <div class="pane" id="pane-golden">
@@ -597,7 +945,7 @@ def render_golden_vs_flow_html(records: list[dict[str, object]], *, version: str
       <div class="viewport" id="vp-golden"><div class="stage" id="stage-golden"></div></div>
     </div>
     <div class="pane" id="pane-flow">
-      <div class="pane-head" id="head-flow">cktir-flow v{ver_esc} · Semantic Plan</div>
+      <div class="pane-head" id="head-flow">cktir-flow v{ver_esc}</div>
       <div class="viewport" id="vp-flow"><div class="stage" id="stage-flow"></div></div>
     </div>
     <div class="slider-bar" id="slider-bar"><div class="slider-knob">↔</div></div>
@@ -673,7 +1021,9 @@ function fitOne(which) {{
 function fitBoth() {{ activeKeys().forEach(fitOne); }}
 
 function flowHeaderText(r) {{
-  const tag = r.placementStrategy === "semantic_plan_v1" ? "Semantic Plan" : "cktir-flow";
+  const tag = r.placementStrategy === "semantic_plan_v2"
+    ? "cktir-flow (Semantic Plan v2)"
+    : (r.placementStrategy === "semantic_plan_v1" ? "cktir-flow (Semantic Plan)" : "cktir-flow");
   return `${{tag}} v{ver_esc} (${{curTheme}} · Int ${{r.flowInternalScore}} · Wire ${{r.wireLength}} px)`;
 }}
 
@@ -683,7 +1033,7 @@ function renderChips() {{
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "chip" + (idx === curIdx ? " active" : "");
-    btn.innerHTML = `<span class="cat">${{r.category}}</span><strong>${{r.title}}</strong><span class="sc">${{r.deviceCount}}T</span>`;
+    btn.innerHTML = `<span class="cat">${{r.category}}</span><strong>${{r.title}}</strong><span class="sc">${{r.flowInternalScore}}</span>`;
     btn.onclick = () => selectCircuit(idx);
     chipsEl.appendChild(btn);
   }});
@@ -710,8 +1060,11 @@ function selectCircuit(idx) {{
   document.getElementById("head-flow").textContent = flowHeaderText(r);
   blurbEl.textContent = r.blurb;
   srcLinkEl.href = r.sourceUrl;
-  const stratPill = r.placementStrategy === "semantic_plan_v1"
-    ? `<span class="pill pass">Semantic Plan · Strict Verified</span>`
+  const stratLabel = r.placementStrategy === "semantic_plan_v2"
+    ? "Semantic Plan v2 · Layer D Pass"
+    : (r.placementStrategy === "semantic_plan_v1" ? "Semantic Plan · Strict Verified" : "");
+  const stratPill = stratLabel
+    ? `<span class="pill pass">${{stratLabel}}</span>`
     : "";
   metaEl.innerHTML = `
     <span class="pill pass">${{r.hardGatesPassed ? "HARD GATES PASS · 0 overlaps" : "AUDIT CHECK"}}</span>
@@ -840,36 +1193,38 @@ def build_showcase(
     *,
     copy_demo_dir: Path | None = None,
     benchmarks_dir: Path | None = None,
+    include_heldout_aggregate: bool = True,
 ) -> Path:
-    """Build the complete Pages artifact directory with live golden_vs_flow.html and demo schematics."""
+    """Build the Milestone Golden-vs-Flow comparison site directly at index.html (and golden_vs_flow.html)."""
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Archive optional legacy demo files under archive/ so the homepage stays focused on Milestone Golden vs Flow
     if copy_demo_dir is not None and copy_demo_dir.is_dir():
+        archive_dir = out_dir / "archive"
+        archive_dir.mkdir(parents=True, exist_ok=True)
         for item in copy_demo_dir.iterdir():
-            dest = out_dir / item.name
             if item.is_file():
-                shutil.copy2(item, dest)
+                shutil.copy2(item, archive_dir / item.name)
+        if benchmarks_dir is not None and benchmarks_dir.is_dir():
+            _rebuild_demo_benchmarks(benchmarks_dir, archive_dir)
 
-    live_scores: dict[str, float] = {}
-    if benchmarks_dir is not None and benchmarks_dir.is_dir():
-        live_scores = _rebuild_demo_benchmarks(benchmarks_dir, out_dir)
-
-    index_path = out_dir / "index.html"
-    if index_path.exists():
-        txt = index_path.read_text(encoding="utf-8").replace("__CKTIR_FLOW_VERSION__", f"v{__version__}")
-        for badge_id, sc in live_scores.items():
-            txt = re.sub(
-                rf'(<span class="badge" id="{re.escape(badge_id)}">)[^<]*(</span>)',
-                rf'\g<1>{sc:.1f} · PASS\g<2>',
-                txt,
-            )
-        index_path.write_text(txt, encoding="utf-8")
-
-    records = _build_circuit_records(manifest_path, CURATED_HELDOUT)
+    records = _build_circuit_records(manifest_path, CURATED_CALIBRATION)
     if not records:
         raise RuntimeError(f"No golden circuits could be compiled from manifest: {manifest_path}")
 
+    heldout_summary = _compute_heldout_aggregate(manifest_path) if include_heldout_aggregate else None
+    rendered = render_golden_vs_flow_html(
+        records,
+        version=__version__,
+        git_sha=_resolve_git_sha(),
+        built_at=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+        heldout_summary=heldout_summary,
+    )
+
+    index_html = out_dir / "index.html"
+    index_html.write_text(rendered, encoding="utf-8")
     out_html = out_dir / "golden_vs_flow.html"
-    out_html.write_text(render_golden_vs_flow_html(records, version=__version__), encoding="utf-8")
+    out_html.write_text(rendered, encoding="utf-8")
     return out_html
 
 

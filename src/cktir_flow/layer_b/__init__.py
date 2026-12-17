@@ -132,7 +132,8 @@ def _run_p4_to_p7(
     s4_base = s4
     post_p4_applied = False
     if (
-        cfg.enable_sugiyama_sweep
+        semantic_plan is None
+        and cfg.enable_sugiyama_sweep
         and s4.placed_devs
         and not canon.instances
         and not s4.box_internal_svg
@@ -150,7 +151,8 @@ def _run_p4_to_p7(
             post_p4_applied = True
 
     if (
-        cfg.enable_joint_milp_2d
+        semantic_plan is None
+        and cfg.enable_joint_milp_2d
         and s4.placed_devs
         and not canon.instances
         and not s4.box_internal_svg
@@ -179,6 +181,13 @@ def _run_p4_to_p7(
             config=cfg,
             enable_bus_corridors=enable_bus_corridors,
             forced_stub_nets=(semantic_plan.net_hints.stub_nets if semantic_plan is not None else ()),
+            net_hints=(semantic_plan.net_hints if semantic_plan is not None else None),
+            preferred_port_sides=(
+                semantic_plan.port_sides_map() if semantic_plan is not None and semantic_plan.port_sides else None
+            ),
+            preferred_port_anchors=(
+                semantic_plan.port_anchors_map() if semantic_plan is not None and semantic_plan.port_anchors else None
+            ),
         )
         return run_p7_annotate(canon, s6_loc, dc_op=dc_op, config=cfg)
 
