@@ -36,6 +36,7 @@ from ..layer_c.ortho_router import (
 from ..layer_c.ortho_router import (
     route_net_orthogonal as _route_net_orthogonal,
 )
+from ..layer_c.route_polish import try_hanan_steiner_route
 from ..layer_d import extract_symbol_text_obstacles
 from .p6_ports import place_port_badges
 from .p6_svg_emit import (
@@ -75,7 +76,7 @@ def run_p6_closure(
     folded_common_nets = set(snap.internally_routed_nets)
 
     bus_res = (
-        route_multi_instance_bus_corridors(module, placed_insts, all_rails)
+        route_multi_instance_bus_corridors(module, placed_insts, all_rails, use_left_edge=cfg.enable_left_edge_packing)
         if enable_bus_corridors and placed_insts and not folded_common_nets
         else None
     )
@@ -218,7 +219,7 @@ def run_p6_closure(
         eff_stub_span = 900.0
     elif len(module.devices) + len(module.instances) > 25:
         allow_stubs = True
-        eff_stub_span = 520.0
+        eff_stub_span = cfg.flat_stub_span_threshold if len(module.instances) <= 2 else 520.0
     else:
         allow_stubs = True
         eff_stub_span = 1200.0
@@ -305,6 +306,11 @@ def run_p6_closure(
                 if dc_val is None and net not in force_stubs and not pref_cells
                 else None
             )
+            if direct is None and cfg.enable_hanan_steiner and dc_val is None and net not in force_stubs and net_hints is None and 3 <= len(net_pts_cur) <= 18:
+                direct = try_hanan_steiner_route(
+                    net_pts_cur, all_bboxes, _index_prior_hv(p_prior), other_pin_pts,
+                    crossing_penalty=cfg.crossing_penalty_weight, aux_obstacles=aux_obstacles, prior_segs=p_prior,
+                )
             if direct is not None:
                 w_lines, w_len, w_bends, segs = direct
                 is_stub = False

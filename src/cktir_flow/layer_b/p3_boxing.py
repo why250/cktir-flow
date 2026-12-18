@@ -1,4 +1,4 @@
-"""Layer B — P3: Rigid quotient boxing (RC/passive ladders) and multi-row high-fanout passive array folding."""
+"""Layer B — P3: Rigid quotient boxing, 3-pole SPQR decomposition, and passive array folding."""
 from __future__ import annotations
 
 import math
@@ -8,6 +8,7 @@ from collections import defaultdict
 from cktir.model import Module
 
 from .snapshot import FoldedArrayBank, FoldedArrayGroup, PassSnapshot, QuotientBox
+from .spqr_decomp import run_3pole_spqr_decomposition
 
 _INDEX_RE = re.compile(r"(\d+)$")
 
@@ -133,12 +134,19 @@ def _detect_folded_passive_arrays(
 
 
 def run_p3_boxing(module: Module, snap: PassSnapshot) -> PassSnapshot:
-    """Execute P3: package rigid quotient boxes and fold high-fanout passive arrays."""
+    """Execute P3: package rigid quotient boxes, run 3-pole SPQR decomposition, and fold passive arrays."""
     all_rails = set(snap.power_rails | snap.ground_rails)
     rc_boxes = _detect_rc_series_boxes(module, all_rails)
+    spqr_decomp = run_3pole_spqr_decomposition(
+        module,
+        power_rails=snap.power_rails,
+        ground_rails=snap.ground_rails,
+        feedback_cuts=snap.feedback_cuts,
+    )
     folded_arrays = _detect_folded_passive_arrays(module, all_rails)
     return snap.evolve(
         "P3",
         quotient_boxes=tuple(rc_boxes),
+        spqr_components=spqr_decomp.components,
         folded_arrays=tuple(folded_arrays),
     )
