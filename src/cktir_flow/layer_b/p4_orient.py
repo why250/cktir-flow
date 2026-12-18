@@ -28,6 +28,23 @@ def _symbol_center(sym: SymbolRender) -> tuple[float, float]:
     return ((sym.bbox[0] + sym.bbox[2]) * 0.5, (sym.bbox[1] + sym.bbox[3]) * 0.5)
 
 
+def _infer_symbol_orientation(dev: object, sym: SymbolRender) -> tuple[bool, bool, bool]:
+    """Infer (flip_x, horizontal, swap_pn) directly from a rendered symbol's pin geometry."""
+    kind = getattr(dev, "kind", "")
+    if kind in _ACTIVE_KINDS:
+        g_pt = sym.pins.get("G") or sym.pins.get("B")
+        ch_pt = sym.pins.get("D") or sym.pins.get("C") or sym.pins.get("S") or sym.pins.get("E")
+        flip_x = bool(g_pt is not None and ch_pt is not None and g_pt[0] > ch_pt[0])
+        return (flip_x, False, False)
+    if "P" in sym.pins and "N" in sym.pins:
+        p_pt = sym.pins["P"]
+        n_pt = sym.pins["N"]
+        horizontal = abs(p_pt[1] - n_pt[1]) < 1.0
+        swap_pn = (p_pt[0] > n_pt[0]) if horizontal else (p_pt[1] > n_pt[1])
+        return (False, horizontal, swap_pn)
+    return (False, False, False)
+
+
 def _align_vertical_channel_pins(
     module: Module,
     placed_devs: dict[str, SymbolRender],
@@ -35,6 +52,8 @@ def _align_vertical_channel_pins(
     slot_map: dict[str, object],
     power_rails: set[str],
     ground_rails: set[str],
+    *,
+    locked_refs: frozenset[str] = frozenset(),
 ) -> None:
     """Align vertically stacked active-device channels (D/S/C/E) and series vertical 2-terminal devices.
 
@@ -95,13 +114,14 @@ def _align_vertical_channel_pins(
                 return sym.pins[pn][0]
         return (sym.bbox[0] + sym.bbox[2]) * 0.5
 
-    def _anchor_priority(ref: str) -> tuple[int, int, float, str]:
+    def _anchor_priority(ref: str) -> tuple[int, int, int, float, str]:
         dev = module.devices[ref]
+        is_locked = 1 if ref in locked_refs else 0
         is_active = 1 if dev.kind in _ACTIVE_KINDS else 0
         g_net = dev.pins.get("G") or dev.pins.get("B") or ""
         is_input_port_gate = 1 if g_net in port_names else 0
         cy = (placed_devs[ref].bbox[1] + placed_devs[ref].bbox[3]) * 0.5
-        return (is_active, is_input_port_gate, cy, ref)
+        return (is_locked, is_active, is_input_port_gate, cy, ref)
 
     visited: set[str] = set()
     for start in sorted(adj.keys()):
@@ -124,18 +144,24 @@ def _align_vertical_channel_pins(
         target_x = _chan_x(anchor_ref)
         trial_syms: dict[str, SymbolRender] = {}
         for ref in comp:
+            if ref in locked_refs:
+                continue
             dx = target_x - _chan_x(ref)
             if abs(dx) < 0.5 or abs(dx) > 48.0:
                 continue
             sym = placed_devs[ref]
             base_cx, base_cy = _symbol_center(sym)
             slot = slot_map.get(ref)
+            inferred_flip_x, inferred_horiz, inferred_swap = _infer_symbol_orientation(
+                module.devices[ref], sym
+            )
             trial_syms[ref] = render_device_symbol(
                 module.devices[ref],
                 base_cx + dx,
                 base_cy,
-                flip_x=getattr(slot, "flip_x", False),
-                horizontal=getattr(slot, "horizontal", False),
+                flip_x=getattr(slot, "flip_x", inferred_flip_x) if slot is not None else inferred_flip_x,
+                horizontal=getattr(slot, "horizontal", inferred_horiz) if slot is not None else inferred_horiz,
+                swap_pn=inferred_swap,
             )
         if not trial_syms:
             continue
@@ -144,6 +170,13 @@ def _align_vertical_channel_pins(
         ] + [sr.bbox for sr in placed_insts.values()]
         if count_overlaps(test_bboxes) == 0:
             placed_devs.update(trial_syms)
+        else:
+            for ref, cand_sym in trial_syms.items():
+                single_bboxes = [
+                    cand_sym.bbox if r == ref else sr.bbox for r, sr in placed_devs.items()
+                ] + [sr.bbox for sr in placed_insts.values()]
+                if count_overlaps(single_bboxes) == 0:
+                    placed_devs[ref] = cand_sym
 
 
 def _align_shunt_vertical_passives(

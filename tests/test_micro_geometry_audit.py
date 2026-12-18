@@ -123,3 +123,38 @@ def test_compiled_cascode_lna_and_mirror_have_zero_micro_geometry_defects() -> N
     sem_with = audit_semantic_readability(mod, pdevs, {"VDD"}, {"VSS"}, wire_segments=segs, port_anchors={})
     assert sem_with.micro_geometry is not None
     assert sem_with.to_dict()["micro_geometry"]["total_defects"] == 0
+
+
+def test_post_milp_vertical_stack_alignment_preserves_orientation_and_locks() -> None:
+    """_align_vertical_channel_pins preserves inferred flip_x/swap_pn and respects locked_refs."""
+    from cktir_flow.layer_b.p4_orient import _align_vertical_channel_pins
+
+    mod = Module(
+        name="stack_align_test",
+        ports={
+            "VDD": Port(name="VDD", direction="power"),
+            "VSS": Port(name="VSS", direction="ground"),
+            "vb": Port(name="vb", direction="in"),
+        },
+    )
+    mod.devices["M1"] = Device(ref="M1", kind="pmos", variant="pfet", pins={"D": "n1", "G": "vb", "S": "VDD", "B": "VDD"})
+    mod.devices["R1"] = Device(ref="R1", kind="res", variant="res", pins={"P": "n1", "N": "n2"})
+    mod.devices["M2"] = Device(ref="M2", kind="nmos", variant="nfet", pins={"D": "n2", "G": "vb", "S": "VSS", "B": "VSS"})
+    placed = {
+        "M1": render_device_symbol(mod.devices["M1"], 200.0, 120.0, flip_x=True),
+        "R1": render_device_symbol(mod.devices["R1"], 224.0, 260.0, horizontal=False, swap_pn=True),
+        "M2": render_device_symbol(mod.devices["M2"], 200.0, 400.0, flip_x=True),
+    }
+    _align_vertical_channel_pins(
+        mod,
+        placed,
+        {},
+        {},
+        {"VDD"},
+        {"VSS"},
+        locked_refs=frozenset({"M1"}),
+    )
+    assert abs(placed["M1"].pins["D"][0] - placed["R1"].pins["P"][0]) < 1.0
+    assert abs(placed["M1"].pins["D"][0] - placed["M2"].pins["D"][0]) < 1.0
+    assert placed["M2"].pins["G"][0] > placed["M2"].pins["D"][0]
+    assert placed["R1"].pins["P"][1] > placed["R1"].pins["N"][1]
