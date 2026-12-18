@@ -208,7 +208,9 @@ def try_best_steiner_direct_tap(
                 if _tap_clear(s, src, dst):
                     xings = _count_perp_crossings(s, ph, pv)
                     if xings <= max_xings:
-                        cand = (0, dist + xings * 40.0, xings, src, dst, [src, dst], False)
+                        is_h_bridge = abs(sy - dy) < 0.5 and 10.0 <= abs(sx - dx) <= 260.0 and xings == 0
+                        tier = -1 if is_h_bridge else 0
+                        cand = (tier, dist + xings * 40.0, xings, src, dst, [src, dst], False)
                         if best is None or cand < best:
                             best = cand
             elif dist <= 260.0:

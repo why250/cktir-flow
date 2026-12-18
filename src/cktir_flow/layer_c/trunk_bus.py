@@ -81,6 +81,97 @@ def _build_h_trunk(
     return segs, junctions, total_len, bends
 
 
+def _build_h_trunk_with_bridges(
+    uniq: Sequence[tuple[float, float]],
+    trunk_y: float,
+    obstacles: Sequence[tuple[float, float, float, float]],
+    aux_obstacles: Sequence[tuple[float, float, float, float]],
+    other_pins: Sequence[tuple[float, float]],
+    prior_segs: Sequence[tuple[float, float, float, float]],
+    *,
+    max_bridge_span: float = 260.0,
+) -> tuple[list[tuple[float, float, float, float]], list[tuple[float, float]], float, int, int]:
+    """Build horizontal spine at ``trunk_y`` while directly bridging obstacle-free collinear pin pairs.
+
+    Returns ``(segs, junctions, total_len, bends, bridged_pairs)``.
+    """
+    by_y: dict[float, list[tuple[float, float]]] = {}
+    for px, py in uniq:
+        by_y.setdefault(round(py, 1), []).append((px, py))
+
+    segs: list[tuple[float, float, float, float]] = []
+    junctions: list[tuple[float, float]] = []
+    total_len = 0.0
+    bends = 0
+    bridged_pairs = 0
+    tap_points: list[tuple[float, float]] = []
+    all_xs = sorted(p[0] for p in uniq)
+    med_x = all_xs[len(all_xs) // 2]
+
+    for ry, pts in sorted(by_y.items()):
+        pts_sorted = sorted(pts, key=lambda p: p[0])
+        if abs(ry - trunk_y) < 0.5 or len(pts_sorted) < 2:
+            tap_points.extend(pts_sorted)
+            continue
+        # Partition collinear pins at level ry into obstacle-clear bridged runs
+        runs: list[list[tuple[float, float]]] = [[pts_sorted[0]]]
+        for nxt in pts_sorted[1:]:
+            prev = runs[-1][-1]
+            span = nxt[0] - prev[0]
+            if (
+                10.0 <= span <= max_bridge_span
+                and _segs_strictly_clear(
+                    [(prev[0], ry, nxt[0], ry)],
+                    obstacles,
+                    aux_obstacles,
+                    other_pins,
+                    prior_segs,
+                )
+            ):
+                runs[-1].append(nxt)
+            else:
+                runs.append([nxt])
+        for run in runs:
+            if len(run) == 1:
+                tap_points.append(run[0])
+                continue
+            x_lo, x_hi = run[0][0], run[-1][0]
+            segs.append((x_lo, ry, x_hi, ry))
+            total_len += x_hi - x_lo
+            bridged_pairs += len(run) - 1
+            # Choose the single tap pin in this run closest to the net's horizontal median
+            tap_pt = min(run, key=lambda p: (abs(p[0] - med_x), p[0]))
+            tap_points.append(tap_pt)
+            for p in run:
+                if x_lo + 0.5 < p[0] < x_hi - 0.5:
+                    junctions.append(p)
+            if x_lo + 0.5 < tap_pt[0] < x_hi - 0.5 and tap_pt not in junctions:
+                junctions.append(tap_pt)
+
+    if bridged_pairs == 0:
+        b_segs, b_juncs, b_len, b_bends = _build_h_trunk(uniq, trunk_y)
+        return b_segs, b_juncs, b_len, b_bends, 0
+
+    t_xs = [p[0] for p in tap_points]
+    min_x, max_x = min(t_xs), max(t_xs)
+    if max_x - min_x >= 0.5:
+        segs.append((min_x, trunk_y, max_x, trunk_y))
+        total_len += max_x - min_x
+    seen_drop_x: dict[float, list[float]] = {}
+    for px, py in tap_points:
+        if abs(py - trunk_y) >= 0.5:
+            seen_drop_x.setdefault(round(px, 1), []).append(py)
+    for rx, pys in sorted(seen_drop_x.items()):
+        lo_y = min(min(pys), trunk_y)
+        hi_y = max(max(pys), trunk_y)
+        segs.append((rx, lo_y, rx, hi_y))
+        total_len += hi_y - lo_y
+        bends += 1
+        if min_x + 0.5 < rx < max_x - 0.5:
+            junctions.append((rx, trunk_y))
+    return segs, junctions, total_len, bends, bridged_pairs
+
+
 def _build_v_trunk(
     uniq: Sequence[tuple[float, float]], trunk_x: float
 ) -> tuple[list[tuple[float, float, float, float]], list[tuple[float, float]], float, int]:
@@ -172,16 +263,24 @@ def try_orthogonal_trunk_bus_route(
         if ry in seen_y:
             continue
         seen_y.add(ry)
-        segs, juncs, tlen, bends = _build_h_trunk(uniq, ry)
-        if not segs or not _segs_strictly_clear(segs, obstacles, aux_obstacles, other_pins, prior_segs):
-            continue
-        xings = _count_perp_crossings(segs, ph, pv) if (ph or pv) else 0
-        if xings > max_xings:
-            continue
-        cost = xings * crossing_penalty + bends * 4.0 + tlen * 0.05
-        if best_cost is None or cost < best_cost:
-            best_cost = cost
-            best_pack = (segs, juncs, tlen, bends)
+        b_segs, b_juncs, b_len, b_bends, n_bridged = _build_h_trunk_with_bridges(
+            uniq, ry, obstacles, aux_obstacles, other_pins, prior_segs
+        )
+        cands_h: list[tuple[list[tuple[float, float, float, float]], list[tuple[float, float]], float, int, int]] = []
+        if n_bridged > 0:
+            cands_h.append((b_segs, b_juncs, b_len, b_bends, n_bridged))
+        u_segs, u_juncs, u_len, u_bends = _build_h_trunk(uniq, ry)
+        cands_h.append((u_segs, u_juncs, u_len, u_bends, 0))
+        for segs, juncs, tlen, bends, br_cnt in cands_h:
+            if not segs or not _segs_strictly_clear(segs, obstacles, aux_obstacles, other_pins, prior_segs):
+                continue
+            xings = _count_perp_crossings(segs, ph, pv) if (ph or pv) else 0
+            if xings > max_xings:
+                continue
+            cost = xings * crossing_penalty + bends * 4.0 + tlen * 0.05 - br_cnt * 10.0
+            if best_cost is None or cost < best_cost:
+                best_cost = cost
+                best_pack = (segs, juncs, tlen, bends)
 
     seen_x: set[float] = set()
     for cx in cand_xs:
