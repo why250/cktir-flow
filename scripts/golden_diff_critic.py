@@ -404,6 +404,22 @@ def _verify_and_quantify_clusters(
     return recurring, below_threshold
 
 
+def _normalize_circuit_ids(circuit_ids: list[str] | tuple[str, ...] | str | None) -> list[str]:
+    """Normalize comma-separated or repeatable circuit_id arguments while preserving order."""
+    if circuit_ids is None:
+        return []
+    raw_items = [circuit_ids] if isinstance(circuit_ids, str) else list(circuit_ids)
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in raw_items:
+        for part in str(item).split(","):
+            cid = part.strip()
+            if cid and cid not in seen:
+                seen.add(cid)
+                out.append(cid)
+    return out
+
+
 def run_golden_diff_critic(
     manifest_path: Path,
     out_dir: Path,
@@ -421,6 +437,7 @@ def run_golden_diff_critic(
     plan_source: str = "none",
     plan_dir: Path | None = None,
     include_micro_geometry: bool = True,
+    circuit_ids: list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Run Stage 1 Dual-Modality Golden-Diff Critic strictly on the calibration split."""
     if split != "calibration":
@@ -435,6 +452,21 @@ def run_golden_diff_critic(
     manifest_dir = manifest_path.resolve().parent
     compiler = FlowSchematicCompiler()
     records = manifest.get("entries", [])
+    pinned_ids = _normalize_circuit_ids(circuit_ids)
+    if pinned_ids:
+        split_by_id = {
+            str(rec.get("id") or rec["circuit_id"]): str(rec.get("split", "calibration"))
+            for rec in records
+        }
+        for cid in pinned_ids:
+            rec_split = split_by_id.get(cid)
+            if rec_split is None:
+                raise ValueError(f"Requested circuit_id={cid!r} was not found in manifest.")
+            if rec_split != "calibration":
+                raise ValueError(
+                    f"golden_diff_critic strictly forbids circuit_id={cid!r} in split={rec_split!r}; "
+                    "only 'calibration' circuits are allowed (blind held-out air-gap)."
+                )
 
     pairs = []
     per_circuit: dict[str, dict[str, Any]] = {}
@@ -525,8 +557,15 @@ def run_golden_diff_critic(
             d["circuit_id"],
         )
     )
-    top_diffs = diffs[: max(1, top_k)] if diffs else []
     diff_by_id = {d["circuit_id"]: d for d in diffs}
+    if pinned_ids and diffs:
+        pinned_set = set(pinned_ids)
+        pinned_diffs = [diff_by_id[cid] for cid in pinned_ids if cid in diff_by_id]
+        other_diffs = [d for d in diffs if d["circuit_id"] not in pinned_set]
+        limit = max(len(pinned_diffs), max(1, top_k))
+        top_diffs = (pinned_diffs + other_diffs)[:limit]
+    else:
+        top_diffs = diffs[: max(1, top_k)] if diffs else []
 
     out_dir.mkdir(parents=True, exist_ok=True)
     png_paths: dict[str, Path] = {}
@@ -573,6 +612,8 @@ def run_golden_diff_critic(
         "sample_size": len(diffs),
         "failed_compile_count": len(failed_compile),
         "top_k_inspected": len(top_diffs),
+        "inspected_circuit_ids": [d["circuit_id"] for d in top_diffs],
+        "pinned_circuit_ids": pinned_ids,
         "min_support": int(min_support),
         "rendered_pngs": rendered_pngs,
         "plan_source": plan_source,
@@ -674,6 +715,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Disable deterministic micro-geometry readability audit attachment",
     )
+    ap.add_argument(
+        "--circuit-ids",
+        action="append",
+        default=None,
+        help=(
+            "Optional calibration circuit ID(s) to pin to the front of Stage 1 review "
+            "(comma-separated or repeatable; strictly rejects non-calibration/held-out IDs)"
+        ),
+    )
     args = ap.parse_args(argv)
 
     if args.split != "calibration":
@@ -692,6 +742,7 @@ def main(argv: list[str] | None = None) -> int:
         plan_source=args.plan_source,
         plan_dir=args.plan_dir,
         include_micro_geometry=not args.no_micro_geometry,
+        circuit_ids=_normalize_circuit_ids(args.circuit_ids),
     )
     print(
         json.dumps(
