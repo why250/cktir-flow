@@ -20,7 +20,7 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
-from golden_diff_critic import CriticTransport, run_golden_diff_critic  # noqa: E402
+from golden_diff_critic import CriticTransport, _normalize_circuit_ids, run_golden_diff_critic  # noqa: E402
 from triage_golden_clusters import triage_golden_clusters  # noqa: E402
 
 BuilderHook = Callable[[dict[str, Any], Path], bool]
@@ -70,6 +70,7 @@ def run_vlm_compiler_loop(
     provider: str = "auto",
     model: str | None = None,
     base_url: str | None = None,
+    circuit_ids: list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Run bounded calibration-only Critic -> Triage -> Builder -> Re-Audit -> Blind Gate cycles."""
     if max_cycles < 1:
@@ -77,6 +78,7 @@ def run_vlm_compiler_loop(
     if min_support < 3:
         raise ValueError(f"min_support must be >= 3 for algorithm-track tickets, got {min_support}")
 
+    pinned_ids = _normalize_circuit_ids(circuit_ids)
     out_dir.mkdir(parents=True, exist_ok=True)
     cycles: list[dict[str, Any]] = []
     stop_reason = "max_cycles_reached"
@@ -101,6 +103,7 @@ def run_vlm_compiler_loop(
             plan_source=plan_source,
             plan_dir=plan_dir,
             include_micro_geometry=True,
+            circuit_ids=pinned_ids,
         )
         pre_defects = int((critic_pre.get("micro_geometry_summary") or {}).get("total_defects", 0))
 
@@ -175,6 +178,7 @@ def run_vlm_compiler_loop(
             plan_source=plan_source,
             plan_dir=plan_dir,
             include_micro_geometry=True,
+            circuit_ids=pinned_ids,
         )
         post_defects = int((critic_post.get("micro_geometry_summary") or {}).get("total_defects", 0))
         if post_defects > pre_defects:
@@ -226,6 +230,7 @@ def run_vlm_compiler_loop(
         "dry_run": dry_run,
         "max_cycles": max_cycles,
         "min_support": min_support,
+        "pinned_circuit_ids": pinned_ids,
         "stop_reason": stop_reason,
         "cycles": cycles,
     }
@@ -257,6 +262,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--provider", choices=("auto", "gemini", "openai"), default="auto")
     ap.add_argument("--model", default=None)
     ap.add_argument("--base-url", default=None)
+    ap.add_argument(
+        "--circuit-ids",
+        action="append",
+        default=None,
+        help=(
+            "Optional calibration circuit ID(s) to pin to the front of Stage 1 review "
+            "(comma-separated or repeatable; strictly rejects non-calibration/held-out IDs)"
+        ),
+    )
     args = ap.parse_args(argv)
 
     summary = run_vlm_compiler_loop(
@@ -272,6 +286,7 @@ def main(argv: list[str] | None = None) -> int:
         provider=args.provider,
         model=args.model,
         base_url=args.base_url,
+        circuit_ids=_normalize_circuit_ids(args.circuit_ids),
     )
     print(json.dumps({"stop_reason": summary["stop_reason"], "cycles": len(summary["cycles"])}, indent=2))
     return 0

@@ -131,3 +131,72 @@ def test_plan_aware_critic_embeds_micro_geometry_and_demotes_patch_clusters(tmp_
     assert len(demoted) == 1
     assert demoted[0]["recommended_track"] == "sidecar_plan"
     assert "anti_patch_rejected_reason" in demoted[0]
+
+
+def test_critic_circuit_ids_pins_calibration_and_blocks_heldout(tmp_path: Path) -> None:
+    """--circuit-ids pins specified calibration circuits first and enforces the held-out blind air-gap."""
+    import pytest
+    from run_vlm_compiler_loop import run_vlm_compiler_loop
+
+    entries = []
+    for cid, split in (("cal_a", "calibration"), ("cal_b", "calibration"), ("hold_x", "heldout")):
+        svg_p, ckt_p = _write_mini_circuit(tmp_path, cid)
+        entries.append({"id": cid, "split": split, "svg_path": str(svg_p), "netlist_path": str(ckt_p)})
+
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps({"entries": entries}), encoding="utf-8")
+
+    def _empty_transport(_messages: list[dict[str, Any]]) -> str:
+        return json.dumps({"clusters": []})
+
+    # Pinning cal_b with top_k=1 puts cal_b first in inspected_circuit_ids
+    res = run_golden_diff_critic(
+        manifest_path,
+        tmp_path / "out_pin",
+        top_k=1,
+        min_support=2,
+        render_png=False,
+        transport=_empty_transport,
+        circuit_ids=["cal_b"],
+    )
+    assert res["pinned_circuit_ids"] == ["cal_b"]
+    assert res["inspected_circuit_ids"] == ["cal_b"]
+
+    # Held-out circuit ID must be strictly rejected
+    with pytest.raises(ValueError, match="blind held-out air-gap"):
+        run_golden_diff_critic(
+            manifest_path,
+            tmp_path / "out_heldout",
+            top_k=1,
+            min_support=2,
+            render_png=False,
+            transport=_empty_transport,
+            circuit_ids=["hold_x"],
+        )
+
+    # Unknown circuit ID must be rejected
+    with pytest.raises(ValueError, match="not found in manifest"):
+        run_golden_diff_critic(
+            manifest_path,
+            tmp_path / "out_missing",
+            top_k=1,
+            min_support=2,
+            render_png=False,
+            transport=_empty_transport,
+            circuit_ids=["does_not_exist"],
+        )
+
+    # Loop orchestrator forwards pinned circuit_ids into summary
+    loop_res = run_vlm_compiler_loop(
+        manifest_path,
+        tmp_path / "out_loop",
+        plan_source="none",
+        max_cycles=1,
+        top_k=1,
+        min_support=3,
+        render_png=False,
+        dry_run=True,
+        transport=_empty_transport,
+        circuit_ids=["cal_b"],
+    )
+    assert loop_res["pinned_circuit_ids"] == ["cal_b"]
