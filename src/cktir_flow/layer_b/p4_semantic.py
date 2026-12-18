@@ -10,7 +10,11 @@ from cktir.model import Module
 from ..config import GRID_UNIT, FlowConfig
 from ..layer_a.primitives import SymbolRender, count_overlaps, draw_subckt_block, render_device_symbol
 from .legalizer import legalize_override_placements
-from .p4_orient import _align_vertical_channel_pins, _auto_orient_two_terminal_passives
+from .p4_orient import (
+    _align_shunt_vertical_passives,
+    _align_vertical_channel_pins,
+    _auto_orient_two_terminal_passives,
+)
 from .semantic_plan import SemanticLayoutPlan
 
 _ORIGIN_X: int = 180
@@ -295,6 +299,14 @@ def place_from_semantic_plan(
             placed_insts,
             slot_map,
             plan.port_sides_map(),
+            p_rails,
+            g_rails,
+        )
+        _align_shunt_vertical_passives(
+            module,
+            placed_devs,
+            placed_insts,
+            slot_map,
             p_rails,
             g_rails,
         )

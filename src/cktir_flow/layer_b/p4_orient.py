@@ -7,6 +7,26 @@ from cktir.model import Module
 
 from ..layer_a.primitives import SymbolRender, count_overlaps, render_device_symbol
 
+_ACTIVE_KINDS: frozenset[str] = frozenset({"nmos", "pmos", "npn", "pnp"})
+_TWO_TERM_KINDS: frozenset[str] = frozenset({"res", "cap", "ind", "diode", "isrc", "vsrc"})
+_PASSIVE_KINDS: frozenset[str] = frozenset({"res", "cap", "ind"})
+
+
+def _is_vertical_two_term(sym: SymbolRender) -> bool:
+    return (
+        "P" in sym.pins
+        and "N" in sym.pins
+        and abs(sym.pins["P"][0] - sym.pins["N"][0]) < 1.0
+    )
+
+
+def _symbol_center(sym: SymbolRender) -> tuple[float, float]:
+    if "P" in sym.pins and "N" in sym.pins:
+        p_pt = sym.pins["P"]
+        n_pt = sym.pins["N"]
+        return ((p_pt[0] + n_pt[0]) * 0.5, (p_pt[1] + n_pt[1]) * 0.5)
+    return ((sym.bbox[0] + sym.bbox[2]) * 0.5, (sym.bbox[1] + sym.bbox[3]) * 0.5)
+
 
 def _align_vertical_channel_pins(
     module: Module,
@@ -16,33 +36,41 @@ def _align_vertical_channel_pins(
     power_rails: set[str],
     ground_rails: set[str],
 ) -> None:
-    """Align vertically stacked active-device channel pins (D/S/C/E) onto the same x coordinate.
+    """Align vertically stacked active-device channels (D/S/C/E) and series vertical 2-terminal devices.
 
-    When two vertically stacked MOS/BJT devices in the same column have opposite ``flip_x``,
-    aligning their symbol centers offsets their channel leads by 32 px. Shifting the non-anchor
-    device horizontally removes the unnecessary S-bend whenever the shift introduces 0 overlaps.
+    When vertically stacked MOS/BJT devices have opposite ``flip_x``, or when a vertical
+    2-terminal load/degeneration device (e.g. inductor/resistor/cap) stacks directly above or
+    below a MOS/BJT channel lead, aligning symbol centers offsets their leads by 16–32 px.
+    Shifting non-anchor devices horizontally onto the anchor's channel x removes these jogs
+    whenever the shift introduces 0 overlaps.
     """
     if len(placed_devs) < 2:
         return
     all_rails = power_rails | ground_rails
     port_names = set(module.ports.keys()) - all_rails
     channel_pins = {"D", "S", "C", "E"}
-    active_kinds = {"nmos", "pmos", "npn", "pnp"}
 
-    # Map non-rail nets to active channel pins
+    # Map non-rail nets to active channel pins and vertical 2-terminal pins
     net_chan: dict[str, list[tuple[str, float, float]]] = defaultdict(list)
     for ref, sym in placed_devs.items():
         dev = module.devices.get(ref)
-        if dev is None or dev.kind not in active_kinds:
+        if dev is None:
             continue
-        for pname, pt in sym.pins.items():
-            if pname not in channel_pins:
-                continue
-            net = dev.pins.get(pname, "")
-            if net and net not in all_rails:
-                net_chan[net].append((ref, pt[0], pt[1]))
+        if dev.kind in _ACTIVE_KINDS:
+            for pname, pt in sym.pins.items():
+                if pname not in channel_pins:
+                    continue
+                net = dev.pins.get(pname, "")
+                if net and net not in all_rails:
+                    net_chan[net].append((ref, pt[0], pt[1]))
+        elif dev.kind in _TWO_TERM_KINDS and _is_vertical_two_term(sym):
+            for pname in ("P", "N"):
+                net = dev.pins.get(pname, "")
+                if net and net not in all_rails:
+                    pt = sym.pins[pname]
+                    net_chan[net].append((ref, pt[0], pt[1]))
 
-    # Build adjacency of vertically stacked channel-connected active devices within 48 px in x
+    # Build adjacency of vertically stacked channel-connected devices within 48 px in x
     adj: dict[str, set[str]] = defaultdict(set)
     for entries in net_chan.values():
         if len(entries) < 2:
@@ -62,17 +90,18 @@ def _align_vertical_channel_pins(
 
     def _chan_x(ref: str) -> float:
         sym = placed_devs[ref]
-        for pn in ("D", "S", "C", "E"):
+        for pn in ("D", "S", "C", "E", "P", "N"):
             if pn in sym.pins:
                 return sym.pins[pn][0]
         return (sym.bbox[0] + sym.bbox[2]) * 0.5
 
-    def _anchor_priority(ref: str) -> tuple[int, float, str]:
+    def _anchor_priority(ref: str) -> tuple[int, int, float, str]:
         dev = module.devices[ref]
+        is_active = 1 if dev.kind in _ACTIVE_KINDS else 0
         g_net = dev.pins.get("G") or dev.pins.get("B") or ""
         is_input_port_gate = 1 if g_net in port_names else 0
         cy = (placed_devs[ref].bbox[1] + placed_devs[ref].bbox[3]) * 0.5
-        return (is_input_port_gate, cy, ref)
+        return (is_active, is_input_port_gate, cy, ref)
 
     visited: set[str] = set()
     for start in sorted(adj.keys()):
@@ -99,13 +128,12 @@ def _align_vertical_channel_pins(
             if abs(dx) < 0.5 or abs(dx) > 48.0:
                 continue
             sym = placed_devs[ref]
-            cx = (sym.bbox[0] + sym.bbox[2]) * 0.5 + dx
-            cy = (sym.bbox[1] + sym.bbox[3]) * 0.5
+            base_cx, base_cy = _symbol_center(sym)
             slot = slot_map.get(ref)
             trial_syms[ref] = render_device_symbol(
                 module.devices[ref],
-                cx,
-                cy,
+                base_cx + dx,
+                base_cy,
                 flip_x=getattr(slot, "flip_x", False),
                 horizontal=getattr(slot, "horizontal", False),
             )
@@ -116,6 +144,128 @@ def _align_vertical_channel_pins(
         ] + [sr.bbox for sr in placed_insts.values()]
         if count_overlaps(test_bboxes) == 0:
             placed_devs.update(trial_syms)
+
+
+def _align_shunt_vertical_passives(
+    module: Module,
+    placed_devs: dict[str, SymbolRender],
+    placed_insts: dict[str, SymbolRender],
+    slot_map: dict[str, object],
+    power_rails: set[str],
+    ground_rails: set[str],
+) -> None:
+    """Shift off-span vertical shunt passives under/over their connected horizontal net span.
+
+    When a vertical 2-terminal passive (e.g. a gate-bias resistor) taps into a horizontal
+    signal net spanning between two collinear pins ``[x_lo, x_hi]`` but sits outside that
+    span, shifting it horizontally to the midpoint ``(x_lo + x_hi) / 2`` replaces a stepped
+    dogleg with a clean 0-bend T-junction whenever 0 overlaps are preserved.
+    """
+    if len(placed_devs) < 2:
+        return
+    all_rails = power_rails | ground_rails
+
+    net_pins: dict[str, list[tuple[str, float, float]]] = defaultdict(list)
+    for ref, sym in placed_devs.items():
+        dev = module.devices.get(ref)
+        if dev is None:
+            continue
+        for pname, pt in sym.pins.items():
+            net = dev.pins.get(pname, "")
+            if net and net not in all_rails:
+                net_pins[net].append((ref, pt[0], pt[1]))
+    for name, sym in placed_insts.items():
+        inst = module.instances.get(name)
+        if inst is None:
+            continue
+        for pname, pt in sym.pins.items():
+            net = inst.pin_bindings.get(pname, "")
+            if net and net not in all_rails:
+                net_pins[net].append((f"inst:{name}", pt[0], pt[1]))
+
+    for ref in sorted(placed_devs.keys()):
+        sym = placed_devs[ref]
+        dev = module.devices.get(ref)
+        if dev is None or dev.kind not in _PASSIVE_KINDS or not _is_vertical_two_term(sym):
+            continue
+        cur_x, cur_y = _symbol_center(sym)
+
+        # Skip passives already vertically aligned with a peer pin on any non-rail net
+        already_aligned = False
+        for pname in ("P", "N"):
+            net = dev.pins.get(pname, "")
+            if not net or net in all_rails:
+                continue
+            py = sym.pins[pname][1]
+            if any(
+                oref != ref and abs(ox - cur_x) < 1.0 and abs(oy - py) >= 24.0
+                for oref, ox, oy in net_pins.get(net, ())
+            ):
+                already_aligned = True
+                break
+        if already_aligned:
+            continue
+
+        # Look for a horizontal peer span on either non-rail pin
+        best_span: tuple[float, float, float] | None = None
+        for pname in ("P", "N"):
+            net = dev.pins.get(pname, "")
+            if not net or net in all_rails:
+                continue
+            others = [(ox, oy) for oref, ox, oy in net_pins.get(net, ()) if oref != ref]
+            if len(others) < 2:
+                continue
+            for i in range(len(others)):
+                x1, y1 = others[i]
+                for j in range(i + 1, len(others)):
+                    x2, y2 = others[j]
+                    if abs(y1 - y2) >= 1.0 or abs(cur_y - y1) < 40.0:
+                        continue
+                    x_lo, x_hi = (x1, x2) if x1 < x2 else (x2, x1)
+                    if x_hi - x_lo < 24.0:
+                        continue
+                    if x_lo + 8.0 <= cur_x <= x_hi - 8.0:
+                        continue
+                    mid_x = round((x_lo + x_hi) * 0.5)
+                    if abs(mid_x - cur_x) <= 96.0:
+                        best_span = (x_lo + 8.0, x_hi - 8.0, y1)
+                        break
+                if best_span is not None:
+                    break
+            if best_span is not None:
+                break
+
+        if best_span is None:
+            continue
+        lo_x, hi_x, span_y = best_span
+        mid_x = round((lo_x + hi_x) * 0.5)
+        cur_swapped = sym.pins["P"][1] > sym.pins["N"][1]
+        slot = slot_map.get(ref)
+        cands: list[float] = [float(mid_x)]
+        for delta in range(4, int(hi_x - lo_x) + 1, 4):
+            if mid_x - delta >= lo_x:
+                cands.append(float(mid_x - delta))
+            if mid_x + delta <= hi_x:
+                cands.append(float(mid_x + delta))
+        for cand_x in cands:
+            if abs(cand_x - cur_x) > 96.0:
+                continue
+            trial = render_device_symbol(
+                dev,
+                cand_x,
+                cur_y,
+                flip_x=getattr(slot, "flip_x", False),
+                horizontal=False,
+                swap_pn=cur_swapped,
+            )
+            if trial.bbox[1] - 4.0 <= span_y <= trial.bbox[3] + 4.0:
+                continue
+            test_bboxes = [
+                trial.bbox if r == ref else sr.bbox for r, sr in placed_devs.items()
+            ] + [sr.bbox for sr in placed_insts.values()]
+            if count_overlaps(test_bboxes) == 0:
+                placed_devs[ref] = trial
+                break
 
 
 def _auto_orient_two_terminal_passives(
@@ -172,7 +322,7 @@ def _auto_orient_two_terminal_passives(
 
     for ref, sym in list(placed_devs.items()):
         dev = module.devices.get(ref)
-        if dev is None or dev.kind not in ("res", "cap", "ind"):
+        if dev is None or dev.kind not in _PASSIVE_KINDS:
             continue
         if "P" not in sym.pins or "N" not in sym.pins:
             continue
@@ -255,8 +405,8 @@ def _auto_orient_two_terminal_passives(
             )
 
 
-
 __all__ = [
+    "_align_shunt_vertical_passives",
     "_align_vertical_channel_pins",
     "_auto_orient_two_terminal_passives",
 ]

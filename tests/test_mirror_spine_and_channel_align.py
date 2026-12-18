@@ -87,3 +87,86 @@ def test_collinear_spine_routes_mirror_gates_horizontally() -> None:
         for x1, y1, x2, y2 in segs
     )
     assert len(juncs) >= 1
+
+
+def _build_cascode_lna() -> tuple[Module, dict[str, object]]:
+    mod = Module(
+        name="cascode_lna_align",
+        ports={
+            "VDD": Port(name="VDD", direction="power"),
+            "VSS": Port(name="VSS", direction="ground"),
+            "Vin": Port(name="Vin", direction="in"),
+            "Vcas": Port(name="Vcas", direction="in"),
+            "Vb": Port(name="Vb", direction="in"),
+            "Vout": Port(name="Vout", direction="out"),
+        },
+    )
+    mod.devices["C1"] = Device(ref="C1", kind="cap", variant="ideal", pins={"P": "net0", "N": "Vin"}, params={"C": "1p"})
+    mod.devices["L1"] = Device(ref="L1", kind="ind", variant="ideal", pins={"P": "net4", "N": "net0"}, params={"L": "1n"})
+    mod.devices["R1"] = Device(ref="R1", kind="res", variant="ideal", pins={"P": "net4", "N": "Vb"}, params={"R": "1k"})
+    mod.devices["XM1"] = Device(ref="XM1", kind="nmos", variant="nfet", pins={"D": "net3", "G": "net4", "S": "net2", "B": "VSS"})
+    mod.devices["XM2"] = Device(ref="XM2", kind="nmos", variant="nfet", pins={"D": "net1", "G": "Vcas", "S": "net3", "B": "VSS"})
+    mod.devices["L2"] = Device(ref="L2", kind="ind", variant="ideal", pins={"P": "VDD", "N": "net1"}, params={"L": "1n"})
+    mod.devices["L3"] = Device(ref="L3", kind="ind", variant="ideal", pins={"P": "net2", "N": "VSS"}, params={"L": "1n"})
+    mod.devices["C2"] = Device(ref="C2", kind="cap", variant="ideal", pins={"P": "Vout", "N": "net1"}, params={"C": "1p"})
+    mod.devices["C3"] = Device(ref="C3", kind="cap", variant="ideal", pins={"P": "VSS", "N": "Vout"}, params={"C": "1p"})
+    plan: dict[str, object] = {
+        "schema": "semantic-layout-plan-v2",
+        "port_sides": {"left": ["Vcas", "Vin", "Vb"], "right": ["Vout"]},
+        "placements": [
+            {"ref": "C1", "col": 0.0, "tier": 2.0, "horizontal": True},
+            {"ref": "L1", "col": 1.0, "tier": 2.0, "horizontal": True},
+            {"ref": "R1", "col": 1.0, "tier": 3.0},
+            {"ref": "L2", "col": 2.0, "tier": 0.0},
+            {"ref": "XM2", "col": 2.0, "tier": 1.0},
+            {"ref": "XM1", "col": 2.0, "tier": 2.0},
+            {"ref": "L3", "col": 2.0, "tier": 3.0},
+            {"ref": "C2", "col": 3.0, "tier": 0.4, "horizontal": True},
+            {"ref": "C3", "col": 3.8, "tier": 1.6},
+        ],
+    }
+    return mod, plan
+
+
+def test_passive_stack_alignment_shunt_t_junction_and_horiz_exit_port() -> None:
+    """Stacked vertical passives align with MOS channels, shunt passives align under horizontal spans, and horiz-exit pins win edge ports."""
+    mod, plan = _build_cascode_lna()
+    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(
+        mod, solver="flow", semantic_plan=plan, strict_semantic_plan=True,
+    )
+    assert res.metrics.hard_gates_passed
+    assert res.metrics.device_overlaps == 0
+    assert res.metrics.wire_device_crossings == 0
+    assert res.metrics.wire_bends <= 4
+
+    pdevs = dict(snap.placed_devs)
+    # 1. Vertical stack L2 -> XM2 -> XM1 -> L3 shares one exact channel x
+    col_x = pdevs["XM1"].pins["D"][0]
+    assert abs(pdevs["XM2"].pins["D"][0] - col_x) < 0.5
+    assert abs(pdevs["L2"].pins["N"][0] - col_x) < 0.5
+    assert abs(pdevs["L3"].pins["P"][0] - col_x) < 0.5
+
+    # 2. Shunt vertical resistor R1 shifts into horizontal span [L1.P.x, XM1.G.x]
+    l1_right_x = max(pdevs["L1"].pins["P"][0], pdevs["L1"].pins["N"][0])
+    xm1_gate_x = pdevs["XM1"].pins["G"][0]
+    r1_x = pdevs["R1"].pins["P"][0]
+    assert l1_right_x + 8.0 <= r1_x <= xm1_gate_x - 8.0
+
+    # 3. Output port Vout aligns with horizontal-exit C2.P.y rather than vertical-exit C3.N.y
+    c2_y = pdevs["C2"].pins["P"][1]
+    assert f"L {pdevs['C2'].pins['P'][0]:.1f} {c2_y:.1f}" in res.svg or f"M {pdevs['C2'].pins['P'][0]:.1f} {c2_y:.1f}" in res.svg
+
+
+def test_best_edge_port_y_prefers_horiz_exit_when_unobstructed() -> None:
+    """Horizontal-exit pins take priority over vertical-exit shunt pins when their ray to the edge is clear."""
+    c2_pin = (634.0, 200.0)
+    c3_pin = (720.0, 326.0)
+    c3_box = (698.0, 324.0, 788.0, 396.0)
+    picked_y = _best_edge_port_y(
+        [c2_pin, c3_pin],
+        side="right",
+        edge_x=860.0,
+        obstacles=[c3_box],
+        horiz_exit_pts={(634, 200)},
+    )
+    assert abs(picked_y - 200.0) < 0.5

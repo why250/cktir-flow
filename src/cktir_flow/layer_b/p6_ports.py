@@ -31,6 +31,26 @@ class PortBadgePlacement:
     port_anchors: dict[str, tuple[float, float]]
 
 
+def _collect_horiz_exit_pts(module: Module, snap: PassSnapshot) -> set[tuple[int, int]]:
+    """Collect pin coordinates whose natural symbol lead exits horizontally."""
+    horiz: set[tuple[int, int]] = set()
+    for ref, sym in snap.placed_devs:
+        dev = module.devices.get(ref)
+        if dev is None:
+            continue
+        if "P" in sym.pins and "N" in sym.pins:
+            p_pt = sym.pins["P"]
+            n_pt = sym.pins["N"]
+            if abs(p_pt[1] - n_pt[1]) < 1.0:
+                horiz.add((int(round(p_pt[0])), int(round(p_pt[1]))))
+                horiz.add((int(round(n_pt[0])), int(round(n_pt[1]))))
+        else:
+            for pn in ("G", "B"):
+                if pn in sym.pins:
+                    pt = sym.pins[pn]
+                    horiz.add((int(round(pt[0])), int(round(pt[1]))))
+    return horiz
+
 
 def _best_edge_port_y(
     pts: list[tuple[float, float]],
@@ -38,17 +58,28 @@ def _best_edge_port_y(
     side: str,
     edge_x: float,
     obstacles: list[tuple[float, float, float, float]],
+    horiz_exit_pts: set[tuple[int, int]] | None = None,
 ) -> float:
-    """Return the y of the nearest unobstructed pin facing ``side`` so edge ports connect with 0 bends."""
+    """Return the y of the best unobstructed pin facing ``side`` so edge ports connect with 0 bends.
+
+    Unobstructed pins whose symbol leads exit horizontally (e.g. series passives or gates) take
+    priority over vertical-exit shunt pins so signal paths run straight to the edge port while
+    shunt branches tap perpendicularly.
+    """
     avg_y = sum(p[1] for p in pts) / len(pts)
     if len(pts) == 1:
         return pts[0][1]
     from ..layer_c.ortho_router import _segment_hits_box
 
+    def _exit_rank(p: tuple[float, float]) -> int:
+        if horiz_exit_pts and (int(round(p[0])), int(round(p[1]))) in horiz_exit_pts:
+            return 0
+        return 1
+
     ordered = (
-        sorted(pts, key=lambda p: (p[0], abs(p[1] - avg_y)))
+        sorted(pts, key=lambda p: (_exit_rank(p), p[0], abs(p[1] - avg_y)))
         if side == "left"
-        else sorted(pts, key=lambda p: (-p[0], abs(p[1] - avg_y)))
+        else sorted(pts, key=lambda p: (_exit_rank(p), -p[0], abs(p[1] - avg_y)))
     )
     for px, py in ordered:
         x1, x2 = (edge_x, px) if side == "left" else (px, edge_x)
@@ -92,6 +123,7 @@ def place_port_badges(
     all_rails = power_rails | ground_rails
     local_left = dict(snap.local_left_ports)
     local_right = dict(snap.local_right_ports)
+    horiz_exit_pts = _collect_horiz_exit_pts(module, snap)
     prelim_width = max(720.0, max((b[2] for b in all_bboxes), default=500.0) + 140.0)
     min_box_y = min((b[1] for b in all_bboxes), default=120.0)
     max_box_y = max((b[3] for b in all_bboxes), default=420.0)
@@ -179,10 +211,18 @@ def place_port_badges(
             req_side, req_order = port_side_pref[port.name]
             avg_x = sum(p[0] for p in pts) / len(pts)
             if req_side == "left":
-                best_y = _best_edge_port_y(pts, side="left", edge_x=82.0, obstacles=all_bboxes)
+                best_y = _best_edge_port_y(
+                    pts, side="left", edge_x=82.0, obstacles=all_bboxes, horiz_exit_pts=horiz_exit_pts
+                )
                 pending_left.append((req_order, best_y, port.name))
             elif req_side == "right":
-                best_y = _best_edge_port_y(pts, side="right", edge_x=prelim_width - 70.0, obstacles=all_bboxes)
+                best_y = _best_edge_port_y(
+                    pts,
+                    side="right",
+                    edge_x=prelim_width - 70.0,
+                    obstacles=all_bboxes,
+                    horiz_exit_pts=horiz_exit_pts,
+                )
                 pending_right.append((req_order, best_y, port.name))
             elif req_side == "top":
                 pending_top.append((req_order, avg_x, port.name))
@@ -270,10 +310,18 @@ def place_port_badges(
                 elif is_right and dist_r > dist_l + 220.0 and pin_max_x < min_bx + span_bx * 0.42:
                     is_right = False
         if is_right:
-            target_y = _best_edge_port_y(pts, side="right", edge_x=prelim_width - 70.0, obstacles=all_bboxes)
+            target_y = _best_edge_port_y(
+                pts,
+                side="right",
+                edge_x=prelim_width - 70.0,
+                obstacles=all_bboxes,
+                horiz_exit_pts=horiz_exit_pts,
+            )
             pending_right.append((10_000, target_y, port.name))
         else:
-            target_y = _best_edge_port_y(pts, side="left", edge_x=82.0, obstacles=all_bboxes)
+            target_y = _best_edge_port_y(
+                pts, side="left", edge_x=82.0, obstacles=all_bboxes, horiz_exit_pts=horiz_exit_pts
+            )
             pending_left.append((10_000, target_y, port.name))
 
     has_explicit_left = any(item[0] < 10_000 for item in pending_left)
