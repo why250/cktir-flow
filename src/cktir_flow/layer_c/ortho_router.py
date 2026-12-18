@@ -40,10 +40,21 @@ def _segment_hits_any_obstacle(
     aux_obstacles: list[tuple[float, float, float, float]] | None = None,
 ) -> bool:
     """Check segment against device/instance bodies (10px inset) and flag/port obstacles (1px inset)."""
-    if any(_segment_hits_box(x1, y1, x2, y2, box) for box in obstacles):
-        return True
-    if aux_obstacles:
-        return any(_segment_hits_box(x1, y1, x2, y2, box, inset=1.0) for box in aux_obstacles)
+    is_h = abs(y1 - y2) < 0.5
+    if not is_h and abs(x1 - x2) >= 0.5:
+        return False
+    sx1, sx2 = (x1, x2) if x1 <= x2 else (x2, x1)
+    sy1, sy2 = (y1, y2) if y1 <= y2 else (y2, y1)
+    groups = ((obstacles, 10.0, 20.0), (aux_obstacles, 1.0, 2.0)) if aux_obstacles else ((obstacles, 10.0, 20.0),)
+    for boxes, ins, min_span in groups:
+        if is_h:
+            for ox1, oy1, ox2, oy2 in boxes:
+                if oy1 + ins < y1 < oy2 - ins and ox2 - ox1 > min_span and sx2 > ox1 + ins and sx1 < ox2 - ins:
+                    return True
+        else:
+            for ox1, oy1, ox2, oy2 in boxes:
+                if ox1 + ins < x1 < ox2 - ins and oy2 - oy1 > min_span and sy2 > oy1 + ins and sy1 < oy2 - ins:
+                    return True
     return False
 
 
@@ -207,7 +218,7 @@ def _pick_clear_trunk_y(
     if obstacles:
         for b in obstacles:
             if b[2] >= min_x - 2.0 and b[0] <= max_x + 2.0 and abs(0.5 * (b[1] + b[3]) - candidate_y) <= 120.0:
-                candidates.extend((b[3] + 10.0, b[1] - 10.0, b[3] + 18.0, b[1] - 18.0))
+                candidates.extend((b[3] + 10.0, b[1] - 10.0))
         top_y = min(b[1] for b in obstacles)
         bot_y = max(b[3] for b in obstacles)
         for off in (22.0, 34.0, 46.0, 58.0, 72.0):
