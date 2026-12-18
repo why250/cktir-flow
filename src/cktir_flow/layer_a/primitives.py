@@ -92,7 +92,15 @@ def draw_mosfet(
 
 
 def draw_two_terminal(
-    cx: float, cy: float, *, kind: str, ref: str, title: str, subtitle: str, horizontal: bool = False,
+    cx: float,
+    cy: float,
+    *,
+    kind: str,
+    ref: str,
+    title: str,
+    subtitle: str,
+    horizontal: bool = False,
+    swap_pn: bool = False,
 ) -> SymbolRender:
     """Draw a standard resistor, capacitor, inductor, diode, or independent source."""
     stroke = "#0f172a"
@@ -145,6 +153,8 @@ def draw_two_terminal(
         lines.append(f'    <text class="device-value" x="{cx:.1f}" y="{cy + 26:.1f}" text-anchor="middle" font-size="10" fill="#2563eb">{escape(subtitle)}</text>')
         lines.append("  </g>")
         pin_names = ("A", "K") if kind == "diode" else ("P", "N")
+        if swap_pn and kind in ("res", "cap", "ind"):
+            p1, p2 = p2, p1
         return SymbolRender(svg="\n".join(lines), pins={pin_names[0]: p1, pin_names[1]: p2}, bbox=(cx - 36, cy - 28, cx + 36, cy + 30))
 
     p1 = (cx, cy - 34)
@@ -193,6 +203,8 @@ def draw_two_terminal(
     lines.append(f'    <text class="device-value" x="{cx + 20:.1f}" y="{cy + 12:.1f}" font-size="10" fill="#2563eb">{escape(subtitle)}</text>')
     lines.append("  </g>")
     pin_names = ("A", "K") if kind == "diode" else ("P", "N")
+    if swap_pn and kind in ("res", "cap", "ind"):
+        p1, p2 = p2, p1
     return SymbolRender(svg="\n".join(lines), pins={pin_names[0]: p1, pin_names[1]: p2}, bbox=(cx - 22, cy - 36, cx + 68, cy + 36))
 
 
@@ -386,7 +398,13 @@ def _device_subtitle_simple(dev: Device) -> str:
 
 
 def render_device_symbol(
-    dev: Device, cx: float, cy: float, *, flip_x: bool = False, horizontal: bool = False,
+    dev: Device,
+    cx: float,
+    cy: float,
+    *,
+    flip_x: bool = False,
+    horizontal: bool = False,
+    swap_pn: bool | None = None,
 ) -> SymbolRender:
     """Render a CktIR Device into a SymbolRender at (cx, cy)."""
     title = f"{dev.ref} ({dev.kind}.{dev.variant})"
@@ -415,7 +433,14 @@ def render_device_symbol(
         return _draw_four_terminal(
             cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, swap_pn=swap_pn
         )
-    return draw_two_terminal(cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, horizontal=horizontal)
+    eff_swap = (
+        bool(swap_pn)
+        if swap_pn is not None
+        else (bool(flip_x) and horizontal and dev.kind in ("res", "cap", "ind"))
+    )
+    return draw_two_terminal(
+        cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, horizontal=horizontal, swap_pn=eff_swap
+    )
 
 
 def bboxes_overlap(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:

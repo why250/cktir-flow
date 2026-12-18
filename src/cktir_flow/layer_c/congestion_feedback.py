@@ -1,9 +1,10 @@
-"""Layer C — Routing-congestion tension feedback loop and local corridor widening."""
+"""Layer C — Routing-congestion tension feedback loop, hotspot telemetry, and corridor widening."""
 from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from cktir.model import Module
 from cktir.schematic import CompiledSchematic
@@ -27,6 +28,79 @@ class TensionLoopResult:
     pathfinder_result: PathFinderResult
 
 
+@dataclass(frozen=True)
+class CongestionHotspot:
+    """Single router grid congestion hotspot with pixel and grid coordinates."""
+
+    x: float
+    y: float
+    grid_x: int
+    grid_y: int
+    cost: float
+    occupancy: int = 0
+
+    def as_dict(self) -> dict[str, float | int]:
+        return {
+            "x": round(float(self.x), 1),
+            "y": round(float(self.y), 1),
+            "grid_x": int(self.grid_x),
+            "grid_y": int(self.grid_y),
+            "cost": round(float(self.cost), 3),
+            "occupancy": int(self.occupancy),
+        }
+
+
+def _unpack_grid_cell(cell: Any) -> tuple[int, int]:
+    if hasattr(cell, "gx") and hasattr(cell, "gy"):
+        return int(cell.gx), int(cell.gy)
+    return int(cell[0]), int(cell[1])
+
+
+def extract_congestion_hotspots(
+    history_cost: Mapping[Any, float] | None,
+    occupancy: Mapping[Any, int] | None = None,
+    *,
+    grid_unit: int = GRID_UNIT,
+    top_k: int = 12,
+) -> tuple[CongestionHotspot, ...]:
+    """Extract top-K router congestion hotspots from accumulated history cost and cell occupancy."""
+    if top_k <= 0:
+        return ()
+
+    occ_map: dict[tuple[int, int], int] = {}
+    for cell, cnt in (occupancy or {}).items():
+        if int(cnt) > 0:
+            occ_map[_unpack_grid_cell(cell)] = int(cnt)
+
+    scored: dict[tuple[int, int], float] = {}
+    for cell, cost in (history_cost or {}).items():
+        if float(cost) > 0.0:
+            key = _unpack_grid_cell(cell)
+            scored[key] = max(scored.get(key, 0.0), float(cost))
+
+    if not scored:
+        for key, cnt in occ_map.items():
+            if cnt >= 2:
+                scored[key] = float(cnt - 1)
+
+    ranked = sorted(
+        scored.items(),
+        key=lambda item: (-item[1], -occ_map.get(item[0], 0), item[0][0], item[0][1]),
+    )
+    step = float(grid_unit)
+    return tuple(
+        CongestionHotspot(
+            x=round(gx * step, 1),
+            y=round(gy * step, 1),
+            grid_x=gx,
+            grid_y=gy,
+            cost=round(cost, 3),
+            occupancy=occ_map.get((gx, gy), 0),
+        )
+        for (gx, gy), cost in ranked[:top_k]
+    )
+
+
 def _infer_flip_x(sym: SymbolRender) -> bool:
     return 'data-flip-x="1"' in sym.svg or "scale(-1" in sym.svg
 
@@ -42,11 +116,14 @@ def detect_congested_columns(
     module: Module,
     placed_devs: dict[str, SymbolRender],
     page: CompiledSchematic,
+    *,
+    congestion_hotspots: Sequence[CongestionHotspot] = (),
 ) -> tuple[int, ...]:
     """Identify column indices experiencing high routing congestion or crossings.
 
-    Triggers only when the initial P6 route exhibits wire-device crossings, label collisions,
-    or elevated bend density (>= 3.2 bends/device on a multi-column flat schematic).
+    When real router ``congestion_hotspots`` are supplied, ranks columns by accumulated
+    rip-up history cost mapped to device column buckets; otherwise falls back to the
+    incident-net fanout density proxy.
     """
     if len(placed_devs) < 6:
         return ()
@@ -68,7 +145,20 @@ def detect_congested_columns(
     if len(col_buckets) < 2:
         return ()
 
-    # Score each column by internal fanout density (number of distinct signal nets incident to column)
+    if congestion_hotspots:
+        col_keys = sorted(col_buckets.keys())
+        hotspot_scores: dict[int, float] = defaultdict(float)
+        for hs in congestion_hotspots:
+            if hs.cost <= 0.0:
+                continue
+            raw_col = int(round(hs.x / 80.0))
+            nearest_col = min(col_keys, key=lambda c: (abs(c - raw_col), c))
+            hotspot_scores[nearest_col] += float(hs.cost)
+        if hotspot_scores:
+            ranked_cols = sorted(hotspot_scores.items(), key=lambda item: (-item[1], item[0]))
+            return tuple(col for col, _ in ranked_cols[:3])
+
+    # Fallback: score each column by internal fanout density (distinct incident signal nets)
     col_scores: list[tuple[int, int]] = []
     for col_key, refs in sorted(col_buckets.items()):
         nets: set[str] = set()
@@ -248,9 +338,11 @@ def run_congestion_tension_loop(
 
 
 __all__ = [
+    "CongestionHotspot",
     "TensionLoopResult",
     "compute_corridor_tension",
     "detect_congested_columns",
+    "extract_congestion_hotspots",
     "run_congestion_tension_loop",
     "widen_congested_columns",
 ]

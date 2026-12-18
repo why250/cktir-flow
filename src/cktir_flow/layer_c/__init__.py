@@ -10,9 +10,11 @@ from .affine_kinematics import (
 )
 from .bus_corridor import BusCorridorResult, route_multi_instance_bus_corridors, route_port_bundles
 from .congestion_feedback import (
+    CongestionHotspot,
     TensionLoopResult,
     compute_corridor_tension,
     detect_congested_columns,
+    extract_congestion_hotspots,
     run_congestion_tension_loop,
     widen_congested_columns,
 )
@@ -61,6 +63,7 @@ __all__ = [
     "AffineKinematicSystem",
     "BusCorridorResult",
     "ChannelInterval",
+    "CongestionHotspot",
     "DiscreteActionStats",
     "FlowColumnSlot",
     "JointMilp2DResult",
@@ -87,6 +90,7 @@ __all__ = [
     "compute_lbfgs_continuous_prior",
     "detect_congested_columns",
     "enforce_affine_invariants",
+    "extract_congestion_hotspots",
     "intervals_from_net_pins",
     "is_highspy_available",
     "legalize_2d_vpsc",

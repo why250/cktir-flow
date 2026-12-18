@@ -122,6 +122,7 @@ class PassSnapshot:
     routing_strategy: str = "default"
     used_labels: tuple[tuple[float, float, float, float], ...] = ()
     aux_obstacles: tuple[tuple[float, float, float, float], ...] = ()
+    congestion_hotspots: tuple[tuple[int, int, float, int], ...] = ()
     viewbox: tuple[float, float, float, float] = (0.0, 0.0, 720.0, 340.0)
 
     # P7: Three-tier annotations & final SVG

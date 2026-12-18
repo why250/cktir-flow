@@ -10,6 +10,7 @@ from cktir.motifs import Motif
 from ..layer_a.box import build_instance_box
 from ..layer_a.primitives import SymbolRender, render_device_symbol
 from ..layer_a.symbols import render_instance_box
+from .visibility_compact import compact_excess_canyons_2d
 
 _Cluster = tuple[float, float, list[str]]
 
@@ -208,6 +209,8 @@ def refine_inter_band_assignment(
     return cur
 
 
+
+
 def compact_wide_grid_placement(
     module: Module,
     placed_devs: dict[str, SymbolRender],
@@ -222,7 +225,15 @@ def compact_wide_grid_placement(
 ) -> tuple[dict[str, SymbolRender], dict[str, SymbolRender], bool]:
     """Wrap wide placements (N >= 10, AR > 1.85) into balanced vertical bands and compact gaps."""
     n_total = len(placed_devs) + len(placed_insts)
-    if n_total < 10 or not placed_devs:
+    if not placed_devs or n_total < 4:
+        return placed_devs, placed_insts, False
+    if n_total < 10:
+        if not placed_insts and not has_box_wires:
+            comp_devs, moved = compact_excess_canyons_2d(
+                placed_devs, module, symmetry_pairs, grid_unit=grid_unit, power_rails=power_rails, ground_rails=ground_rails
+            )
+            if moved:
+                return comp_devs, placed_insts, True
         return placed_devs, placed_insts, False
     if has_box_wires and placed_insts:
         return placed_devs, placed_insts, False
@@ -238,6 +249,12 @@ def compact_wide_grid_placement(
     env_w, env_h = max(1.0, max_x - min_x), max(1.0, max_y - min_y)
     ar = env_w / env_h
     if ar <= 1.85:
+        if not placed_insts and (not has_box_wires or n_total >= 14):
+            comp_devs, moved = compact_excess_canyons_2d(
+                placed_devs, module, symmetry_pairs, grid_unit=grid_unit, power_rails=power_rails, ground_rails=ground_rails
+            )
+            if moved:
+                return comp_devs, placed_insts, True
         return placed_devs, placed_insts, False
     if has_box_wires and (n_total < 14 and ar <= 3.0):
         return placed_devs, placed_insts, False
@@ -332,6 +349,8 @@ def compact_wide_grid_placement(
                 )
         if _has_symbol_overlap(comp_devs, comp_insts):
             return placed_devs, placed_insts, False
+        if not comp_insts and (not has_box_wires or n_total >= 14):
+            comp_devs, _ = compact_excess_canyons_2d(comp_devs, module, symmetry_pairs, grid_unit=grid_unit, power_rails=power_rails, ground_rails=ground_rails)
         return comp_devs, comp_insts, True
 
     all_rails = power_rails | ground_rails
@@ -398,4 +417,6 @@ def compact_wide_grid_placement(
 
     if _has_symbol_overlap(new_devs, new_insts):
         return placed_devs, placed_insts, False
+    if not new_insts and (not has_box_wires or n_total >= 14):
+        new_devs, _ = compact_excess_canyons_2d(new_devs, module, symmetry_pairs, grid_unit=grid_unit, power_rails=power_rails, ground_rails=ground_rails)
     return new_devs, new_insts, True

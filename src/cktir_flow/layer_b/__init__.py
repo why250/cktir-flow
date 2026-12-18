@@ -9,7 +9,11 @@ from cktir.schematic import CompiledSchematic
 
 from ..config import FlowConfig
 from ..layer_c.affine_kinematics import enforce_affine_invariants
-from ..layer_c.congestion_feedback import detect_congested_columns, widen_congested_columns
+from ..layer_c.congestion_feedback import (
+    CongestionHotspot,
+    detect_congested_columns,
+    widen_congested_columns,
+)
 from ..layer_c.joint_milp_2d import solve_joint_2d_milp
 from ..layer_c.sugiyama_sweep import minimize_column_crossings_barycenter
 from ..layer_c.vpsc_legalize import legalize_2d_vpsc
@@ -206,7 +210,20 @@ def _run_p4_to_p7(
         and not canon.instances
         and s4.placed_devs
     ):
-        congested = detect_congested_columns(canon, dict(s4.placed_devs), res_page)
+        hotspots = tuple(
+            CongestionHotspot(
+                x=round(gx * float(cfg.grid_unit), 1),
+                y=round(gy * float(cfg.grid_unit), 1),
+                grid_x=gx,
+                grid_y=gy,
+                cost=cost,
+                occupancy=occ,
+            )
+            for gx, gy, cost, occ in res_snap.congestion_hotspots
+        )
+        congested = detect_congested_columns(
+            canon, dict(s4.placed_devs), res_page, congestion_hotspots=hotspots
+        )
         if congested:
             widened_devs = widen_congested_columns(canon, dict(s4.placed_devs), congested)
             if cfg.enable_affine_kinematics and s4.symmetry_pairs:

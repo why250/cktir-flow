@@ -11,6 +11,7 @@ from ..config import CrossingStyle, FlowConfig
 from ..layer_a.primitives import draw_ground_flag
 from ..layer_a.primitives import ground_flag_bbox as _ground_flag_bbox
 from ..layer_c import (
+    extract_congestion_hotspots,
     route_multi_instance_bus_corridors,
     route_port_bundles,
     straighten_u_detours_in_path,
@@ -443,6 +444,8 @@ def run_p6_closure(
     ]
     viewbox = compute_full_extrema_viewbox(all_fragments, all_bboxes, margin=float(cfg.viewbox_margin))
 
+    hotspots = extract_congestion_hotspots(history_cost, occupancy, grid_unit=cfg.grid_unit)
+
     return snap.evolve(
         "P6",
         wires_svg=tuple(wires_svg),
@@ -456,5 +459,6 @@ def run_p6_closure(
         routing_strategy=routing_strategy,
         used_labels=tuple(used_labels),
         aux_obstacles=tuple(aux_obstacles),
+        congestion_hotspots=tuple((h.grid_x, h.grid_y, h.cost, h.occupancy) for h in hotspots),
         viewbox=viewbox,
     )
