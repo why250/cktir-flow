@@ -81,7 +81,7 @@ def _align_vertical_channel_pins(
                 r2, x2, y2 = entries[j]
                 if r1 == r2:
                     continue
-                if abs(y1 - y2) >= 40.0 and 0.5 < abs(x1 - x2) <= 48.0:
+                if abs(y1 - y2) >= 40.0 and abs(x1 - x2) <= 48.0:
                     adj[r1].add(r2)
                     adj[r2].add(r1)
 
