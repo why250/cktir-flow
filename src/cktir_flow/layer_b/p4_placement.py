@@ -24,6 +24,7 @@ from .p4_arrays import (
 from .p4_cmos_comb import is_pure_cmos_combinational, place_cmos_combinational_cell
 from .p4_digital import _place_cmos_digital_cell, build_cross_coupled_x_svg
 from .p4_hierarchical import place_connectivity_hierarchical
+from .p4_orient import _align_vertical_channel_pins
 from .p4_semantic import place_from_semantic_plan
 from .p4_testbench import _place_hierarchical_top_chip, _place_single_dut_testbench
 from .semantic_plan import SemanticLayoutPlan
@@ -155,7 +156,15 @@ def run_p4_placement(
                     module, milp_sem.placed_devs, power_rails, ground_rails
                 )
                 if post_read.passed or not pre_read.passed:
-                    sem_devs = milp_sem.placed_devs
+                    sem_devs = dict(milp_sem.placed_devs)
+            _align_vertical_channel_pins(
+                module,
+                sem_devs,
+                dict(sem_res.placed_insts),
+                {},
+                power_rails,
+                ground_rails,
+            )
         return snap.evolve(
             "P4",
             column_map=tuple(sorted(sem_res.col_map.items())),
@@ -427,6 +436,25 @@ def run_p4_placement(
         final_devs = post_milp.placed_devs
     box_svg = () if compacted else tuple(placement.box_internal_svg)
     box_pairs = frozenset() if compacted else frozenset(placement.box_routed_pairs)
+    final_devs = dict(final_devs)
+    box_locked = (
+        frozenset(
+            ref.split(":", 1)[0]
+            for _net, a, b in box_pairs
+            for ref in (a, b)
+        )
+        if box_svg
+        else frozenset()
+    )
+    _align_vertical_channel_pins(
+        module,
+        final_devs,
+        final_insts,
+        {},
+        power_rails,
+        ground_rails,
+        locked_refs=box_locked,
+    )
     return snap.evolve(
         "P4",
         column_map=tuple(sorted(col_map.items())),
