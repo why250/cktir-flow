@@ -47,6 +47,7 @@ def evaluate_heldout_gate(
     head_commit: str = "head",
     max_acc_drop: float = 0.03,
     max_gap_worsen: float = 2.0,
+    min_micro_defect_reduction_pct: float = 10.0,
 ) -> dict[str, Any]:
     """Compute aggregate-only PASS/FAIL verdict (`heldout-gate-result-v1`) from base vs head reports."""
     heldout_count = int(head_report.get("pair_count", 0))
@@ -69,6 +70,11 @@ def evaluate_heldout_gate(
     wire_improvement_pct = (
         round(((wire_base - wire_head) / wire_base) * 100.0, 2) if wire_base > 0.0 else 0.0
     )
+    micro_base = int(base_report.get("micro_geometry_total_defects", 0))
+    micro_head = int(head_report.get("micro_geometry_total_defects", 0))
+    micro_reduction_pct = (
+        round(((micro_base - micro_head) / micro_base) * 100.0, 2) if micro_base > 0 else 0.0
+    )
 
     regression_reasons: list[str] = []
     if not hard_gates_passed:
@@ -81,16 +87,21 @@ def evaluate_heldout_gate(
         regression_reasons.append(f"heldout pairwise_accuracy dropped by {acc_drop:.4f} > {max_acc_drop:.4f}")
     if gap_worsen > max_gap_worsen:
         regression_reasons.append(f"heldout mean_gap worsened by {gap_worsen:.2f} > {max_gap_worsen:.2f}")
+    if micro_base > 0 and micro_head > micro_base:
+        regression_reasons.append(
+            f"heldout micro_geometry_total_defects regressed from {micro_base} to {micro_head}"
+        )
 
     regression_alert = bool(regression_reasons)
     acc_improved = acc_head > acc_base
     wire_improved = wire_improvement_pct >= float(min_wire_improvement_pct)
+    micro_improved = micro_base > 0 and micro_reduction_pct >= float(min_micro_defect_reduction_pct)
 
     reasons: list[str] = []
     if regression_alert:
         verdict = "FAIL"
         reasons.extend(regression_reasons)
-    elif acc_improved or wire_improved:
+    elif acc_improved or wire_improved or micro_improved:
         verdict = "PASS"
         if wire_improved:
             reasons.append(
@@ -99,6 +110,11 @@ def evaluate_heldout_gate(
         if acc_improved:
             reasons.append(
                 f"heldout pairwise_accuracy improved from {acc_base:.4f} to {acc_head:.4f}"
+            )
+        if micro_improved:
+            reasons.append(
+                f"heldout micro_geometry_total_defects reduced by {micro_reduction_pct:.1f}% "
+                f"({micro_base} -> {micro_head}, >= {min_micro_defect_reduction_pct:.1f}%)"
             )
     else:
         verdict = "FAIL"
@@ -124,6 +140,15 @@ def evaluate_heldout_gate(
             "inversion_rate_head": round(inv_head, 4),
             "mean_gap_base": round(gap_base, 2),
             "mean_gap_head": round(gap_head, 2),
+            **(
+                {
+                    "micro_geometry_total_defects_base": micro_base,
+                    "micro_geometry_total_defects_head": micro_head,
+                    "micro_geometry_reduction_pct": micro_reduction_pct,
+                }
+                if (micro_base > 0 or micro_head > 0)
+                else {}
+            ),
         },
         "verdict": verdict,
         "reasons": reasons,
