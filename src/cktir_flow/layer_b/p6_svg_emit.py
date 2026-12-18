@@ -182,6 +182,7 @@ def render_vdd_safe_power_rails(
     vdd_label_boxes: list[tuple[float, float, float, float]],
     min_active_y: float | None,
     local_rail_span_threshold: float = 420.0,
+    max_power_rail_drop: float = 0.0,
     text_obstacles: list[tuple[float, float, float, float]] = (),
 ) -> list[str]:
     """Render unified power rails with semantic data-net/data-net-class tags and record label obstacles."""
@@ -217,7 +218,8 @@ def render_vdd_safe_power_rails(
                     and math.hypot(ox - px, oy - py) > 1.5
                     for ox, oy in other_pins
                 )
-                if hits_obs or hits_text or hits_pin:
+                too_far = max_power_rail_drop > 0.0 and (py - rail_y) > max_power_rail_drop
+                if hits_obs or hits_text or hits_pin or too_far:
                     flag_pts.append((px, py))
                 else:
                     bus_pts.append((px, py))
