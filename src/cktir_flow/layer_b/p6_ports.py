@@ -58,6 +58,7 @@ def _best_edge_port_y(
     side: str,
     edge_x: float,
     obstacles: list[tuple[float, float, float, float]],
+    aux_obstacles: list[tuple[float, float, float, float]] | None = None,
     horiz_exit_pts: set[tuple[int, int]] | None = None,
 ) -> float:
     """Return the y of the best unobstructed pin facing ``side`` so edge ports connect with 0 bends.
@@ -69,7 +70,9 @@ def _best_edge_port_y(
     avg_y = sum(p[1] for p in pts) / len(pts)
     if len(pts) == 1:
         return pts[0][1]
-    from ..layer_c.ortho_router import _segment_hits_box
+    from ..layer_c.ortho_router import _segment_hits_any_obstacle, _segment_hits_box
+
+    aobs = aux_obstacles or []
 
     def _exit_rank(p: tuple[float, float]) -> int:
         if horiz_exit_pts and (int(round(p[0])), int(round(p[1]))) in horiz_exit_pts:
@@ -83,30 +86,36 @@ def _best_edge_port_y(
     )
     for px, py in ordered:
         x1, x2 = (edge_x, px) if side == "left" else (px, edge_x)
-        if not any(_segment_hits_box(x1, py, x2, py, box) for box in obstacles):
+        if not _segment_hits_any_obstacle(x1, py, x2, py, obstacles, aobs):
             return py
 
-    # Fallback when every pin's direct ray is blocked by a device body (e.g. inward-facing mirror gates):
-    # snap to the nearest clear horizontal corridor just below or above the blocking device(s) inside the rail envelope.
-    if obstacles:
-        min_obs_y = min(b[1] for b in obstacles)
-        max_obs_y = max(b[3] for b in obstacles)
-        near_x = min(p[0] for p in pts) if side == "left" else max(p[0] for p in pts)
+    # Fallback when every pin's direct ray is blocked by a device body or text label:
+    # snap to the nearest clear horizontal corridor just above or below the blocking obstacle(s).
+    if obstacles or aobs:
+        all_env = obstacles or aobs
+        min_obs_y = min(b[1] for b in all_env)
+        max_obs_y = max(b[3] for b in all_env)
+        ref_y = ordered[0][1] if ordered else avg_y
+        near_x = ordered[0][0] if ordered else (min(p[0] for p in pts) if side == "left" else max(p[0] for p in pts))
         reach_x = (min(p[0] for p in pts) + max(p[0] for p in pts)) * 0.5 if len(pts) >= 2 else near_x
         rx1, rx2 = (edge_x, near_x) if side == "left" else (near_x, edge_x)
-        blockers = [b for b in obstacles if _segment_hits_box(rx1, avg_y, rx2, avg_y, b)]
+        blockers = [b for b in obstacles if _segment_hits_box(rx1, ref_y, rx2, ref_y, b)] + [
+            b for b in aobs if _segment_hits_box(rx1, ref_y, rx2, ref_y, b, inset=1.0)
+        ]
         if blockers:
             cands: list[float] = [
-                max(b[3] for b in blockers) + 16.0,
-                min(b[1] for b in blockers) - 16.0,
+                min(b[1] for b in blockers) - 12.0,
+                max(b[3] for b in blockers) + 12.0,
+                min(b[1] for b in blockers) - 18.0,
+                max(b[3] for b in blockers) + 18.0,
             ]
             valid: list[tuple[float, float]] = []
             cx1, cx2 = (edge_x, reach_x) if side == "left" else (reach_x, edge_x)
             for cy in cands:
                 if not (min_obs_y + 4.0 < cy < max_obs_y - 4.0):
                     continue
-                if not any(_segment_hits_box(cx1, cy, cx2, cy, box) for box in obstacles):
-                    valid.append((abs(cy - avg_y), cy))
+                if not _segment_hits_any_obstacle(cx1, cy, cx2, cy, obstacles, aobs):
+                    valid.append((abs(cy - ref_y), cy))
             if valid:
                 valid.sort(key=lambda item: item[0])
                 return valid[0][1]
@@ -123,13 +132,15 @@ def _stagger_edge_y(
     reach_x: float,
     side: str,
     obstacles: list[tuple[float, float, float, float]],
+    aux_obstacles: list[tuple[float, float, float, float]] | None = None,
 ) -> float:
     """Stagger an edge port badge y while preferring positions with an unobstructed horizontal exit ray."""
     if all(abs(target_y - u) >= min_gap for u in used_ys):
         used_ys.append(target_y)
         return target_y
-    from ..layer_c.ortho_router import _segment_hits_box
+    from ..layer_c.ortho_router import _segment_hits_any_obstacle
 
+    aobs = aux_obstacles or []
     min_obs_y = min((b[1] for b in obstacles), default=60.0)
     max_obs_y = max((b[3] for b in obstacles), default=10_000.0)
     x1, x2 = (edge_x, reach_x) if side == "left" else (reach_x, edge_x)
@@ -139,8 +150,8 @@ def _stagger_edge_y(
             cand = target_y + sign * k * step
             if not (min_obs_y + 4.0 < cand < max_obs_y - 4.0):
                 continue
-            if all(abs(cand - u) >= min_gap for u in used_ys) and not any(
-                _segment_hits_box(x1, cand, x2, cand, box) for box in obstacles
+            if all(abs(cand - u) >= min_gap for u in used_ys) and not _segment_hits_any_obstacle(
+                x1, cand, x2, cand, obstacles, aobs
             ):
                 used_ys.append(cand)
                 return cand
@@ -177,6 +188,7 @@ def place_port_badges(
     bus_res: BusCorridorResult | None,
     preferred_port_sides: Mapping[str, tuple[str, ...]] | None = None,
     preferred_port_anchors: Mapping[str, tuple[int, int]] | None = None,
+    aux_obstacles: list[tuple[float, float, float, float]] | None = None,
 ) -> PortBadgePlacement:
     """Place port badges honoring optional ``port_sides`` / ``port_anchors``, emit local wires, and register anchors."""
     all_rails = power_rails | ground_rails
@@ -271,7 +283,7 @@ def place_port_badges(
             avg_x = sum(p[0] for p in pts) / len(pts)
             if req_side == "left":
                 best_y = _best_edge_port_y(
-                    pts, side="left", edge_x=82.0, obstacles=all_bboxes, horiz_exit_pts=horiz_exit_pts
+                    pts, side="left", edge_x=82.0, obstacles=all_bboxes, aux_obstacles=aux_obstacles, horiz_exit_pts=horiz_exit_pts
                 )
                 pending_left.append((req_order, best_y, port.name))
             elif req_side == "right":
@@ -280,6 +292,7 @@ def place_port_badges(
                     side="right",
                     edge_x=prelim_width - 70.0,
                     obstacles=all_bboxes,
+                    aux_obstacles=aux_obstacles,
                     horiz_exit_pts=horiz_exit_pts,
                 )
                 pending_right.append((req_order, best_y, port.name))
@@ -374,12 +387,13 @@ def place_port_badges(
                 side="right",
                 edge_x=prelim_width - 70.0,
                 obstacles=all_bboxes,
+                aux_obstacles=aux_obstacles,
                 horiz_exit_pts=horiz_exit_pts,
             )
             pending_right.append((10_000, target_y, port.name))
         else:
             target_y = _best_edge_port_y(
-                pts, side="left", edge_x=82.0, obstacles=all_bboxes, horiz_exit_pts=horiz_exit_pts
+                pts, side="left", edge_x=82.0, obstacles=all_bboxes, aux_obstacles=aux_obstacles, horiz_exit_pts=horiz_exit_pts
             )
             pending_left.append((10_000, target_y, port.name))
 
@@ -404,6 +418,7 @@ def place_port_badges(
             reach_x=reach_x,
             side="left",
             obstacles=all_bboxes,
+            aux_obstacles=aux_obstacles,
         )
         bx = 82.0
         port_badges_svg.append(draw_port_badge(bx, by, pname, side="left"))
@@ -426,6 +441,7 @@ def place_port_badges(
             reach_x=reach_x,
             side="right",
             obstacles=all_bboxes,
+            aux_obstacles=aux_obstacles,
         )
         bx = prelim_width - 82.0
         port_badges_svg.append(draw_port_badge(bx, by, pname, side="right"))

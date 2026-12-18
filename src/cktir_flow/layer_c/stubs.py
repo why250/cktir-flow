@@ -90,6 +90,23 @@ def _render_distant_stubs(
             if placed_mid:
                 break
 
+    # Tap unconsumed horizontally collinear pins directly into an already-wired vertical cluster (0 extra pills)
+    for i, (x1, y1) in (enumerate(points) if len(points) >= 3 else ()):
+        if i in consumed:
+            continue
+        best_j, best_dx = None, 260.0
+        for j in sorted(consumed):
+            x2, y2 = points[j]
+            dx_span = abs(x2 - x1)
+            if abs(y1 - y2) < 1.0 and 10.0 <= dx_span <= best_dx and _seg_clear(x1, y1, x2, y2):
+                best_j, best_dx = j, dx_span
+        if best_j is not None:
+            x2, y2 = points[best_j]
+            consumed.add(i)
+            subpaths.append(f"M {x1:.1f} {y1:.1f} L {x2:.1f} {y2:.1f}")
+            segs.append((x1, y1, x2, y2))
+            wire_len += abs(x2 - x1)
+
     # Join horizontally collinear facing pins on multi-pin stubbed nets (e.g. current-mirror gates)
     for i, (x1, y1) in (enumerate(points) if len(points) >= 3 else ()):
         if i in consumed:

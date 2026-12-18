@@ -24,7 +24,7 @@ from .p4_arrays import (
 from .p4_cmos_comb import is_pure_cmos_combinational, place_cmos_combinational_cell
 from .p4_digital import _place_cmos_digital_cell, build_cross_coupled_x_svg
 from .p4_hierarchical import place_connectivity_hierarchical
-from .p4_orient import _align_vertical_channel_pins
+from .p4_orient import _align_horizontal_passives_to_corridors, _align_vertical_channel_pins
 from .p4_semantic import place_from_semantic_plan
 from .p4_testbench import _place_hierarchical_top_chip, _place_single_dut_testbench
 from .semantic_plan import SemanticLayoutPlan
@@ -158,6 +158,14 @@ def run_p4_placement(
                 if post_read.passed or not pre_read.passed:
                     sem_devs = dict(milp_sem.placed_devs)
             _align_vertical_channel_pins(
+                module,
+                sem_devs,
+                dict(sem_res.placed_insts),
+                {},
+                power_rails,
+                ground_rails,
+            )
+            _align_horizontal_passives_to_corridors(
                 module,
                 sem_devs,
                 dict(sem_res.placed_insts),
@@ -447,6 +455,15 @@ def run_p4_placement(
         else frozenset()
     )
     _align_vertical_channel_pins(
+        module,
+        final_devs,
+        final_insts,
+        {},
+        power_rails,
+        ground_rails,
+        locked_refs=box_locked,
+    )
+    _align_horizontal_passives_to_corridors(
         module,
         final_devs,
         final_insts,
