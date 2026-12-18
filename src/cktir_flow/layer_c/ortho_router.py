@@ -318,7 +318,7 @@ def _route_net_orthogonal(
     junction_dots: list[tuple[float, float]] = []
     segs: list[tuple[float, float, float, float]] = []
 
-    from .route_polish import try_direct_or_l_route
+    from .route_polish import try_best_steiner_direct_tap, try_direct_or_l_route
 
     fast_segs = (
         try_direct_or_l_route(
@@ -396,19 +396,32 @@ def _route_net_orthogonal(
         )
         astar_subpaths: list[str] = []
         astar_segs: list[tuple[float, float, float, float]] = []
+        astar_junctions: list[tuple[float, float]] = []
         astar_len = 0.0
         astar_bends = 0
         astar_ok = True
         connected = [uniq[0]]
         remaining = list(uniq[1:])
+        _tap_hv = _index_prior_hv(psegs)
         while remaining:
-            # Connect nearest remaining terminal to the already-connected set
-            best_pair = min(
-                ((abs(a[0] - b[0]) + abs(a[1] - b[1]), a, b) for a in connected for b in remaining),
-                key=lambda item: item[0],
+            direct_tap = (
+                try_best_steiner_direct_tap(
+                    connected, astar_segs, remaining, obs, _tap_hv, opins,
+                    crossing_penalty=crossing_penalty_weight, aux_obstacles=aobs, prior_segs=psegs,
+                )
+                if not preferred_cells
+                else None
             )
-            _dist, src_pt, dst_pt = best_pair
-            path = _astar_pair_orthogonal(src_pt, dst_pt, obs, occ, bounds, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs, history_cost=history_cost, max_expansions=max_expansions, crossing_penalty_weight=crossing_penalty_weight, preferred_cells=preferred_cells)
+            if direct_tap is not None:
+                src_pt, dst_pt, path, is_interior = direct_tap
+            else:
+                best_pair = min(
+                    ((abs(a[0] - b[0]) + abs(a[1] - b[1]), a, b) for a in connected for b in remaining),
+                    key=lambda item: item[0],
+                )
+                _dist, src_pt, dst_pt = best_pair
+                is_interior = False
+                path = _astar_pair_orthogonal(src_pt, dst_pt, obs, occ, bounds, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs, history_cost=history_cost, max_expansions=max_expansions, crossing_penalty_weight=crossing_penalty_weight, preferred_cells=preferred_cells)
             if path is None or len(path) < 2:
                 astar_ok = False
                 break
@@ -419,6 +432,8 @@ def _route_net_orthogonal(
             d_str = "M " + " L ".join(f"{p[0]:.1f} {p[1]:.1f}" for p in path)
             astar_subpaths.append(d_str)
             astar_segs.extend(pair_segs)
+            if is_interior:
+                astar_junctions.append(src_pt)
             astar_len += sum(abs(x2 - x1) + abs(y2 - y1) for x1, y1, x2, y2 in pair_segs)
             astar_bends += max(0, len(pair_segs) - 1)
             connected.append(dst_pt)
@@ -433,7 +448,7 @@ def _route_net_orthogonal(
             segs = astar_segs
             wire_len = astar_len
             bends = astar_bends
-            junction_dots = []
+            junction_dots = astar_junctions
             mid_seg = segs[len(segs) // 2]
             lx, ly = (mid_seg[0] + mid_seg[2]) / 2.0, (mid_seg[1] + mid_seg[3]) / 2.0
         elif _has_conflict:

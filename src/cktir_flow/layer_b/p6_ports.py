@@ -229,7 +229,21 @@ def place_port_badges(
                 continue
 
         avg_y = sum(p[1] for p in pts) / len(pts)
-        if port.direction == "out" or (port.direction == "inout" and is_output_port_name(port.name)):
+        is_right = port.direction == "out" or (port.direction == "inout" and is_output_port_name(port.name))
+        if port.direction == "inout" and all_bboxes:
+            min_bx = min(b[0] for b in all_bboxes)
+            max_bx = max(b[2] for b in all_bboxes)
+            span_bx = max_bx - min_bx
+            if span_bx >= 360.0:
+                pin_min_x = min(p[0] for p in pts)
+                pin_max_x = max(p[0] for p in pts)
+                dist_l = max(0.0, pin_min_x - 82.0)
+                dist_r = max(0.0, (prelim_width - 70.0) - pin_max_x)
+                if not is_right and dist_l > dist_r + 220.0 and pin_min_x > min_bx + span_bx * 0.58:
+                    is_right = True
+                elif is_right and dist_r > dist_l + 220.0 and pin_max_x < min_bx + span_bx * 0.42:
+                    is_right = False
+        if is_right:
             rightmost_y = max(pts, key=lambda p: p[0])[1]
             target_y = rightmost_y if abs(rightmost_y - avg_y) <= 24.0 else avg_y
             pending_right.append((10_000, target_y, port.name))

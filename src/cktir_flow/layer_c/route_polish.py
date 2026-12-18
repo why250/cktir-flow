@@ -120,3 +120,104 @@ def should_promote_signal_stub(
     if len(pin_coords) < 3 and span_x < span_threshold and crossings < 5:
         return False
     return crossings >= 4 and (span_x >= span_threshold * 0.65 or crossings >= 5)
+
+
+def _project_point_to_ortho_seg(
+    pt: tuple[float, float],
+    seg: tuple[float, float, float, float],
+) -> tuple[float, float, bool]:
+    """Return (proj_x, proj_y, is_strict_interior) of ``pt`` onto an orthogonal segment."""
+    px, py = pt
+    x1, y1, x2, y2 = seg
+    if abs(y1 - y2) <= 0.5:
+        lo, hi = (x1, x2) if x1 <= x2 else (x2, x1)
+        qx = min(hi, max(lo, px))
+        return qx, y1, (lo + 0.5 < qx < hi - 0.5)
+    if abs(x1 - x2) <= 0.5:
+        lo, hi = (y1, y2) if y1 <= y2 else (y2, y1)
+        qy = min(hi, max(lo, py))
+        return x1, qy, (lo + 0.5 < qy < hi - 0.5)
+    d1 = abs(px - x1) + abs(py - y1)
+    d2 = abs(px - x2) + abs(py - y2)
+    return (x1, y1, False) if d1 <= d2 else (x2, y2, False)
+
+
+def try_best_steiner_direct_tap(
+    connected_pts: Sequence[tuple[float, float]],
+    tree_segs: Sequence[tuple[float, float, float, float]],
+    remaining_pts: Sequence[tuple[float, float]],
+    obstacles: Sequence[tuple[float, float, float, float]],
+    prior_hv: tuple[list[tuple[float, float, float]], list[tuple[float, float, float]]],
+    other_pins: Sequence[tuple[float, float]] | set[tuple[int, int]],
+    *,
+    crossing_penalty: float = 12.0,
+    aux_obstacles: Sequence[tuple[float, float, float, float]] = (),
+    prior_segs: Sequence[tuple[float, float, float, float]] = (),
+) -> tuple[tuple[float, float], tuple[float, float], list[tuple[float, float]], bool] | None:
+    """Find the shortest clear 0-bend perpendicular T-drop or 1-bend L-tap from any remaining pin to the routed tree."""
+    opins = _normalize_other_pins(other_pins)
+    ph, pv = prior_hv
+    max_xings = 1 if crossing_penalty >= 16.0 else 2
+    # Pad device boxes slightly on the right/bottom where device value labels sit,
+    # while skipping boxes that own either endpoint of the candidate tap.
+    def _tap_clear(
+        cand_segs: Sequence[tuple[float, float, float, float]],
+        end_a: tuple[float, float],
+        end_b: tuple[float, float],
+    ) -> bool:
+        if not _segs_clear(cand_segs, obstacles, aux_obstacles, opins, prior_segs):
+            return False
+        label_boxes = [
+            (bx1 - 2.0, by1 - 2.0, bx2 + 28.0, by2 + 12.0)
+            for (bx1, by1, bx2, by2) in obstacles
+            if not (bx1 - 6.0 <= end_a[0] <= bx2 + 6.0 and by1 - 6.0 <= end_a[1] <= by2 + 6.0)
+            and not (bx1 - 6.0 <= end_b[0] <= bx2 + 6.0 and by1 - 6.0 <= end_b[1] <= by2 + 6.0)
+        ]
+        return all(
+            not _segment_hits_any_obstacle(x1, y1, x2, y2, (), label_boxes)
+            for x1, y1, x2, y2 in cand_segs
+            if abs(x2 - x1) >= 0.5 or abs(y2 - y1) >= 0.5
+        )
+
+    best: tuple[int, float, int, tuple[float, float], tuple[float, float], list[tuple[float, float]], bool] | None = None
+
+    for dst in remaining_pts:
+        dx, dy = dst
+        # 1. Pure 0-bend perpendicular T-drops onto existing tree segments (adds 0 bends!)
+        for seg in tree_segs:
+            qx, qy, interior = _project_point_to_ortho_seg(dst, seg)
+            if abs(qx - dx) < 0.5 and abs(qy - dy) < 0.5:
+                continue
+            if abs(qx - dx) < 0.5 or abs(qy - dy) < 0.5:
+                s = [(qx, qy, dx, dy)]
+                if _tap_clear(s, (qx, qy), dst):
+                    xings = _count_perp_crossings(s, ph, pv)
+                    if xings <= max_xings:
+                        dist = abs(qx - dx) + abs(qy - dy)
+                        cand = (0, dist + xings * 40.0, xings, (qx, qy), dst, [(qx, qy), dst], interior)
+                        if best is None or cand < best:
+                            best = cand
+        # 2. Clean 0-bend or 1-bend tap to existing tree vertices
+        for src in connected_pts:
+            sx, sy = src
+            dist = abs(sx - dx) + abs(sy - dy)
+            if abs(sx - dx) < 0.5 or abs(sy - dy) < 0.5:
+                s = [(sx, sy, dx, dy)]
+                if _tap_clear(s, src, dst):
+                    xings = _count_perp_crossings(s, ph, pv)
+                    if xings <= max_xings:
+                        cand = (0, dist + xings * 40.0, xings, src, dst, [src, dst], False)
+                        if best is None or cand < best:
+                            best = cand
+            elif dist <= 260.0:
+                for mid in ((sx, dy), (dx, sy)):
+                    s = [(sx, sy, mid[0], mid[1]), (mid[0], mid[1], dx, dy)]
+                    if _tap_clear(s, src, dst):
+                        xings = _count_perp_crossings(s, ph, pv)
+                        if xings == 0:
+                            cand = (1, dist, 0, src, dst, [src, mid, dst], False)
+                            if best is None or cand < best:
+                                best = cand
+    if best is None:
+        return None
+    return best[3], best[4], best[5], best[6]

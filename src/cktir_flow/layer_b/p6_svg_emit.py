@@ -393,7 +393,9 @@ def select_crossing_stub_candidates(
     return frozenset(item[2] for item in candidates[:budget])
 
 _OUTPUT_PORT_RE = re.compile(
-    r"^(?:v?out(?:[pn]?|[_0-9][a-z0-9_]*)?|vo[pn]?|q|qb|y|dout\d*)$",
+    r"^(?:[vi]?_?out(?:[pnb+-]?|[_0-9][a-z0-9_+-]*)?|vo[pn+-]?|io[pn+-]?|"
+    r"q|qb|qn|q_?bar|y|zn|zb|dout\d*|cout\d*|c_?out\d*|sout\d*|s_?out\d*|"
+    r"sum(?:_?bar|\d*)?|carry(?:_?bar|\d*)?|clk_?out\d*|f_?out\d*|p_?out\d*)$",
     re.IGNORECASE,
 )
 
