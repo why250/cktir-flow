@@ -318,7 +318,7 @@ def _route_net_orthogonal(
     junction_dots: list[tuple[float, float]] = []
     segs: list[tuple[float, float, float, float]] = []
 
-    from .route_polish import try_best_steiner_direct_tap, try_direct_or_l_route
+    from .route_polish import try_best_steiner_direct_tap, try_collinear_spine_route, try_direct_or_l_route
 
     fast_segs = (
         try_direct_or_l_route(
@@ -346,6 +346,30 @@ def _route_net_orthogonal(
         segs.extend(fast_segs)
         wire_len += sum(abs(sx2 - sx1) + abs(sy2 - sy1) for sx1, sy1, sx2, sy2 in fast_segs)
         lx, ly = (fast_segs[0][0] + fast_segs[0][2]) / 2, (fast_segs[0][1] + fast_segs[0][3]) / 2
+    elif (
+        3 <= len(uniq) <= 8
+        and not preferred_cells
+        and (
+            spine_pack := try_collinear_spine_route(
+                uniq,
+                obs,
+                _index_prior_hv(psegs),
+                opins,
+                crossing_penalty=crossing_penalty_weight,
+                aux_obstacles=aobs,
+                prior_segs=psegs,
+            )
+        )
+        is not None
+    ):
+        sp_segs, sp_juncs = spine_pack
+        for sx1, sy1, sx2, sy2 in sp_segs:
+            subpaths.append(f"M {sx1:.1f} {sy1:.1f} L {sx2:.1f} {sy2:.1f}")
+        segs.extend(sp_segs)
+        junction_dots.extend(sp_juncs)
+        wire_len += sum(abs(sx2 - sx1) + abs(sy2 - sy1) for sx1, sy1, sx2, sy2 in sp_segs)
+        bends += max(0, len(sp_segs) - 1)
+        lx, ly = (sp_segs[0][0] + sp_segs[0][2]) / 2, (sp_segs[0][1] + sp_segs[0][3]) / 2
     elif len(uniq) == 2:
         (x1, y1), (x2, y2) = uniq
         trunk_y = _pick_clear_trunk_y(
