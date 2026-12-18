@@ -25,6 +25,11 @@ from .golden_calibration import (
     write_calibration_reports,
 )
 from .golden_metrics import LayoutFeatureVector, extract_layout_features
+from .micro_geometry_audit import (
+    MicroGeometryAuditReport,
+    audit_micro_geometry,
+    extract_svg_wire_segments,
+)
 from .scorer import (
     AUDITED_METRICS,
     TieredScoreReport,
@@ -63,6 +68,7 @@ __all__ = [
     "DefectVector",
     "HardGateViolations",
     "LayoutFeatureVector",
+    "MicroGeometryAuditReport",
     "SemanticReadabilityReport",
     "PairwiseAuditEntry",
     "TieredScoreReport",
@@ -72,6 +78,7 @@ __all__ = [
     "audit_common_gate_bias_colinearity",
     "audit_dc_flow_monotonicity",
     "audit_input_signal_intrusion",
+    "audit_micro_geometry",
     "audit_mirror_gate_orientation",
     "audit_page",
     "audit_semantic_readability",
@@ -91,6 +98,7 @@ __all__ = [
     "evaluate_compiled_schematic",
     "extract_corpus_priors",
     "extract_layout_features",
+    "extract_svg_wire_segments",
     "extract_svg_device_bboxes",
     "extract_svg_text_boxes",
     "extract_symbol_text_obstacles",

@@ -10,6 +10,7 @@ from typing import Any
 from cktir.model import Device, Module
 
 from ..layer_a.primitives import SymbolRender
+from .micro_geometry_audit import MicroGeometryAuditReport, audit_micro_geometry
 from .orientation_audit import audit_mirror_gate_orientation
 
 _INPUT_PORT_PREFIXES: tuple[str, ...] = ("VIN", "VIP", "IN", "CLK")
@@ -30,6 +31,7 @@ class SemanticReadabilityReport:
     bias_colinearity_violations: tuple[tuple[str, tuple[str, ...]], ...] = ()
     switch_driver_violations: tuple[tuple[str, str], ...] = ()
     outward_mirror_gates: tuple[str, ...] = ()
+    micro_geometry: MicroGeometryAuditReport | None = None
 
     @property
     def passed(self) -> bool:
@@ -56,6 +58,7 @@ class SemanticReadabilityReport:
             "switch_driver_violations": [list(pair) for pair in self.switch_driver_violations],
             "outward_mirror_gates": list(self.outward_mirror_gates),
             "aesthetic_warning_count": self.aesthetic_warning_count,
+            **({"micro_geometry": self.micro_geometry.to_dict()} if self.micro_geometry is not None else {}),
         }
 
 
@@ -459,6 +462,8 @@ def audit_semantic_readability(
     *,
     placed_insts: Mapping[str, SymbolRender] = (),
     sym_pairs: Sequence[tuple[str, str]] = (),
+    wire_segments: Sequence[tuple[float, float, float, float]] | None = None,
+    port_anchors: Mapping[str, tuple[float, float]] | None = None,
 ) -> SemanticReadabilityReport:
     """Run DC monotonicity, input signal-flow intrusion, and universal circuit aesthetic audits."""
     inst_map: Mapping[str, SymbolRender] = dict(placed_insts) if placed_insts else {}
@@ -474,6 +479,13 @@ def audit_semantic_readability(
         ),
         outward_mirror_gates=audit_mirror_gate_orientation(
             module, placed_devs, power_rails, ground_rails, sym_pairs=sym_pairs
+        ),
+        micro_geometry=(
+            audit_micro_geometry(
+                module, placed_devs, wire_segments, port_anchors or {}, power_rails, ground_rails
+            )
+            if wire_segments is not None
+            else None
         ),
     )
 
