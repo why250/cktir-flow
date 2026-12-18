@@ -175,6 +175,7 @@ def run_p6_closure(
         bus_res=bus_res,
         preferred_port_sides=preferred_port_sides,
         preferred_port_anchors=preferred_port_anchors,
+        aux_obstacles=flag_bboxes + vdd_label_boxes + inst_name_boxes + dev_text_boxes,
     )
     port_badges_svg = port_res.port_badges_svg
     port_badge_boxes = port_res.port_badge_boxes

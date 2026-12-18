@@ -170,6 +170,12 @@ def _pick_clear_trunk_y(
             return True
         if _segment_hits_any_obstacle(min_x, y, max_x, y, obstacles, aobs):
             return True
+        if any(
+            _segment_hits_box(min_x, y, max_x, y, b, inset=1.0)
+            and not (points and any(abs(py - y) <= 1.5 and b[0] - 2.0 <= px <= b[2] + 2.0 for px, py in points))
+            for b in obstacles
+        ):
+            return True
         if points:
             for px, py in points:
                 if abs(py - y) >= 0.5:
@@ -183,19 +189,25 @@ def _pick_clear_trunk_y(
 
     def _score(y: float) -> tuple[float, int, float]:
         segs = [(min_x, y, max_x, y)]
+        drops = 0
         if points:
             for px, py in points:
                 if abs(py - y) >= 0.5:
                     segs.append((px, py, px, y))
+                    drops += 1
         xings = _count_perp_crossings(segs, prior_h, prior_v) if (prior_h or prior_v) else 0
         detour = abs(y - candidate_y)
-        return (xings * crossing_penalty_weight + detour * 0.08, xings, detour)
+        return (xings * crossing_penalty_weight + drops * 5.0 + detour * 0.08, xings, detour)
 
     candidates: list[float] = [
         candidate_y,
+        *(sorted({py for _px, py in points}) if points else ()),
         *[candidate_y + d for d in (14.0, -14.0, 24.0, -24.0, 36.0, -36.0, 48.0, -48.0, 64.0, -64.0, 84.0, -84.0, 108.0, -108.0)],
     ]
     if obstacles:
+        for b in obstacles:
+            if b[2] >= min_x - 2.0 and b[0] <= max_x + 2.0 and abs(0.5 * (b[1] + b[3]) - candidate_y) <= 120.0:
+                candidates.extend((b[3] + 10.0, b[1] - 10.0, b[3] + 18.0, b[1] - 18.0))
         top_y = min(b[1] for b in obstacles)
         bot_y = max(b[3] for b in obstacles)
         for off in (22.0, 34.0, 46.0, 58.0, 72.0):

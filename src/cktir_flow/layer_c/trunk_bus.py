@@ -8,6 +8,7 @@ from .ortho_router import (
     _count_perp_crossings,
     _segment_conflicts_prior_wires,
     _segment_hits_any_obstacle,
+    _segment_hits_box,
     _segment_hits_other_pin,
 )
 
@@ -39,6 +40,8 @@ def _segs_strictly_clear(
     aux_obstacles: Sequence[tuple[float, float, float, float]],
     other_pins: Sequence[tuple[float, float]],
     prior_segs: Sequence[tuple[float, float, float, float]],
+    *,
+    net_pins: Sequence[tuple[float, float]] = (),
 ) -> bool:
     obs = list(obstacles)
     aobs = list(aux_obstacles)
@@ -46,6 +49,16 @@ def _segs_strictly_clear(
     psegs = list(prior_segs)
     for x1, y1, x2, y2 in segs:
         if _segment_hits_any_obstacle(x1, y1, x2, y2, obs, aobs):
+            return False
+        if (
+            abs(y1 - y2) <= 0.5
+            and abs(x2 - x1) >= 40.0
+            and any(
+                _segment_hits_box(x1, y1, x2, y2, b, inset=1.0)
+                and not any(abs(py - y1) <= 1.5 and b[0] - 2.0 <= px <= b[2] + 2.0 for px, py in net_pins)
+                for b in obs
+            )
+        ):
             return False
         if opins and _segment_hits_other_pin(x1, y1, x2, y2, opins):
             return False
@@ -126,6 +139,7 @@ def _build_h_trunk_with_bridges(
                     aux_obstacles,
                     other_pins,
                     prior_segs,
+                    net_pins=uniq,
                 )
             ):
                 runs[-1].append(nxt)
@@ -272,7 +286,7 @@ def try_orthogonal_trunk_bus_route(
         u_segs, u_juncs, u_len, u_bends = _build_h_trunk(uniq, ry)
         cands_h.append((u_segs, u_juncs, u_len, u_bends, 0))
         for segs, juncs, tlen, bends, br_cnt in cands_h:
-            if not segs or not _segs_strictly_clear(segs, obstacles, aux_obstacles, other_pins, prior_segs):
+            if not segs or not _segs_strictly_clear(segs, obstacles, aux_obstacles, other_pins, prior_segs, net_pins=uniq):
                 continue
             xings = _count_perp_crossings(segs, ph, pv) if (ph or pv) else 0
             if xings > max_xings:
@@ -289,7 +303,7 @@ def try_orthogonal_trunk_bus_route(
             continue
         seen_x.add(rx)
         segs, juncs, tlen, bends = _build_v_trunk(uniq, rx)
-        if not segs or not _segs_strictly_clear(segs, obstacles, aux_obstacles, other_pins, prior_segs):
+        if not segs or not _segs_strictly_clear(segs, obstacles, aux_obstacles, other_pins, prior_segs, net_pins=uniq):
             continue
         xings = _count_perp_crossings(segs, ph, pv) if (ph or pv) else 0
         if xings > max_xings:
