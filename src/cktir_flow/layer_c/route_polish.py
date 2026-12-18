@@ -140,31 +140,50 @@ def try_hanan_steiner_route(
     Returns ``(svg_lines, total_len, bends, segments)`` only when every merged orthogonal
     segment clears all device/text obstacles, unrelated pins, and prior wires with <= max crossings.
     """
-    if not (3 <= len(pins) <= 8):
+    if not (3 <= len(pins) <= 18):
         return None
+    from .trunk_bus import try_orthogonal_trunk_bus_route
+
+    trunk_cand = (
+        try_orthogonal_trunk_bus_route(
+            pins,
+            obstacles,
+            prior_hv,
+            list(other_pins) if not isinstance(other_pins, set) else [(float(x), float(y)) for x, y in other_pins],
+            crossing_penalty=crossing_penalty,
+            aux_obstacles=aux_obstacles,
+            prior_segs=prior_segs,
+            stroke=stroke,
+        )
+        if len(pins) >= 4
+        else None
+    )
+    if len(pins) > 8:
+        return trunk_cand
     tree = build_hanan_steiner_tree(pins, obstacles=obstacles)
     if not tree.segments:
-        return None
+        return trunk_cand
     opins = _normalize_other_pins(other_pins)
     ph, pv = prior_hv
     max_xings = 2 if crossing_penalty >= 16.0 else 3
     if not _segs_clear(tree.segments, obstacles, aux_obstacles, opins, prior_segs):
-        return None
+        return trunk_cand
     # Reject any T-touch where a Steiner segment endpoint lands on a foreign prior wire
     for x1, y1, x2, y2 in tree.segments:
         for px1, py1, px2, py2 in prior_segs:
             for ex, ey in ((x1, y1), (x2, y2)):
                 if abs(py1 - py2) < 0.5 and abs(ey - py1) <= 1.6 and min(px1, px2) - 1.6 <= ex <= max(px1, px2) + 1.6:
-                    return None
+                    return trunk_cand
                 if abs(px1 - px2) < 0.5 and abs(ex - px1) <= 1.6 and min(py1, py2) - 1.6 <= ey <= max(py1, py2) + 1.6:
-                    return None
+                    return trunk_cand
             for ex, ey in ((px1, py1), (px2, py2)):
                 if abs(y1 - y2) < 0.5 and abs(ey - y1) <= 1.6 and min(x1, x2) - 1.6 <= ex <= max(x1, x2) + 1.6:
-                    return None
+                    return trunk_cand
                 if abs(x1 - x2) < 0.5 and abs(ex - x1) <= 1.6 and min(y1, y2) - 1.6 <= ey <= max(y1, y2) + 1.6:
-                    return None
-    if _count_perp_crossings(tree.segments, ph, pv) > max_xings:
-        return None
+                    return trunk_cand
+    steiner_xings = _count_perp_crossings(tree.segments, ph, pv)
+    if steiner_xings > max_xings:
+        return trunk_cand
 
     svg_lines: list[str] = []
     segs = list(tree.segments)
@@ -188,4 +207,10 @@ def try_hanan_steiner_route(
         svg_lines.append(f'    <circle cx="{jx:.1f}" cy="{jy:.1f}" r="2.6" fill="{stroke}"/>')
 
     bends = max(0, len(segs) - 1)
+    if trunk_cand is not None:
+        t_xings = _count_perp_crossings(trunk_cand[3], ph, pv)
+        s_cost = steiner_xings * crossing_penalty + bends * 4.0 + tree.steiner_length * 0.05
+        t_cost = t_xings * crossing_penalty + trunk_cand[2] * 4.0 + trunk_cand[1] * 0.05
+        if t_cost < s_cost and trunk_cand[1] <= tree.steiner_length + 1e-6:
+            return trunk_cand
     return svg_lines, tree.steiner_length, bends, segs

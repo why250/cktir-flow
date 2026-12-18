@@ -219,7 +219,7 @@ def run_p6_closure(
         eff_stub_span = 900.0
     elif len(module.devices) + len(module.instances) > 25:
         allow_stubs = True
-        eff_stub_span = 520.0
+        eff_stub_span = cfg.flat_stub_span_threshold if len(module.instances) <= 2 else 520.0
     else:
         allow_stubs = True
         eff_stub_span = 1200.0
@@ -306,7 +306,7 @@ def run_p6_closure(
                 if dc_val is None and net not in force_stubs and not pref_cells
                 else None
             )
-            if direct is None and cfg.enable_hanan_steiner and dc_val is None and net not in force_stubs and 3 <= len(net_pts_cur) <= 8:
+            if direct is None and cfg.enable_hanan_steiner and dc_val is None and net not in force_stubs and net_hints is None and 3 <= len(net_pts_cur) <= 18:
                 direct = try_hanan_steiner_route(
                     net_pts_cur, all_bboxes, _index_prior_hv(p_prior), other_pin_pts,
                     crossing_penalty=cfg.crossing_penalty_weight, aux_obstacles=aux_obstacles, prior_segs=p_prior,

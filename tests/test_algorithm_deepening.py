@@ -388,3 +388,38 @@ def test_pipeline_default_enables_sugiyama_and_vpsc_deterministically(five_t_ota
     _, page2 = compiler.compile_with_snapshot(five_t_ota_module)
     assert page1.metrics.hard_gates_passed is True
     assert page1.svg == page2.svg
+
+
+def test_trunk_bus_router_supports_both_horizontal_and_vertical_spines() -> None:
+    from cktir_flow.layer_c import try_orthogonal_trunk_bus_route
+
+    # 1. Horizontal bus: 4 pins spread along X near y=100..120
+    h_pins = [(60.0, 100.0), (140.0, 120.0), (220.0, 100.0), (300.0, 120.0)]
+    h_res = try_orthogonal_trunk_bus_route(h_pins, obstacles=[], prior_hv=([], []), other_pins=[])
+    assert h_res is not None
+    h_svg, h_len, h_bends, h_segs = h_res
+    assert h_len > 0.0
+    assert h_bends <= 4
+    assert any("<circle" in line for line in h_svg)
+    assert all(abs(x1 - x2) < 0.5 or abs(y1 - y2) < 0.5 for x1, y1, x2, y2 in h_segs)
+
+    # 2. Vertical bus: 5 pins stacked along Y near x=100..120
+    v_pins = [(100.0, 60.0), (120.0, 140.0), (100.0, 220.0), (120.0, 300.0), (100.0, 380.0)]
+    v_res = try_orthogonal_trunk_bus_route(v_pins, obstacles=[], prior_hv=([], []), other_pins=[])
+    assert v_res is not None
+    v_svg, v_len, v_bends, v_segs = v_res
+    assert v_len <= 400.0
+    assert v_bends <= 5
+    # Verify vertical spine exists (a segment spanning 60..380)
+    assert any(abs(x1 - x2) < 0.5 and abs(y2 - y1) >= 300.0 for x1, y1, x2, y2 in v_segs)
+    # Rejects foreign-wire T-touch cleanly
+    v_blocked = try_orthogonal_trunk_bus_route(
+        v_pins,
+        obstacles=[],
+        prior_hv=([(140.0, 80.0, 160.0)], []),
+        other_pins=[],
+        prior_segs=[(80.0, 140.0, 160.0, 140.0)],
+    )
+    assert v_blocked is None or all(
+        not (abs(y1 - 140.0) < 0.5 and abs(y2 - 140.0) < 0.5) for _, y1, _, y2 in v_blocked[3]
+    )

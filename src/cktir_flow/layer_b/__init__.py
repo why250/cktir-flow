@@ -247,23 +247,34 @@ def _run_p4_to_p7(
             and not s4.box_internal_svg
             and (not bool(res_page.metrics.hard_gates_passed) or cur_defects > 0)
         ):
+            vpsc_anchor = s4_base
             for gap_x, gap_y in ((60.0, 44.0), (80.0, 60.0)):
-                vpsc_devs = legalize_2d_vpsc(
+                vpsc_raw = legalize_2d_vpsc(
                     canon,
-                    dict(s4.placed_devs),
+                    dict(vpsc_anchor.placed_devs),
                     min_gap_x=gap_x,
                     min_gap_y=gap_y,
                     grid_unit=cfg.grid_unit,
                 )
-                if cfg.enable_affine_kinematics and s4.symmetry_pairs:
-                    vpsc_devs, _, _ = enforce_affine_invariants(
-                        canon, vpsc_devs, s4.symmetry_pairs, set(s4.power_rails | s4.ground_rails), grid_unit=cfg.grid_unit
+                candidates_vpsc = []
+                if cfg.enable_affine_kinematics and vpsc_anchor.symmetry_pairs:
+                    vpsc_aff, _, _ = enforce_affine_invariants(
+                        canon,
+                        vpsc_raw,
+                        vpsc_anchor.symmetry_pairs,
+                        set(vpsc_anchor.power_rails | vpsc_anchor.ground_rails),
+                        grid_unit=cfg.grid_unit,
                     )
-                if vpsc_devs != dict(s4.placed_devs):
-                    s4_vpsc = s4.evolve("P4", placed_devs=tuple(sorted(vpsc_devs.items())))
-                    vpsc_snap, vpsc_page = _run_p5_p7(s4_vpsc)
-                    if _is_better_repair(res_page, vpsc_page):
-                        s4, res_snap, res_page = s4_vpsc, vpsc_snap, vpsc_page
+                    candidates_vpsc.append(vpsc_aff)
+                candidates_vpsc.append(vpsc_raw)
+                for cand_devs in candidates_vpsc:
+                    if cand_devs != dict(s4.placed_devs):
+                        s4_vpsc = vpsc_anchor.evolve("P4", placed_devs=tuple(sorted(cand_devs.items())))
+                        vpsc_snap, vpsc_page = _run_p5_p7(s4_vpsc)
+                        if _is_better_repair(res_page, vpsc_page):
+                            s4, res_snap, res_page = s4_vpsc, vpsc_snap, vpsc_page
+                    if bool(res_page.metrics.hard_gates_passed):
+                        break
                 if bool(res_page.metrics.hard_gates_passed):
                     break
     return res_snap, res_page

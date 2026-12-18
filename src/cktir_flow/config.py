@@ -68,6 +68,8 @@ class FlowConfig:
     enable_hanan_steiner: bool = True
     enable_sugiyama_sweep: bool = True
     enable_vpsc_repair: bool = True
+    enable_trunk_bus_routing: bool = True
+    flat_stub_span_threshold: float = 960.0
     tension_loop_max_rounds: int = 2
 
     # MILP hierarchical objective weights: W_jog >> W_tee >> W_rail >> W_center >> W_stay

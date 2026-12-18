@@ -55,6 +55,7 @@ from .slot_actions import (
     apply_v3_polarity_flips,
 )
 from .sugiyama_sweep import SugiyamaSweepResult, minimize_column_crossings_barycenter
+from .trunk_bus import try_orthogonal_trunk_bus_route
 from .vpsc_legalize import SeparationConstraint, legalize_2d_vpsc, solve_vpsc_1d
 
 __all__ = [
@@ -109,5 +110,6 @@ __all__ = [
     "solve_vpsc_1d",
     "straighten_u_detours_in_path",
     "try_direct_orthogonal_route",
+    "try_orthogonal_trunk_bus_route",
     "widen_congested_columns",
 ]
