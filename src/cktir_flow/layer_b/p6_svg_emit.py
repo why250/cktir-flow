@@ -182,6 +182,7 @@ def render_vdd_safe_power_rails(
     vdd_label_boxes: list[tuple[float, float, float, float]],
     min_active_y: float | None,
     local_rail_span_threshold: float = 420.0,
+    text_obstacles: list[tuple[float, float, float, float]] = (),
 ) -> list[str]:
     """Render unified power rails with semantic data-net/data-net-class tags and record label obstacles."""
     lines: list[str] = []
@@ -194,14 +195,29 @@ def render_vdd_safe_power_rails(
             bus_pts: list[tuple[float, float]] = []
             flag_pts: list[tuple[float, float]] = []
             for px, py in uniq:
-                hits_obs = any(_segment_hits_box(px, py, px, rail_y, b) for b in obstacles)
+                hits_obs = any(
+                    _segment_hits_box(
+                        px,
+                        py,
+                        px,
+                        rail_y,
+                        b,
+                        inset=(10.0 if (b[0] - 2.0 <= px <= b[2] + 2.0 and b[1] - 2.0 <= py <= b[3] + 2.0) else 1.0),
+                    )
+                    for b in obstacles
+                )
+                hits_text = any(
+                    _segment_hits_box(px, py, px, rail_y, tb, inset=0.0)
+                    for tb in text_obstacles
+                    if not (tb[0] - 2.0 <= px <= tb[2] + 2.0 and tb[1] - 2.0 <= py <= tb[3] + 2.0)
+                )
                 hits_pin = any(
                     abs(ox - px) <= 1.5
                     and (min(py, rail_y) - 1.5 <= oy <= max(py, rail_y) + 1.5)
                     and math.hypot(ox - px, oy - py) > 1.5
                     for ox, oy in other_pins
                 )
-                if hits_obs or hits_pin:
+                if hits_obs or hits_text or hits_pin:
                     flag_pts.append((px, py))
                 else:
                     bus_pts.append((px, py))

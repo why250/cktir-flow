@@ -137,6 +137,18 @@ def run_p6_closure(
     ]
     min_active_y = min((b[1] for b in all_bboxes), default=None)
 
+    inst_name_boxes = extract_symbol_text_obstacles([s.svg for s in placed_insts.values()])
+    raw_dev_text_boxes = extract_symbol_text_obstacles(
+        [s.svg for s in placed_devs.values()],
+        include_device_values=True,
+        include_device_refs=True,
+    )
+    dev_text_boxes = [
+        b
+        for b in raw_dev_text_boxes
+        if not any(b[0] - 2.0 <= px <= b[2] + 2.0 and b[1] - 2.0 <= py <= b[3] + 2.0 for px, py in all_pin_pts)
+    ]
+
     rail_flags_svg.extend(
         render_vdd_safe_power_rails(
             power_pins,
@@ -146,6 +158,7 @@ def run_p6_closure(
             vdd_label_boxes=vdd_label_boxes,
             min_active_y=min_active_y,
             local_rail_span_threshold=cfg.local_rail_span_threshold,
+            text_obstacles=inst_name_boxes + dev_text_boxes,
         )
     )
 
@@ -170,16 +183,7 @@ def run_p6_closure(
     extra_wire_len = port_res.extra_wire_len
     port_anchors = port_res.port_anchors
 
-    inst_name_boxes = extract_symbol_text_obstacles([s.svg for s in placed_insts.values()])
-    raw_val_boxes = extract_symbol_text_obstacles(
-        [s.svg for s in placed_devs.values()], include_device_values=True
-    )
-    dev_val_boxes = [
-        b
-        for b in raw_val_boxes
-        if not any(b[0] - 2.0 <= px <= b[2] + 2.0 and b[1] - 2.0 <= py <= b[3] + 2.0 for px, py in all_pin_pts)
-    ]
-    aux_obstacles = flag_bboxes + port_badge_boxes + vdd_label_boxes + inst_name_boxes + dev_val_boxes
+    aux_obstacles = flag_bboxes + port_badge_boxes + vdd_label_boxes + inst_name_boxes + dev_text_boxes
 
     routing_strategy = "corridor_bus" if (bus_res is not None and bus_res.routed_nets) else "default"
     port_bus_res = (

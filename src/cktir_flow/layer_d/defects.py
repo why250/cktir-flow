@@ -339,8 +339,9 @@ def extract_symbol_text_obstacles(
     svg_fragments: list[str],
     *,
     include_device_values: bool = False,
+    include_device_refs: bool = False,
 ) -> list[tuple[float, float, float, float]]:
-    """Extract conservative text bounding boxes for instance names (and optionally device values) from symbol SVGs."""
+    """Extract conservative text bounding boxes for instance names and optionally device values/refs from symbol SVGs."""
     boxes: list[tuple[float, float, float, float]] = []
     for frag in svg_fragments:
         try:
@@ -358,9 +359,13 @@ def extract_symbol_text_obstacles(
                         if tb is not None:
                             boxes.append(tb)
                         break
-        elif include_device_values and cls.startswith("device"):
+        elif (include_device_values or include_device_refs) and cls.startswith("device"):
             for child in el.iter():
-                if _tag(child) == "text" and child.attrib.get("fill") == "#2563eb":
+                if _tag(child) != "text":
+                    continue
+                is_val = include_device_values and child.attrib.get("fill") == "#2563eb"
+                is_ref = include_device_refs and child.attrib.get("class") == "device-ref"
+                if is_val or is_ref:
                     tb = _estimate_text_bbox(child, pad_x=2.0, pad_y=1.5)
                     if tb is not None:
                         boxes.append(tb)
