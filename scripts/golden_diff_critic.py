@@ -33,6 +33,7 @@ from cktir_flow.layer_d import (
     DEFAULT_CALIBRATION_WEIGHTS,
     evaluate_calibration_pairs,
     extract_layout_features,
+    extract_svg_wire_segments,
     render_visual_diff_png,
 )
 from cktir_flow.layer_d.semantic_audit import audit_semantic_readability
@@ -56,9 +57,15 @@ CRITIC_SYSTEM_PROMPT = (
     "`recommended_track: \"algorithm\"` only when it reflects a general placement/routing flaw "
     "recurring across >= 3 calibration circuits; mark single-circuit macro intent preferences "
     "as `recommended_track: \"sidecar_plan\"`.\n"
+    "- Always cross-check the 4 deterministic micro-geometry readability invariants: "
+    "(1) edge port immediate exit bends, (2) facing collinear mirror gates lacking a direct 0-bend spine, "
+    "(3) vertically stacked channel/2-terminal series pairs with 16-32px x-jogs, and "
+    "(4) vertical shunt passives off-span from their connected horizontal net.\n"
+    "- For every cluster, include a device-name-free, coordinate-free `generic_invariant_rule` "
+    "stating the general compiler rule (NEVER cite concrete device refs like XM1/R1/C2 or raw pixel coords).\n"
     "Output ONLY a valid JSON object with key `clusters` (a list of objects containing "
     "`cluster_id`, `defect_category`, `cal_circuit_ids`, `invariant_violated`, "
-    "`recommended_track`, and `target_modules`). Do NOT output markdown prose."
+    "`generic_invariant_rule`, `recommended_track`, and `target_modules`). Do NOT output markdown prose."
 )
 
 
@@ -73,6 +80,51 @@ def _detect_repo_commit() -> str:
         return out or "unknown"
     except Exception:
         return "unknown"
+
+
+
+_REF_TOKEN_RE = re.compile(r"\b(?:XM|M|Q|R|C|L|I|V)\d+\b")
+_PIXEL_COORD_RE = re.compile(r"(?:\(\s*\d+(?:\.\d+)?\s*,\s*\d+(?:\.\d+)?\s*\)|\b\d+(?:\.\d+)?\s*px\b)", re.IGNORECASE)
+
+
+def validate_generic_invariant_rule(rule: str) -> tuple[bool, str]:
+    """Ensure an algorithm-track rule contains no concrete device designators or raw pixel coordinates."""
+    cleaned = rule.strip()
+    if not cleaned:
+        return True, ""
+    ref_hit = _REF_TOKEN_RE.search(cleaned)
+    if ref_hit:
+        return False, f"concrete_device_ref:{ref_hit.group(0)}"
+    px_hit = _PIXEL_COORD_RE.search(cleaned)
+    if px_hit:
+        return False, f"raw_pixel_coord:{px_hit.group(0)}"
+    return True, ""
+
+
+def _load_plan_for_circuit(
+    cid: str,
+    *,
+    plan_source: str,
+    plan_dir: Path | None,
+) -> dict[str, Any] | None:
+    if plan_source == "none":
+        return None
+    if plan_source == "curated":
+        import sys
+
+        sdir = str(Path(__file__).resolve().parent)
+        if sdir not in sys.path:
+            sys.path.insert(0, sdir)
+        from build_pages_showcase import CURATED_CALIBRATION_PLANS
+
+        raw = CURATED_CALIBRATION_PLANS.get(cid)
+        return dict(raw) if isinstance(raw, dict) else None
+    if plan_source == "dir" and plan_dir is not None:
+        cand = plan_dir / f"{cid}.plan.json"
+        if cand.is_file():
+            loaded = json.loads(cand.read_text(encoding="utf-8"))
+            return loaded if isinstance(loaded, dict) else None
+    return None
 
 
 def _load_root_module(netlist_path: Path) -> Module | None:
@@ -257,6 +309,7 @@ def _build_critic_messages(
             "gap": d["gap"],
             "feature_deltas": d["feature_deltas"],
             "semantic_readability": d["semantic_readability"],
+            "micro_geometry": d.get("micro_geometry"),
             "congestion_hotspots": d["congestion_hotspots"][:6],
             "routing_strategy": d["routing_strategy"],
             "stubbed_nets_count": len(d["stubbed_nets"]),
@@ -318,13 +371,19 @@ def _verify_and_quantify_clusters(
         if n < min_support:
             rec_track = "sidecar_plan"
 
+        generic_rule = str(raw.get("generic_invariant_rule") or "").strip()
+        rule_ok, reject_reason = validate_generic_invariant_rule(generic_rule)
+        if not rule_ok and rec_track == "algorithm":
+            rec_track = "sidecar_plan"
+
         target_modules = [str(m) for m in (raw.get("target_modules") or []) if isinstance(m, str) and m.strip()]
-        verified = {
+        verified: dict[str, Any] = {
             "cluster_id": str(raw.get("cluster_id") or f"cluster-{idx:03d}"),
             "defect_category": str(raw.get("defect_category") or "routing_channel_congestion"),
             "support_count": n,
             "cal_circuit_ids": valid_ids,
             "invariant_violated": str(raw.get("invariant_violated") or "Unspecified structural invariant violation"),
+            "generic_invariant_rule": generic_rule,
             "quantitative_evidence": {
                 "mean_wire_len_delta_px": round(sum(wire_deltas) / n, 2),
                 "mean_bends_delta": round(sum(bend_deltas) / n, 3),
@@ -333,6 +392,8 @@ def _verify_and_quantify_clusters(
             "recommended_track": rec_track,
             "target_modules": target_modules,
         }
+        if reject_reason:
+            verified["anti_patch_rejected_reason"] = reject_reason
         if n >= min_support and rec_track == "algorithm":
             recurring.append(verified)
         else:
@@ -357,6 +418,9 @@ def run_golden_diff_critic(
     base_url: str | None = None,
     model: str | None = None,
     baseline_commit: str | None = None,
+    plan_source: str = "none",
+    plan_dir: Path | None = None,
+    include_micro_geometry: bool = True,
 ) -> dict[str, Any]:
     """Run Stage 1 Dual-Modality Golden-Diff Critic strictly on the calibration split."""
     if split != "calibration":
@@ -398,13 +462,15 @@ def run_golden_diff_critic(
             if mod is None:
                 failed_compile.append({"circuit_id": cid, "error": "empty_compiled_module"})
                 continue
-            snap, comp = compiler.compile_with_snapshot(mod, solver="flow")
+            sem_plan = _load_plan_for_circuit(cid, plan_source=plan_source, plan_dir=plan_dir)
+            snap, comp = compiler.compile_with_snapshot(mod, solver="flow", semantic_plan=sem_plan)
         except Exception as exc:
             failed_compile.append({"circuit_id": cid, "error": f"{type(exc).__name__}: {exc}"})
             continue
 
         g_vec = extract_layout_features(g_svg)
         f_vec = extract_layout_features(comp.svg)
+        wire_segs = extract_svg_wire_segments(comp.svg) if include_micro_geometry else None
         sem_rep = audit_semantic_readability(
             mod,
             dict(snap.placed_devs),
@@ -412,6 +478,7 @@ def run_golden_diff_critic(
             snap.ground_rails,
             placed_insts=dict(snap.placed_insts),
             sym_pairs=[(sp.left_ref, sp.right_ref) for sp in snap.symmetry_pairs],
+            wire_segments=wire_segs,
         )
         hotspots = _hotspots_from_snapshot(snap, grid_unit=compiler.config.grid_unit)
         pairs.append((cid, "calibration", g_vec, f_vec))
@@ -423,6 +490,7 @@ def run_golden_diff_critic(
             "routing_strategy": snap.routing_strategy,
             "stubbed_nets": list(snap.stubbed_nets),
             "semantic_readability": sem_rep.to_dict(),
+            "micro_geometry": sem_rep.micro_geometry.to_dict() if sem_rep.micro_geometry is not None else None,
             "congestion_hotspots": hotspots,
         }
 
@@ -507,6 +575,24 @@ def run_golden_diff_critic(
         "top_k_inspected": len(top_diffs),
         "min_support": int(min_support),
         "rendered_pngs": rendered_pngs,
+        "plan_source": plan_source,
+        "micro_geometry_summary": {
+            "total_defects": sum(
+                int((d.get("micro_geometry") or {}).get("total_defects", 0)) for d in diffs
+            ),
+            "port_immediate_bends": sum(
+                len((d.get("micro_geometry") or {}).get("port_immediate_bends", ())) for d in diffs
+            ),
+            "unbridged_mirror_gates": sum(
+                len((d.get("micro_geometry") or {}).get("unbridged_mirror_gates", ())) for d in diffs
+            ),
+            "misaligned_vertical_stacks": sum(
+                len((d.get("micro_geometry") or {}).get("misaligned_vertical_stacks", ())) for d in diffs
+            ),
+            "off_span_shunt_passives": sum(
+                len((d.get("micro_geometry") or {}).get("off_span_shunt_passives", ())) for d in diffs
+            ),
+        },
         "clusters": recurring_clusters,
         "single_circuit_findings": single_findings,
     }
@@ -576,6 +662,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", default=None, help="Optional model name override")
     ap.add_argument("--base-url", default=None, help="Optional API base URL override")
     ap.add_argument("--no-render-png", action="store_true", help="Skip side-by-side PNG rendering")
+    ap.add_argument(
+        "--plan-source",
+        choices=("none", "curated", "dir"),
+        default="none",
+        help="Optional semantic-layout-plan source for calibration renders (default: none)",
+    )
+    ap.add_argument("--plan-dir", type=Path, default=None, help="Directory of <circuit_id>.plan.json files")
+    ap.add_argument(
+        "--no-micro-geometry",
+        action="store_true",
+        help="Disable deterministic micro-geometry readability audit attachment",
+    )
     args = ap.parse_args(argv)
 
     if args.split != "calibration":
@@ -591,6 +689,9 @@ def main(argv: list[str] | None = None) -> int:
         provider=args.provider,
         base_url=args.base_url,
         model=args.model,
+        plan_source=args.plan_source,
+        plan_dir=args.plan_dir,
+        include_micro_geometry=not args.no_micro_geometry,
     )
     print(
         json.dumps(
