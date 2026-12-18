@@ -31,6 +31,32 @@ class PortBadgePlacement:
     port_anchors: dict[str, tuple[float, float]]
 
 
+
+def _best_edge_port_y(
+    pts: list[tuple[float, float]],
+    *,
+    side: str,
+    edge_x: float,
+    obstacles: list[tuple[float, float, float, float]],
+) -> float:
+    """Return the y of the nearest unobstructed pin facing ``side`` so edge ports connect with 0 bends."""
+    avg_y = sum(p[1] for p in pts) / len(pts)
+    if len(pts) == 1:
+        return pts[0][1]
+    from ..layer_c.ortho_router import _segment_hits_box
+
+    ordered = (
+        sorted(pts, key=lambda p: (p[0], abs(p[1] - avg_y)))
+        if side == "left"
+        else sorted(pts, key=lambda p: (-p[0], abs(p[1] - avg_y)))
+    )
+    for px, py in ordered:
+        x1, x2 = (edge_x, px) if side == "left" else (px, edge_x)
+        if not any(_segment_hits_box(x1, py, x2, py, box) for box in obstacles):
+            return py
+    return avg_y
+
+
 def _stagger_x(target_x: float, used_xs: list[float], min_gap: float = 84.0) -> float:
     x = max(120.0, target_x)
     if all(abs(x - u) >= min_gap for u in used_xs):
@@ -152,11 +178,12 @@ def place_port_badges(
         if port.name in port_side_pref:
             req_side, req_order = port_side_pref[port.name]
             avg_x = sum(p[0] for p in pts) / len(pts)
-            avg_y = sum(p[1] for p in pts) / len(pts)
             if req_side == "left":
-                pending_left.append((req_order, avg_y, port.name))
+                best_y = _best_edge_port_y(pts, side="left", edge_x=82.0, obstacles=all_bboxes)
+                pending_left.append((req_order, best_y, port.name))
             elif req_side == "right":
-                pending_right.append((req_order, avg_y, port.name))
+                best_y = _best_edge_port_y(pts, side="right", edge_x=prelim_width - 70.0, obstacles=all_bboxes)
+                pending_right.append((req_order, best_y, port.name))
             elif req_side == "top":
                 pending_top.append((req_order, avg_x, port.name))
             else:
@@ -228,7 +255,6 @@ def place_port_badges(
                 port_anchors[port.name] = (bx, gy)
                 continue
 
-        avg_y = sum(p[1] for p in pts) / len(pts)
         is_right = port.direction == "out" or (port.direction == "inout" and is_output_port_name(port.name))
         if port.direction == "inout" and all_bboxes:
             min_bx = min(b[0] for b in all_bboxes)
@@ -244,11 +270,11 @@ def place_port_badges(
                 elif is_right and dist_r > dist_l + 220.0 and pin_max_x < min_bx + span_bx * 0.42:
                     is_right = False
         if is_right:
-            rightmost_y = max(pts, key=lambda p: p[0])[1]
-            target_y = rightmost_y if abs(rightmost_y - avg_y) <= 24.0 else avg_y
+            target_y = _best_edge_port_y(pts, side="right", edge_x=prelim_width - 70.0, obstacles=all_bboxes)
             pending_right.append((10_000, target_y, port.name))
         else:
-            pending_left.append((10_000, avg_y, port.name))
+            target_y = _best_edge_port_y(pts, side="left", edge_x=82.0, obstacles=all_bboxes)
+            pending_left.append((10_000, target_y, port.name))
 
     has_explicit_left = any(item[0] < 10_000 for item in pending_left)
     left_iter = (
