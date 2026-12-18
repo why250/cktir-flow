@@ -40,6 +40,7 @@ class FlowConfig:
     isolate_dummy_devices: bool = True
     crossing_penalty_weight: float = 12.0
     local_rail_span_threshold: float = 420.0
+    max_power_rail_drop: float = 0.0
     signal_stub_span_threshold: float = 520.0
     label_style: str = "compact"
     optimize_pin_orientation: bool = True

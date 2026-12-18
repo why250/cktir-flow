@@ -158,6 +158,7 @@ def run_p6_closure(
             vdd_label_boxes=vdd_label_boxes,
             min_active_y=min_active_y,
             local_rail_span_threshold=cfg.local_rail_span_threshold,
+            max_power_rail_drop=cfg.max_power_rail_drop or (float(cfg.semantic_plan_row_pitch) * 1.25 if snap.placement_strategy.startswith("semantic_plan") else 0.0),
             text_obstacles=inst_name_boxes + dev_text_boxes,
         )
     )
