@@ -392,6 +392,12 @@ def select_crossing_stub_candidates(
         pts_n = net_points.get(n_name, [])
         if len(pts_n) < 2:
             continue
+        # Keep same-row multi-gate bias/current-mirror buses (>=3 collinear pins) continuously routed
+        row_counts: dict[int, int] = defaultdict(int)
+        for _px, py in pts_n:
+            row_counts[round(py / 2.0)] += 1
+        if max(row_counts.values(), default=0) >= 3:
+            continue
         from ..layer_c.route_polish import should_promote_signal_stub
 
         if not _is_bias_or_control_net(n_name) and len(pts_n) < 4:
