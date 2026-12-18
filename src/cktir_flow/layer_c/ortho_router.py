@@ -216,7 +216,7 @@ def _pick_clear_trunk_y(
 
     best_y: float | None = None
     best_key: tuple[float, int, float] | None = None
-    for idx, cand in enumerate(candidates):
+    for idx, cand in enumerate(dict.fromkeys(round(c, 1) for c in candidates)):
         if _hits(cand):
             continue
         sc = _score(cand)

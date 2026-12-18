@@ -225,6 +225,10 @@ def _align_horizontal_passives_to_corridors(
 
     all_xs = [b for sym in placed_devs.values() for b in (sym.bbox[0], sym.bbox[2])]
     min_x, max_x = min(all_xs, default=180.0) - 60.0, max(all_xs, default=800.0) + 60.0
+    text_by_ref = {
+        r: extract_symbol_text_obstacles([sr.svg], include_device_values=True, include_device_refs=True)
+        for r, sr in placed_devs.items()
+    }
 
     for ref, sym in list(placed_devs.items()):
         dev = module.devices.get(ref)
@@ -238,9 +242,7 @@ def _align_horizontal_passives_to_corridors(
         cur_y = p_pt[1]
         left_pt, left_net, right_pt, right_net = (n_pt, net_n, p_pt, net_p) if n_pt[0] < p_pt[0] else (p_pt, net_p, n_pt, net_n)
         other_boxes = [sr.bbox for r, sr in placed_devs.items() if r != ref] + [sr.bbox for sr in placed_insts.values()]
-        other_text = extract_symbol_text_obstacles(
-            [sr.svg for r, sr in placed_devs.items() if r != ref], include_device_values=True, include_device_refs=True
-        )
+        other_text = [tb for r, tbs in text_by_ref.items() if r != ref for tb in tbs]
         ray_aux = other_text + [(b[0], b[1] - 8.0, b[2], b[3] + 8.0) for b in other_boxes]
 
         stem_spans: list[tuple[float, float, float]] = []
