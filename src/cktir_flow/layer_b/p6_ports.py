@@ -85,7 +85,66 @@ def _best_edge_port_y(
         x1, x2 = (edge_x, px) if side == "left" else (px, edge_x)
         if not any(_segment_hits_box(x1, py, x2, py, box) for box in obstacles):
             return py
+
+    # Fallback when every pin's direct ray is blocked by a device body (e.g. inward-facing mirror gates):
+    # snap to the nearest clear horizontal corridor just below or above the blocking device(s) inside the rail envelope.
+    if obstacles:
+        min_obs_y = min(b[1] for b in obstacles)
+        max_obs_y = max(b[3] for b in obstacles)
+        near_x = min(p[0] for p in pts) if side == "left" else max(p[0] for p in pts)
+        reach_x = (min(p[0] for p in pts) + max(p[0] for p in pts)) * 0.5 if len(pts) >= 2 else near_x
+        rx1, rx2 = (edge_x, near_x) if side == "left" else (near_x, edge_x)
+        blockers = [b for b in obstacles if _segment_hits_box(rx1, avg_y, rx2, avg_y, b)]
+        if blockers:
+            cands: list[float] = [
+                max(b[3] for b in blockers) + 16.0,
+                min(b[1] for b in blockers) - 16.0,
+            ]
+            valid: list[tuple[float, float]] = []
+            cx1, cx2 = (edge_x, reach_x) if side == "left" else (reach_x, edge_x)
+            for cy in cands:
+                if not (min_obs_y + 4.0 < cy < max_obs_y - 4.0):
+                    continue
+                if not any(_segment_hits_box(cx1, cy, cx2, cy, box) for box in obstacles):
+                    valid.append((abs(cy - avg_y), cy))
+            if valid:
+                valid.sort(key=lambda item: item[0])
+                return valid[0][1]
     return avg_y
+
+
+
+def _stagger_edge_y(
+    target_y: float,
+    used_ys: list[float],
+    *,
+    min_gap: float,
+    edge_x: float,
+    reach_x: float,
+    side: str,
+    obstacles: list[tuple[float, float, float, float]],
+) -> float:
+    """Stagger an edge port badge y while preferring positions with an unobstructed horizontal exit ray."""
+    if all(abs(target_y - u) >= min_gap for u in used_ys):
+        used_ys.append(target_y)
+        return target_y
+    from ..layer_c.ortho_router import _segment_hits_box
+
+    min_obs_y = min((b[1] for b in obstacles), default=60.0)
+    max_obs_y = max((b[3] for b in obstacles), default=10_000.0)
+    x1, x2 = (edge_x, reach_x) if side == "left" else (reach_x, edge_x)
+    step = 12.0
+    for k in range(1, 20):
+        for sign in (-1.0, 1.0):
+            cand = target_y + sign * k * step
+            if not (min_obs_y + 4.0 < cand < max_obs_y - 4.0):
+                continue
+            if all(abs(cand - u) >= min_gap for u in used_ys) and not any(
+                _segment_hits_box(x1, cand, x2, cand, box) for box in obstacles
+            ):
+                used_ys.append(cand)
+                return cand
+    return _stagger_y(target_y, used_ys, min_gap=min_gap)
 
 
 def _stagger_x(target_x: float, used_xs: list[float], min_gap: float = 84.0) -> float:
@@ -331,7 +390,21 @@ def place_port_badges(
         else pending_left
     )
     for _ord, target_y, pname in left_iter:
-        by = _stagger_y(target_y, used_left_y)
+        ppts = net_points.get(pname, [])
+        reach_x = (
+            (min(p[0] for p in ppts) + max(p[0] for p in ppts)) * 0.5
+            if len(ppts) >= 2
+            else (ppts[0][0] if ppts else 200.0)
+        )
+        by = _stagger_edge_y(
+            target_y,
+            used_left_y,
+            min_gap=28.0,
+            edge_x=82.0,
+            reach_x=reach_x,
+            side="left",
+            obstacles=all_bboxes,
+        )
         bx = 82.0
         port_badges_svg.append(draw_port_badge(bx, by, pname, side="left"))
         port_badge_boxes.append(_port_badge_bbox(bx, by, pname, side="left"))
@@ -339,7 +412,21 @@ def place_port_badges(
         port_anchors[pname] = (bx, by)
 
     for _ord, target_y, pname in sorted(pending_right, key=lambda item: (item[0], item[1])):
-        by = _stagger_y(target_y, used_right_y, min_gap=20.0)
+        ppts = net_points.get(pname, [])
+        reach_x = (
+            (min(p[0] for p in ppts) + max(p[0] for p in ppts)) * 0.5
+            if len(ppts) >= 2
+            else (ppts[0][0] if ppts else prelim_width - 200.0)
+        )
+        by = _stagger_edge_y(
+            target_y,
+            used_right_y,
+            min_gap=20.0,
+            edge_x=prelim_width - 70.0,
+            reach_x=reach_x,
+            side="right",
+            obstacles=all_bboxes,
+        )
         bx = prelim_width - 82.0
         port_badges_svg.append(draw_port_badge(bx, by, pname, side="right"))
         port_badge_boxes.append(_port_badge_bbox(bx, by, pname, side="right"))

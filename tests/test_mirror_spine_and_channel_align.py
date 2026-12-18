@@ -170,3 +170,67 @@ def test_best_edge_port_y_prefers_horiz_exit_when_unobstructed() -> None:
         horiz_exit_pts={(634, 200)},
     )
     assert abs(picked_y - 200.0) < 0.5
+
+
+def test_multi_tier_cascode_full_stack_align_and_obstructed_mirror_port_corridor() -> None:
+    """4-tier cascode stacks stay in one aligned column and blocked bias ports snap to clear corridors."""
+    mod = Module(
+        name="cascode_4tier_align",
+        ports={
+            "VDD": Port(name="VDD", direction="power"),
+            "VSS": Port(name="VSS", direction="ground"),
+            "VB1": Port(name="VB1", direction="in"),
+            "VB2": Port(name="VB2", direction="in"),
+            "Vinp": Port(name="Vinp", direction="in"),
+            "Vinn": Port(name="Vinn", direction="in"),
+        },
+    )
+    mod.devices["XM1"] = Device(ref="XM1", kind="pmos", variant="pfet", pins={"D": "n6", "G": "VB1", "S": "VDD", "B": "VDD"})
+    mod.devices["XM2"] = Device(ref="XM2", kind="pmos", variant="pfet", pins={"D": "n7", "G": "VB1", "S": "VDD", "B": "VDD"})
+    mod.devices["XM3"] = Device(ref="XM3", kind="pmos", variant="pfet", pins={"D": "n0", "G": "VB2", "S": "n6", "B": "VDD"})
+    mod.devices["XM4"] = Device(ref="XM4", kind="pmos", variant="pfet", pins={"D": "n1", "G": "VB2", "S": "n7", "B": "VDD"})
+    mod.devices["XM5"] = Device(ref="XM5", kind="nmos", variant="nfet", pins={"D": "n0", "G": "Vinp", "S": "n2", "B": "VSS"})
+    mod.devices["XM6"] = Device(ref="XM6", kind="nmos", variant="nfet", pins={"D": "n1", "G": "Vinn", "S": "n2", "B": "VSS"})
+    plan: dict[str, object] = {
+        "schema": "semantic-layout-plan-v2",
+        "port_sides": {"left": ["VB1", "VB2", "Vinp"], "right": ["Vinn"]},
+        "placements": [
+            {"ref": "XM1", "col": 0.0, "tier": 0.0, "flip_x": True},
+            {"ref": "XM2", "col": 2.0, "tier": 0.0, "flip_x": False},
+            {"ref": "XM3", "col": 0.0, "tier": 1.0, "flip_x": True},
+            {"ref": "XM4", "col": 2.0, "tier": 1.0, "flip_x": False},
+            {"ref": "XM5", "col": 0.0, "tier": 2.0, "flip_x": False},
+            {"ref": "XM6", "col": 2.0, "tier": 2.0, "flip_x": True},
+        ],
+    }
+    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(
+        mod, solver="flow", semantic_plan=plan, strict_semantic_plan=True,
+    )
+    assert res.metrics.hard_gates_passed
+    assert res.metrics.device_overlaps == 0
+    assert res.metrics.wire_device_crossings == 0
+
+    pdevs = dict(snap.placed_devs)
+    # All 3 vertically stacked devices in each column must share exact channel x
+    left_x = pdevs["XM5"].pins["D"][0]
+    assert abs(pdevs["XM3"].pins["D"][0] - left_x) < 0.5
+    assert abs(pdevs["XM1"].pins["D"][0] - left_x) < 0.5
+    right_x = pdevs["XM6"].pins["D"][0]
+    assert abs(pdevs["XM4"].pins["D"][0] - right_x) < 0.5
+    assert abs(pdevs["XM2"].pins["D"][0] - right_x) < 0.5
+
+    # Mirror gates XM1.G and XM2.G must connect via a direct horizontal spine
+    g1x, g1y = pdevs["XM1"].pins["G"]
+    g2x, g2y = pdevs["XM2"].pins["G"]
+    assert abs(g1y - g2y) < 0.5
+    assert f"M {g1x:.1f} {g1y:.1f} L {g2x:.1f} {g2y:.1f}" in res.svg
+
+    # _best_edge_port_y for obstructed inward-facing mirror gates must pick a clear corridor outside XM1's y-band
+    vb1_y = _best_edge_port_y(
+        [pdevs["XM1"].pins["G"], pdevs["XM2"].pins["G"]],
+        side="left",
+        edge_x=82.0,
+        obstacles=[sr.bbox for sr in pdevs.values()],
+    )
+    xm1_box = pdevs["XM1"].bbox
+    assert vb1_y > xm1_box[3] + 4.0 or vb1_y < xm1_box[1] - 4.0
