@@ -90,6 +90,64 @@ def _render_distant_stubs(
             if placed_mid:
                 break
 
+    # Join horizontally collinear facing pins on multi-pin stubbed nets (e.g. current-mirror gates)
+    for i, (x1, y1) in (enumerate(points) if len(points) >= 3 else ()):
+        if i in consumed:
+            continue
+        best_j, best_dx = None, 260.0
+        for j in range(i + 1, len(points)):
+            if j in consumed:
+                continue
+            x2, y2 = points[j]
+            dx_span = abs(x2 - x1)
+            if abs(y1 - y2) < 1.0 and 10.0 <= dx_span <= best_dx and _seg_clear(x1, y1, x2, y2):
+                best_j, best_dx = j, dx_span
+        if best_j is None:
+            continue
+        x2, y2 = points[best_j]
+        lo_x, hi_x = min(x1, x2), max(x1, x2)
+        mid_x = (lo_x + hi_x) / 2.0
+        cand_xs = [mid_x] + [
+            mid_x + off for off in (-20.0, 20.0, -40.0, 40.0) if lo_x + 8.0 <= mid_x + off <= hi_x - 8.0
+        ]
+        placed_h = False
+        for check_w in (True, False):
+            for tap_x in cand_xs:
+                for dy in (-1.0, 1.0):
+                    for stem in (12.0, 22.0, 34.0, 48.0):
+                        ey = y1 + dy * stem
+                        if not _seg_clear(tap_x, y1, tap_x, ey):
+                            continue
+                        by_c = ey + dy * 9.0
+                        bx = tap_x - label_w / 2.0
+                        lbox = (bx, by_c - 8.0, bx + label_w, by_c + 8.0)
+                        if _box_clear(lbox, check_wires=check_w):
+                            consumed.update((i, best_j))
+                            subpaths.extend([
+                                f"M {lo_x:.1f} {y1:.1f} L {hi_x:.1f} {y1:.1f}",
+                                f"M {tap_x:.1f} {y1:.1f} L {tap_x:.1f} {ey:.1f}",
+                            ])
+                            segs.extend([(lo_x, y1, hi_x, y1), (tap_x, y1, tap_x, ey)])
+                            wire_len += (hi_x - lo_x) + stem
+                            ulabels.append(lbox)
+                            svg.append(f'    <circle cx="{tap_x:.1f}" cy="{y1:.1f}" r="2.8" fill="{stroke}"/>')
+                            svg.append(
+                                f'    <rect x="{bx:.1f}" y="{by_c - 7.5:.1f}" width="{label_w:.1f}" height="15" rx="3" '
+                                f'fill="#ecfeff" stroke="#0891b2" stroke-width="0.9"/>'
+                            )
+                            svg.append(
+                                f'    <text x="{bx + label_w / 2:.1f}" y="{by_c + 3.0:.1f}" text-anchor="middle" '
+                                f'font-size="8.5" font-weight="600" fill="#0f766e">{escape(net)}</text>'
+                            )
+                            placed_h = True
+                            break
+                    if placed_h:
+                        break
+                if placed_h:
+                    break
+            if placed_h:
+                break
+
     dirs = ((1.0, 0.0), (-1.0, 0.0), (0.0, -1.0), (0.0, 1.0))
     for idx, (px, py) in enumerate(points):
         if idx in consumed:

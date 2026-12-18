@@ -385,19 +385,18 @@ def _route_net_orthogonal(
     else:
         sorted_ys = sorted(ys)
         cand_y = (min(b[1] for b in obs) - 22.0) if (prefer_outer_lane and obs) else sorted_ys[len(sorted_ys) // 2]
-        trunk_y = _pick_clear_trunk_y(cand_y, min_x, max_x, obs, uniq, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs, crossing_penalty_weight=crossing_penalty_weight)
-        subpaths.append(f"M {min_x:.1f} {trunk_y:.1f} L {max_x:.1f} {trunk_y:.1f}")
-        segs.append((min_x, trunk_y, max_x, trunk_y))
-        wire_len += max_x - min_x
+        from .trunk_bus import _build_h_trunk_with_bridges
 
-        for px, py in uniq:
-            if abs(py - trunk_y) >= 0.5:
-                subpaths.append(f"M {px:.1f} {py:.1f} L {px:.1f} {trunk_y:.1f}")
-                segs.append((px, py, px, trunk_y))
-                wire_len += abs(py - trunk_y)
-                bends += 1
-                if min_x + 0.5 < px < max_x - 0.5:
-                    junction_dots.append((px, trunk_y))
+        trunk_y = _pick_clear_trunk_y(cand_y, min_x, max_x, obs, uniq, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs, crossing_penalty_weight=crossing_penalty_weight)
+        b_segs, b_juncs, b_len, b_bends, _n_br = _build_h_trunk_with_bridges(
+            uniq, trunk_y, obs, aobs, list(opins), psegs
+        )
+        for sx1, sy1, sx2, sy2 in b_segs:
+            subpaths.append(f"M {sx1:.1f} {sy1:.1f} L {sx2:.1f} {sy2:.1f}")
+        segs.extend(b_segs)
+        junction_dots.extend(b_juncs)
+        wire_len += b_len
+        bends += b_bends
         lx, ly = (min_x + max_x) / 2, trunk_y
 
     def _segs_have_conflict(cand_segs: list[tuple[float, float, float, float]]) -> bool:

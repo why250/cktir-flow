@@ -158,3 +158,33 @@ def test_post_milp_vertical_stack_alignment_preserves_orientation_and_locks() ->
     assert abs(placed["M1"].pins["D"][0] - placed["M2"].pins["D"][0]) < 1.0
     assert placed["M2"].pins["G"][0] > placed["M2"].pins["D"][0]
     assert placed["R1"].pins["P"][1] > placed["R1"].pins["N"][1]
+
+
+def test_trunk_bus_and_stubs_bridge_collinear_mirror_gates() -> None:
+    """High-fanout trunk_bus and distant stubs both bridge facing collinear gates directly."""
+    from cktir_flow.layer_c.stubs import _render_distant_stubs
+    from cktir_flow.layer_c.trunk_bus import _build_h_trunk_with_bridges
+
+    # 1) High-fanout horizontal trunk bridges facing pair (300, 140) <-> (420, 140)
+    pins = [(100.0, 140.0), (100.0, 260.0), (300.0, 140.0), (420.0, 140.0)]
+    segs, _juncs, _tlen, _bends, bridged = _build_h_trunk_with_bridges(
+        pins, 180.0, obstacles=[], aux_obstacles=[], other_pins=[], prior_segs=[]
+    )
+    assert bridged >= 1
+    assert any(
+        abs(y1 - 140.0) < 0.5 and abs(y2 - 140.0) < 0.5 and min(x1, x2) <= 300.5 and max(x1, x2) >= 419.5
+        for x1, y1, x2, y2 in segs
+    )
+
+    # 2) Distant stubs bridge facing pair (320, 200) <-> (380, 200) with one shared pill
+    svg, _wlen, _sbends, stub_segs = _render_distant_stubs(
+        "Vbp",
+        [(320.0, 200.0), (380.0, 200.0), (900.0, 200.0)],
+        stroke="#0284c7",
+    )
+    assert any(
+        abs(y1 - 200.0) < 0.5 and abs(y2 - 200.0) < 0.5 and min(x1, x2) <= 320.5 and max(x1, x2) >= 379.5
+        for x1, y1, x2, y2 in stub_segs
+    )
+    # 2 pills total (one shared pill for the bridged pair + one for the distant pin at x=900)
+    assert sum(1 for line in svg if "<rect " in line) == 2
