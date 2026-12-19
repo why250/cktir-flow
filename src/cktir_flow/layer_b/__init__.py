@@ -39,6 +39,7 @@ from .semantic_plan import (
     SemanticDeviceSlot,
     SemanticLayoutPlan,
     SemanticPlanError,
+    SemanticRails,
     parse_semantic_plan,
 )
 from .snapshot import FoldedArrayBank, FoldedArrayGroup, ParallelFoldGroup, PassSnapshot, QuotientBox, SymmetryPair
@@ -350,6 +351,15 @@ def run_layer_b_pipeline(
 
         if parsed_plan is not None:
             s1_raw = run_p1_topology(canon)
+            if not parsed_plan.rails.is_empty:
+                p_add = frozenset(parsed_plan.rails.power)
+                g_add = frozenset(parsed_plan.rails.ground)
+                m_exc = frozenset(parsed_plan.rails.mid)
+                s1_raw = s1_raw.evolve(
+                    "P1",
+                    power_rails=(s1_raw.power_rails | p_add) - g_add - m_exc,
+                    ground_rails=(s1_raw.ground_rails | g_add) - p_add - m_exc,
+                )
             s2_raw = run_p2_symmetry(canon, s1_raw)
             s3_raw = run_p3_boxing(canon, s2_raw)
             last_audit: dict[str, int] = {}
@@ -369,7 +379,7 @@ def run_layer_b_pipeline(
                 last_audit["wire_device_crossings"] = int(cand[1].metrics.wire_device_crossings)
                 last_audit["label_collisions"] = int(cand[1].metrics.label_collisions)
                 if bool(cand[1].metrics.hard_gates_passed) and all(v == 0 for v in last_audit.values()):
-                    if strict_semantic_plan and cand[0].placed_devs and not canon.instances:
+                    if strict_semantic_plan and (cand[0].placed_devs or parsed_plan.signal_paths):
                         sem_rep = audit_semantic_readability(
                             canon,
                             dict(cand[0].placed_devs),
@@ -377,6 +387,7 @@ def run_layer_b_pipeline(
                             set(cand[0].ground_rails),
                             placed_insts=dict(cand[0].placed_insts),
                             sym_pairs=parsed_plan.symmetry_pairs,
+                            signal_paths=parsed_plan.signal_paths,
                         )
                         if not sem_rep.passed:
                             raise SemanticPlanError(
@@ -481,6 +492,7 @@ __all__ = [
     "SemanticDeviceSlot",
     "SemanticLayoutPlan",
     "SemanticPlanError",
+    "SemanticRails",
     "SymmetryPair",
     "WLMirrorOrbit",
     "WLRefinementResult",

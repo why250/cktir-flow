@@ -6,6 +6,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from .plan_flows import SemanticRails, parse_feedback_nets, parse_semantic_rails, parse_signal_paths
 from .plan_overrides import (
     parse_corridors,
     parse_density,
@@ -27,6 +28,7 @@ _ALLOWED_TOP_KEYS: frozenset[str] = frozenset({"schema", "circuit_role", "symmet
 _ALLOWED_V2_TOP_KEYS: frozenset[str] = _ALLOWED_TOP_KEYS | frozenset(
     {"groups", "align_x", "net_hints", "port_sides", "port_anchors", "partial", "density"}
 )
+_ALLOWED_V3_TOP_KEYS: frozenset[str] = _ALLOWED_V2_TOP_KEYS | frozenset({"rails", "signal_paths"})
 _ALLOWED_PLACEMENT_KEYS: frozenset[str] = frozenset({"ref", "col", "tier", "flip_x", "horizontal"})
 _ALLOWED_V2_PLACEMENT_KEYS: frozenset[str] = _ALLOWED_PLACEMENT_KEYS | frozenset(
     {"grid_dx", "grid_dy", "grid_xy", "lock"}
@@ -35,6 +37,7 @@ _ALLOWED_GROUP_KEYS: frozenset[str] = frozenset({"id", "refs", "order"})
 _ALLOWED_NET_HINT_KEYS: frozenset[str] = frozenset(
     {"stub_nets", "must_route_nets", "diff_pairs", "corridors", "waypoints"}
 )
+_ALLOWED_V3_NET_HINT_KEYS: frozenset[str] = _ALLOWED_NET_HINT_KEYS | frozenset({"feedback_nets"})
 _ALLOWED_PORT_SIDES: frozenset[str] = frozenset({"left", "right", "top", "bottom"})
 _BIAS_OR_CTRL_TOKENS: tuple[str, ...] = (
     "BIAS", "VBN", "VBP", "VB", "IB", "CLK", "RST", "EN", "SEL", "CTRL", "SW", "PHI", "VCM", "VREF", "CMFB",
@@ -96,6 +99,7 @@ class SemanticNetHints:
     diff_pairs: tuple[tuple[str, str], ...] = ()
     corridors: tuple[tuple[str, str], ...] = ()
     waypoints: tuple[tuple[str, tuple[tuple[int, int], ...]], ...] = ()
+    feedback_nets: tuple[str, ...] = ()
 
     def waypoints_map(self) -> dict[str, tuple[tuple[int, int], ...]]:
         return dict(self.waypoints)
@@ -116,6 +120,8 @@ class SemanticLayoutPlan:
     port_anchors: tuple[tuple[str, tuple[int, int]], ...] = ()
     partial: bool = False
     density: str = "normal"
+    rails: SemanticRails = field(default_factory=SemanticRails)
+    signal_paths: tuple[tuple[str, ...], ...] = ()
 
     def ref_set(self) -> frozenset[str]:
         return frozenset(slot.ref for slot in self.placements)
@@ -209,6 +215,7 @@ def _parse_v2_extensions(
     inst_ci: dict[str, list[str]],
     slot_cols: dict[str, float],
     module: Any | None = None,
+    is_v3: bool = False,
 ) -> tuple[
     tuple[SemanticGroup, ...],
     tuple[tuple[str, ...], ...],
@@ -262,11 +269,13 @@ def _parse_v2_extensions(
     diff_pairs: list[tuple[str, str]] = []
     corridors_t: tuple[tuple[str, str], ...] = ()
     waypoints_t: tuple[tuple[str, tuple[tuple[int, int], ...]], ...] = ()
+    feedback_t: tuple[str, ...] = ()
     raw_hints = raw_dict.get("net_hints")
     if raw_hints is not None:
         if not isinstance(raw_hints, Mapping):
             raise SemanticPlanError("invalid_net_hints", "Field 'net_hints' must be a JSON object.")
-        extra = sorted(set(raw_hints.keys()) - _ALLOWED_NET_HINT_KEYS)
+        allowed_nh = _ALLOWED_V3_NET_HINT_KEYS if is_v3 else _ALLOWED_NET_HINT_KEYS
+        extra = sorted(set(raw_hints.keys()) - allowed_nh)
         if extra:
             raise SemanticPlanError("unknown_field", f"Unknown net_hints field(s): {', '.join(extra)}.", details={"unknown_fields": extra})
         if raw_hints.get("stub_nets") is not None:
@@ -296,6 +305,8 @@ def _parse_v2_extensions(
                 diff_pairs.append((pair[0].strip(), pair[1].strip()))
         corridors_t = parse_corridors(raw_hints.get("corridors"), SemanticPlanError)
         waypoints_t = parse_net_waypoints(raw_hints.get("waypoints"), SemanticPlanError)
+        if is_v3:
+            feedback_t = parse_feedback_nets(raw_hints.get("feedback_nets"), SemanticPlanError)
 
     port_sides_out: list[tuple[str, tuple[str, ...]]] = []
     mod_ports = set(module.ports.keys()) if module is not None else None
@@ -329,6 +340,7 @@ def _parse_v2_extensions(
             diff_pairs=tuple(diff_pairs),
             corridors=corridors_t,
             waypoints=waypoints_t,
+            feedback_nets=feedback_t,
         ),
         tuple(port_sides_out),
         port_anchors_t,
@@ -371,7 +383,8 @@ def parse_semantic_plan(
         )
 
     is_ext = schema in _EXTENDED_SCHEMAS
-    allowed_top = _ALLOWED_V2_TOP_KEYS if is_ext else _ALLOWED_TOP_KEYS
+    is_v3 = schema == SEMANTIC_PLAN_V3_SCHEMA
+    allowed_top = _ALLOWED_V3_TOP_KEYS if is_v3 else (_ALLOWED_V2_TOP_KEYS if is_ext else _ALLOWED_TOP_KEYS)
     unknown_top = sorted(set(raw_dict.keys()) - allowed_top)
     if unknown_top:
         raise SemanticPlanError(
@@ -480,10 +493,19 @@ def parse_semantic_plan(
     net_hints_t = SemanticNetHints()
     port_sides_t: tuple[tuple[str, tuple[str, ...]], ...] = ()
     port_anchors_t: tuple[tuple[str, tuple[int, int]], ...] = ()
+    rails_t = SemanticRails()
+    signal_paths_t: tuple[tuple[str, ...], ...] = ()
     if is_ext:
         slot_cols = {s.ref: s.col for s in slots}
         groups_t, align_t, net_hints_t, port_sides_t, port_anchors_t = _parse_v2_extensions(
-            raw_dict, dev_set=dev_set, dev_ci=dev_ci, inst_set=inst_set, inst_ci=inst_ci, slot_cols=slot_cols, module=module,
+            raw_dict, dev_set=dev_set, dev_ci=dev_ci, inst_set=inst_set, inst_ci=inst_ci, slot_cols=slot_cols, module=module, is_v3=is_v3,
+        )
+    if is_v3:
+        rails_t = parse_semantic_rails(raw_dict.get("rails"), SemanticPlanError)
+        signal_paths_t = parse_signal_paths(
+            raw_dict.get("signal_paths"),
+            lambda r: _resolve_ref(r, dev_set, dev_ci, inst_set, inst_ci),
+            SemanticPlanError,
         )
 
     circuit_role = str(raw_dict.get("circuit_role") or "").strip()
@@ -491,6 +513,7 @@ def parse_semantic_plan(
         placements=tuple(slots), symmetry_pairs=tuple(sym_pairs), circuit_role=circuit_role,
         schema=schema, groups=groups_t, align_x=align_t, net_hints=net_hints_t,
         port_sides=port_sides_t, port_anchors=port_anchors_t, partial=partial, density=density,
+        rails=rails_t, signal_paths=signal_paths_t,
     )
 
 
@@ -504,5 +527,6 @@ __all__ = [
     "SemanticLayoutPlan",
     "SemanticNetHints",
     "SemanticPlanError",
+    "SemanticRails",
     "parse_semantic_plan",
 ]

@@ -21,6 +21,7 @@ from .layer_b.semantic_plan import (
     SemanticDeviceSlot,
     SemanticLayoutPlan,
     SemanticPlanError,
+    SemanticRails,
     parse_semantic_plan,
 )
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
@@ -44,6 +45,7 @@ __all__ = [
     "SemanticDeviceSlot",
     "SemanticLayoutPlan",
     "SemanticPlanError",
+    "SemanticRails",
     "GRID_UNIT",
     "HighsMilpPlacementSolver",
     "MILP_NODE_LIMIT",
