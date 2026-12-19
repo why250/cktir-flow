@@ -184,9 +184,10 @@ def _render_distant_stubs(
             if chosen is not None:
                 break
         # 2) If all straight slots are occupied, try horizontal stub + clear vertical leader to nudged pill
+        _nudges = (-18.0, 18.0, -36.0, 36.0, -54.0, 54.0, -72.0, 72.0)
         if chosen is None:
             for slen in (stub_len, 28.0, 44.0, 64.0, 90.0):
-                for nudge in (-18.0, 18.0, -36.0, 36.0, -54.0, 54.0, -72.0, 72.0):
+                for nudge in _nudges:
                     for dx in (1.0, -1.0):
                         ex, ey, by_c = px + dx * slen, py, py + nudge
                         if not (_seg_clear(px, py, ex, ey) and _seg_clear(ex, ey, ex, by_c)):
@@ -194,6 +195,35 @@ def _render_distant_stubs(
                         bx = (ex + 2.0) if dx > 0 else (ex - 2.0 - label_w)
                         if _box_clear((bx, by_c - 8.0, bx + label_w, by_c + 8.0)):
                             chosen = (ex, ey, bx, by_c)
+                            break
+                    if chosen is not None:
+                        break
+                if chosen is not None:
+                    break
+        # 2b) Clear 2-bend escape stub when dense adjacent pills block vertical columns near the pin
+        extra_escape_segs: list[tuple[float, float, float, float]] = []
+        extra_escape_path: str = ""
+        if chosen is None:
+            for dx in (1.0, -1.0):
+                for s1 in (10.0, 14.0):
+                    sx = px + dx * s1
+                    if not _seg_clear(px, py, sx, py):
+                        continue
+                    for dy_off in (12.0, -12.0, 16.0, -16.0, 22.0, -22.0, 32.0, -32.0, 44.0, -44.0):
+                        ey = py + dy_off
+                        if not _seg_clear(sx, py, sx, ey):
+                            continue
+                        for s2 in (24.0, 40.0, 56.0, 76.0, 96.0):
+                            ex = sx + dx * s2
+                            if not _seg_clear(sx, ey, ex, ey):
+                                continue
+                            bx = (ex + 2.0) if dx > 0 else (ex - 2.0 - label_w)
+                            if _box_clear((bx, ey - 8.0, bx + label_w, ey + 8.0), check_wires=True):
+                                extra_escape_segs = [(px, py, sx, py), (sx, py, sx, ey), (sx, ey, ex, ey)]
+                                extra_escape_path = f"M {px:.1f} {py:.1f} L {sx:.1f} {py:.1f} L {sx:.1f} {ey:.1f} L {ex:.1f} {ey:.1f}"
+                                chosen = (ex, ey, bx, ey)
+                                break
+                        if chosen is not None:
                             break
                     if chosen is not None:
                         break
@@ -207,7 +237,7 @@ def _render_distant_stubs(
                     ex, ey = tx, ty
                     break
             bx, by_c = ((ex - 2.0 - label_w) if ex < px else (ex + 2.0)), ey
-            for nudge in (0.0, -18.0, 18.0, -36.0, 36.0, -54.0, 54.0):
+            for nudge in (0.0, *_nudges):
                 if nudge != 0.0 and not _seg_clear(ex, ey, ex, ey + nudge):
                     continue
                 if not any(_bboxes_overlap((bx, ey + nudge - 8.0, bx + label_w, ey + nudge + 8.0), lb) for lb in ulabels):
@@ -217,13 +247,18 @@ def _render_distant_stubs(
 
         ex, ey, bx, by_c = chosen
         ulabels.append((bx, by_c - 8.0, bx + label_w, by_c + 8.0))
-        subpaths.append(f"M {px:.1f} {py:.1f} L {ex:.1f} {ey:.1f}")
-        segs.append((px, py, ex, ey))
-        wire_len += abs(ex - px) + abs(ey - py)
-        if abs(by_c - ey) > 10.0 and _seg_clear(ex, ey, ex, by_c):
-            subpaths.append(f"M {ex:.1f} {ey:.1f} L {ex:.1f} {by_c:.1f}")
-            segs.append((ex, ey, ex, by_c))
-            wire_len += abs(by_c - ey)
+        if extra_escape_path:
+            subpaths.append(extra_escape_path)
+            segs.extend(extra_escape_segs)
+            wire_len += sum(abs(x2 - x1) + abs(y2 - y1) for x1, y1, x2, y2 in extra_escape_segs)
+        else:
+            subpaths.append(f"M {px:.1f} {py:.1f} L {ex:.1f} {ey:.1f}")
+            segs.append((px, py, ex, ey))
+            wire_len += abs(ex - px) + abs(ey - py)
+            if abs(by_c - ey) > 10.0 and _seg_clear(ex, ey, ex, by_c):
+                subpaths.append(f"M {ex:.1f} {ey:.1f} L {ex:.1f} {by_c:.1f}")
+                segs.append((ex, ey, ex, by_c))
+                wire_len += abs(by_c - ey)
         svg.append(
             f'    <rect x="{bx:.1f}" y="{by_c - 8:.1f}" width="{label_w:.1f}" height="16" rx="3" '
             f'fill="#ecfeff" stroke="#0891b2" stroke-width="0.9"/>'
