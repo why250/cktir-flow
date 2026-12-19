@@ -1,6 +1,7 @@
-"""Layer B — P4 Digital: Multi-latch CMOS dual-row sequential cell placement and 45-degree X-crossing helper."""
+"""Layer B — P4 Digital: Multi-latch CMOS multi-band sequential cell placement and 45-degree X-crossing helper."""
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 
 from cktir.model import Module
@@ -9,6 +10,8 @@ from ..config import FlowConfig
 from ..layer_a import D4_FLIP_X, D4_IDENTITY, build_device_box, render_device_box, snap_to_grid
 from ..layer_a.primitives import SymbolRender
 from .snapshot import PassSnapshot
+
+_DigitalCluster = tuple[str, list[str], list[str], set[str]]
 
 
 def build_cross_coupled_x_svg(
@@ -31,6 +34,148 @@ def build_cross_coupled_x_svg(
     ]
 
 
+def _align_gate_columns(
+    module: Module,
+    p_list: list[str],
+    n_list: list[str],
+) -> tuple[list[str], list[str]]:
+    """Reorder PMOS refs to match NMOS gate nets while preserving series NMOS drain-to-source order."""
+    if not p_list or not n_list:
+        return p_list, n_list
+    rem_p = list(p_list)
+    aligned_p: list[str] = []
+    for nr in n_list:
+        ng = module.devices[nr].pins.get("G", "")
+        nd = module.devices[nr].pins.get("D", "")
+        match_idx = None
+        for idx, pr in enumerate(rem_p):
+            pd = module.devices[pr]
+            if ng and pd.pins.get("G", "") == ng and pd.pins.get("D", "") == nd:
+                match_idx = idx
+                break
+        if match_idx is None and ng:
+            for idx, pr in enumerate(rem_p):
+                if module.devices[pr].pins.get("G", "") == ng:
+                    match_idx = idx
+                    break
+        if match_idx is not None:
+            aligned_p.append(rem_p.pop(match_idx))
+    aligned_p.extend(rem_p)
+    return aligned_p, n_list
+
+
+def _order_digital_clusters(
+    row_cls: list[_DigitalCluster],
+    *,
+    in_ports: set[str],
+    out_ports: set[str],
+    global_nets: set[str],
+) -> list[_DigitalCluster]:
+    """Order digital clusters along local data-path affinity while ignoring high-fanout global nets."""
+    if len(row_cls) <= 1:
+        return row_cls
+    remaining = list(range(len(row_cls)))
+    start_idx = min(
+        remaining,
+        key=lambda i: (
+            0 if (row_cls[i][3] & in_ports) else 1,
+            0 if row_cls[i][0] == "inv" else (1 if row_cls[i][0] == "tg" else 2),
+            i,
+        ),
+    )
+    ordered = [row_cls[start_idx]]
+    remaining.remove(start_idx)
+    while remaining:
+        prev_local = ordered[-1][3] - global_nets
+        prev2_local = (ordered[-2][3] - global_nets) if len(ordered) >= 2 else set()
+        best = max(
+            remaining,
+            key=lambda i: (
+                2 * len((row_cls[i][3] - global_nets) & prev_local)
+                + len((row_cls[i][3] - global_nets) & prev2_local),
+                len(row_cls[i][3] & ordered[-1][3]),
+                -(1 if row_cls[i][3] & out_ports else 0),
+                -i,
+            ),
+        )
+        ordered.append(row_cls[best])
+        remaining.remove(best)
+    return ordered
+
+
+def _fold_digital_bands(
+    ordered: list[_DigitalCluster],
+    *,
+    global_nets: set[str],
+    x_pitch: float,
+    cluster_gap: float,
+    row_pitch: float = 300.0,
+    target_ar: float = 1.9,
+) -> list[list[_DigitalCluster]]:
+    """Fold a wide ordered sequence of CMOS digital clusters into balanced min-cut horizontal bands."""
+    n = len(ordered)
+    if n <= 2:
+        return [ordered]
+    widths = [max(len(p), len(n_l), 1) * x_pitch + cluster_gap for _, p, n_l, _ in ordered]
+    total_w = sum(widths)
+    num_bands = max(2, min(6, int(round(math.sqrt(total_w / max(1.0, row_pitch * target_ar))))))
+    num_bands = min(num_bands, n)
+    if num_bands <= 1:
+        return [ordered]
+
+    target_w = total_w / num_bands
+    pref_w = [0.0]
+    for w in widths:
+        pref_w.append(pref_w[-1] + w)
+
+    # Precompute local net cut count at every split boundary i (between ordered[:i] and ordered[i:])
+    local_sets = [sn - global_nets for _, _, _, sn in ordered]
+    cut_at = [0] * (n + 1)
+    for i in range(1, n):
+        left_nets = set().union(*local_sets[:i])
+        right_nets = set().union(*local_sets[i:])
+        cut_at[i] = len(left_nets & right_nets)
+
+    inf = float("inf")
+    dp = [[inf] * (n + 1) for _ in range(num_bands + 1)]
+    parent = [[-1] * (n + 1) for _ in range(num_bands + 1)]
+    dp[0][0] = 0.0
+    for b in range(1, num_bands + 1):
+        for j in range(b, n - (num_bands - b) + 1):
+            for i in range(b - 1, j):
+                if dp[b - 1][i] == inf:
+                    continue
+                seg_w = pref_w[j] - pref_w[i]
+                imbalance = ((seg_w - target_w) / max(1.0, target_w)) ** 2 * 18.0
+                cut_cost = float(cut_at[i]) * 2.5 if b > 1 else 0.0
+                cand = dp[b - 1][i] + imbalance + cut_cost
+                if cand < dp[b][j]:
+                    dp[b][j] = cand
+                    parent[b][j] = i
+
+    splits: list[int] = [n]
+    cur = n
+    for b in range(num_bands, 0, -1):
+        prev = parent[b][cur]
+        if prev < 0:
+            break
+        splits.append(prev)
+        cur = prev
+    splits.reverse()
+    if len(splits) != num_bands + 1:
+        # Fallback to greedy width-balanced split
+        bands: list[list[_DigitalCluster]] = [[] for _ in range(num_bands)]
+        bi, acc = 0, 0.0
+        for cl, w in zip(ordered, widths, strict=True):
+            if bi < num_bands - 1 and bands[bi] and (acc + w) > target_w * 1.1:
+                bi += 1
+                acc = 0.0
+            bands[bi].append(cl)
+            acc += w
+        return [b for b in bands if b]
+    return [ordered[splits[k] : splits[k + 1]] for k in range(num_bands) if splits[k] < splits[k + 1]]
+
+
 def _place_cmos_digital_cell(
     module: Module,
     snap: PassSnapshot,
@@ -38,13 +183,13 @@ def _place_cmos_digital_cell(
     ground_rails: set[str],
     config: FlowConfig,
 ) -> tuple[dict[str, SymbolRender], list[str], set[tuple[str, str, str]]]:
-    """Place a multi-latch CMOS digital cell into 2 compact PMOS-over-NMOS functional rows."""
+    """Place a multi-latch CMOS digital cell into compact PMOS-over-NMOS functional bands."""
     g = config.grid_unit
     all_rails = power_rails | ground_rails
     used: set[str] = set()
 
     # Cluster format: (kind, pmos_refs, nmos_refs, signal_nets)
-    clusters: list[tuple[str, list[str], list[str], set[str]]] = []
+    clusters: list[_DigitalCluster] = []
 
     # 1) Pair PMOS & NMOS cross-coupled pairs sharing the same two latch nodes
     cc_pmos: list[tuple[frozenset[str], tuple[str, ...]]] = []
@@ -153,15 +298,62 @@ def _place_cmos_digital_cell(
                     if s_net not in all_rails:
                         frontier.add(s_net)
                     changed = True
-        used.update(p_list)
-        used.update(n_list)
+        p_aligned, n_aligned = _align_gate_columns(module, p_list, n_list)
+        used.update(p_aligned)
+        used.update(n_aligned)
         sig_nets = {
             net
-            for r in (*p_list, *n_list)
+            for r in (*p_aligned, *n_aligned)
             for net in module.devices[r].pins.values()
             if net not in all_rails
         }
-        clusters.append(("gate", p_list, n_list, sig_nets))
+        clusters.append(("gate", p_aligned, n_aligned, sig_nets))
+
+    # 4b) Leftover same-polarity series stacks chained via internal D/S nets
+    for kind_str in ("nmos", "pmos"):
+        for seed in sorted(module.devices):
+            if seed in used or module.devices[seed].kind.lower() != kind_str:
+                continue
+            chain = [seed]
+            frontier = {
+                n for pin in ("D", "S")
+                if (n := module.devices[seed].pins.get(pin, "")) and n not in all_rails
+            }
+            changed = True
+            while changed and len(chain) < 6:
+                changed = False
+                for r in sorted(module.devices):
+                    if r in used or r in chain or module.devices[r].kind.lower() != kind_str:
+                        continue
+                    ds = {module.devices[r].pins.get("D", ""), module.devices[r].pins.get("S", "")} - all_rails - {""}
+                    if ds & frontier:
+                        chain.append(r)
+                        frontier |= ds
+                        changed = True
+                        if len(chain) >= 6:
+                            break
+            if len(chain) >= 2:
+                # Order chain from non-rail drain toward rail source for clean series wiring
+                ordered_chain: list[str] = []
+                rem = list(chain)
+                heads = [r for r in rem if module.devices[r].pins.get("D", "") not in {
+                    module.devices[o].pins.get("S", "") for o in rem if o != r
+                }]
+                cur = heads[0] if heads else rem[0]
+                while rem:
+                    ordered_chain.append(cur)
+                    rem.remove(cur)
+                    s_net = module.devices[cur].pins.get("S", "")
+                    nxt = next((o for o in rem if module.devices[o].pins.get("D", "") == s_net), None)
+                    cur = nxt if nxt is not None else (rem[0] if rem else "")
+                used.update(ordered_chain)
+                sig_nets = {
+                    net for r in ordered_chain for net in module.devices[r].pins.values() if net not in all_rails
+                }
+                if kind_str == "pmos":
+                    clusters.append(("series", ordered_chain, [], sig_nets))
+                else:
+                    clusters.append(("series", [], ordered_chain, sig_nets))
 
     # 5) Any leftover devices as singletons
     for r in sorted(module.devices):
@@ -174,19 +366,8 @@ def _place_cmos_digital_cell(
                 clusters.append(("single", [], [r], sig_nets))
             used.add(r)
 
-    # Partition into Row 0 (sequential latch/TG + clock inverters) and Row 1 (combinational gates + output buffers)
     out_ports = {p.name for p in module.ports.values() if p.direction == "out" and p.name not in all_rails}
     in_ports = {p.name for p in module.ports.values() if p.direction == "in" and p.name not in all_rails}
-
-    gate_nets = {n for k, _, _, sn in clusters if k == "gate" for n in sn}
-    row0: list[tuple[str, list[str], list[str], set[str]]] = []
-    row1: list[tuple[str, list[str], list[str], set[str]]] = []
-    for cl in clusters:
-        kind, _p, _n, sn = cl
-        if kind == "gate" or kind == "inv" and (sn & gate_nets) and (sn & out_ports):
-            row1.append(cl)
-        else:
-            row0.append(cl)
 
     # Identify high-fanout global nets (e.g. CLK, CLKB, RST) so local data-path edges drive ordering
     net_cluster_deg: dict[str, int] = defaultdict(int)
@@ -195,44 +376,38 @@ def _place_cmos_digital_cell(
             net_cluster_deg[net] += 1
     global_nets = {net for net, deg in net_cluster_deg.items() if deg >= 4}
 
-    def _order_row(row_cls: list[tuple[str, list[str], list[str], set[str]]]) -> list[tuple[str, list[str], list[str], set[str]]]:
-        if len(row_cls) <= 1:
-            return row_cls
-        remaining = list(range(len(row_cls)))
-        start_idx = min(
-            remaining,
-            key=lambda i: (
-                0 if (row_cls[i][3] & in_ports) else 1,
-                0 if row_cls[i][0] == "inv" else (1 if row_cls[i][0] == "tg" else 2),
-                i,
-            ),
-        )
-        ordered = [row_cls[start_idx]]
-        remaining.remove(start_idx)
-        while remaining:
-            prev_local = ordered[-1][3] - global_nets
-            best = max(
-                remaining,
-                key=lambda i: (
-                    len((row_cls[i][3] - global_nets) & prev_local),
-                    len(row_cls[i][3] & ordered[-1][3]),
-                    -(1 if row_cls[i][3] & out_ports else 0),
-                    -i,
-                ),
-            )
-            ordered.append(row_cls[best])
-            remaining.remove(best)
-        return ordered
+    x_pitch = 120.0
+    cluster_gap = 40.0
+    total_cols = sum(max(len(p), len(n_l), 1) for _, p, n_l, _ in clusters)
 
-    row0 = _order_row(row0)
-    row1 = _order_row(row1)
+    if total_cols <= 14:
+        # Preserve classic 2-row sequential/combinational layout for compact digital cells (e.g. SAR_SEQ_STAGE)
+        gate_nets = {n for k, _, _, sn in clusters if k == "gate" for n in sn}
+        row0: list[_DigitalCluster] = []
+        row1: list[_DigitalCluster] = []
+        for cl in clusters:
+            kind, _p, _n, sn = cl
+            if kind == "gate" or (kind == "inv" and (sn & gate_nets) and (sn & out_ports)):
+                row1.append(cl)
+            else:
+                row0.append(cl)
+        row0 = _order_digital_clusters(row0, in_ports=in_ports, out_ports=out_ports, global_nets=global_nets)
+        row1 = _order_digital_clusters(row1, in_ports=in_ports, out_ports=out_ports, global_nets=global_nets)
+        rows = [r for r in (row0, row1) if r]
+    else:
+        ordered_all = _order_digital_clusters(
+            clusters, in_ports=in_ports, out_ports=out_ports, global_nets=global_nets
+        )
+        rows = _fold_digital_bands(
+            ordered_all,
+            global_nets=global_nets,
+            x_pitch=x_pitch,
+            cluster_gap=cluster_gap,
+        )
 
     placed_devs: dict[str, SymbolRender] = {}
     box_svg: list[str] = []
     box_pairs: set[tuple[str, str, str]] = set()
-    x_pitch = 120.0
-    cluster_gap = 40.0
-    rows = [r for r in (row0, row1) if r]
 
     for row_idx, r_clusters in enumerate(rows):
         pmos_y = snap_to_grid(160.0 + row_idx * 300.0, g)

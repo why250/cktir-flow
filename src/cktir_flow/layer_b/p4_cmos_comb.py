@@ -1,6 +1,7 @@
 """Layer B — P4 CMOS Combinational: Complementary PMOS-over-NMOS gate-column placer."""
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -272,8 +273,8 @@ def _split_into_bands(clusters: list[_GateCluster]) -> list[list[_GateCluster]]:
     if total_cols <= 7 or len(clusters) <= 2:
         return [clusters]
 
-    # Choose 2 bands (or 3 for very wide cells > 16 columns) at minimum inter-band cut
-    num_bands = 2 if total_cols <= 16 else 3
+    # Choose 2 bands for medium cells or aspect-balanced multi-band count (up to 6) for wide cells
+    num_bands = 2 if total_cols <= 16 else min(6, max(3, int(round(math.sqrt(total_cols * 120.0 / 570.0)))))
     if num_bands == 2:
         best_cut: tuple[int, int, int] | None = None
         cum = 0
