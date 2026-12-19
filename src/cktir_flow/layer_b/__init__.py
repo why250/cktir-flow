@@ -30,6 +30,7 @@ from .p4_parallel_fold import (
     detect_parallel_fold_groups,
 )
 from .p4_placement import build_cross_coupled_x_svg, run_p4_placement
+from .p4_tap_dock import attach_tap_dock, build_core_without_taps, detect_tap_devices
 from .p5_shunts import run_p5_shunts
 from .p6_closure import run_p6_closure
 from .p7_annotate import run_p7_annotate
@@ -398,7 +399,11 @@ def run_layer_b_pipeline(
     )
     work_mod = build_folded_module(canon, fold_groups) if fold_groups else canon
     dummy_refs = detect_dummy_devices(work_mod) if cfg.isolate_dummy_devices else frozenset()
-    core_mod = build_active_core_module(work_mod, dummy_refs) if dummy_refs else work_mod
+    core_sans_dummies = build_active_core_module(work_mod, dummy_refs) if dummy_refs else work_mod
+    tap_refs, tap_only_ports = (
+        detect_tap_devices(core_sans_dummies) if cfg.isolate_tap_devices else (frozenset(), frozenset())
+    )
+    core_mod = build_core_without_taps(core_sans_dummies, tap_refs, tap_only_ports)
     s1 = run_p1_topology(core_mod)
     s2 = run_p2_symmetry(core_mod, s1)
     s3 = run_p3_boxing(core_mod, s2)
@@ -412,8 +417,13 @@ def run_layer_b_pipeline(
         cfg=cfg,
     )
     if dummy_refs:
+        dummy_target = build_core_without_taps(work_mod, tap_refs, tap_only_ports)
         primary = attach_dummy_dock(
-            work_mod, dummy_refs, primary[0], primary[1], config=cfg
+            dummy_target, dummy_refs, primary[0], primary[1], config=cfg
+        )
+    if tap_refs:
+        primary = attach_tap_dock(
+            work_mod, tap_refs, tap_only_ports, primary[0], primary[1], config=cfg
         )
     if fold_groups:
         primary = apply_parallel_fold_postprocess(
