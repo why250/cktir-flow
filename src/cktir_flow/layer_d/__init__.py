@@ -47,6 +47,7 @@ from .scorer import (
     count_missing_visible_pins,
     evaluate_compiled_schematic,
 )
+from .scorer_penalties import count_net_tail_bends
 from .semantic_audit import (
     SemanticReadabilityReport,
     audit_bridge_chord_spans,
@@ -107,6 +108,7 @@ __all__ = [
     "audit_wire_wire_crossings",
     "compute_tiered_score",
     "count_missing_visible_pins",
+    "count_net_tail_bends",
     "estimate_text_bbox",
     "evaluate_calibration_pairs",
     "evaluate_compiled_schematic",
