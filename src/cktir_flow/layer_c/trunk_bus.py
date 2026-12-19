@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from ..config import GRID_UNIT
+from .channel_tracks import count_parallel_double_line_conflicts, suggest_clear_parallel_tracks
 from .ortho_router import (
     _count_perp_crossings,
     _segment_conflicts_prior_wires,
@@ -267,6 +268,14 @@ def try_orthogonal_trunk_bus_route(
         cand_xs.extend([left_x - 24.0, right_x + 24.0, left_x - 44.0, right_x + 44.0])
 
     ph, pv = prior_hv
+    if ph:
+        cand_ys.extend(suggest_clear_parallel_tracks(med_y, xs[0], xs[-1], ph, pitch=step))
+        for py in sorted({p[1] for p in uniq}):
+            cand_ys.extend(suggest_clear_parallel_tracks(py, xs[0], xs[-1], ph, pitch=step))
+    if pv:
+        cand_xs.extend(suggest_clear_parallel_tracks(med_x, ys[0], ys[-1], pv, pitch=step))
+        for px in sorted({p[0] for p in uniq}):
+            cand_xs.extend(suggest_clear_parallel_tracks(px, ys[0], ys[-1], pv, pitch=step))
     max_xings = max(3, len(uniq) // 2)
     best_cost: float | None = None
     best_pack: tuple[list[tuple[float, float, float, float]], list[tuple[float, float]], float, int] | None = None
@@ -291,7 +300,8 @@ def try_orthogonal_trunk_bus_route(
             xings = _count_perp_crossings(segs, ph, pv) if (ph or pv) else 0
             if xings > max_xings:
                 continue
-            cost = xings * crossing_penalty + bends * 4.0 + tlen * 0.05 - br_cnt * 10.0
+            pdl = count_parallel_double_line_conflicts(segs, ph, pv) if (ph or pv) else 0
+            cost = xings * crossing_penalty + pdl * 36.0 + bends * 4.0 + tlen * 0.05 - br_cnt * 10.0
             if best_cost is None or cost < best_cost:
                 best_cost = cost
                 best_pack = (segs, juncs, tlen, bends)
@@ -308,7 +318,8 @@ def try_orthogonal_trunk_bus_route(
         xings = _count_perp_crossings(segs, ph, pv) if (ph or pv) else 0
         if xings > max_xings:
             continue
-        cost = xings * crossing_penalty + bends * 4.0 + tlen * 0.05
+        pdl = count_parallel_double_line_conflicts(segs, ph, pv) if (ph or pv) else 0
+        cost = xings * crossing_penalty + pdl * 36.0 + bends * 4.0 + tlen * 0.05
         if best_cost is None or cost < best_cost:
             best_cost = cost
             best_pack = (segs, juncs, tlen, bends)
