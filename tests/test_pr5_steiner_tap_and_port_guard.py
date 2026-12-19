@@ -6,7 +6,7 @@ from cktir.model import Device, Module, Port
 from cktir_flow.layer_b.p6_ports import place_port_badges
 from cktir_flow.layer_b.p6_svg_emit import is_output_port_name
 from cktir_flow.layer_b.snapshot import PassSnapshot
-from cktir_flow.layer_c.route_polish import try_best_steiner_direct_tap
+from cktir_flow.layer_c.route_polish import try_best_steiner_direct_tap, try_clean_u_detour_tap
 
 
 def test_steiner_direct_tap_prefers_zero_bend_interior_t_drop() -> None:
@@ -96,3 +96,30 @@ def test_nearest_edge_port_guard_flips_untyped_inout_on_wide_canvas() -> None:
     assert res.port_anchors["vb"][0] > 900.0
     assert res.port_anchors["voutp"][0] < 120.0
     assert res.port_anchors["explicit_in"][0] < 120.0
+
+
+def test_clean_u_detour_tap_prefers_2bend_exact_pin_path_with_aux_clearance() -> None:
+    """Exact-pin 2-bend U-detour avoids off-grid A* stubs and clears local rail flags."""
+    src = (1066.0, 400.0)
+    dst = (1256.0, 394.0)
+    obstacles = [(1064.0, 372.0, 1136.0, 430.0)]
+    aux_obstacles = [
+        (1113.0, 364.0, 1155.0, 398.0),
+        (1087.5, 370.5, 1112.5, 388.5),
+        (1089.3, 414.5, 1110.7, 430.0),
+    ]
+    path = try_clean_u_detour_tap(
+        src,
+        dst,
+        obstacles,
+        ([], []),
+        [],
+        aux_obstacles=aux_obstacles,
+    )
+    assert path is not None
+    assert len(path) == 4
+    assert path[0] == src and path[-1] == dst
+    assert path[1][0] == src[0] and path[2][0] == dst[0]
+    assert path[1][1] == path[2][1]
+    # Must route cleanly below the capacitor (y > 430) rather than skimming the top rail flag.
+    assert path[1][1] >= 440.0

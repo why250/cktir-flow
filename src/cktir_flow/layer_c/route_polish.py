@@ -497,3 +497,61 @@ def try_collinear_spine_route(
     if best_res is None:
         return None
     return best_res[1], best_res[2]
+
+
+def try_clean_u_detour_tap(
+    src: tuple[float, float],
+    dst: tuple[float, float],
+    obstacles: Sequence[tuple[float, float, float, float]],
+    prior_hv: tuple[list[tuple[float, float, float]], list[tuple[float, float, float]]],
+    other_pins: Sequence[tuple[float, float]] | set[tuple[int, int]],
+    *,
+    crossing_penalty: float = 12.0,
+    aux_obstacles: Sequence[tuple[float, float, float, float]] = (),
+    prior_segs: Sequence[tuple[float, float, float, float]] = (),
+) -> list[tuple[float, float]] | None:
+    """Attempt an exact-pin 2-bend orthogonal U-detour around intervening obstacles before grid A*."""
+    sx, sy = src
+    dx, dy = dst
+    x_lo, x_hi = (sx, dx) if sx <= dx else (dx, sx)
+    y_lo, y_hi = (sy, dy) if sy <= dy else (dy, sy)
+    manhattan = (x_hi - x_lo) + (y_hi - y_lo)
+    if manhattan < 1.0 or manhattan > 280.0:
+        return None
+    opins = _normalize_other_pins(other_pins)
+    ph, pv = prior_hv
+    padded_aux = [(b[0] - 8.0, b[1] - 8.0, b[2] + 8.0, b[3] + 8.0) for b in aux_obstacles]
+    best: tuple[tuple[int, float], list[tuple[float, float]]] | None = None
+
+    def _eval(pts: list[tuple[float, float]]) -> None:
+        nonlocal best
+        segs = [(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) for i in range(len(pts) - 1)]
+        tot_len = sum(abs(x2 - x1) + abs(y2 - y1) for x1, y1, x2, y2 in segs)
+        if tot_len > manhattan + 140.0 or not _segs_clear(segs, obstacles, aux_obstacles, opins, prior_segs):
+            return
+        if _count_perp_crossings(segs, ph, pv) != 0:
+            return
+        aux_close = int(any(_segment_hits_any_obstacle(x1, y1, x2, y2, (), padded_aux) for x1, y1, x2, y2 in segs))
+        key = (aux_close, tot_len)
+        if best is None or key < best[0]:
+            best = (key, pts)
+
+    if x_hi - x_lo >= 1.0:
+        uys: list[float] = []
+        for b in (*obstacles, *aux_obstacles):
+            if b[2] >= x_lo - 2.0 and b[0] <= x_hi + 2.0 and b[3] >= y_lo - 80.0 and b[1] <= y_hi + 80.0:
+                uys.extend((round(b[1] - 12.0, 1), round(b[3] + 12.0, 1), round(b[1] - 20.0, 1), round(b[3] + 20.0, 1)))
+        for uy in dict.fromkeys(uys):
+            if abs(uy - sy) >= 0.5 and abs(uy - dy) >= 0.5:
+                _eval([(sx, sy), (sx, uy), (dx, uy), (dx, dy)])
+
+    if y_hi - y_lo >= 1.0:
+        uxs: list[float] = []
+        for b in (*obstacles, *aux_obstacles):
+            if b[3] >= y_lo - 2.0 and b[1] <= y_hi + 2.0 and b[2] >= x_lo - 80.0 and b[0] <= x_hi + 80.0:
+                uxs.extend((round(b[0] - 12.0, 1), round(b[2] + 12.0, 1), round(b[0] - 20.0, 1), round(b[2] + 20.0, 1)))
+        for ux in dict.fromkeys(uxs):
+            if abs(ux - sx) >= 0.5 and abs(ux - dx) >= 0.5:
+                _eval([(sx, sy), (ux, sy), (ux, dy), (dx, dy)])
+
+    return best[1] if best is not None else None
