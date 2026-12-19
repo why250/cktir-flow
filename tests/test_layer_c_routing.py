@@ -84,3 +84,45 @@ def test_port_bundles_reexport_and_bus_corridor_headroom() -> None:
     pb_lines = len(Path(port_bundles.__file__).read_text(encoding="utf-8").splitlines())
     assert bc_lines <= 450, f"bus_corridor.py expected <= 450 raw lines, got {bc_lines}"
     assert pb_lines <= 250, f"port_bundles.py expected <= 250 raw lines, got {pb_lines}"
+
+
+def test_distant_stub_two_bend_escape_avoids_dense_pill_collision() -> None:
+    """When adjacent horizontal wires and pills block direct stubs, 2-bend escape stays collision-free."""
+    from cktir_flow.layer_a.primitives import bboxes_overlap
+    from cktir_flow.layer_c.stubs import _render_distant_stubs
+
+    used_labels = [
+        (27.0, 789.0, 81.0, 807.0),
+        (27.0, 817.0, 81.0, 835.0),
+        (27.0, 845.0, 81.0, 863.0),
+        (98.0, 738.0, 126.0, 754.0),
+        (98.0, 758.0, 126.0, 774.0),
+        (98.0, 790.0, 126.0, 806.0),
+        (98.0, 816.0, 126.0, 832.0),
+        (98.0, 846.0, 126.0, 862.0),
+    ]
+    prior_segs = [
+        (82.0, 798.0, 96.0, 798.0),
+        (82.0, 854.0, 96.0, 854.0),
+        (192.0, 806.0, 128.0, 806.0),
+        (128.0, 806.0, 128.0, 824.0),
+    ]
+    aux_obstacles = [
+        (27.0, 789.0, 81.0, 807.0),
+        (27.0, 817.0, 81.0, 835.0),
+        (27.0, 845.0, 81.0, 863.0),
+    ]
+    obstacles = [(190.0, 178.0, 370.0, 1142.0)]
+    svg_lines, _wlen, _bends, segs = _render_distant_stubs(
+        "f5",
+        [(82.0, 826.0)],
+        stroke="#0369a1",
+        obstacles=obstacles,
+        used_labels=used_labels,
+        prior_segs=prior_segs,
+        aux_obstacles=aux_obstacles,
+    )
+    assert svg_lines and segs
+    for i in range(len(used_labels)):
+        for j in range(i + 1, len(used_labels)):
+            assert not bboxes_overlap(used_labels[i], used_labels[j]), (used_labels[i], used_labels[j])
