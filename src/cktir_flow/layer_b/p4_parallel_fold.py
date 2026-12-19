@@ -52,18 +52,20 @@ def apply_compact_labels(svg: str, *, label_style: str = "compact") -> str:
     lines = svg.splitlines()
     out: list[str] = []
     in_folded = False
-    in_dock = False
+    dock_depth = 0
     for line in lines:
-        if 'class="dummy-dock"' in line:
-            in_dock = True
+        if ('class="dummy-dock"' in line) or ('class="tap-dock"' in line):
+            dock_depth = 1
+        elif dock_depth > 0 and "<g " in line and "</g>" not in line:
+            dock_depth += 1
         if "<g " in line and 'data-folded-refs="' in line:
             in_folded = True
         if "</g>" in line:
             if in_folded:
                 in_folded = False
-            elif in_dock and line.strip() == "</g>":
-                in_dock = False
-        if (in_folded or in_dock) and 'class="device-value"' in line:
+            if dock_depth > 0 and line.strip() == "</g>":
+                dock_depth = max(0, dock_depth - 1)
+        if (in_folded or dock_depth > 0) and 'class="device-value"' in line:
             continue
         if 'class="device-ref"' in line:
             line = _TEXT_LINE_RE.sub(
@@ -92,7 +94,25 @@ def reflow_collided_device_labels(svg: str) -> str:
             for _t, b in extract_svg_text_boxes(f"<svg>{line}</svg>"):
                 placed.append(b)
 
-    offsets = ((0.0, 0.0), (0.0, -13.0), (0.0, 13.0), (0.0, -24.0), (0.0, 24.0), (20.0, -13.0), (-20.0, -13.0), (20.0, 13.0), (-20.0, 13.0), (0.0, -36.0), (0.0, 36.0))
+    import xml.etree.ElementTree as ET
+
+    from ..layer_d.defects import _parse_path_segments, _segment_intersects_bbox, _tag
+
+    wire_segs: list[tuple[float, float, float, float]] = []
+    try:
+        svg_root = ET.fromstring(svg)
+        for el in svg_root:
+            if _tag(el) == "g" and el.attrib.get("class") == "wires":
+                for ch in el:
+                    if _tag(ch) == "path":
+                        wire_segs.extend(_parse_path_segments(ch.attrib.get("d", "")))
+    except ET.ParseError:
+        wire_segs = []
+    offsets = (
+        (0.0, 0.0), (0.0, -13.0), (0.0, 13.0), (0.0, -24.0), (0.0, 24.0),
+        (20.0, -13.0), (-20.0, -13.0), (20.0, 13.0), (-20.0, 13.0),
+        (-36.0, 0.0), (36.0, 0.0), (0.0, -36.0), (0.0, 36.0),
+    )
 
     _ANY_TEXT_RE = re.compile(r'(<text\b[^>]*>)([^<]*)(</text>)')
     out_lines: list[str] = []
@@ -116,17 +136,21 @@ def reflow_collided_device_labels(svg: str) -> str:
 
         best_x, best_y = x0, y0
         best_box = estimate_text_bbox(x0, y0, content, fs, anchor)
-        if any(_overlaps(best_box, pb) for pb in placed):
-            best_hits = sum(1 for pb in placed if _overlaps(best_box, pb))
+        text_hits0 = sum(1 for pb in placed if _overlaps(best_box, pb))
+        wire_hits0 = sum(1 for seg in wire_segs if _segment_intersects_bbox(*seg, best_box))
+        if text_hits0 > 0 or wire_hits0 > 0:
+            best_score = (text_hits0 + wire_hits0, text_hits0, wire_hits0)
             for dx, dy in offsets[1:]:
                 cx, cy = x0 + dx, y0 + dy
                 cbox = estimate_text_bbox(cx, cy, content, fs, anchor)
-                hits = sum(1 for pb in placed if _overlaps(cbox, pb))
-                if hits < best_hits:
-                    best_hits = hits
+                th = sum(1 for pb in placed if _overlaps(cbox, pb))
+                wh = sum(1 for seg in wire_segs if _segment_intersects_bbox(*seg, cbox))
+                sc = (th + wh, th, wh)
+                if sc < best_score:
+                    best_score = sc
                     best_x, best_y = cx, cy
                     best_box = cbox
-                    if hits == 0:
+                    if th == 0 and wh == 0:
                         break
         placed.append(best_box)
         if best_x != x0 or best_y != y0:
@@ -269,6 +293,136 @@ def annotate_folded_svg(svg: str, groups: tuple[ParallelFoldGroup, ...], *, labe
     return expand_viewbox_for_texts(out)
 
 
+_NET_PATH_RE = re.compile(r'<path\b[^>]*\bd="([^"]+)"[^>]*\bdata-net="([^"]+)"')
+_NET_PATH_ALT_RE = re.compile(r'<path\b[^>]*\bdata-net="([^"]+)"[^>]*\bd="([^"]+)"')
+_PILL_RECT_RE = re.compile(
+    r'<rect\b[^>]*\bx="(-?\d+(?:\.\d+)?)"[^>]*\by="(-?\d+(?:\.\d+)?)"[^>]*\bwidth="(-?\d+(?:\.\d+)?)"'
+    r'[^>]*\bheight="(-?\d+(?:\.\d+)?)"[^>]*fill="#ecfeff"[^>]*/>\s*<text\b[^>]*data-net="([^"]+)"'
+)
+_ML_PT_RE = re.compile(r"[ML]\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)")
+
+
+def _extract_net_segments_and_pills(
+    svg: str,
+) -> tuple[dict[str, list[tuple[float, float, float, float]]], dict[str, list[tuple[float, float, float, float]]]]:
+    """Parse orthogonal wire segments and stub pill bboxes grouped by unescaped/escaped net key."""
+    segs_by_net: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)
+    seen_spans: set[tuple[int, int]] = set()
+    for pat, d_idx, n_idx in ((_NET_PATH_RE, 1, 2), (_NET_PATH_ALT_RE, 2, 1)):
+        for m in pat.finditer(svg):
+            if m.span() in seen_spans:
+                continue
+            seen_spans.add(m.span())
+            net_attr = m.group(n_idx)
+            for sub in re.split(r"(?=[Mm])", m.group(d_idx)):
+                pts = [(float(x), float(y)) for x, y in _ML_PT_RE.findall(sub)]
+                for i in range(len(pts) - 1):
+                    segs_by_net[net_attr].append((pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]))
+    pills_by_net: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)
+    for m in _PILL_RECT_RE.finditer(svg):
+        x, y, w, h = float(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4))
+        pills_by_net[m.group(5)].append((x, y, x + w, y + h))
+    return segs_by_net, pills_by_net
+
+
+def _pt_touches_net_geometry(
+    px: float,
+    py: float,
+    segs: list[tuple[float, float, float, float]],
+    pills: list[tuple[float, float, float, float]],
+) -> bool:
+    for x1, y1, x2, y2 in segs:
+        if min(x1, x2) - 2.5 <= px <= max(x1, x2) + 2.5 and min(y1, y2) - 2.5 <= py <= max(y1, y2) + 2.5:
+            if abs(x1 - x2) < 0.5 and abs(px - x1) <= 2.5:
+                return True
+            if abs(y1 - y2) < 0.5 and abs(py - y1) <= 2.5:
+                return True
+            if math.hypot(px - x1, py - y1) <= 2.5 or math.hypot(px - x2, py - y2) <= 2.5:
+                return True
+    return any(bx1 - 4.0 <= px <= bx2 + 4.0 and by1 - 4.0 <= py <= by2 + 4.0 for bx1, by1, bx2, by2 in pills)
+
+
+def _ensure_folded_pin_closure(
+    original_module: Module,
+    snapshot: PassSnapshot,
+    svg: str,
+    groups: tuple[ParallelFoldGroup, ...],
+) -> tuple[str, tuple[tuple[float, float, float, float], ...]]:
+    """Close single-pin non-rail nets on folded leaders so expanded peers have zero SVS opens."""
+    rails = set(snapshot.power_rails) | set(snapshot.ground_rails)
+    placed_dev_map = dict(snapshot.placed_devs)
+    placed_boxes = [sym.bbox for sym in placed_dev_map.values()] + [sym.bbox for _, sym in snapshot.placed_insts]
+    segs_by_net, pills_by_net = _extract_net_segments_and_pills(svg)
+
+    extra_wire_lines: list[str] = []
+    extra_segs: list[tuple[float, float, float, float]] = []
+    handled: set[tuple[float, float, str]] = set()
+    all_foreign_segs = [s for segs in segs_by_net.values() for s in segs]
+
+    for grp in groups:
+        if len(grp.member_refs) < 2:
+            continue
+        leader_sym = placed_dev_map.get(grp.leader_ref)
+        leader_dev = original_module.devices.get(grp.leader_ref)
+        if leader_sym is None or leader_dev is None:
+            continue
+        for pname, net in sorted(leader_dev.pins.items()):
+            if not net or net in rails or pname not in leader_sym.pins:
+                continue
+            px, py = leader_sym.pins[pname]
+            key = (round(px, 1), round(py, 1), net)
+            if key in handled:
+                continue
+            handled.add(key)
+            esc = escape(net)
+            net_segs = segs_by_net.get(net, []) + (segs_by_net.get(esc, []) if esc != net else [])
+            net_pills = pills_by_net.get(net, []) + (pills_by_net.get(esc, []) if esc != net else [])
+            if _pt_touches_net_geometry(px, py, net_segs, net_pills):
+                continue
+
+            pw = max(26.0, len(net) * 5.2 + 8.0)
+            chosen: tuple[float, float, str] | None = None
+            for dx, dy, side in ((16.0, 0.0, "right"), (-16.0, 0.0, "left"), (0.0, -16.0, "right"), (0.0, 16.0, "right")):
+                tx, ty = px + dx, py + dy
+                rx = tx - pw if side == "left" else tx
+                pbox = (rx, ty - 7.0, rx + pw, ty + 7.0)
+                if any(_overlaps(pbox, b, pad=0.0) for b in placed_boxes):
+                    continue
+                if any(
+                    max(x1, x2) >= min(px, tx) - 2.0
+                    and min(x1, x2) <= max(px, tx) + 2.0
+                    and max(y1, y2) >= min(py, ty) - 2.0
+                    and min(y1, y2) <= max(py, ty) + 2.0
+                    for x1, y1, x2, y2 in all_foreign_segs
+                ):
+                    continue
+                chosen = (tx, ty, side)
+                break
+            if chosen is None:
+                chosen = (px + 16.0, py, "right")
+            tx, ty, side = chosen
+            rx = tx - pw if side == "left" else tx
+            ry = ty - 7.0
+            extra_wire_lines.extend(
+                [
+                    f'    <path d="M {px:.1f} {py:.1f} L {tx:.1f} {ty:.1f}" '
+                    f'fill="none" stroke="#0369a1" stroke-width="1.8" data-net="{esc}" data-net-class="signal"/>',
+                    f'    <rect x="{rx:.1f}" y="{ry:.1f}" width="{pw:.1f}" height="14.0" rx="3" '
+                    f'fill="#ecfeff" stroke="#0f766e" stroke-width="1"/>',
+                    f'    <text data-net="{esc}" data-net-class="signal" x="{rx + pw * 0.5:.1f}" y="{ty + 3.0:.1f}" '
+                    f'text-anchor="middle" font-size="8.5" font-weight="bold" fill="#0f766e">{esc}</text>',
+                ]
+            )
+            extra_segs.append((px, py, tx, ty))
+            pills_by_net[net].append((rx, ry, rx + pw, ry + 14.0))
+
+    if not extra_wire_lines:
+        return svg, ()
+    inject = "\n".join(['  <g class="wires">', *extra_wire_lines, "  </g>"]) + "\n"
+    out = expand_viewbox_for_texts(svg.replace("</svg>", inject + "</svg>", 1))
+    return out, tuple(extra_segs)
+
+
 def apply_parallel_fold_postprocess(
     original_module: Module,
     snapshot: PassSnapshot,
@@ -283,6 +437,12 @@ def apply_parallel_fold_postprocess(
 
     cfg = config or FlowConfig()
     annotated_svg = annotate_folded_svg(compiled.svg, groups, label_style=cfg.label_style)
+    annotated_svg, extra_segs = _ensure_folded_pin_closure(original_module, snapshot, annotated_svg, groups)
+    updated_snap = (
+        replace(snapshot, wire_segments=tuple([*snapshot.wire_segments, *extra_segs]))
+        if extra_segs
+        else snapshot
+    )
 
     expanded_pins: dict[tuple[str, str], tuple[float, float]] = dict(compiled.pin_coords)
     placed_dev_map = dict(snapshot.placed_devs)
@@ -298,9 +458,9 @@ def apply_parallel_fold_postprocess(
     report = evaluate_compiled_schematic(
         prelim,
         original_module,
-        device_bboxes=[s.bbox for _, s in snapshot.placed_devs],
+        device_bboxes=[s.bbox for _, s in updated_snap.placed_devs],
         config=cfg,
-        snapshot=snapshot,
+        snapshot=updated_snap,
     )
     final_metrics = apply_score_to_metrics(prelim.metrics, report)
     final_svg = re.sub(
@@ -311,7 +471,7 @@ def apply_parallel_fold_postprocess(
     )
     final_compiled = replace(prelim, svg=final_svg, metrics=final_metrics)
     final_snap = replace(
-        snapshot,
+        updated_snap,
         parallel_fold_groups=groups,
         svg=final_svg,
         score_report=report,
