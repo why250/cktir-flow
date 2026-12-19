@@ -305,6 +305,8 @@ def _parse_v2_extensions(
                 diff_pairs.append((pair[0].strip(), pair[1].strip()))
         corridors_t = parse_corridors(raw_hints.get("corridors"), SemanticPlanError)
         waypoints_t = parse_net_waypoints(raw_hints.get("waypoints"), SemanticPlanError)
+        if is_v3:
+            feedback_t = parse_feedback_nets(raw_hints.get("feedback_nets"), SemanticPlanError)
 
     port_sides_out: list[tuple[str, tuple[str, ...]]] = []
     mod_ports = set(module.ports.keys()) if module is not None else None
