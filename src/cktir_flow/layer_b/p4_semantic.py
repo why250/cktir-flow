@@ -16,6 +16,7 @@ from .p4_orient import (
     _align_vertical_channel_pins,
     _auto_orient_two_terminal_passives,
 )
+from .plan_overrides import enforce_plan_align_x
 from .semantic_plan import SemanticLayoutPlan
 
 _ORIGIN_X: int = 180
@@ -262,6 +263,11 @@ def place_from_semantic_plan(
                         min_clearance=grid_u,
                     )
 
+        locked_snapshot = {
+            ref: placed_devs[ref]
+            for ref, s in slot_map.items()
+            if s.is_override_locked() and ref in placed_devs
+        }
         _align_vertical_channel_pins(
             module,
             placed_devs,
@@ -287,6 +293,17 @@ def place_from_semantic_plan(
             p_rails,
             g_rails,
         )
+        for ref, locked_sym in locked_snapshot.items():
+            placed_devs[ref] = locked_sym
+        if plan.align_x:
+            enforce_plan_align_x(
+                placed_devs,
+                placed_insts,
+                plan.align_x,
+                module,
+                slot_map=slot_map,
+                grid_unit=grid_u,
+            )
         all_bboxes = [sr.bbox for sr in placed_devs.values()] + [sr.bbox for sr in placed_insts.values()]
         overlaps = count_overlaps(all_bboxes)
         result = SemanticPlacementResult(

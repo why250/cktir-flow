@@ -1,4 +1,4 @@
-"""Layer C — Level 2 soft routing corridor attractors (`waypoints` & `diff_pairs`) (G2)."""
+"""Layer C — Level 2 soft routing corridor attractors (`waypoints`, `corridors`, & `diff_pairs`)."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -10,6 +10,8 @@ _ORIGIN_Y: int = 140
 _WAYPOINT_CORE_BONUS: float = 0.40
 _WAYPOINT_PATH_BONUS: float = 0.25
 _WAYPOINT_HALO_BONUS: float = 0.12
+_CORRIDOR_CORE_BONUS: float = 0.35
+_CORRIDOR_HALO_BONUS: float = 0.14
 _MIRROR_CORE_BONUS: float = 0.30
 _MIRROR_HALO_BONUS: float = 0.12
 _MAX_SOFT_BONUS: float = 0.45
@@ -76,6 +78,70 @@ def build_waypoint_bonus_map(
             core_bonus=_WAYPOINT_PATH_BONUS,
             halo_bonus=_WAYPOINT_HALO_BONUS,
         )
+    return bonus
+
+
+def build_corridor_side_bonus(
+    side: str,
+    all_bboxes: Sequence[tuple[float, float, float, float]],
+    net_pts: Sequence[tuple[float, float]],
+    *,
+    grid_unit: int = GRID_UNIT,
+) -> dict[tuple[int, int], float]:
+    """Build a soft perimeter-lane A* attractor for ``net_hints.corridors`` (top/bottom/left/right)."""
+    side_key = side.strip().lower()
+    if side_key not in ("top", "bottom", "left", "right") or not all_bboxes or len(net_pts) < 2:
+        return {}
+    step = max(1, int(grid_unit))
+    min_bx = min(b[0] for b in all_bboxes)
+    min_by = min(b[1] for b in all_bboxes)
+    max_bx = max(b[2] for b in all_bboxes)
+    max_by = max(b[3] for b in all_bboxes)
+    xs = [p[0] for p in net_pts]
+    ys = [p[1] for p in net_pts]
+    margin = 2 * step
+
+    bonus: dict[tuple[int, int], float] = {}
+    if side_key in ("top", "bottom"):
+        lane_y = (min_by - margin) if side_key == "top" else (max_by + margin)
+        gy = round(lane_y / step)
+        gx1 = round(min(xs) / step)
+        gx2 = round(max(xs) / step)
+        _rasterize_ortho_span(
+            bonus,
+            (gx1, gy),
+            (gx2, gy),
+            core_bonus=_CORRIDOR_CORE_BONUS,
+            halo_bonus=_CORRIDOR_HALO_BONUS,
+        )
+        for px, py in net_pts:
+            _rasterize_ortho_span(
+                bonus,
+                (round(px / step), round(py / step)),
+                (round(px / step), gy),
+                core_bonus=_CORRIDOR_HALO_BONUS,
+                halo_bonus=_CORRIDOR_HALO_BONUS * 0.5,
+            )
+    else:
+        lane_x = (min_bx - margin) if side_key == "left" else (max_bx + margin)
+        gx = round(lane_x / step)
+        gy1 = round(min(ys) / step)
+        gy2 = round(max(ys) / step)
+        _rasterize_ortho_span(
+            bonus,
+            (gx, gy1),
+            (gx, gy2),
+            core_bonus=_CORRIDOR_CORE_BONUS,
+            halo_bonus=_CORRIDOR_HALO_BONUS,
+        )
+        for px, py in net_pts:
+            _rasterize_ortho_span(
+                bonus,
+                (round(px / step), round(py / step)),
+                (gx, round(py / step)),
+                core_bonus=_CORRIDOR_HALO_BONUS,
+                halo_bonus=_CORRIDOR_HALO_BONUS * 0.5,
+            )
     return bonus
 
 
@@ -160,9 +226,49 @@ def merge_bonus_maps(
     return merged
 
 
+
+
+def compute_net_hint_bonus(
+    net: str,
+    *,
+    waypoint_bonuses: Mapping[str, Mapping[tuple[int, int], float]],
+    corridor_sides: Mapping[str, str],
+    diff_partner_prev: Mapping[str, str],
+    routed_segs_by_net: Mapping[str, Sequence[tuple[float, float, float, float]]],
+    net_points: Mapping[str, Sequence[tuple[float, float]]],
+    all_bboxes: Sequence[tuple[float, float, float, float]],
+    grid_unit: int = GRID_UNIT,
+) -> dict[tuple[int, int], float]:
+    """Compute merged soft A* attractor map for ``net`` from waypoints, corridors, and diff_pairs."""
+    partner_net = diff_partner_prev.get(net)
+    mirror_bonus = (
+        build_diff_pair_mirror_bonus(
+            routed_segs_by_net[partner_net],
+            net_points[partner_net],
+            net_points[net],
+            grid_unit=grid_unit,
+        )
+        if partner_net and partner_net in routed_segs_by_net and partner_net in net_points
+        else None
+    )
+    corridor_bonus = (
+        build_corridor_side_bonus(
+            corridor_sides[net],
+            all_bboxes,
+            net_points[net],
+            grid_unit=grid_unit,
+        )
+        if net in corridor_sides
+        else None
+    )
+    return merge_bonus_maps(waypoint_bonuses.get(net), corridor_bonus, mirror_bonus)
+
+
 __all__ = [
+    "build_corridor_side_bonus",
     "build_diff_pair_mirror_bonus",
     "build_waypoint_bonus_map",
+    "compute_net_hint_bonus",
     "merge_bonus_maps",
     "order_nets_with_diff_pairs",
 ]

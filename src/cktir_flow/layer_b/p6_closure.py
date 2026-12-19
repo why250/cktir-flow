@@ -18,9 +18,8 @@ from ..layer_c import (
     try_direct_orthogonal_route,
 )
 from ..layer_c.corridor_guide import (
-    build_diff_pair_mirror_bonus,
     build_waypoint_bonus_map,
-    merge_bonus_maps,
+    compute_net_hint_bonus,
     order_nets_with_diff_pairs,
 )
 from ..layer_c.ortho_router import (
@@ -241,14 +240,10 @@ def run_p6_closure(
     ordered_nets = sorted(net_points, key=lambda n: (_net_hpwl(n), n))
     if net_hints is not None and net_hints.diff_pairs:
         ordered_nets = order_nets_with_diff_pairs(ordered_nets, net_hints.diff_pairs)
-    waypoint_bonuses: dict[str, dict[tuple[int, int], float]] = {
-        net_w: build_waypoint_bonus_map(pts_w, grid_unit=int(cfg.grid_unit))
-        for net_w, pts_w in (net_hints.waypoints if net_hints is not None else ())
-    }
-    diff_partner_prev: dict[str, str] = {}
-    if net_hints is not None:
-        for net_a, net_b in net_hints.diff_pairs:
-            diff_partner_prev[net_b] = net_a
+    waypoint_bonuses = {n: build_waypoint_bonus_map(pts, grid_unit=int(cfg.grid_unit)) for n, pts in (net_hints.waypoints if net_hints else ())}
+    corridor_sides = dict(net_hints.corridors) if net_hints else {}
+    must_route_set = frozenset(net_hints.must_route_nets) if net_hints else frozenset()
+    diff_partner_prev = {b: a for a, b in (net_hints.diff_pairs if net_hints else ())}
 
     def _run_routing_pass(
         net_order: list[str],
@@ -289,18 +284,16 @@ def run_p6_closure(
                 for pt in all_pin_pts
                 if not any(abs(pt[0] - p[0]) < 1.0 and abs(pt[1] - p[1]) < 1.0 for p in net_pts_cur)
             ]
-            partner_net = diff_partner_prev.get(net)
-            mirror_bonus = (
-                build_diff_pair_mirror_bonus(
-                    routed_segs_by_net[partner_net],
-                    net_points[partner_net],
-                    net_pts_cur,
-                    grid_unit=int(cfg.grid_unit),
-                )
-                if partner_net and partner_net in routed_segs_by_net and partner_net in net_points
-                else None
+            pref_cells = compute_net_hint_bonus(
+                net,
+                waypoint_bonuses=waypoint_bonuses,
+                corridor_sides=corridor_sides,
+                diff_partner_prev=diff_partner_prev,
+                routed_segs_by_net=routed_segs_by_net,
+                net_points=net_points,
+                all_bboxes=all_bboxes,
+                grid_unit=int(cfg.grid_unit),
             )
-            pref_cells = merge_bonus_maps(waypoint_bonuses.get(net), mirror_bonus)
             direct = (
                 try_direct_orthogonal_route(
                     net_pts_cur,
@@ -332,11 +325,11 @@ def run_p6_closure(
                     other_pins=other_pin_pts,
                     prior_segs=p_prior,
                     aux_obstacles=aux_obstacles,
-                    allow_distant_stubs=allow_stubs,
+                    allow_distant_stubs=(allow_stubs and net not in must_route_set),
                     min_stub_span_x=eff_stub_span,
                     history_cost=hist_cost,
                     crossing_penalty_weight=cfg.crossing_penalty_weight,
-                    signal_stub_span_threshold=(cfg.signal_stub_span_threshold if len(p_stubbed) < max_sig_stubs else 0.0),
+                    signal_stub_span_threshold=(cfg.signal_stub_span_threshold if len(p_stubbed) < max_sig_stubs and net not in must_route_set else 0.0),
                     force_local_stub=(net in force_stubs),
                     preferred_cells=pref_cells or None,
                     max_expansions=(
@@ -405,6 +398,7 @@ def run_p6_closure(
             span_threshold=cfg.signal_stub_span_threshold,
             budget=_max_bias_stubs - len(stubbed_nets),
         )
+        promote_set = frozenset(promote_set - must_route_set)
         if promote_set:
             p_prom = _run_routing_pass(ordered_nets, force_stubs=forced_stub_set | promote_set)
             ph_old, pv_old = _index_prior_hv(all_segments)

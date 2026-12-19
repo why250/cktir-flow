@@ -652,7 +652,8 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
         sem_plan = None
         if cand_plan is not None:
             plan_refs = {str(p["ref"]) for p in cand_plan.get("placements", []) if isinstance(p, dict) and "ref" in p}
-            if plan_refs == mod_refs:
+            is_partial = bool(cand_plan.get("partial", False))
+            if (is_partial and plan_refs and plan_refs <= mod_refs) or (not is_partial and plan_refs == mod_refs):
                 sem_plan = cand_plan
 
         theme_svgs: dict[str, str] = {}
@@ -714,9 +715,13 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
                 "license": str(entry.get("license") or "CC0-1.0"),
                 "deviceCount": len(mod.devices) + len(mod.instances),
                 "placementStrategy": (
-                    "semantic_plan_v2"
-                    if (sem_plan is not None and sem_plan.get("schema") == "semantic-layout-plan-v2")
-                    else ("semantic_plan_v1" if sem_plan is not None else "flow_auto")
+                    "semantic_plan_v3"
+                    if (sem_plan is not None and sem_plan.get("schema") == "semantic-layout-plan-v3")
+                    else (
+                        "semantic_plan_v2"
+                        if (sem_plan is not None and sem_plan.get("schema") == "semantic-layout-plan-v2")
+                        else ("semantic_plan_v1" if sem_plan is not None else "flow_auto")
+                    )
                 ),
                 "semanticReadabilityPassed": sem_read_passed,
                 "goldenScore": round(pair.golden_score, 1),
@@ -1021,9 +1026,11 @@ function fitOne(which) {{
 function fitBoth() {{ activeKeys().forEach(fitOne); }}
 
 function flowHeaderText(r) {{
-  const tag = r.placementStrategy === "semantic_plan_v2"
-    ? "cktir-flow (Semantic Plan v2)"
-    : (r.placementStrategy === "semantic_plan_v1" ? "cktir-flow (Semantic Plan)" : "cktir-flow");
+  const tag = r.placementStrategy === "semantic_plan_v3"
+    ? "cktir-flow (Semantic Plan v3)"
+    : (r.placementStrategy === "semantic_plan_v2"
+      ? "cktir-flow (Semantic Plan v2)"
+      : (r.placementStrategy === "semantic_plan_v1" ? "cktir-flow (Semantic Plan)" : "cktir-flow"));
   return `${{tag}} v{ver_esc} (${{curTheme}} · Int ${{r.flowInternalScore}} · Wire ${{r.wireLength}} px)`;
 }}
 
@@ -1060,9 +1067,11 @@ function selectCircuit(idx) {{
   document.getElementById("head-flow").textContent = flowHeaderText(r);
   blurbEl.textContent = r.blurb;
   srcLinkEl.href = r.sourceUrl;
-  const stratLabel = r.placementStrategy === "semantic_plan_v2"
-    ? "Semantic Plan v2 · Layer D Pass"
-    : (r.placementStrategy === "semantic_plan_v1" ? "Semantic Plan · Strict Verified" : "");
+  const stratLabel = r.placementStrategy === "semantic_plan_v3"
+    ? "Semantic Plan v3 · Layer D Pass"
+    : (r.placementStrategy === "semantic_plan_v2"
+      ? "Semantic Plan v2 · Layer D Pass"
+      : (r.placementStrategy === "semantic_plan_v1" ? "Semantic Plan · Strict Verified" : ""));
   const stratPill = stratLabel
     ? `<span class="pill pass">${{stratLabel}}</span>`
     : "";
