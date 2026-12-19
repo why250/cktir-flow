@@ -341,7 +341,12 @@ def _route_net_orthogonal(
     junction_dots: list[tuple[float, float]] = []
     segs: list[tuple[float, float, float, float]] = []
 
-    from .route_polish import try_best_steiner_direct_tap, try_collinear_spine_route, try_direct_or_l_route
+    from .route_polish import (
+        try_best_steiner_direct_tap,
+        try_clean_u_detour_tap,
+        try_collinear_spine_route,
+        try_direct_or_l_route,
+    )
 
     fast_segs = (
         try_direct_or_l_route(
@@ -372,17 +377,10 @@ def _route_net_orthogonal(
     elif (
         3 <= len(uniq) <= 8
         and not preferred_cells
-        and (
-            spine_pack := try_collinear_spine_route(
-                uniq,
-                obs,
-                _index_prior_hv(psegs),
-                opins,
-                crossing_penalty=crossing_penalty_weight,
-                aux_obstacles=aobs,
-                prior_segs=psegs,
-            )
-        )
+        and (spine_pack := try_collinear_spine_route(
+            uniq, obs, _index_prior_hv(psegs), opins,
+            crossing_penalty=crossing_penalty_weight, aux_obstacles=aobs, prior_segs=psegs,
+        ))
         is not None
     ):
         sp_segs, sp_juncs = spine_pack
@@ -467,7 +465,9 @@ def _route_net_orthogonal(
                 )
                 _dist, src_pt, dst_pt = best_pair
                 is_interior = False
-                path = _astar_pair_orthogonal(src_pt, dst_pt, obs, occ, bounds, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs, history_cost=history_cost, max_expansions=max_expansions, crossing_penalty_weight=crossing_penalty_weight, preferred_cells=preferred_cells)
+                path = None if preferred_cells else try_clean_u_detour_tap(src_pt, dst_pt, obs, _tap_hv, opins, crossing_penalty=crossing_penalty_weight, aux_obstacles=aobs, prior_segs=psegs)
+                if path is None:
+                    path = _astar_pair_orthogonal(src_pt, dst_pt, obs, occ, bounds, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs, history_cost=history_cost, max_expansions=max_expansions, crossing_penalty_weight=crossing_penalty_weight, preferred_cells=preferred_cells)
             if path is None or len(path) < 2:
                 astar_ok = False
                 break
