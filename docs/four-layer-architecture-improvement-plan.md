@@ -129,3 +129,17 @@ PYTHONPATH=src python3 scripts/run_autonomous_gate.py --corpus /tmp/_golden_corp
 | **Hot Files `>= 550` LOC** | `5` | `5` (`astar.py`: `370`) | **`0`** | **`0`** |
 | **Showcase Ratchet (`test_showcase_ratchet.py`)** | `4/4` pass | **`4/4` pass** | `4/4` pass | `4/4` pass |
 | **Blind Held-Out Gate (`regression_alert`)** | `false` | **`false`** | `false` | `false` |
+
+---
+
+## 8. Execution Completion Log (`PR-1` -> `PR-5`)
+
+All 5 planned PRs in this roadmap have been implemented, verified under `ruff`, `pytest`, `37/37` CLI benchmarks, `SAR12` strict audit, and 6/6 GitHub Actions CI checks:
+
+| Phase | PR | Merged SHA | Key Deliverable |
+| :--- | :---: | :---: | :--- |
+| **PR-1 (P0)** | `#105` | `818a256` | Layer D -> Layer C parallel-double-line cost feedback in `layer_c/astar.py`, `README.md` sync, improvement plan |
+| **PR-2 (P1)** | `#106` | `ffabd5d` | Modularized 6 hot files (`0` files `>= 550` LOC; `p6_closure.py` reduced to `449` LOC) |
+| **PR-3 (P1)** | `#107` | `9bf2fab` | Unified obstacle- & hint-aware Left-Edge channel track allocator (`layer_c/channel_tracks.py`) |
+| **PR-4 (P1)** | `#108` | `3bec871` | Bounded 1-iteration P6 -> P4 congestion tension loop with monotonic acceptance (`layer_b/p6_tension.py`) |
+| **PR-5 (P2)** | This PR | — | Layer A unified `compute_label_keepout`, `GeometricBox.world_label_keepout`, `world_pin_normals`, and `transform_pin_normals_d4` |
