@@ -916,6 +916,23 @@ def render_golden_vs_flow_html(
     width:28px; height:28px; border-radius:999px; background:#0b1120; border:2px solid var(--accent);
     color:var(--fg); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700;
   }}
+  .pane-head {{ max-width:calc(100% - 20px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }}
+  @media (max-width: 820px) {{
+    html, body {{ height:auto; min-height:100%; overflow-x:hidden; overflow-y:auto; }}
+    .milestone-bar, .topbar, .toolbar, .blurb {{ padding:6px 10px; gap:6px; }}
+    .milestone-sub {{ display:none; }}
+    .milestone-kpis, .meta {{ gap:4px; }}
+    .pill {{ white-space:normal; word-break:break-word; font-size:10.5px; padding:2px 7px; }}
+    .chips {{ flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:2px; }}
+    .chip {{ flex:0 0 auto; padding:5px 9px; font-size:11.5px; }}
+    .controls {{ width:100%; gap:5px; }}
+    button.ctrl, select.ctrl {{ padding:4px 7px; font-size:11.5px; }}
+    .blurb {{ font-size:11px; }}
+    .workspace {{ flex:none; grid-template-columns:1fr; grid-auto-rows:minmax(44vh, 52vh); }}
+    .workspace.slider-mode {{ height:62vh; min-height:360px; }}
+    .pane {{ min-height:44vh; }}
+    .pane-head {{ top:6px; left:8px; font-size:10px; padding:2px 7px; max-width:calc(100% - 16px); }}
+  }}
 </style>
 </head>
 <body>
@@ -1022,14 +1039,17 @@ function fitOne(which) {{
   const dims = parseSvgDims(svg);
   svg.setAttribute("width", dims.w);
   svg.setAttribute("height", dims.h);
-  const pad = 28;
-  const vw = Math.max(100, vp.clientWidth - pad * 2);
-  const vh = Math.max(100, vp.clientHeight - pad * 2);
+  const isNarrow = vp.clientWidth < 500;
+  const padX = isNarrow ? 12 : 28;
+  const padTop = isNarrow ? 30 : 28;
+  const padBot = isNarrow ? 12 : 28;
+  const vw = Math.max(100, vp.clientWidth - padX * 2);
+  const vh = Math.max(100, vp.clientHeight - padTop - padBot);
   const scale = Math.min(vw / dims.w, vh / dims.h, 2.2);
   state[which] = {{
     scale,
     tx: (vp.clientWidth - dims.w * scale) / 2,
-    ty: (vp.clientHeight - dims.h * scale) / 2,
+    ty: padTop + (vp.clientHeight - padTop - padBot - dims.h * scale) / 2,
   }};
   applyTransform(which);
 }}

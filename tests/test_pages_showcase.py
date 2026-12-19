@@ -196,3 +196,11 @@ def test_two_terminal_passives_auto_orient_to_neighbors() -> None:
     assert pdevs["L1"].pins["N"][0] < pdevs["L1"].pins["P"][0]
     # C3: N(Vout) must be on top, P(VSS) must be on bottom
     assert pdevs["C3"].pins["N"][1] < pdevs["C3"].pins["P"][1]
+
+
+def test_pages_showcase_includes_mobile_responsive_layout() -> None:
+    mod = _load_showcase_module()
+    html_out = mod.render_golden_vs_flow_html([], version="0.31.0")
+    assert "@media (max-width: 820px)" in html_out
+    assert "overflow-y:auto" in html_out
+    assert "grid-template-columns:1fr" in html_out
