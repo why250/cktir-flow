@@ -406,6 +406,10 @@ def render_device_symbol(
         from .symbols_rf import draw_tcoil as _draw_tcoil
 
         return _draw_tcoil(cx, cy, ref=dev.ref, title=title, subtitle=sub)
+    if dev.kind == "mutual":
+        from .symbols_rf import draw_mutual_badge as _draw_mutual_badge
+
+        return _draw_mutual_badge(cx, cy, ref=dev.ref, title=title, subtitle=sub)
     if dev.kind in ("vcvs", "vccs", "ccvs", "cccs", "vswitch", "switch") and len(dev.pins) >= 4:
         from .symbols_rf import draw_four_terminal as _draw_four_terminal
 

@@ -293,6 +293,7 @@ def place_from_semantic_plan(
             slot_map,
             p_rails,
             g_rails,
+            locked_refs=frozenset(locked_snapshot),
         )
         for ref, locked_sym in locked_snapshot.items():
             placed_devs[ref] = locked_sym

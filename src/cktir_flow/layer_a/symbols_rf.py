@@ -170,3 +170,129 @@ def draw_four_terminal(
         pins={"CP": cp, "CN": cn, "P": p_out, "N": n_out},
         bbox=(cx - 26.0, cy - 26.0, cx + 26.0, cy + 28.0),
     )
+
+
+def draw_mutual_badge(
+    cx: float,
+    cy: float,
+    *,
+    ref: str,
+    title: str,
+    subtitle: str,
+) -> SymbolRender:
+    """Draw a pinless dashed magnetic-coupling badge fallback for ``kind == 'mutual'`` devices."""
+    label = f"{ref}: k={subtitle}" if subtitle and not subtitle.lower().startswith("k") else f"{ref} {subtitle}".strip()
+    bw = max(68.0, len(label) * 6.0 + 18.0)
+    bh = 24.0
+    x0, y0 = cx - bw * 0.5, cy - bh * 0.5
+    lines = [
+        f'  <g class="device mutual mutual-badge" data-ref="{escape(ref)}">',
+        f"    <title>{escape(title)}</title>",
+        f'    <rect x="{x0:.1f}" y="{y0:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="5" '
+        f'fill="#f8fafc" stroke="#475569" stroke-width="1.3" stroke-dasharray="4,2.5"/>',
+        f'    <text class="device-ref" x="{cx:.1f}" y="{cy + 3.5:.1f}" text-anchor="middle" '
+        f'font-size="10.5" font-weight="600" fill="#0f172a">{escape(label)}</text>',
+        "  </g>",
+    ]
+    return SymbolRender(
+        svg="\n".join(lines),
+        pins={},
+        bbox=(x0 - 2.0, y0 - 2.0, x0 + bw + 2.0, y0 + bh + 2.0),
+    )
+
+
+def resolve_coupled_mutual_refs(
+    module: object,
+    placed_devs: dict[str, SymbolRender],
+) -> dict[str, tuple[str, str]]:
+    """Map placed ``mutual`` (K) devices to their coupled inductor ref pairs ``(l1_ref, l2_ref)``."""
+    devices = getattr(module, "devices", None) or {}
+    lower_to_ref = {r.lower(): r for r in placed_devs}
+    resolved: dict[str, tuple[str, str]] = {}
+    for ref in sorted(placed_devs):
+        dev = devices.get(ref)
+        if dev is None or getattr(dev, "kind", "") != "mutual":
+            continue
+        params = getattr(dev, "params", None) or {}
+        raw_l1 = str(params.get("l1") or params.get("L1") or params.get("ind1") or "").strip()
+        raw_l2 = str(params.get("l2") or params.get("L2") or params.get("ind2") or "").strip()
+        r1 = raw_l1 if raw_l1 in placed_devs else lower_to_ref.get(raw_l1.lower())
+        r2 = raw_l2 if raw_l2 in placed_devs else lower_to_ref.get(raw_l2.lower())
+        if r1 and r2 and r1 != r2:
+            resolved[ref] = (r1, r2)
+    return resolved
+
+
+def draw_mutual_coupling_arc(
+    l1_sym: SymbolRender,
+    l2_sym: SymbolRender,
+    *,
+    ref: str,
+    title: str,
+    subtitle: str,
+) -> tuple[str, tuple[float, float, float, float]]:
+    """Render a magnetic-coupling dashed arc, polarity dots, and ``K`` label between two inductors."""
+    stroke = "#0f172a"
+    c1x, c1y = 0.5 * (l1_sym.bbox[0] + l1_sym.bbox[2]), 0.5 * (l1_sym.bbox[1] + l1_sym.bbox[3])
+    c2x, c2y = 0.5 * (l2_sym.bbox[0] + l2_sym.bbox[2]), 0.5 * (l2_sym.bbox[1] + l2_sym.bbox[3])
+    k_val = subtitle if (not subtitle or subtitle.lower().startswith("k")) else f"k={subtitle}"
+    label = f"{ref} ({k_val})" if k_val else ref
+
+    if abs(c1x - c2x) >= abs(c1y - c2y):
+        left_sym, right_sym = (l1_sym, l2_sym) if c1x <= c2x else (l2_sym, l1_sym)
+        lx = 0.5 * (left_sym.bbox[0] + left_sym.bbox[2])
+        rx = 0.5 * (right_sym.bbox[0] + right_sym.bbox[2])
+        # Polarity dots near each inductor's P pin (or left coil end)
+        l_dot = left_sym.pins.get("P") or (left_sym.bbox[0] + 12.0, 0.5 * (left_sym.bbox[1] + left_sym.bbox[3]))
+        r_dot = right_sym.pins.get("P") or (right_sym.bbox[0] + 12.0, 0.5 * (right_sym.bbox[1] + right_sym.bbox[3]))
+        l_dx = lx - 14.0 if l_dot[0] <= lx else lx + 14.0
+        r_dx = rx - 14.0 if r_dot[0] <= rx else rx + 14.0
+        l_pin_y = left_sym.pins["P"][1] if "P" in left_sym.pins else 0.5 * (left_sym.bbox[1] + left_sym.bbox[3])
+        r_pin_y = right_sym.pins["P"][1] if "P" in right_sym.pins else 0.5 * (right_sym.bbox[1] + right_sym.bbox[3])
+        y1 = min(left_sym.bbox[1], l_pin_y - 16.0) - 4.0
+        y2 = min(right_sym.bbox[1], r_pin_y - 16.0) - 4.0
+        arch = min(64.0, max(26.0, abs(rx - lx) * 0.12))
+        ctrl_y = min(y1, y2) - arch
+        mx = 0.5 * (lx + rx)
+        apex_y = 0.25 * y1 + 0.5 * ctrl_y + 0.25 * y2
+        lines = [
+            f'  <g class="device mutual mutual-coupling" data-ref="{escape(ref)}">',
+            f"    <title>{escape(title)}</title>",
+            f'    <circle class="arrow" cx="{l_dx:.1f}" cy="{l_pin_y - 11.0:.1f}" r="2.3" fill="{stroke}"/>',
+            f'    <circle class="arrow" cx="{r_dx:.1f}" cy="{r_pin_y - 11.0:.1f}" r="2.3" fill="{stroke}"/>',
+            f'    <path class="mutual-coupling-arc" d="M {lx:.1f},{y1:.1f} Q {mx:.1f},{ctrl_y:.1f} {rx:.1f},{y2:.1f}" '
+            f'fill="none" stroke="{stroke}" stroke-width="1.4" stroke-dasharray="5,3"/>',
+            f'    <polygon class="arrow" points="{lx:.1f},{y1:.1f} {lx + 3.0:.1f},{y1 - 7.5:.1f} {lx + 8.0:.1f},{y1 - 3.0:.1f}" fill="{stroke}"/>',
+            f'    <polygon class="arrow" points="{rx:.1f},{y2:.1f} {rx - 3.0:.1f},{y2 - 7.5:.1f} {rx - 8.0:.1f},{y2 - 3.0:.1f}" fill="{stroke}"/>',
+            f'    <text class="device-ref" x="{mx:.1f}" y="{apex_y - 6.0:.1f}" text-anchor="middle" '
+            f'font-size="10.5" font-weight="600" fill="{stroke}">{escape(label)}</text>',
+            "  </g>",
+        ]
+        tw = max(48.0, len(label) * 6.0)
+        bbox = (min(lx, mx - tw * 0.5), apex_y - 18.0, max(rx, mx + tw * 0.5), max(y1, y2))
+    else:
+        top_sym, bot_sym = (l1_sym, l2_sym) if c1y <= c2y else (l2_sym, l1_sym)
+        ty = 0.5 * (top_sym.bbox[1] + top_sym.bbox[3])
+        by = 0.5 * (bot_sym.bbox[1] + bot_sym.bbox[3])
+        t_pin_x = top_sym.pins["P"][0] if "P" in top_sym.pins else 0.5 * (top_sym.bbox[0] + top_sym.bbox[2])
+        b_pin_x = bot_sym.pins["P"][0] if "P" in bot_sym.pins else 0.5 * (bot_sym.bbox[0] + bot_sym.bbox[2])
+        x1 = min(top_sym.bbox[0], t_pin_x - 16.0) - 4.0
+        x2 = min(bot_sym.bbox[0], b_pin_x - 16.0) - 4.0
+        arch = min(56.0, max(24.0, abs(by - ty) * 0.14))
+        ctrl_x = min(x1, x2) - arch
+        my = 0.5 * (ty + by)
+        apex_x = 0.25 * x1 + 0.5 * ctrl_x + 0.25 * x2
+        lines = [
+            f'  <g class="device mutual mutual-coupling" data-ref="{escape(ref)}">',
+            f"    <title>{escape(title)}</title>",
+            f'    <circle class="arrow" cx="{t_pin_x - 11.0:.1f}" cy="{ty - 14.0:.1f}" r="2.3" fill="{stroke}"/>',
+            f'    <circle class="arrow" cx="{b_pin_x - 11.0:.1f}" cy="{by - 14.0:.1f}" r="2.3" fill="{stroke}"/>',
+            f'    <path class="mutual-coupling-arc" d="M {x1:.1f},{ty:.1f} Q {ctrl_x:.1f},{my:.1f} {x2:.1f},{by:.1f}" '
+            f'fill="none" stroke="{stroke}" stroke-width="1.4" stroke-dasharray="5,3"/>',
+            f'    <text class="device-ref" x="{apex_x - 6.0:.1f}" y="{my + 3.5:.1f}" text-anchor="end" '
+            f'font-size="10.5" font-weight="600" fill="{stroke}">{escape(label)}</text>',
+            "  </g>",
+        ]
+        tw = max(48.0, len(label) * 6.0)
+        bbox = (apex_x - tw - 8.0, min(ty, by), max(x1, x2), max(ty, by))
+    return "\n".join(lines), bbox
