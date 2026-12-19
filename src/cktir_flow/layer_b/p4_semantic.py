@@ -40,6 +40,59 @@ class SemanticPlacementResult:
 
 
 
+def _compute_group_col_offsets(
+    plan: SemanticLayoutPlan,
+    slot_map: dict[str, object],
+) -> dict[str, float]:
+    """Insert inter-stage horizontal spacing only between horizontally disjoint group bands.
+
+    Groups whose declared ``col`` intervals overlap (e.g. vertically stacked tiers) are merged
+    into a single horizontal band so they share the same offset and preserve vertical column
+    alignment instead of shearing into a diagonal staircase.
+    """
+    if not plan.groups:
+        return {}
+    distinct_orders = {g.order for g in plan.groups}
+    if len(distinct_orders) < 2:
+        return {}
+
+    intervals: list[tuple[float, float, int, object]] = []
+    for grp in plan.groups:
+        cols = [slot_map[ref].col for ref in grp.refs if ref in slot_map]  # type: ignore[attr-defined]
+        if not cols:
+            continue
+        intervals.append((min(cols), max(cols), grp.order, grp))
+    if len(intervals) < 2:
+        return {}
+
+    intervals.sort(key=lambda item: (item[0], item[1], item[2]))
+    bands: list[tuple[float, float, list[object], set[int]]] = []
+    for lo, hi, order_val, grp in intervals:
+        if bands and lo <= bands[-1][1] + 1e-6:
+            prev_lo, prev_hi, prev_grps, prev_orders = bands[-1]
+            prev_grps.append(grp)
+            prev_orders.add(order_val)
+            bands[-1] = (prev_lo, max(prev_hi, hi), prev_grps, prev_orders)
+        else:
+            bands.append((lo, hi, [grp], {order_val}))
+
+    if len(bands) < 2:
+        return {}
+
+    offsets: dict[str, float] = {}
+    rank = 0
+    prev_orders: set[int] | None = None
+    for _, _, band_grps, band_orders in bands:
+        if prev_orders is not None and not (len(prev_orders) == 1 and prev_orders == band_orders):
+            rank += 1
+        off = rank * 0.6
+        for grp in band_grps:
+            for ref in grp.refs:  # type: ignore[attr-defined]
+                offsets[ref] = off
+        prev_orders = band_orders
+    return offsets
+
+
 def _snap_to_grid(val: float, grid_unit: int = GRID_UNIT) -> int:
     return int(round(val / grid_unit) * grid_unit)
 
@@ -81,19 +134,11 @@ def place_from_semantic_plan(
     p_rails = set(power_rails)
     g_rails = set(ground_rails)
     all_rails = p_rails | g_rails
-    group_col_offset: dict[str, float] = {}
-    if plan.groups:
-        distinct_orders = sorted({g.order for g in plan.groups})
-        if len(distinct_orders) >= 2:
-            rank_map = {ord_val: idx for idx, ord_val in enumerate(distinct_orders)}
-            for grp in plan.groups:
-                off = rank_map[grp.order] * 0.6
-                for ref in grp.refs:
-                    group_col_offset[ref] = off
+    slot_map = {s.ref: s for s in plan.placements}
+    group_col_offset = _compute_group_col_offsets(plan, slot_map)
     eff_cols: dict[str, float] = {s.ref: s.col + group_col_offset.get(s.ref, 0.0) for s in plan.placements}
     min_col = min(eff_cols.values())
     min_tier = min(s.tier for s in plan.placements)
-    slot_map = {s.ref: s for s in plan.placements}
 
     has_grid_overrides = any(
         s.grid_xy is not None or s.grid_dx != 0 or s.grid_dy != 0 for s in plan.placements

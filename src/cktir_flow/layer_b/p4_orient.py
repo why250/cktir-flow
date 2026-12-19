@@ -255,7 +255,12 @@ def _align_horizontal_passives_to_corridors(
             by_x: dict[float, list[float]] = defaultdict(list)
             for _r, ox, oy in others:
                 by_x[round(ox, 1)].append(oy)
-            stems = [(sx, min(ys), max(ys)) for sx, ys in by_x.items() if max(ys) - min(ys) >= 40.0]
+            stems = [
+                (sx, min(ys), max(ys))
+                for sx, ys in by_x.items()
+                if max(ys) - min(ys) >= 40.0
+                and ((sx <= pin_pt[0] + 1.0) if is_left else (sx >= pin_pt[0] - 1.0))
+            ]
             if stems:
                 nearest = min(stems, key=lambda st: abs(st[0] - pin_pt[0]))
                 stem_spans.append(nearest)
