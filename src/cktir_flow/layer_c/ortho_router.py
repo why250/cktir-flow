@@ -292,7 +292,7 @@ def _route_net_orthogonal(
     crossing_penalty_weight: float = 12.0,
     signal_stub_span_threshold: float = 0.0,
     signal_stub_min_crossings: int = 4,
-    force_local_stub: bool = False, stub_eligible_topology: bool = False,
+    force_local_stub: bool = False,
     preferred_cells: Mapping[tuple[int, int], float] | None = None,
 ) -> tuple[list[str], float, int, bool, list[tuple[float, float, float, float]]]:
     """Route a multi-terminal net orthogonally, escalating to state-aware A* when obstacles interfere."""
@@ -503,7 +503,7 @@ def _route_net_orthogonal(
             )
             return stub_svg, stub_len, stub_bends, True, stub_segs
 
-    if signal_stub_span_threshold > 0.0 and psegs and (stub_eligible_topology or _is_bias_or_control_net(net)):
+    if signal_stub_span_threshold > 0.0 and psegs and _is_bias_or_control_net(net):
         _ph_f, _pv_f = _index_prior_hv(psegs)
         _final_xings = _count_perp_crossings(segs, _ph_f, _pv_f) if (_ph_f or _pv_f) else 0
         _high_span = span_x >= signal_stub_span_threshold * 0.45 or manhattan >= signal_stub_span_threshold * 0.65

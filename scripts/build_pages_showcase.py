@@ -127,10 +127,6 @@ CURATED_CALIBRATION_PLANS: dict[str, dict[str, object]] = {
             ["XM12", "XM13"],
             ["XM14", "XM15"],
         ],
-        "net_hints": {
-            "stub_nets": ["CLK", "Vlp", "Vln"],
-            "must_route_nets": ["net0", "net1", "net2"],
-        },
         "symmetry_pairs": [
             ["XM1", "XM2"],
             ["XM4", "XM5"],
@@ -166,9 +162,6 @@ CURATED_CALIBRATION_PLANS: dict[str, dict[str, object]] = {
         "schema": "semantic-layout-plan-v3",
         "density": "compact",
         "circuit_role": "Feedforward-compensated two-stage differential OTA (telescopic Stage 1 + feedforward CS Stage 2)",
-        "net_hints": {
-            "stub_nets": ["VB1", "VB2", "VB3", "VB4"],
-        },
         "symmetry_pairs": [
             ["XM1", "XM2"],
             ["XM3", "XM4"],
@@ -232,10 +225,6 @@ CURATED_CALIBRATION_PLANS: dict[str, dict[str, object]] = {
             ["XM4", "XM4C", "XM6C", "XM6"],
             ["XM9", "XM8"],
         ],
-        "net_hints": {
-            "stub_nets": ["vbp", "vcp", "vcn", "iref"],
-            "must_route_nets": ["vout", "net3"],
-        },
         "symmetry_pairs": [
             ["XM1", "XM2"],
             ["XM3", "XM4"],
