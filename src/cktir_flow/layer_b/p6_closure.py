@@ -26,7 +26,7 @@ from ..layer_c.ortho_router import (
     ASTAR_MAX_EXPANSIONS as _ASTAR_MAX_EXPANSIONS,
 )
 from ..layer_c.ortho_router import (
-    _count_perp_crossings,
+    _count_perp_crossings,  # noqa: F401
     _index_prior_hv,
 )
 from ..layer_c.ortho_router import (
@@ -43,7 +43,6 @@ from .p6_svg_emit import (
     classify_net_role,
     compute_full_extrema_viewbox,
     render_vdd_safe_power_rails,
-    select_crossing_stub_candidates,
     tag_wire_svg_lines,
 )
 from .semantic_plan import SemanticNetHints
@@ -365,48 +364,32 @@ def run_p6_closure(
     wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = _run_routing_pass(
         ordered_nets, force_stubs=forced_stub_set
     )
-    max_rr_passes = max(1, cfg.max_reroute_passes) if (len(module.devices) + len(module.instances)) >= 25 else 1
-    history_cost: dict[tuple[int, int], float] = {}
-    for rr_idx in range(max_rr_passes):
-        if not (stubbed_nets and len(ordered_nets) <= 80):
-            break
-        for cell, cnt in occupancy.items():
-            if cnt >= 1:
-                history_cost[cell] = history_cost.get(cell, 0.0) + 3.0 * cnt
-        stub_set = set(stubbed_nets)
-        pass_order = sorted(stubbed_nets, key=lambda n: (-len(net_points[n]), _net_hpwl(n), n)) + [
-            n for n in ordered_nets if n not in stub_set
-        ]
-        p_next = _run_routing_pass(pass_order, hist_cost=history_cost, force_stubs=forced_stub_set)
-        cur_cross = _count_wire_crossings(all_segments, all_bboxes, aux_obstacles=aux_obstacles)
-        nxt_cross = _count_wire_crossings(p_next[4], all_bboxes, aux_obstacles=aux_obstacles)
-        if (nxt_cross, len(p_next[3]), p_next[1]) < (cur_cross, len(stubbed_nets), total_wire_len):
-            wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = p_next
-            routing_strategy = f"{routing_strategy}+ripup_pass{rr_idx + 2}"
-        else:
-            break
+    from .p6_closure_ops import run_ripup_and_bias_promotion
 
+    max_rr_passes = max(1, cfg.max_reroute_passes) if (len(module.devices) + len(module.instances)) >= 25 else 1
     _total_el = len(module.devices) + len(module.instances)
     _max_bias_stubs = (
         0 if (snap.folded_arrays or snap.placement_strategy in ("cmos_digital", "single_dut_tb") or cfg.signal_stub_span_threshold <= 0.0 or (_total_el < 14 and len(module.instances) <= 2))
         else (2 if (module.instances and len(module.instances) <= 10) else (3 if _total_el <= 45 else 5))
     )
-    if _max_bias_stubs > len(stubbed_nets):
-        promote_set = select_crossing_stub_candidates(
-            wires_svg,
-            net_points,
-            stubbed_nets,
-            span_threshold=cfg.signal_stub_span_threshold,
-            budget=_max_bias_stubs - len(stubbed_nets),
+    (wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels), routing_strategy, history_cost = (
+        run_ripup_and_bias_promotion(
+            ordered_nets=ordered_nets,
+            net_points=net_points,
+            net_hpwl=_net_hpwl,
+            run_pass=_run_routing_pass,
+            count_wire_crossings=_count_wire_crossings,
+            all_bboxes=all_bboxes,
+            aux_obstacles=aux_obstacles,
+            forced_stub_set=forced_stub_set,
+            must_route_set=must_route_set,
+            max_rr_passes=max_rr_passes,
+            max_bias_stubs=_max_bias_stubs,
+            signal_stub_span_threshold=cfg.signal_stub_span_threshold,
+            routing_strategy=routing_strategy,
+            initial_result=(wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels),
         )
-        promote_set = frozenset(promote_set - must_route_set)
-        if promote_set:
-            p_prom = _run_routing_pass(ordered_nets, force_stubs=forced_stub_set | promote_set)
-            ph_old, pv_old = _index_prior_hv(all_segments)
-            ph_new, pv_new = _index_prior_hv(p_prom[4])
-            if _count_perp_crossings(p_prom[4], ph_new, pv_new) < _count_perp_crossings(all_segments, ph_old, pv_old):
-                wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = p_prom
-                routing_strategy = f"{routing_strategy}+bias_stubs"
+    )
 
     if port_bus_res is not None and port_bus_res.routed_nets and (set(stubbed_nets) & set(port_bus_res.routed_nets)):
         saved_extra_wires = list(extra_direct_wires)
