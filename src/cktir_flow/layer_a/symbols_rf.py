@@ -116,6 +116,94 @@ def draw_tcoil(
     )
 
 
+def draw_varactor(
+    cx: float,
+    cy: float,
+    *,
+    ref: str,
+    title: str,
+    subtitle: str,
+    horizontal: bool = False,
+    swap_pn: bool = False,
+    flip_x: bool = False,
+    ctrl_top: bool | None = None,
+) -> SymbolRender:
+    """Draw a 3-terminal accumulation/tuning varactor centered at (cx, cy).
+
+    Pins sit on exact integer offsets from ``(cx, cy)``:
+    - Vertical (default): ``P`` at ``(cx, cy - 34)``, ``N`` at ``(cx, cy + 34)``,
+      ``CTRL`` at ``(cx - 34, cy)`` (or ``(cx + 34, cy)`` when ``flip_x=True``).
+    - Horizontal: ``P`` at ``(cx - 34, cy)``, ``N`` at ``(cx + 34, cy)``,
+      ``CTRL`` at ``(cx, cy + 34)`` (or ``(cx, cy - 34)`` when ``ctrl_top=True``).
+    """
+    stroke = "#0f172a"
+    lines = [
+        f'  <g class="device cap varactor" data-ref="{escape(ref)}">',
+        f"    <title>{escape(title)}</title>",
+    ]
+    if horizontal:
+        p_pt = (cx - 34.0, cy)
+        n_pt = (cx + 34.0, cy)
+        use_top = bool(ctrl_top) if ctrl_top is not None else bool(flip_x)
+        ctrl_y = cy - 34.0 if use_top else cy + 34.0
+        bar_y = cy - 16.0 if use_top else cy + 16.0
+        ctrl_pt = (cx, ctrl_y)
+        lines.extend(
+            [
+                f'    <line x1="{cx - 34.0:.1f}" y1="{cy:.1f}" x2="{cx - 5.0:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>',
+                f'    <line x1="{cx - 5.0:.1f}" y1="{cy - 14.0:.1f}" x2="{cx - 5.0:.1f}" y2="{cy + 14.0:.1f}" stroke="{stroke}" stroke-width="2.4" stroke-linecap="round"/>',
+                f'    <line x1="{cx + 5.0:.1f}" y1="{cy - 14.0:.1f}" x2="{cx + 5.0:.1f}" y2="{cy + 14.0:.1f}" stroke="{stroke}" stroke-width="2.4" stroke-linecap="round"/>',
+                f'    <line x1="{cx + 5.0:.1f}" y1="{cy:.1f}" x2="{cx + 34.0:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>',
+                f'    <line x1="{cx:.1f}" y1="{ctrl_y:.1f}" x2="{cx:.1f}" y2="{bar_y:.1f}" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>',
+                f'    <line x1="{cx - 8.0:.1f}" y1="{bar_y:.1f}" x2="{cx + 8.0:.1f}" y2="{bar_y:.1f}" stroke="{stroke}" stroke-width="2.0" stroke-linecap="round"/>',
+                f'    <line x1="{cx - 12.0:.1f}" y1="{cy + 11.0:.1f}" x2="{cx + 12.0:.1f}" y2="{cy - 11.0:.1f}" stroke="{stroke}" stroke-width="1.5"/>',
+                f'    <polygon class="arrow" points="{cx + 14.0:.1f},{cy - 13.0:.1f} {cx + 7.5:.1f},{cy - 11.5:.1f} {cx + 11.5:.1f},{cy - 7.5:.1f}" fill="{stroke}"/>',
+            ]
+        )
+        ref_y = cy + 24.0 if use_top else cy - 28.0
+        val_y = cy + 35.0 if use_top else cy - 17.0
+        lines.extend(
+            [
+                f'    <text class="device-ref" x="{cx:.1f}" y="{ref_y:.1f}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">{escape(ref)}</text>',
+                f'    <text class="device-value" x="{cx:.1f}" y="{val_y:.1f}" text-anchor="middle" font-size="9.5" fill="#2563eb">{escape(subtitle)}</text>',
+                "  </g>",
+            ]
+        )
+        bbox = (cx - 36.0, cy - 38.0, cx + 36.0, cy + 38.0)
+    else:
+        p_pt = (cx, cy - 34.0)
+        n_pt = (cx, cy + 34.0)
+        ctrl_x = _tx(cx, -34.0, flip_x)
+        bar_x = _tx(cx, -16.0, flip_x)
+        ctrl_pt = (ctrl_x, cy)
+        anchor = "end" if flip_x else "start"
+        lbl_x = _tx(cx, 18.0, flip_x)
+        lines.extend(
+            [
+                f'    <line x1="{cx:.1f}" y1="{cy - 34.0:.1f}" x2="{cx:.1f}" y2="{cy - 5.0:.1f}" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>',
+                f'    <line x1="{cx - 14.0:.1f}" y1="{cy - 5.0:.1f}" x2="{cx + 14.0:.1f}" y2="{cy - 5.0:.1f}" stroke="{stroke}" stroke-width="2.4" stroke-linecap="round"/>',
+                f'    <line x1="{cx - 14.0:.1f}" y1="{cy + 5.0:.1f}" x2="{cx + 14.0:.1f}" y2="{cy + 5.0:.1f}" stroke="{stroke}" stroke-width="2.4" stroke-linecap="round"/>',
+                f'    <line x1="{cx:.1f}" y1="{cy + 5.0:.1f}" x2="{cx:.1f}" y2="{cy + 34.0:.1f}" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>',
+                f'    <line x1="{ctrl_x:.1f}" y1="{cy:.1f}" x2="{bar_x:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>',
+                f'    <line x1="{bar_x:.1f}" y1="{cy - 8.0:.1f}" x2="{bar_x:.1f}" y2="{cy + 8.0:.1f}" stroke="{stroke}" stroke-width="2.0" stroke-linecap="round"/>',
+                f'    <line x1="{cx - 11.0:.1f}" y1="{cy + 12.0:.1f}" x2="{cx + 11.0:.1f}" y2="{cy - 12.0:.1f}" stroke="{stroke}" stroke-width="1.5"/>',
+                f'    <polygon class="arrow" points="{cx + 13.0:.1f},{cy - 14.0:.1f} {cx + 7.5:.1f},{cy - 11.5:.1f} {cx + 11.5:.1f},{cy - 7.5:.1f}" fill="{stroke}"/>',
+                f'    <text class="device-ref" x="{lbl_x:.1f}" y="{cy - 4.0:.1f}" text-anchor="{anchor}" font-size="11.5" font-weight="700" fill="#0f172a">{escape(ref)}</text>',
+                f'    <text class="device-value" x="{lbl_x:.1f}" y="{cy + 11.0:.1f}" text-anchor="{anchor}" font-size="9.5" fill="#2563eb">{escape(subtitle)}</text>',
+                "  </g>",
+            ]
+        )
+        bbox = (cx - 38.0, cy - 36.0, cx + 38.0, cy + 36.0)
+
+    if swap_pn:
+        p_pt, n_pt = n_pt, p_pt
+    return SymbolRender(
+        svg="\n".join(lines),
+        pins={"P": p_pt, "N": n_pt, "CTRL": ctrl_pt},
+        bbox=bbox,
+    )
+
+
 def draw_four_terminal(
     cx: float,
     cy: float,

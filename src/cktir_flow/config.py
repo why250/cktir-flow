@@ -38,6 +38,7 @@ class FlowConfig:
     fold_parallel_fingers: bool = True
     parallel_fold_min_count: int = 2
     isolate_dummy_devices: bool = True
+    isolate_tap_devices: bool = True
     crossing_penalty_weight: float = 12.0
     local_rail_span_threshold: float = 420.0
     max_power_rail_drop: float = 0.0

@@ -406,6 +406,20 @@ def render_device_symbol(
         from .symbols_rf import draw_tcoil as _draw_tcoil
 
         return _draw_tcoil(cx, cy, ref=dev.ref, title=title, subtitle=sub)
+    if (dev.kind == "cap" and "CTRL" in dev.pins) or dev.kind == "varicap":
+        from .symbols_rf import draw_varactor as _draw_varactor
+
+        return _draw_varactor(
+            cx,
+            cy,
+            ref=dev.ref,
+            title=title,
+            subtitle=sub,
+            horizontal=horizontal,
+            swap_pn=bool(swap_pn) if swap_pn is not None else False,
+            flip_x=flip_x,
+            ctrl_top=flip_x,
+        )
     if dev.kind == "mutual":
         from .symbols_rf import draw_mutual_badge as _draw_mutual_badge
 

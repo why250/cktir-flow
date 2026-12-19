@@ -273,6 +273,22 @@ def build_device_box(
             axis_anchor=(0.0, 0.0),
             transform=transform,
         )
+    if (kind == "cap" and "CTRL" in device.pins) or kind == "varicap":
+        pins = (
+            PinPort("P", 0.0, -34.0, Direction.UP),
+            PinPort("N", 0.0, 34.0, Direction.DOWN),
+            PinPort("CTRL", -34.0, 0.0, Direction.LEFT),
+        )
+        return GeometricBox(
+            box_id=device.ref,
+            kind=kind,
+            half_w=38.0,
+            half_h=36.0,
+            pins=pins,
+            axis_anchor=(0.0, 0.0),
+            transform=transform,
+            pin_swapped=pin_swapped,
+        )
     # Two-terminal passives (res, cap, ind) and sources (vsrc, isrc, etc.)
     pins = (
         PinPort("P", 0.0, -34.0, Direction.UP),
