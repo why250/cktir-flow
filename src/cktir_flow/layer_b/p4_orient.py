@@ -41,6 +41,12 @@ def _infer_symbol_orientation(dev: object, sym: SymbolRender) -> tuple[bool, boo
         n_pt = sym.pins["N"]
         horizontal = abs(p_pt[1] - n_pt[1]) < 1.0
         swap_pn = (p_pt[0] > n_pt[0]) if horizontal else (p_pt[1] > n_pt[1])
+        ctrl_pt = sym.pins.get("CTRL")
+        if ctrl_pt is not None:
+            cx_mid = 0.5 * (p_pt[0] + n_pt[0])
+            cy_mid = 0.5 * (p_pt[1] + n_pt[1])
+            flip_x = (ctrl_pt[1] < cy_mid) if horizontal else (ctrl_pt[0] > cx_mid)
+            return (flip_x, horizontal, swap_pn)
         return (False, horizontal, swap_pn)
     return (False, False, False)
 
@@ -342,7 +348,7 @@ def _align_shunt_vertical_passives(
     for ref in sorted(placed_devs.keys()):
         sym = placed_devs[ref]
         dev = module.devices.get(ref)
-        if ref in locked_refs or dev is None or dev.kind not in _PASSIVE_KINDS or not _is_vertical_two_term(sym):
+        if ref in locked_refs or dev is None or dev.kind not in _PASSIVE_KINDS or "CTRL" in dev.pins or not _is_vertical_two_term(sym):
             continue
         cur_x, cur_y = _symbol_center(sym)
 

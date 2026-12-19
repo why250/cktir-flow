@@ -5,7 +5,7 @@ from cktir.model import Device, Instance
 
 from .box import GeometricBox
 from .primitives import SymbolRender, draw_mosfet, draw_subckt_block, draw_two_terminal
-from .symbols_rf import draw_bjt, draw_tcoil
+from .symbols_rf import draw_bjt, draw_tcoil, draw_varactor
 
 
 def _device_subtitle(device: Device) -> str:
@@ -33,6 +33,25 @@ def render_device_box(box: GeometricBox, device: Device, cx: float, cy: float) -
         return draw_bjt(cx, cy, kind=kind, ref=device.ref, title=title, subtitle=subtitle, flip_x=flip_x)
     if kind == "tcoil":
         return draw_tcoil(cx, cy, ref=device.ref, title=title, subtitle=subtitle)
+    if (kind == "cap" and "CTRL" in device.pins) or kind == "varicap":
+        w_pins = box.world_pin_coords(cx, cy)
+        p_pt = w_pins["P"]
+        n_pt = w_pins["N"]
+        c_pt = w_pins["CTRL"]
+        horizontal = abs(p_pt[1] - n_pt[1]) < 1.0
+        swap_pn = (p_pt[0] > n_pt[0]) if horizontal else (p_pt[1] > n_pt[1])
+        ctrl_flag = (c_pt[1] < cy) if horizontal else (c_pt[0] > cx)
+        return draw_varactor(
+            cx,
+            cy,
+            ref=device.ref,
+            title=title,
+            subtitle=subtitle,
+            horizontal=horizontal,
+            swap_pn=swap_pn,
+            flip_x=ctrl_flag,
+            ctrl_top=ctrl_flag,
+        )
 
     horizontal = box.transform.rot90 % 2 == 1
     sym = draw_two_terminal(

@@ -30,7 +30,7 @@ def run_p5_shunts(module: Module, snap: PassSnapshot) -> PassSnapshot:
     # Identify two-terminal passives with one pin on a rail and one pin on a signal node
     for ref in snap.device_order:
         dev = module.devices[ref]
-        if dev.kind.lower() not in ("cap", "res", "ind"):
+        if dev.kind.lower() not in ("cap", "res", "ind") or "CTRL" in dev.pins:
             continue
         nets = [n for n in (dev.pins.get("P"), dev.pins.get("N")) if n]
         if len(nets) != 2:
