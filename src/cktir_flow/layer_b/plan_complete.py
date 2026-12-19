@@ -152,6 +152,7 @@ def complete_partial_semantic_plan(
         port_sides=plan.port_sides,
         port_anchors=plan.port_anchors,
         partial=False,
+        density=plan.density,
     )
 
 

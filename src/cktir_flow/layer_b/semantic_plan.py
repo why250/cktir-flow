@@ -8,6 +8,7 @@ from typing import Any
 
 from .plan_overrides import (
     parse_corridors,
+    parse_density,
     parse_must_route_nets,
     parse_net_waypoints,
     parse_placement_overrides,
@@ -24,7 +25,7 @@ _EXTENDED_SCHEMAS: frozenset[str] = frozenset({SEMANTIC_PLAN_V2_SCHEMA, SEMANTIC
 _SLOT_COLLISION_EPS: float = 0.25
 _ALLOWED_TOP_KEYS: frozenset[str] = frozenset({"schema", "circuit_role", "symmetry_pairs", "placements"})
 _ALLOWED_V2_TOP_KEYS: frozenset[str] = _ALLOWED_TOP_KEYS | frozenset(
-    {"groups", "align_x", "net_hints", "port_sides", "port_anchors", "partial"}
+    {"groups", "align_x", "net_hints", "port_sides", "port_anchors", "partial", "density"}
 )
 _ALLOWED_PLACEMENT_KEYS: frozenset[str] = frozenset({"ref", "col", "tier", "flip_x", "horizontal"})
 _ALLOWED_V2_PLACEMENT_KEYS: frozenset[str] = _ALLOWED_PLACEMENT_KEYS | frozenset(
@@ -114,6 +115,7 @@ class SemanticLayoutPlan:
     port_sides: tuple[tuple[str, tuple[str, ...]], ...] = ()
     port_anchors: tuple[tuple[str, tuple[int, int]], ...] = ()
     partial: bool = False
+    density: str = "normal"
 
     def ref_set(self) -> frozenset[str]:
         return frozenset(slot.ref for slot in self.placements)
@@ -430,6 +432,7 @@ def parse_semantic_plan(
     partial = raw_dict.get("partial", False) if is_ext else False
     if not isinstance(partial, bool):
         raise SemanticPlanError("invalid_flag", f"Field 'partial' must be boolean, got {partial!r}.")
+    density = parse_density(raw_dict.get("density"), SemanticPlanError) if is_ext else "normal"
 
     raw_placements = raw_dict.get("placements")
     if not isinstance(raw_placements, (list, tuple)) or not raw_placements:
@@ -536,7 +539,7 @@ def parse_semantic_plan(
     return SemanticLayoutPlan(
         placements=tuple(slots), symmetry_pairs=tuple(sym_pairs), circuit_role=circuit_role,
         schema=schema, groups=groups_t, align_x=align_t, net_hints=net_hints_t,
-        port_sides=port_sides_t, port_anchors=port_anchors_t, partial=partial,
+        port_sides=port_sides_t, port_anchors=port_anchors_t, partial=partial, density=density,
     )
 
 

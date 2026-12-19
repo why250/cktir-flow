@@ -16,7 +16,7 @@ from .p4_orient import (
     _align_vertical_channel_pins,
     _auto_orient_two_terminal_passives,
 )
-from .plan_overrides import enforce_plan_align_x
+from .plan_overrides import enforce_plan_align_x, resolve_density_pitches
 from .semantic_plan import SemanticLayoutPlan
 
 _ORIGIN_X: int = 180
@@ -145,8 +145,9 @@ def place_from_semantic_plan(
                 max_inst_h = max(max_inst_h, probe_h)
 
     origin_x = _ORIGIN_X
-    base_col_pitch = int(cfg.semantic_plan_col_pitch)
-    base_row_pitch = int(cfg.semantic_plan_row_pitch)
+    base_col_pitch, base_row_pitch = resolve_density_pitches(
+        plan.density, int(cfg.semantic_plan_col_pitch), int(cfg.semantic_plan_row_pitch)
+    )
     if has_insts:
         non_rail_ports = [pn for pn in module.ports if pn not in all_rails]
         max_lbl_w = max((max(28.0, len(pn) * 6.0 + 8.0) for pn in non_rail_ports), default=0.0)

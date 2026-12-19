@@ -114,9 +114,10 @@ Strict Layout Priority Hierarchy (NEVER violate a higher priority for a lower on
 - Use `net_hints.must_route_nets` to protect critical signal/feedback paths from automatic long-span stubbing (never overlap with `stub_nets`).
 - Use `net_hints.corridors` (`[{"net": "FB", "side": "top"}]`) or `net_hints.waypoints` (`[{"net": "FB", "points": [[gx, gy], ...]}]`) to softly steer critical nets without risking shorts or opens.
 - Prefer editing a compiler-exported baseline (`cktir-flow render <netlist> --export-plan base.plan.json`) when refining an existing schematic.
+- Set optional `"density": "compact" | "normal" | "spacious"` (default `"normal"`) to tighten pitch (`100px`) on dense 14+ device multi-stage circuits or relax it (`160px`) when extra annotation space is needed.
 
 Output JSON only, with no markdown fences or prose:
-{"schema":"semantic-layout-plan-v3","partial":false,"circuit_role":"...","groups":[...],"symmetry_pairs":[...],"align_x":[...],"placements":[{"ref":"M1","col":0.0,"tier":1.0,"flip_x":false,"grid_dx":0,"grid_dy":0,"lock":false}],"net_hints":{"stub_nets":[...],"must_route_nets":[...],"corridors":[{"net":"FB","side":"top"}],"waypoints":[{"net":"FB","points":[[2,0],[6,0]]}]},"port_sides":{"left":[...],"right":[...]}}
+{"schema":"semantic-layout-plan-v3","partial":false,"density":"normal","circuit_role":"...","groups":[...],"symmetry_pairs":[...],"align_x":[...],"placements":[{"ref":"M1","col":0.0,"tier":1.0,"flip_x":false,"grid_dx":0,"grid_dy":0,"lock":false}],"net_hints":{"stub_nets":[...],"must_route_nets":[...],"corridors":[{"net":"FB","side":"top"}],"waypoints":[{"net":"FB","points":[[2,0],[6,0]]}]},"port_sides":{"left":[...],"right":[...]}}
 ```
 
 ## Single-Turn Self-Correction Feedback (`--strict-plan --json`)

@@ -105,7 +105,7 @@ def test_curated_calibration_plans_cover_all_six_and_compile_strictly(tmp_path: 
     cal_ids = {spec.circuit_id for spec in mod.CURATED_CALIBRATION}
     assert set(mod.CURATED_CALIBRATION_PLANS.keys()) == cal_ids
     for cid, plan in mod.CURATED_CALIBRATION_PLANS.items():
-        assert plan["schema"] == "semantic-layout-plan-v2", f"{cid} must use semantic-layout-plan-v2"
+        assert plan["schema"] in ("semantic-layout-plan-v2", "semantic-layout-plan-v3"), f"{cid} must use semantic-layout-plan-v2 or v3"
         assert plan.get("placements"), f"{cid} must define placements"
 
     # Compile a full 6T efx8jakksk netlist end-to-end through build_showcase to verify strict semantic_plan_v2
