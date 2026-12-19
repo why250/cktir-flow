@@ -196,6 +196,13 @@ def place_port_badges(
     local_right = dict(snap.local_right_ports)
     horiz_exit_pts = _collect_horiz_exit_pts(module, snap)
     prelim_width = max(720.0, max((b[2] for b in all_bboxes), default=500.0) + 140.0)
+    left_edge_x = 82.0
+    if bus_res is not None and bus_res.segments:
+        min_bus_x = min(min(s[0], s[2]) for s in bus_res.segments)
+        max_bus_x = max(max(s[0], s[2]) for s in bus_res.segments)
+        if min_bus_x <= 96.0:
+            left_edge_x = min(82.0, min_bus_x - 18.0)
+        prelim_width = max(prelim_width, max_bus_x + 104.0)
     min_box_y = min((b[1] for b in all_bboxes), default=120.0)
     max_box_y = max((b[3] for b in all_bboxes), default=420.0)
 
@@ -229,10 +236,24 @@ def place_port_badges(
         if port.name in folded_common_nets:
             if port.name in local_left:
                 sx, sy = local_left[port.name]
-                by = _stagger_y(sy, used_left_y, min_gap=24.0)
                 bx = sx - 24.0
+                by = _stagger_y(sy, used_left_y, min_gap=24.0)
+                cand_bb = _port_badge_bbox(bx, by, port.name, side="left")
+                for _ in range(12):
+                    if not any(
+                        not (
+                            cand_bb[2] + 2.0 <= b[0]
+                            or b[2] + 2.0 <= cand_bb[0]
+                            or cand_bb[3] + 2.0 <= b[1]
+                            or b[3] + 2.0 <= cand_bb[1]
+                        )
+                        for b in port_badge_boxes
+                    ):
+                        break
+                    by = _stagger_y(by + 24.0, used_left_y, min_gap=24.0)
+                    cand_bb = _port_badge_bbox(bx, by, port.name, side="left")
                 port_badges_svg.append(draw_port_badge(bx, by, port.name, side="left"))
-                port_badge_boxes.append(_port_badge_bbox(bx, by, port.name, side="left"))
+                port_badge_boxes.append(cand_bb)
                 if abs(by - sy) < 0.5:
                     extra_direct_wires.append(
                         f'    <path d="M {bx:.1f} {sy:.1f} L {sx:.1f} {sy:.1f}" '
@@ -326,7 +347,7 @@ def place_port_badges(
                     or cand_bb[3] + 4.0 <= b[1]
                     or b[3] + 4.0 <= cand_bb[1]
                 )
-                for b in all_bboxes
+                for b in (*all_bboxes, *port_badge_boxes)
             ):
                 port_badges_svg.append(draw_port_badge(bx, gy, port.name, side="left"))
                 port_badge_boxes.append(cand_bb)
@@ -349,17 +370,23 @@ def place_port_badges(
                 extra_wire_len += abs(drop_y - gy) + abs(bx - gx)
                 net_points.pop(port.name, None)
                 continue
-            bx = gx + (64.0 if port.direction == "out" else 36.0)
-            cand_bb = _port_badge_bbox(bx, gy, port.name, side="right")
-            if not any(
-                not (
-                    cand_bb[2] + 4.0 <= b[0]
-                    or b[2] + 4.0 <= cand_bb[0]
-                    or cand_bb[3] + 4.0 <= b[1]
-                    or b[3] + 4.0 <= cand_bb[1]
-                )
-                for b in all_bboxes
-            ):
+            chosen_r: tuple[float, tuple[float, float, float, float]] | None = None
+            for cand_dx in ((64.0, 28.0) if port.direction == "out" else (36.0, 20.0)):
+                cand_bx = gx + cand_dx
+                cand_bb = _port_badge_bbox(cand_bx, gy, port.name, side="right")
+                if not any(
+                    not (
+                        cand_bb[2] + 4.0 <= b[0]
+                        or b[2] + 4.0 <= cand_bb[0]
+                        or cand_bb[3] + 4.0 <= b[1]
+                        or b[3] + 4.0 <= cand_bb[1]
+                    )
+                    for b in (*all_bboxes, *port_badge_boxes)
+                ):
+                    chosen_r = (cand_bx, cand_bb)
+                    break
+            if chosen_r is not None:
+                bx, cand_bb = chosen_r
                 port_badges_svg.append(draw_port_badge(bx, gy, port.name, side="right"))
                 port_badge_boxes.append(cand_bb)
                 net_points[port.name].append((bx, gy))
@@ -393,7 +420,7 @@ def place_port_badges(
             pending_right.append((10_000, target_y, port.name))
         else:
             target_y = _best_edge_port_y(
-                pts, side="left", edge_x=82.0, obstacles=all_bboxes, aux_obstacles=aux_obstacles, horiz_exit_pts=horiz_exit_pts
+                pts, side="left", edge_x=left_edge_x, obstacles=all_bboxes, aux_obstacles=aux_obstacles, horiz_exit_pts=horiz_exit_pts
             )
             pending_left.append((10_000, target_y, port.name))
 
@@ -414,13 +441,13 @@ def place_port_badges(
             target_y,
             used_left_y,
             min_gap=28.0,
-            edge_x=82.0,
+            edge_x=left_edge_x,
             reach_x=reach_x,
             side="left",
             obstacles=all_bboxes,
             aux_obstacles=aux_obstacles,
         )
-        bx = 82.0
+        bx = left_edge_x
         port_badges_svg.append(draw_port_badge(bx, by, pname, side="left"))
         port_badge_boxes.append(_port_badge_bbox(bx, by, pname, side="left"))
         net_points[pname].append((bx, by))

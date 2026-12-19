@@ -185,9 +185,15 @@ def route_multi_instance_bus_corridors(
         (ia, ib), _ = k
         ba, bb = placed_insts[ia].bbox, placed_insts[ib].bbox
         fab = ba[2] < bb[0]
+        s_a = "L" if ents[0][2][0] <= (ba[0] + ba[2]) / 2.0 else "R"
+        s_b = "L" if ents[0][3][0] <= (bb[0] + bb[2]) / 2.0 else "R"
+        is_facing = (s_a == "R" and s_b == "L" and ba[2] + 36.0 < bb[0]) or (s_b == "R" and s_a == "L" and bb[2] + 36.0 < ba[0])
         avg_yl = sum(e[2][1] if fab else e[3][1] for e in ents) / max(1, len(ents))
         avg_yr = sum(e[3][1] if fab else e[2][1] for e in ents) / max(1, len(ents))
-        # River-routing order: downward bundles bottom-first (-avg_yl), upward bundles top-first (+avg_yl)
+        if not is_facing:
+            # Bottom-corridor drops: lower bundles (larger avg y) must take innermost lanes first
+            return (0, -(avg_yl + avg_yr), k)
+        # Direct inter-column river-routing: downward bundles bottom-first (-avg_yl), upward top-first (+avg_yl)
         return (0 if avg_yr > avg_yl else 1, -avg_yl if avg_yr > avg_yl else avg_yl, k)
 
     for key in sorted(pair_bundles, key=_bundle_sort_key):
@@ -231,6 +237,10 @@ def route_multi_instance_bus_corridors(
                 entries,
                 key=lambda item: -(item[2][1] if facing_ab else item[3][1]) if going_down else (item[2][1] if facing_ab else item[3][1]),
             )
+        else:
+            # Planar river-routing order for downward bottom-corridor drops:
+            # bottommost pins take innermost vertical lanes, topmost take outermost.
+            entries = sorted(entries, key=lambda item: (-(item[2][1] + item[3][1]), item[0]))
         for _, net, (x1, y1), (x2, y2) in entries:
             side_a = "L" if x1 <= (bbox_a[0] + bbox_a[2]) / 2.0 else "R"
             side_b = "L" if x2 <= (bbox_b[0] + bbox_b[2]) / 2.0 else "R"
@@ -271,7 +281,16 @@ def route_multi_instance_bus_corridors(
                 start_xb = (bbox_b[0] - 14.0 - lb * 6.0) if side_b == "L" else (bbox_b[2] + 14.0 + lb * 6.0)
                 step_a, step_b = (-6.0 if side_a == "L" else 6.0), (-6.0 if side_b == "L" else 6.0)
                 fallback_y = base_corridor_y + track_idx * track_pitch
-                try_lanes = [(le_lanes[net], False), (fallback_y, True)] if net in le_lanes else [(fallback_y, True)]
+                # Outward-facing (L on left inst <-> R on right inst) and same-side downward drops
+                # need monotonic planar U-nesting (innermost vertical lane -> topmost horizontal track)
+                # rather than bit-ordered LE packing so vertical drops never cross horizontal trunks.
+                outward = (side_a == "L" and side_b == "R" and bbox_a[2] < bbox_b[0]) or (
+                    side_b == "L" and side_a == "R" and bbox_b[2] < bbox_a[0]
+                )
+                if side_a == side_b or outward:
+                    try_lanes = [(fallback_y, True)]
+                else:
+                    try_lanes = [(le_lanes[net], False), (fallback_y, True)] if net in le_lanes else [(fallback_y, True)]
                 for lane_y, bump_track in try_lanes:
                     out_x1 = _find_clear_vertical_x((x1, y1), lane_y, start_xa, step_a, obstacles=obstacles, foreign_pins=foreign_pins, prior_segs=segments)
                     out_x2 = _find_clear_vertical_x((x2, y2), lane_y, start_xb, step_b, obstacles=obstacles, foreign_pins=foreign_pins, prior_segs=segments) if out_x1 is not None else None

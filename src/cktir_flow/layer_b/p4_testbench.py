@@ -10,7 +10,7 @@ from cktir.model import Module
 from ..config import FlowConfig
 from ..layer_a import D4_IDENTITY, D4_ROT90, build_device_box, render_device_box, snap_to_grid
 from ..layer_a.primitives import SymbolRender, draw_subckt_block
-from .p4_arrays import _classify_instance_ports
+from ..layer_a.subckt_symbol import _is_control_pin, _is_negative_or_ground, _is_positive_supply, classify_subckt_pins
 
 
 def _place_single_dut_testbench(
@@ -31,17 +31,21 @@ def _place_single_dut_testbench(
         if dev.kind.lower() in ("vsrc", "isrc"):
             src_nets.update(n for n in dev.pins.values() if n and n not in all_rails)
 
-    left_p: list[str] = []
+    left_in: list[str] = []
+    left_ctrl: list[str] = []
     right_p: list[str] = []
     top_p: list[str] = []
     bot_p: list[str] = []
     for pname, net in dut_inst.pin_bindings.items():
-        if net in power_rails:
+        if _is_positive_supply(pname, net, power_rails):
             top_p.append(pname)
-        elif net in ground_rails:
+        elif _is_negative_or_ground(pname, net, ground_rails):
             bot_p.append(pname)
         elif net in src_nets:
-            left_p.append(pname)
+            if _is_control_pin(pname):
+                left_ctrl.append(pname)
+            else:
+                left_in.append(pname)
         else:
             right_p.append(pname)
 
@@ -55,7 +59,8 @@ def _place_single_dut_testbench(
         name=dut_name,
         module_name=dut_inst.module_name,
         ports=list(dut_inst.pin_bindings.keys()),
-        left_ports=left_p,
+        left_ports=left_in,
+        left_controls=left_ctrl,
         right_ports=right_p,
         top_ports=top_p,
         bottom_ports=bot_p,
@@ -147,7 +152,7 @@ def _place_hierarchical_top_chip(
             if net and net not in all_rails:
                 net_cols[net].add(c_idx)
 
-    col_pitch = 380.0
+    col_pitch = 320.0
     start_x = snap_to_grid(260.0, g)
 
     for c_idx, names in enumerate(non_empty_cols):
@@ -155,28 +160,27 @@ def _place_hierarchical_top_chip(
         cur_y = 140.0
         for iname in names:
             inst = module.instances[iname]
-            l_p, r_p, t_p, b_p = _classify_instance_ports(
-                inst.pin_bindings, power_rails, ground_rails, module.ports
+            layout = classify_subckt_pins(
+                inst.pin_bindings,
+                module_name=inst.module_name,
+                power_rails=power_rails,
+                ground_rails=ground_rails,
+                module_ports=module.ports,
             )
-            # Orient inter-column pins directly toward the column they connect to
-            new_l: list[str] = []
-            new_r: list[str] = []
-            for pname in (*l_p, *r_p):
-                net = inst.pin_bindings.get(pname, "")
-                other_cols = net_cols.get(net, set()) - {c_idx}
-                if net in in_ports:
-                    new_l.append(pname)
-                elif net in out_ports or other_cols and all(oc > c_idx for oc in other_cols):
-                    new_r.append(pname)
-                elif other_cols and all(oc < c_idx for oc in other_cols):
-                    new_l.append(pname)
-                elif pname in r_p:
-                    new_r.append(pname)
-                else:
-                    new_l.append(pname)
-            l_p, r_p = new_l, new_r
-            rows = max(len(l_p), len(r_p), 1)
-            block_h = max(86.0, 26.0 + rows * 22.0)
+            probe = draw_subckt_block(
+                0.0,
+                0.0,
+                name=iname,
+                module_name=inst.module_name,
+                ports=list(inst.pin_bindings.keys()),
+                left_ports=list(layout.left_inputs),
+                left_controls=list(layout.left_controls),
+                right_ports=list(layout.right_outputs),
+                top_ports=list(layout.top_power),
+                bottom_ports=list(layout.bottom_ground_neg),
+                shape=layout.shape,
+            )
+            block_h = probe.bbox[3] - probe.bbox[1]
             cy = snap_to_grid(cur_y + block_h / 2.0, g)
             sym = draw_subckt_block(
                 cx,
@@ -184,10 +188,12 @@ def _place_hierarchical_top_chip(
                 name=iname,
                 module_name=inst.module_name,
                 ports=list(inst.pin_bindings.keys()),
-                left_ports=l_p,
-                right_ports=r_p,
-                top_ports=t_p,
-                bottom_ports=b_p,
+                left_ports=list(layout.left_inputs),
+                left_controls=list(layout.left_controls),
+                right_ports=list(layout.right_outputs),
+                top_ports=list(layout.top_power),
+                bottom_ports=list(layout.bottom_ground_neg),
+                shape=layout.shape,
             )
             placed_insts[iname] = sym
             cur_y = snap_to_grid(sym.bbox[3] + 80.0, g)
