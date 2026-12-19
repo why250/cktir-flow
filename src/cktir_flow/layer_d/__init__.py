@@ -30,6 +30,14 @@ from .micro_geometry_audit import (
     audit_micro_geometry,
     extract_svg_wire_segments,
 )
+from .routing_aesthetics import (
+    ParallelDoubleLine,
+    RoutingAestheticsReport,
+    ShortJogStub,
+    audit_routing_aesthetics,
+    detect_parallel_double_lines,
+    detect_short_jog_stubs,
+)
 from .scorer import (
     AUDITED_METRICS,
     TieredScoreReport,
@@ -78,7 +86,13 @@ __all__ = [
     "audit_common_gate_bias_colinearity",
     "audit_dc_flow_monotonicity",
     "audit_input_signal_intrusion",
+    "ParallelDoubleLine",
+    "RoutingAestheticsReport",
+    "ShortJogStub",
     "audit_micro_geometry",
+    "audit_routing_aesthetics",
+    "detect_parallel_double_lines",
+    "detect_short_jog_stubs",
     "audit_mirror_gate_orientation",
     "audit_page",
     "audit_semantic_readability",
