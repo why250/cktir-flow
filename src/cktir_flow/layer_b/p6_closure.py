@@ -277,6 +277,7 @@ def run_p6_closure(
         p_labels: list[tuple[float, float, float, float]] = list(port_badge_boxes)
         p_prior: list[tuple[float, float, float, float]] = list(base_prior_segs)
         routed_segs_by_net: dict[str, list[tuple[float, float, float, float]]] = {}
+        routed_records: list[tuple[str, list[str], float, int, bool, list[tuple[float, float, float, float]]]] = []
         total_elems = len(module.devices) + len(module.instances)
         if snap.folded_arrays or snap.placement_strategy in ("cmos_digital", "single_dut_tb") or cfg.signal_stub_span_threshold <= 0.0 or total_elems < 14 and len(module.instances) <= 2:
             max_sig_stubs = 0
@@ -358,13 +359,20 @@ def run_p6_closure(
                     )
                     if simplified is not None and simplified[2] < w_bends:
                         w_lines, w_len, w_bends, segs = simplified
-            net_cls = classify_net_role(net, power_rails=power_rails, ground_rails=ground_rails, bus_nets=bus_nets)
-            p_wires.extend(tag_wire_svg_lines(w_lines, net, net_cls))
-            p_len += w_len
-            p_bends += w_bends
-            p_segs.extend(segs)
             p_prior.extend(segs)
             routed_segs_by_net[net] = list(segs)
+            routed_records.append((net, list(w_lines), w_len, w_bends, is_stub, list(segs)))
+        from ..layer_c.trunk_deconflict import deconflict_parallel_trunks
+        deconflict_parallel_trunks(
+            routed_records, net_points=net_points, base_prior_segs=base_prior_segs,
+            obstacles=all_bboxes, aux_obstacles=aux_obstacles, all_pin_pts=all_pin_pts,
+            crossing_penalty=cfg.crossing_penalty_weight, grid_unit=int(cfg.grid_unit),
+        )
+        for net, w_lines, w_len, w_bends, is_stub, segs in routed_records:
+            net_cls = classify_net_role(net, power_rails=power_rails, ground_rails=ground_rails, bus_nets=bus_nets)
+            p_wires.extend(tag_wire_svg_lines(w_lines, net, net_cls))
+            p_len, p_bends = p_len + w_len, p_bends + w_bends
+            p_segs.extend(segs)
             if is_stub:
                 p_stubbed.append(net)
         p_wires.append("  </g>")
