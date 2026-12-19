@@ -50,6 +50,8 @@ class GeometricBox:
     right_ports: tuple[str, ...] = ()
     top_ports: tuple[str, ...] = ()
     bottom_ports: tuple[str, ...] = ()
+    left_controls: tuple[str, ...] = ()
+    shape: str = "rect"
 
     def __post_init__(self) -> None:
         PinSwapGroup.validate_swap(self.kind, self.pin_swapped)
@@ -74,6 +76,10 @@ class GeometricBox:
             raw["P"], raw["N"] = raw["N"], raw["P"]
         return raw
 
+    def world_pin_normals(self, cx: float, cy: float) -> dict[str, tuple[float, float, Direction]]:
+        """Return absolute ``(x, y, outward_normal)`` for every pin under the active D4 transform."""
+        return {name: (cx + dx, cy + dy, d) for name, (dx, dy, d) in self.transformed_pins().items()}
+
     def world_pin_coords(self, cx: float, cy: float) -> dict[str, tuple[float, float]]:
         """Return absolute world coordinates for every pin when placed at center (cx, cy)."""
         return {name: (cx + dx, cy + dy) for name, (dx, dy, _) in self.transformed_pins().items()}
@@ -85,6 +91,27 @@ class GeometricBox:
         else:
             hw, hh = self.half_w, self.half_h
         return (cx - hw, cy - hh, cx + hw, cy + hh)
+
+    def world_label_keepout(
+        self,
+        cx: float,
+        cy: float,
+        *,
+        label_text: str | None = None,
+        side: Direction = Direction.RIGHT,
+        font_size: float = 9.0,
+        margin: float = 4.0,
+    ) -> tuple[float, float, float, float]:
+        """Return canonical world-space label keepout box placed outside the device body."""
+        x1, y1, x2, y2 = self.world_keepout_bbox(cx, cy)
+        text = self.box_id if label_text is None else label_text
+        if side == Direction.RIGHT:
+            return compute_label_keepout(text, x2 + margin + 3.0, cy, font_size=font_size, text_anchor="start")
+        if side == Direction.LEFT:
+            return compute_label_keepout(text, x1 - margin - 3.0, cy, font_size=font_size, text_anchor="end")
+        if side == Direction.UP:
+            return compute_label_keepout(text, cx, y1 - margin - 4.0, font_size=font_size, text_anchor="middle")
+        return compute_label_keepout(text, cx, y2 + margin + font_size, font_size=font_size, text_anchor="middle")
 
     def with_transform(self, transform: D4Transform) -> GeometricBox:
         return GeometricBox(
@@ -100,6 +127,8 @@ class GeometricBox:
             right_ports=self.right_ports,
             top_ports=self.top_ports,
             bottom_ports=self.bottom_ports,
+            left_controls=self.left_controls,
+            shape=self.shape,
         )
 
     def with_pin_swap(self, swapped: bool) -> GeometricBox:
@@ -117,7 +146,34 @@ class GeometricBox:
             right_ports=self.right_ports,
             top_ports=self.top_ports,
             bottom_ports=self.bottom_ports,
+            left_controls=self.left_controls,
+            shape=self.shape,
         )
+
+
+
+def compute_label_keepout(
+    text: str,
+    anchor_x: float,
+    anchor_y: float,
+    *,
+    font_size: float = 9.0,
+    text_anchor: str = "middle",
+    pad_x: float = 3.0,
+    pad_y: float = 2.0,
+) -> tuple[float, float, float, float]:
+    """Return canonical axis-aligned keepout box ``(x1, y1, x2, y2)`` for an SVG text label."""
+    width = max(12.0, len(text) * font_size * 0.62)
+    height = max(10.0, font_size * 1.25)
+    if text_anchor == "start":
+        x1, x2 = anchor_x, anchor_x + width
+    elif text_anchor == "end":
+        x1, x2 = anchor_x - width, anchor_x
+    else:
+        x1, x2 = anchor_x - 0.5 * width, anchor_x + 0.5 * width
+    y1 = anchor_y - 0.8 * height
+    y2 = anchor_y + 0.2 * height
+    return (x1 - pad_x, y1 - pad_y, x2 + pad_x, y2 + pad_y)
 
 
 def build_device_box(
@@ -239,59 +295,34 @@ def build_instance_box(
     *,
     power_rails: set[str] | None = None,
     ground_rails: set[str] | None = None,
+    module_ports: dict[str, object] | None = None,
 ) -> GeometricBox:
-    """Construct a GeometricBox for a hierarchical submodule instance matching draw_subckt_block."""
-    p_rails = power_rails or set()
-    g_rails = ground_rails or set()
-    all_ports = list(instance.pin_bindings.keys())
-    top_ports: list[str] = []
-    bottom_ports: list[str] = []
-    signal_ports: list[str] = []
-    for pname in all_ports:
-        net = instance.pin_bindings[pname]
-        if net in p_rails:
-            top_ports.append(pname)
-        elif net in g_rails:
-            bottom_ports.append(pname)
-        else:
-            signal_ports.append(pname)
+    """Construct a GeometricBox for a hierarchical submodule instance matching subckt_symbol."""
+    from .subckt_symbol import classify_subckt_pins, compute_subckt_geometry
 
-    mid = (len(signal_ports) + 1) // 2
-    left_ports = signal_ports[:mid]
-    right_ports = signal_ports[mid:]
-
-    w = 148.0 if len(all_ports) >= 8 else 130.0
-    rows = max(len(left_ports), len(right_ports), 1)
-    h = max(86.0, 26.0 + rows * 22.0)
-    x1, y1 = -w / 2.0, -h / 2.0
-    x2, y2 = w / 2.0, h / 2.0
-
-    pin_ports: list[PinPort] = []
-    for idx, pname in enumerate(left_ports):
-        py = y1 + 32.0 + idx * 20.0
-        pin_ports.append(PinPort(pname, x1 - 14.0, py, Direction.LEFT))
-    for idx, pname in enumerate(right_ports):
-        py = y1 + 32.0 + idx * 20.0
-        pin_ports.append(PinPort(pname, x2 + 14.0, py, Direction.RIGHT))
-    for idx, pname in enumerate(top_ports):
-        px = x2 - 22.0 - idx * 28.0
-        pin_ports.append(PinPort(pname, px, y1 - 12.0, Direction.UP))
-    for idx, pname in enumerate(bottom_ports):
-        px = (idx - (len(bottom_ports) - 1) / 2.0) * 28.0
-        pin_ports.append(PinPort(pname, px, y2 + 10.0, Direction.DOWN))
-
-    top_pad = 22.0 if top_ports else 18.0
-    bot_pad = 16.0 if bottom_ports else 6.0
-    half_h = max(h / 2.0 + top_pad, h / 2.0 + bot_pad)
+    layout = classify_subckt_pins(
+        instance.pin_bindings,
+        module_name=instance.module_name,
+        power_rails=power_rails or set(),
+        ground_rails=ground_rails or set(),
+        module_ports=module_ports,
+    )
+    geom = compute_subckt_geometry(instance.name, instance.module_name, layout)
+    pin_ports = tuple(
+        PinPort(pname, dx, dy, normal)
+        for pname, (dx, dy, normal) in geom.pins.items()
+    )
     return GeometricBox(
         box_id=f"inst:{instance.name}",
         kind="instance",
-        half_w=w / 2.0 + 16.0,
-        half_h=half_h,
-        pins=tuple(pin_ports),
+        half_w=geom.keepout_half_w,
+        half_h=geom.keepout_half_h,
+        pins=pin_ports,
         axis_anchor=(0.0, 0.0),
-        left_ports=tuple(left_ports),
-        right_ports=tuple(right_ports),
-        top_ports=tuple(top_ports),
-        bottom_ports=tuple(bottom_ports),
+        left_ports=layout.left_inputs,
+        right_ports=layout.right_outputs,
+        top_ports=layout.top_power,
+        bottom_ports=layout.bottom_ground_neg,
+        left_controls=layout.left_controls,
+        shape=layout.shape,
     )

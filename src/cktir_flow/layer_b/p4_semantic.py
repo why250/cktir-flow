@@ -9,12 +9,14 @@ from cktir.model import Module
 
 from ..config import GRID_UNIT, FlowConfig
 from ..layer_a.primitives import SymbolRender, count_overlaps, draw_subckt_block, render_device_symbol
+from ..layer_a.subckt_symbol import SubcktPinLayout, classify_subckt_pins
 from .legalizer import legalize_override_placements
 from .p4_orient import (
     _align_shunt_vertical_passives,
     _align_vertical_channel_pins,
     _auto_orient_two_terminal_passives,
 )
+from .plan_overrides import enforce_plan_align_x, resolve_density_pitches
 from .semantic_plan import SemanticLayoutPlan
 
 _ORIGIN_X: int = 180
@@ -38,43 +40,78 @@ class SemanticPlacementResult:
 
 
 
+def _compute_group_col_offsets(
+    plan: SemanticLayoutPlan,
+    slot_map: dict[str, object],
+) -> dict[str, float]:
+    """Insert inter-stage horizontal spacing only between horizontally disjoint group bands.
+
+    Groups whose declared ``col`` intervals overlap (e.g. vertically stacked tiers) are merged
+    into a single horizontal band so they share the same offset and preserve vertical column
+    alignment instead of shearing into a diagonal staircase.
+    """
+    if not plan.groups:
+        return {}
+    distinct_orders = {g.order for g in plan.groups}
+    if len(distinct_orders) < 2:
+        return {}
+
+    intervals: list[tuple[float, float, int, object]] = []
+    for grp in plan.groups:
+        cols = [slot_map[ref].col for ref in grp.refs if ref in slot_map]  # type: ignore[attr-defined]
+        if not cols:
+            continue
+        intervals.append((min(cols), max(cols), grp.order, grp))
+    if len(intervals) < 2:
+        return {}
+
+    intervals.sort(key=lambda item: (item[0], item[1], item[2]))
+    bands: list[tuple[float, float, list[object], set[int]]] = []
+    for lo, hi, order_val, grp in intervals:
+        if bands and lo <= bands[-1][1] + 1e-6:
+            prev_lo, prev_hi, prev_grps, prev_orders = bands[-1]
+            prev_grps.append(grp)
+            prev_orders.add(order_val)
+            bands[-1] = (prev_lo, max(prev_hi, hi), prev_grps, prev_orders)
+        else:
+            bands.append((lo, hi, [grp], {order_val}))
+
+    if len(bands) < 2:
+        return {}
+
+    offsets: dict[str, float] = {}
+    rank = 0
+    prev_orders: set[int] | None = None
+    for _, _, band_grps, band_orders in bands:
+        if prev_orders is not None and not (len(prev_orders) == 1 and prev_orders == band_orders):
+            rank += 1
+        off = rank * 0.6
+        for grp in band_grps:
+            for ref in grp.refs:  # type: ignore[attr-defined]
+                offsets[ref] = off
+        prev_orders = band_orders
+    return offsets
+
+
 def _snap_to_grid(val: float, grid_unit: int = GRID_UNIT) -> int:
     return int(round(val / grid_unit) * grid_unit)
 
 
-def _classify_inst_pins_for_column(
+def _classify_inst_pins_semantic(
     inst_pins: dict[str, str],
-    col_idx: int,
-    max_col_idx: int,
-    net_cols: dict[str, set[int]],
-    module_ports: Collection[str],
+    module_name: str,
+    module_ports: dict[str, object],
     power_rails: set[str],
     ground_rails: set[str],
-) -> tuple[list[str], list[str], list[str], list[str]]:
-    """Assign hierarchical instance pins to left/right/top/bottom facing connected neighbor columns."""
-    top_p: list[str] = []
-    bot_p: list[str] = []
-    left_p: list[str] = []
-    right_p: list[str] = []
-    mod_ports = set(module_ports)
-    for pname, net in inst_pins.items():
-        up = pname.upper()
-        if net in power_rails or up in {"VDD", "AVDD", "DVDD", "VCC", "VPWR"}:
-            top_p.append(pname)
-            continue
-        if net in ground_rails or up in {"VSS", "AVSS", "DVSS", "GND", "VGND"}:
-            bot_p.append(pname)
-            continue
-        other_cols = net_cols.get(net, set()) - {col_idx}
-        if other_cols and all(oc > col_idx for oc in other_cols):
-            right_p.append(pname)
-        elif other_cols and all(oc < col_idx for oc in other_cols) or net in mod_ports and col_idx == 0:
-            left_p.append(pname)
-        elif net in mod_ports and col_idx == max_col_idx or any(tok in up for tok in ("OUT", "VOP", "VON", "Q", "Y", "EOC", "RDY", "DONE")):
-            right_p.append(pname)
-        else:
-            left_p.append(pname)
-    return left_p, right_p, top_p, bot_p
+) -> SubcktPinLayout:
+    """Assign hierarchical instance pins using strict semantic fixed sides (no column overrides)."""
+    return classify_subckt_pins(
+        inst_pins,
+        module_name=module_name,
+        power_rails=power_rails,
+        ground_rails=ground_rails,
+        module_ports=module_ports,
+    )
 
 
 def place_from_semantic_plan(
@@ -97,19 +134,11 @@ def place_from_semantic_plan(
     p_rails = set(power_rails)
     g_rails = set(ground_rails)
     all_rails = p_rails | g_rails
-    group_col_offset: dict[str, float] = {}
-    if plan.groups:
-        distinct_orders = sorted({g.order for g in plan.groups})
-        if len(distinct_orders) >= 2:
-            rank_map = {ord_val: idx for idx, ord_val in enumerate(distinct_orders)}
-            for grp in plan.groups:
-                off = rank_map[grp.order] * 0.6
-                for ref in grp.refs:
-                    group_col_offset[ref] = off
+    slot_map = {s.ref: s for s in plan.placements}
+    group_col_offset = _compute_group_col_offsets(plan, slot_map)
     eff_cols: dict[str, float] = {s.ref: s.col + group_col_offset.get(s.ref, 0.0) for s in plan.placements}
     min_col = min(eff_cols.values())
     min_tier = min(s.tier for s in plan.placements)
-    slot_map = {s.ref: s for s in plan.placements}
 
     has_grid_overrides = any(
         s.grid_xy is not None or s.grid_dx != 0 or s.grid_dy != 0 for s in plan.placements
@@ -124,18 +153,8 @@ def place_from_semantic_plan(
         s.is_instance or (s.ref not in module.devices and s.ref in module.instances)
         for s in plan.placements
     )
-    slot_col_idx: dict[str, int] = {s.ref: int(round(s.col - min_col)) for s in plan.placements}
-    max_col_idx = max(slot_col_idx.values(), default=0)
-    net_cols: dict[str, set[int]] = defaultdict(set)
-    for slot in plan.placements:
-        c_idx = slot_col_idx[slot.ref]
-        is_inst = slot.is_instance or (slot.ref not in module.devices and slot.ref in module.instances)
-        pins = module.instances[slot.ref].pin_bindings if is_inst else module.devices[slot.ref].pins
-        for net in pins.values():
-            if net and net not in all_rails:
-                net_cols[net].add(c_idx)
-
-    inst_port_sides: dict[str, tuple[list[str], list[str], list[str], list[str]]] = {}
+    inst_layouts: dict[str, SubcktPinLayout] = {}
+    inst_half_h: dict[str, float] = {}
     max_inst_w = 0.0
     max_inst_h = 0.0
     if has_insts:
@@ -143,33 +162,37 @@ def place_from_semantic_plan(
             is_inst = slot.is_instance or (slot.ref not in module.devices and slot.ref in module.instances)
             if is_inst:
                 inst = module.instances[slot.ref]
-                l_p, r_p, t_p, b_p = _classify_inst_pins_for_column(
+                layout = _classify_inst_pins_semantic(
                     dict(inst.pin_bindings),
-                    slot_col_idx[slot.ref],
-                    max_col_idx,
-                    net_cols,
-                    module.ports.keys(),
+                    inst.module_name,
+                    module.ports,
                     p_rails,
                     g_rails,
                 )
-                inst_port_sides[slot.ref] = (l_p, r_p, t_p, b_p)
+                inst_layouts[slot.ref] = layout
                 probe = draw_subckt_block(
                     0.0,
                     0.0,
                     name=slot.ref,
                     module_name=inst.module_name,
                     ports=list(inst.pin_bindings.keys()),
-                    left_ports=l_p,
-                    right_ports=r_p,
-                    top_ports=t_p,
-                    bottom_ports=b_p,
+                    left_ports=list(layout.left_inputs),
+                    left_controls=list(layout.left_controls),
+                    right_ports=list(layout.right_outputs),
+                    top_ports=list(layout.top_power),
+                    bottom_ports=list(layout.bottom_ground_neg),
+                    shape=layout.shape,
                 )
-                max_inst_w = max(max_inst_w, probe.bbox[2] - probe.bbox[0])
-                max_inst_h = max(max_inst_h, probe.bbox[3] - probe.bbox[1])
+                probe_w = probe.bbox[2] - probe.bbox[0]
+                probe_h = probe.bbox[3] - probe.bbox[1]
+                inst_half_h[slot.ref] = probe_h / 2.0
+                max_inst_w = max(max_inst_w, probe_w)
+                max_inst_h = max(max_inst_h, probe_h)
 
     origin_x = _ORIGIN_X
-    base_col_pitch = int(cfg.semantic_plan_col_pitch)
-    base_row_pitch = int(cfg.semantic_plan_row_pitch)
+    base_col_pitch, base_row_pitch = resolve_density_pitches(
+        plan.density, int(cfg.semantic_plan_col_pitch), int(cfg.semantic_plan_row_pitch)
+    )
     if has_insts:
         non_rail_ports = [pn for pn in module.ports if pn not in all_rails]
         max_lbl_w = max((max(28.0, len(pn) * 6.0 + 8.0) for pn in non_rail_ports), default=0.0)
@@ -207,9 +230,8 @@ def place_from_semantic_plan(
                     is_inst = slot.is_instance or (slot.ref not in module.devices and slot.ref in module.instances)
                     if is_inst:
                         inst = module.instances[slot.ref]
-                        l_p, r_p, t_p, b_p = inst_port_sides[slot.ref]
-                        rows = max(len(l_p), len(r_p), 1)
-                        half_h = max(86.0, 26.0 + rows * 22.0) / 2.0
+                        layout = inst_layouts[slot.ref]
+                        half_h = inst_half_h[slot.ref]
                         min_cy = _snap_to_grid(cur_bottom + 72.0 + half_h, grid_u)
                         cy = target_cy if slot.grid_xy is not None else max(target_cy, min_cy)
                         sym = draw_subckt_block(
@@ -218,10 +240,12 @@ def place_from_semantic_plan(
                             name=slot.ref,
                             module_name=inst.module_name,
                             ports=list(inst.pin_bindings.keys()),
-                            left_ports=l_p,
-                            right_ports=r_p,
-                            top_ports=t_p,
-                            bottom_ports=b_p,
+                            left_ports=list(layout.left_inputs),
+                            left_controls=list(layout.left_controls),
+                            right_ports=list(layout.right_outputs),
+                            top_ports=list(layout.top_power),
+                            bottom_ports=list(layout.bottom_ground_neg),
+                            shape=layout.shape,
                         )
                         placed_insts[slot.ref] = sym
                         col_map[f"inst:{slot.ref}"] = int(round(slot.col - min_col))
@@ -285,6 +309,11 @@ def place_from_semantic_plan(
                         min_clearance=grid_u,
                     )
 
+        locked_snapshot = {
+            ref: placed_devs[ref]
+            for ref, s in slot_map.items()
+            if s.is_override_locked() and ref in placed_devs
+        }
         _align_vertical_channel_pins(
             module,
             placed_devs,
@@ -309,7 +338,19 @@ def place_from_semantic_plan(
             slot_map,
             p_rails,
             g_rails,
+            locked_refs=frozenset(locked_snapshot),
         )
+        for ref, locked_sym in locked_snapshot.items():
+            placed_devs[ref] = locked_sym
+        if plan.align_x:
+            enforce_plan_align_x(
+                placed_devs,
+                placed_insts,
+                plan.align_x,
+                module,
+                slot_map=slot_map,
+                grid_unit=grid_u,
+            )
         all_bboxes = [sr.bbox for sr in placed_devs.values()] + [sr.bbox for sr in placed_insts.values()]
         overlaps = count_overlaps(all_bboxes)
         result = SemanticPlacementResult(

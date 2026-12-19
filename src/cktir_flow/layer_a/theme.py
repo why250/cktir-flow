@@ -49,7 +49,7 @@ class SchematicTheme:
             f"svg[data-theme='{self.name}'] {{ font-family: {self.font_family}; }}",
             f".device line, .device polyline, .device path {{ stroke: {self.device_stroke}; }}",
             f".device rect, .device circle, .device polygon {{ stroke: {self.device_stroke}; fill: {self.device_fill}; }}",
-            f".device polygon.arrow {{ fill: {self.device_stroke}; stroke: none; }}",
+            f".device polygon.arrow, .device circle.arrow {{ fill: {self.device_stroke}; stroke: none; }}",
             f".device line.bulk {{ stroke: {self.device_bulk}; }}",
             f".device text.device-ref {{ fill: {self.device_ref}; }}",
             f".device text.device-value {{ fill: {self.device_value}; }}",

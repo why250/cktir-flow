@@ -6,7 +6,14 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .plan_overrides import parse_net_waypoints, parse_placement_overrides, parse_port_anchors
+from .plan_overrides import (
+    parse_corridors,
+    parse_density,
+    parse_must_route_nets,
+    parse_net_waypoints,
+    parse_placement_overrides,
+    parse_port_anchors,
+)
 
 SEMANTIC_PLAN_SCHEMA: str = "semantic-layout-plan-v1"
 SEMANTIC_PLAN_V2_SCHEMA: str = "semantic-layout-plan-v2"
@@ -18,13 +25,16 @@ _EXTENDED_SCHEMAS: frozenset[str] = frozenset({SEMANTIC_PLAN_V2_SCHEMA, SEMANTIC
 _SLOT_COLLISION_EPS: float = 0.25
 _ALLOWED_TOP_KEYS: frozenset[str] = frozenset({"schema", "circuit_role", "symmetry_pairs", "placements"})
 _ALLOWED_V2_TOP_KEYS: frozenset[str] = _ALLOWED_TOP_KEYS | frozenset(
-    {"groups", "align_x", "net_hints", "port_sides", "port_anchors"}
+    {"groups", "align_x", "net_hints", "port_sides", "port_anchors", "partial", "density"}
 )
 _ALLOWED_PLACEMENT_KEYS: frozenset[str] = frozenset({"ref", "col", "tier", "flip_x", "horizontal"})
-_ALLOWED_V2_PLACEMENT_KEYS: frozenset[str] = _ALLOWED_PLACEMENT_KEYS | frozenset({"grid_dx", "grid_dy", "grid_xy"})
+_ALLOWED_V2_PLACEMENT_KEYS: frozenset[str] = _ALLOWED_PLACEMENT_KEYS | frozenset(
+    {"grid_dx", "grid_dy", "grid_xy", "lock"}
+)
 _ALLOWED_GROUP_KEYS: frozenset[str] = frozenset({"id", "refs", "order"})
-_ALLOWED_NET_HINT_KEYS: frozenset[str] = frozenset({"stub_nets", "diff_pairs", "corridors", "waypoints"})
-_ALLOWED_CORRIDOR_KEYS: frozenset[str] = frozenset({"net", "side"})
+_ALLOWED_NET_HINT_KEYS: frozenset[str] = frozenset(
+    {"stub_nets", "must_route_nets", "diff_pairs", "corridors", "waypoints"}
+)
 _ALLOWED_PORT_SIDES: frozenset[str] = frozenset({"left", "right", "top", "bottom"})
 _BIAS_OR_CTRL_TOKENS: tuple[str, ...] = (
     "BIAS", "VBN", "VBP", "VB", "IB", "CLK", "RST", "EN", "SEL", "CTRL", "SW", "PHI", "VCM", "VREF", "CMFB",
@@ -61,6 +71,11 @@ class SemanticDeviceSlot:
     grid_dx: int = 0
     grid_dy: int = 0
     grid_xy: tuple[int, int] | None = None
+    lock: bool = False
+
+    def is_override_locked(self) -> bool:
+        """Return True when this slot carries an explicit lock or geometric grid override."""
+        return bool(self.lock or self.grid_xy is not None or self.grid_dx != 0 or self.grid_dy != 0)
 
 
 @dataclass(frozen=True)
@@ -77,6 +92,7 @@ class SemanticNetHints:
     """Declarative net-level routing intent (`semantic-layout-plan-v2/v3`)."""
 
     stub_nets: tuple[str, ...] = ()
+    must_route_nets: tuple[str, ...] = ()
     diff_pairs: tuple[tuple[str, str], ...] = ()
     corridors: tuple[tuple[str, str], ...] = ()
     waypoints: tuple[tuple[str, tuple[tuple[int, int], ...]], ...] = ()
@@ -98,6 +114,8 @@ class SemanticLayoutPlan:
     net_hints: SemanticNetHints = field(default_factory=SemanticNetHints)
     port_sides: tuple[tuple[str, tuple[str, ...]], ...] = ()
     port_anchors: tuple[tuple[str, tuple[int, int]], ...] = ()
+    partial: bool = False
+    density: str = "normal"
 
     def ref_set(self) -> frozenset[str]:
         return frozenset(slot.ref for slot in self.placements)
@@ -230,18 +248,19 @@ def _parse_v2_extensions(
             if not isinstance(grp, (list, tuple)) or len(grp) < 2:
                 raise SemanticPlanError("invalid_align_x", f"align_x[{idx}] must contain at least 2 refs.")
             resolved = tuple(_resolve_ref(r, dev_set, dev_ci, inst_set, inst_ci)[0] for r in grp)
-            cols = {round(slot_cols[r], 4) for r in resolved}
-            if len(cols) > 1:
+            present_cols = {round(slot_cols[r], 4) for r in resolved if r in slot_cols}
+            if len(present_cols) > 1:
                 raise SemanticPlanError(
                     "align_x_mismatch",
-                    f"align_x[{idx}] refs {list(resolved)} must share the same 'col', got {sorted(cols)}.",
-                    details={"refs": list(resolved), "cols": sorted(cols)},
+                    f"align_x[{idx}] refs {list(resolved)} must share the same 'col', got {sorted(present_cols)}.",
+                    details={"refs": list(resolved), "cols": sorted(present_cols)},
                 )
             align_out.append(resolved)
 
     stub_nets: list[str] = []
+    must_route_t: tuple[str, ...] = ()
     diff_pairs: list[tuple[str, str]] = []
-    corridors: list[tuple[str, str]] = []
+    corridors_t: tuple[tuple[str, str], ...] = ()
     waypoints_t: tuple[tuple[str, tuple[tuple[int, int], ...]], ...] = ()
     raw_hints = raw_dict.get("net_hints")
     if raw_hints is not None:
@@ -266,6 +285,7 @@ def _parse_v2_extensions(
                     )
                 if n_clean not in stub_nets:
                     stub_nets.append(n_clean)
+        must_route_t = parse_must_route_nets(raw_hints.get("must_route_nets"), stub_nets, SemanticPlanError)
         if raw_hints.get("diff_pairs") is not None:
             raw_dp = raw_hints["diff_pairs"]
             if not isinstance(raw_dp, (list, tuple)):
@@ -274,21 +294,7 @@ def _parse_v2_extensions(
                 if not isinstance(pair, (list, tuple)) or len(pair) != 2 or not all(isinstance(x, str) and x.strip() for x in pair):
                     raise SemanticPlanError("invalid_net_hints", f"Invalid diff_pairs entry: {pair!r}.")
                 diff_pairs.append((pair[0].strip(), pair[1].strip()))
-        if raw_hints.get("corridors") is not None:
-            raw_corr = raw_hints["corridors"]
-            if not isinstance(raw_corr, (list, tuple)):
-                raise SemanticPlanError("invalid_net_hints", "'net_hints.corridors' must be a list of {net, side} objects.")
-            for entry in raw_corr:
-                if not isinstance(entry, Mapping):
-                    raise SemanticPlanError("invalid_net_hints", f"Invalid corridor entry: {entry!r}.")
-                cextra = sorted(set(entry.keys()) - _ALLOWED_CORRIDOR_KEYS)
-                if cextra:
-                    raise SemanticPlanError("unknown_field", f"Unknown corridor field(s): {', '.join(cextra)}.", details={"unknown_fields": cextra})
-                cnet = str(entry.get("net") or "").strip()
-                cside = str(entry.get("side") or "").strip()
-                if not cnet or not cside:
-                    raise SemanticPlanError("invalid_net_hints", f"Corridor entry requires non-empty 'net' and 'side': {entry!r}.")
-                corridors.append((cnet, cside))
+        corridors_t = parse_corridors(raw_hints.get("corridors"), SemanticPlanError)
         waypoints_t = parse_net_waypoints(raw_hints.get("waypoints"), SemanticPlanError)
 
     port_sides_out: list[tuple[str, tuple[str, ...]]] = []
@@ -317,55 +323,19 @@ def _parse_v2_extensions(
     return (
         tuple(groups_out),
         tuple(align_out),
-        SemanticNetHints(stub_nets=tuple(stub_nets), diff_pairs=tuple(diff_pairs), corridors=tuple(corridors), waypoints=waypoints_t),
+        SemanticNetHints(
+            stub_nets=tuple(stub_nets),
+            must_route_nets=must_route_t,
+            diff_pairs=tuple(diff_pairs),
+            corridors=corridors_t,
+            waypoints=waypoints_t,
+        ),
         tuple(port_sides_out),
         port_anchors_t,
     )
 
 
-def _plan_to_raw_dict(raw: SemanticLayoutPlan, dev_set: set[str]) -> dict[str, Any]:
-    placements: list[dict[str, Any]] = []
-    for s in raw.placements:
-        item: dict[str, Any] = {
-            "ref": f"inst:{s.ref}" if s.is_instance and s.ref in dev_set else s.ref,
-            "col": s.col,
-            "tier": s.tier,
-            "flip_x": s.flip_x,
-            "horizontal": s.horizontal,
-        }
-        if s.grid_xy is not None:
-            item["grid_xy"] = [s.grid_xy[0], s.grid_xy[1]]
-        elif s.grid_dx or s.grid_dy:
-            item["grid_dx"] = s.grid_dx
-            item["grid_dy"] = s.grid_dy
-        placements.append(item)
-    out: dict[str, Any] = {
-        "schema": raw.schema,
-        "circuit_role": raw.circuit_role,
-        "symmetry_pairs": [list(p) for p in raw.symmetry_pairs],
-        "placements": placements,
-    }
-    if raw.schema in _EXTENDED_SCHEMAS:
-        if raw.groups:
-            out["groups"] = [{"id": g.id, "refs": list(g.refs), "order": g.order} for g in raw.groups]
-        if raw.align_x:
-            out["align_x"] = [list(a) for a in raw.align_x]
-        if raw.net_hints.stub_nets or raw.net_hints.diff_pairs or raw.net_hints.corridors or raw.net_hints.waypoints:
-            hints: dict[str, Any] = {
-                "stub_nets": list(raw.net_hints.stub_nets),
-                "diff_pairs": [list(p) for p in raw.net_hints.diff_pairs],
-                "corridors": [{"net": n, "side": s} for n, s in raw.net_hints.corridors],
-            }
-            if raw.net_hints.waypoints:
-                hints["waypoints"] = [
-                    {"net": n, "points": [[gx, gy] for gx, gy in pts]} for n, pts in raw.net_hints.waypoints
-                ]
-            out["net_hints"] = hints
-        if raw.port_sides:
-            out["port_sides"] = {side: list(ports) for side, ports in raw.port_sides}
-        if raw.port_anchors:
-            out["port_anchors"] = {p: [xy[0], xy[1]] for p, xy in raw.port_anchors}
-    return out
+from .semantic_plan_io import _plan_to_raw_dict  # noqa: E402, F401
 
 
 def parse_semantic_plan(
@@ -410,6 +380,11 @@ def parse_semantic_plan(
             details={"unknown_fields": unknown_top},
         )
 
+    partial = raw_dict.get("partial", False) if is_ext else False
+    if not isinstance(partial, bool):
+        raise SemanticPlanError("invalid_flag", f"Field 'partial' must be boolean, got {partial!r}.")
+    density = parse_density(raw_dict.get("density"), SemanticPlanError) if is_ext else "normal"
+
     raw_placements = raw_dict.get("placements")
     if not isinstance(raw_placements, (list, tuple)) or not raw_placements:
         raise SemanticPlanError("missing_placements", "Semantic plan must contain a non-empty 'placements' list.")
@@ -438,7 +413,9 @@ def parse_semantic_plan(
             raise SemanticPlanError("duplicate_ref", f"Duplicate placement for element {ref!r}.", details={"ref": ref})
         seen_keys.add(key)
 
-        grid_dx, grid_dy, grid_xy = parse_placement_overrides(entry, ref, SemanticPlanError) if is_ext else (0, 0, None)
+        grid_dx, grid_dy, grid_xy, lock = (
+            parse_placement_overrides(entry, ref, SemanticPlanError) if is_ext else (0, 0, None, False)
+        )
         col = float(grid_xy[0]) if (grid_xy is not None and entry.get("col") is None) else _require_finite_float(entry.get("col"), "col", ref)
         tier = float(grid_xy[1]) if (grid_xy is not None and entry.get("tier") is None) else _require_finite_float(entry.get("tier"), "tier", ref)
         flip_x = entry.get("flip_x", False)
@@ -450,13 +427,13 @@ def parse_semantic_plan(
         slots.append(
             SemanticDeviceSlot(
                 ref=ref, col=col, tier=tier, flip_x=flip_x, horizontal=horizontal,
-                is_instance=is_inst, grid_dx=grid_dx, grid_dy=grid_dy, grid_xy=grid_xy,
+                is_instance=is_inst, grid_dx=grid_dx, grid_dy=grid_dy, grid_xy=grid_xy, lock=lock,
             )
         )
 
     expected_keys = {(False, r) for r in dev_set} | {(True, r) for r in inst_set}
     missing_keys = sorted(expected_keys - seen_keys, key=lambda item: (item[0], item[1]))
-    if missing_keys:
+    if missing_keys and not partial:
         missing_labels = [f"inst:{r}" if is_i and r in dev_set else r for is_i, r in missing_keys]
         raise SemanticPlanError(
             "missing_refs",
@@ -513,7 +490,7 @@ def parse_semantic_plan(
     return SemanticLayoutPlan(
         placements=tuple(slots), symmetry_pairs=tuple(sym_pairs), circuit_role=circuit_role,
         schema=schema, groups=groups_t, align_x=align_t, net_hints=net_hints_t,
-        port_sides=port_sides_t, port_anchors=port_anchors_t,
+        port_sides=port_sides_t, port_anchors=port_anchors_t, partial=partial, density=density,
     )
 
 

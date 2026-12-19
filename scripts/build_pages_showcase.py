@@ -120,8 +120,13 @@ CURATED_CALIBRATION_PLANS: dict[str, dict[str, object]] = {
         ],
     },
     "jpqq8zh7r4": {
-        "schema": "semantic-layout-plan-v2",
+        "schema": "semantic-layout-plan-v3",
+        "density": "compact",
         "circuit_role": "StrongARM dynamic latched comparator with symmetric precharge, cross-coupled latch, and output inverters",
+        "align_x": [
+            ["XM12", "XM13"],
+            ["XM14", "XM15"],
+        ],
         "symmetry_pairs": [
             ["XM1", "XM2"],
             ["XM4", "XM5"],
@@ -154,7 +159,8 @@ CURATED_CALIBRATION_PLANS: dict[str, dict[str, object]] = {
         ],
     },
     "e2gfbh8ef6": {
-        "schema": "semantic-layout-plan-v2",
+        "schema": "semantic-layout-plan-v3",
+        "density": "compact",
         "circuit_role": "Feedforward-compensated two-stage differential OTA (telescopic Stage 1 + feedforward CS Stage 2)",
         "symmetry_pairs": [
             ["XM1", "XM2"],
@@ -212,8 +218,13 @@ CURATED_CALIBRATION_PLANS: dict[str, dict[str, object]] = {
         ],
     },
     "9gywtcdpjz": {
-        "schema": "semantic-layout-plan-v2",
+        "schema": "semantic-layout-plan-v3",
         "circuit_role": "Two-stage folded-cascode op-amp with Ahuja compensation and integrated bias generator",
+        "align_x": [
+            ["XM3", "XM3C", "XM5C", "XM5"],
+            ["XM4", "XM4C", "XM6C", "XM6"],
+            ["XM9", "XM8"],
+        ],
         "symmetry_pairs": [
             ["XM1", "XM2"],
             ["XM3", "XM4"],
@@ -652,7 +663,8 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
         sem_plan = None
         if cand_plan is not None:
             plan_refs = {str(p["ref"]) for p in cand_plan.get("placements", []) if isinstance(p, dict) and "ref" in p}
-            if plan_refs == mod_refs:
+            is_partial = bool(cand_plan.get("partial", False))
+            if (is_partial and plan_refs and plan_refs <= mod_refs) or (not is_partial and plan_refs == mod_refs):
                 sem_plan = cand_plan
 
         theme_svgs: dict[str, str] = {}
@@ -714,9 +726,13 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
                 "license": str(entry.get("license") or "CC0-1.0"),
                 "deviceCount": len(mod.devices) + len(mod.instances),
                 "placementStrategy": (
-                    "semantic_plan_v2"
-                    if (sem_plan is not None and sem_plan.get("schema") == "semantic-layout-plan-v2")
-                    else ("semantic_plan_v1" if sem_plan is not None else "flow_auto")
+                    "semantic_plan_v3"
+                    if (sem_plan is not None and sem_plan.get("schema") == "semantic-layout-plan-v3")
+                    else (
+                        "semantic_plan_v2"
+                        if (sem_plan is not None and sem_plan.get("schema") == "semantic-layout-plan-v2")
+                        else ("semantic_plan_v1" if sem_plan is not None else "flow_auto")
+                    )
                 ),
                 "semanticReadabilityPassed": sem_read_passed,
                 "goldenScore": round(pair.golden_score, 1),
@@ -900,6 +916,23 @@ def render_golden_vs_flow_html(
     width:28px; height:28px; border-radius:999px; background:#0b1120; border:2px solid var(--accent);
     color:var(--fg); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700;
   }}
+  .pane-head {{ max-width:calc(100% - 20px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }}
+  @media (max-width: 820px) {{
+    html, body {{ height:auto; min-height:100%; overflow-x:hidden; overflow-y:auto; }}
+    .milestone-bar, .topbar, .toolbar, .blurb {{ padding:6px 10px; gap:6px; }}
+    .milestone-sub {{ display:none; }}
+    .milestone-kpis, .meta {{ gap:4px; }}
+    .pill {{ white-space:normal; word-break:break-word; font-size:10.5px; padding:2px 7px; }}
+    .chips {{ flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:2px; }}
+    .chip {{ flex:0 0 auto; padding:5px 9px; font-size:11.5px; }}
+    .controls {{ width:100%; gap:5px; }}
+    button.ctrl, select.ctrl {{ padding:4px 7px; font-size:11.5px; }}
+    .blurb {{ font-size:11px; }}
+    .workspace {{ flex:none; grid-template-columns:1fr; grid-auto-rows:minmax(44vh, 52vh); }}
+    .workspace.slider-mode {{ height:62vh; min-height:360px; }}
+    .pane {{ min-height:44vh; }}
+    .pane-head {{ top:6px; left:8px; font-size:10px; padding:2px 7px; max-width:calc(100% - 16px); }}
+  }}
 </style>
 </head>
 <body>
@@ -1006,14 +1039,17 @@ function fitOne(which) {{
   const dims = parseSvgDims(svg);
   svg.setAttribute("width", dims.w);
   svg.setAttribute("height", dims.h);
-  const pad = 28;
-  const vw = Math.max(100, vp.clientWidth - pad * 2);
-  const vh = Math.max(100, vp.clientHeight - pad * 2);
+  const isNarrow = vp.clientWidth < 500;
+  const padX = isNarrow ? 12 : 28;
+  const padTop = isNarrow ? 30 : 28;
+  const padBot = isNarrow ? 12 : 28;
+  const vw = Math.max(100, vp.clientWidth - padX * 2);
+  const vh = Math.max(100, vp.clientHeight - padTop - padBot);
   const scale = Math.min(vw / dims.w, vh / dims.h, 2.2);
   state[which] = {{
     scale,
     tx: (vp.clientWidth - dims.w * scale) / 2,
-    ty: (vp.clientHeight - dims.h * scale) / 2,
+    ty: padTop + (vp.clientHeight - padTop - padBot - dims.h * scale) / 2,
   }};
   applyTransform(which);
 }}
@@ -1021,9 +1057,11 @@ function fitOne(which) {{
 function fitBoth() {{ activeKeys().forEach(fitOne); }}
 
 function flowHeaderText(r) {{
-  const tag = r.placementStrategy === "semantic_plan_v2"
-    ? "cktir-flow (Semantic Plan v2)"
-    : (r.placementStrategy === "semantic_plan_v1" ? "cktir-flow (Semantic Plan)" : "cktir-flow");
+  const tag = r.placementStrategy === "semantic_plan_v3"
+    ? "cktir-flow (Semantic Plan v3)"
+    : (r.placementStrategy === "semantic_plan_v2"
+      ? "cktir-flow (Semantic Plan v2)"
+      : (r.placementStrategy === "semantic_plan_v1" ? "cktir-flow (Semantic Plan)" : "cktir-flow"));
   return `${{tag}} v{ver_esc} (${{curTheme}} · Int ${{r.flowInternalScore}} · Wire ${{r.wireLength}} px)`;
 }}
 
@@ -1060,9 +1098,11 @@ function selectCircuit(idx) {{
   document.getElementById("head-flow").textContent = flowHeaderText(r);
   blurbEl.textContent = r.blurb;
   srcLinkEl.href = r.sourceUrl;
-  const stratLabel = r.placementStrategy === "semantic_plan_v2"
-    ? "Semantic Plan v2 · Layer D Pass"
-    : (r.placementStrategy === "semantic_plan_v1" ? "Semantic Plan · Strict Verified" : "");
+  const stratLabel = r.placementStrategy === "semantic_plan_v3"
+    ? "Semantic Plan v3 · Layer D Pass"
+    : (r.placementStrategy === "semantic_plan_v2"
+      ? "Semantic Plan v2 · Layer D Pass"
+      : (r.placementStrategy === "semantic_plan_v1" ? "Semantic Plan · Strict Verified" : ""));
   const stratPill = stratLabel
     ? `<span class="pill pass">${{stratLabel}}</span>`
     : "";

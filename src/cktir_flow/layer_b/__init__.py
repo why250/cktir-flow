@@ -186,6 +186,7 @@ def _run_p4_to_p7(
                 {},
                 set(snap4.power_rails),
                 set(snap4.ground_rails),
+                locked_refs=frozenset(s.ref for s in semantic_plan.placements if s.is_override_locked()) if semantic_plan is not None else frozenset(),
             )
             aligned_tuple = tuple(sorted(aligned_devs.items()))
             if aligned_tuple != snap4.placed_devs:
@@ -249,6 +250,27 @@ def _run_p4_to_p7(
                 alt_snap, alt_page = _run_p5_p7(s4_wide)
                 if _is_better_repair(res_page, alt_page):
                     s4, res_snap, res_page = s4_wide, alt_snap, alt_page
+
+        # Bounded 1-iteration horizontal-band tension loop when stubs or hard-gate failures remain
+        if hotspots and not s4.box_internal_svg and (
+            int(res_page.metrics.distant_net_stubs) > 0 or not bool(res_page.metrics.hard_gates_passed)
+        ):
+            from .p6_tension import (
+                detect_congested_row_gap,
+                is_strictly_better_tension_result,
+                widen_congested_row_gap,
+            )
+
+            split_y = detect_congested_row_gap(dict(s4.placed_devs), hotspots)
+            if split_y is not None:
+                row_widened = widen_congested_row_gap(
+                    canon, dict(s4.placed_devs), split_y, delta_y=float(cfg.grid_unit)
+                )
+                if row_widened != dict(s4.placed_devs):
+                    s4_row = s4.evolve("P4", placed_devs=tuple(sorted(row_widened.items())))
+                    row_snap, row_page = _run_p5_p7(s4_row)
+                    if is_strictly_better_tension_result(res_page, row_page):
+                        s4, res_snap, res_page = s4_row, row_snap, row_page
 
         # If hard gates still fail or label/wire-device collisions remain, escalate through 2D VPSC ladder
         cur_defects = (

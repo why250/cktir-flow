@@ -32,6 +32,7 @@ class SemanticRulebook:
     rules: tuple[SemanticRule, ...]
     footer_v1: str
     footer_v2: str
+    footer_v3: str = ""
 
 
 def load_semantic_rulebook(path: Path | None = None) -> SemanticRulebook:
@@ -56,6 +57,7 @@ def load_semantic_rulebook(path: Path | None = None) -> SemanticRulebook:
         rules=rules,
         footer_v1=str(raw.get("footer_v1", "")).strip(),
         footer_v2=str(raw.get("footer_v2", "")).strip(),
+        footer_v3=str(raw.get("footer_v3", "")).strip(),
     )
 
 
@@ -70,6 +72,7 @@ def compile_system_prompt(
     motifs: Collection[str] | None = None,
     disabled_ids: Collection[str] = (),
     include_v2: bool = False,
+    include_v3: bool = False,
 ) -> str:
     """Compile a deterministic LLM system prompt from structured rules with motif filtering and ablation."""
     if rulebook is None:
@@ -84,16 +87,19 @@ def compile_system_prompt(
 
     disabled = {d.strip().upper() for d in disabled_ids if d.strip()}
     motif_set = {m.strip().lower() for m in motifs} if motifs is not None else None
-    schema_name = "semantic-layout-plan-v2" if include_v2 else "semantic-layout-plan-v1"
+    eff_v2 = include_v2 or include_v3
+    schema_name = "semantic-layout-plan-v3" if include_v3 else ("semantic-layout-plan-v2" if include_v2 else "semantic-layout-plan-v1")
 
     selected: list[SemanticRule] = []
     for rule in rules:
         if rule.id.upper() in disabled:
             continue
         tags = {t.lower() for t in rule.applies_to}
-        if "v2" in tags and not include_v2:
+        if "v2" in tags and not eff_v2:
             continue
-        if motif_set is not None and "all" not in tags and "v2" not in tags and not (tags & motif_set):
+        if "v3" in tags and not include_v3:
+            continue
+        if motif_set is not None and "all" not in tags and "v2" not in tags and "v3" not in tags and not (tags & motif_set):
             continue
         selected.append(rule)
 
@@ -106,7 +112,7 @@ def compile_system_prompt(
         lines.append(f"{idx}. {rule.title}:")
         lines.append(rule.prompt)
     lines.append("")
-    lines.append(rb.footer_v2 if include_v2 else rb.footer_v1)
+    lines.append((rb.footer_v3 or rb.footer_v2) if include_v3 else (rb.footer_v2 if include_v2 else rb.footer_v1))
     return "\n".join(lines).strip()
 
 
@@ -115,8 +121,9 @@ def render_prompt_markdown(rulebook: SemanticRulebook | None = None) -> str:
     rb = rulebook or load_semantic_rulebook()
     prompt_v1 = compile_system_prompt(rb, include_v2=False)
     prompt_v2 = compile_system_prompt(rb, include_v2=True)
+    prompt_v3 = compile_system_prompt(rb, include_v3=True)
     return (
-        "# Semantic Layout Plan (`semantic-layout-plan-v1` / `v2`) — LLM Prompt Contract\n\n"
+        "# Semantic Layout Plan (`semantic-layout-plan-v1` / `v2` / `v3`) — LLM Prompt Contract\n\n"
         "<!-- Generated from src/cktir_flow/data/semantic_rules.json via scripts/build_semantic_prompt.py -->\n\n"
         "Use this prompt contract when pairing an LLM / agent with `cktir-flow` (`--plan plan.json --strict-plan`). "
         "The LLM owns **macro circuit semantics** (left-to-right signal stages, DC VDD-to-VSS conduction order, "
@@ -130,6 +137,10 @@ def render_prompt_markdown(rulebook: SemanticRulebook | None = None) -> str:
         "## System Prompt (`semantic-layout-plan-v2`)\n\n"
         "```text\n"
         f"{prompt_v2}\n"
+        "```\n\n"
+        "## System Prompt (`semantic-layout-plan-v3` — Progressive Override & Partial Anchors)\n\n"
+        "```text\n"
+        f"{prompt_v3}\n"
         "```\n\n"
         "## Single-Turn Self-Correction Feedback (`--strict-plan --json`)\n\n"
         "When `cktir-flow render <netlist> --plan plan.json --strict-plan --json` exits with code `2`, "

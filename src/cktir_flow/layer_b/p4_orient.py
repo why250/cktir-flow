@@ -150,6 +150,8 @@ def _align_vertical_channel_pins(
             for ref in comp:
                 if ref in locked_refs:
                     continue
+                if ref in locked_refs:
+                    continue
                 dx = target_x - _chan_x(ref)
                 if abs(dx) < 0.5 or abs(dx) > 48.0:
                     continue
@@ -181,59 +183,62 @@ def _align_vertical_channel_pins(
 
 
 def _score_passive_y(
-    y_val: float,
-    cur_y: float,
-    ray_targets: list[tuple[float, float]],
+    y_val: float, cur_y: float, ray_targets: list[tuple[float, float, str | None]],
     stem_spans: list[tuple[float, float, float]],
-    other_boxes: list[tuple[float, float, float, float]],
-    ray_aux: list[tuple[float, float, float, float]],
+    other_boxes_by_ref: dict[str, tuple[float, float, float, float]],
+    other_inst_boxes: list[tuple[float, float, float, float]],
+    text_by_ref: dict[str, list[tuple[float, float, float, float]]],
 ) -> tuple[int, int, float]:
     from ..layer_c.ortho_router import _segment_hits_any_obstacle
 
-    blocked = sum(
-        1 for xa, xb in ray_targets if _segment_hits_any_obstacle(min(xa, xb), y_val, max(xa, xb), y_val, other_boxes, ray_aux)
-    )
-    outside = sum(1 for _sx, lo, hi in stem_spans if not (lo + 14.0 <= y_val <= hi - 14.0))
+    blocked = 0
+    for xa, xb, tgt_ref in ray_targets:
+        boxes = [b for r, b in other_boxes_by_ref.items() if r != tgt_ref] + other_inst_boxes
+        aux = [tb for r, tbs in text_by_ref.items() if r != tgt_ref for tb in tbs] + [
+            (b[0], b[1] - 8.0, b[2], b[3] + 8.0) for b in boxes
+        ]
+        if _segment_hits_any_obstacle(min(xa, xb), y_val, max(xa, xb), y_val, boxes, aux):
+            blocked += 1
+    outside = sum(1 for _sx, lo, hi in stem_spans if not (lo - 1.0 <= y_val <= hi + 1.0))
     return (blocked, outside, abs(y_val - cur_y))
 
 
 def _align_horizontal_passives_to_corridors(
-    module: Module,
-    placed_devs: dict[str, SymbolRender],
-    placed_insts: dict[str, SymbolRender],
-    slot_map: dict[str, object],
-    power_rails: set[str],
-    ground_rails: set[str],
-    *,
-    locked_refs: frozenset[str] = frozenset(),
+    module: Module, placed_devs: dict[str, SymbolRender], placed_insts: dict[str, SymbolRender],
+    slot_map: dict[str, object], power_rails: set[str], ground_rails: set[str],
+    *, locked_refs: frozenset[str] = frozenset(),
 ) -> None:
     """Shift horizontal 2-terminal signal passives into clear inter-tier corridors aligned with neighbor stems."""
     if len(placed_devs) < 2:
         return
+    from ..layer_a.symbols_rf import resolve_coupled_mutual_refs
     from ..layer_d.defects import extract_symbol_text_obstacles
 
     all_rails = power_rails | ground_rails
     port_names = set(module.ports.keys()) - all_rails
+    coupled_mutuals = set(resolve_coupled_mutual_refs(module, placed_devs))
     net_pins: dict[str, list[tuple[str, float, float]]] = defaultdict(list)
     for ref, sym in placed_devs.items():
         dev = module.devices.get(ref)
-        if dev is None:
+        if dev is None or ref in coupled_mutuals:
             continue
         for pname, pt in sym.pins.items():
             net = dev.pins.get(pname, "")
             if net and net not in all_rails:
                 net_pins[net].append((ref, pt[0], pt[1]))
 
-    all_xs = [b for sym in placed_devs.values() for b in (sym.bbox[0], sym.bbox[2])]
+    all_xs = [b for r, sym in placed_devs.items() if r not in coupled_mutuals for b in (sym.bbox[0], sym.bbox[2])]
     min_x, max_x = min(all_xs, default=180.0) - 60.0, max(all_xs, default=800.0) + 60.0
     text_by_ref = {
         r: extract_symbol_text_obstacles([sr.svg], include_device_values=True, include_device_refs=True)
         for r, sr in placed_devs.items()
+        if r not in coupled_mutuals
     }
+    inst_boxes = [sr.bbox for sr in placed_insts.values()]
 
     for ref, sym in list(placed_devs.items()):
         dev = module.devices.get(ref)
-        if ref in locked_refs or dev is None or dev.kind not in _TWO_TERM_KINDS or "P" not in sym.pins or "N" not in sym.pins:
+        if ref in locked_refs or ref in coupled_mutuals or dev is None or dev.kind not in _TWO_TERM_KINDS or "P" not in sym.pins or "N" not in sym.pins:
             continue
         p_pt, n_pt = sym.pins["P"], sym.pins["N"]
         net_p, net_n = dev.pins.get("P", ""), dev.pins.get("N", "")
@@ -242,30 +247,45 @@ def _align_horizontal_passives_to_corridors(
 
         cur_y = p_pt[1]
         left_pt, left_net, right_pt, right_net = (n_pt, net_n, p_pt, net_p) if n_pt[0] < p_pt[0] else (p_pt, net_p, n_pt, net_n)
-        other_boxes = [sr.bbox for r, sr in placed_devs.items() if r != ref] + [sr.bbox for sr in placed_insts.values()]
-        other_text = [tb for r, tbs in text_by_ref.items() if r != ref for tb in tbs]
-        ray_aux = other_text + [(b[0], b[1] - 8.0, b[2], b[3] + 8.0) for b in other_boxes]
+        other_boxes_by_ref = {r: sr.bbox for r, sr in placed_devs.items() if r != ref and r not in coupled_mutuals}
+        other_text_by_ref = {r: tbs for r, tbs in text_by_ref.items() if r != ref}
+        other_boxes = list(other_boxes_by_ref.values()) + inst_boxes
 
         stem_spans: list[tuple[float, float, float]] = []
-        ray_targets: list[tuple[float, float]] = []
+        ray_targets: list[tuple[float, float, str | None]] = []
         for pin_pt, net_name, is_left in ((left_pt, left_net, True), (right_pt, right_net, False)):
-            others = [(ox, oy) for r, ox, oy in net_pins.get(net_name, ()) if r != ref]
+            others = [(r, ox, oy) for r, ox, oy in net_pins.get(net_name, ()) if r != ref]
             if not others:
                 continue
             by_x: dict[float, list[float]] = defaultdict(list)
-            for ox, oy in others:
+            for _r, ox, oy in others:
                 by_x[round(ox, 1)].append(oy)
-            stems = [(sx, min(ys), max(ys)) for sx, ys in by_x.items() if max(ys) - min(ys) >= 40.0]
+            stems = [
+                (sx, min(ys), max(ys))
+                for sx, ys in by_x.items()
+                if max(ys) - min(ys) >= 40.0
+                and ((sx <= pin_pt[0] + 1.0) if is_left else (sx >= pin_pt[0] - 1.0))
+            ]
             if stems:
                 nearest = min(stems, key=lambda st: abs(st[0] - pin_pt[0]))
                 stem_spans.append(nearest)
-                ray_targets.append((pin_pt[0], nearest[0]))
+                stem_ref = next((r for r, ox, oy in others if abs(ox - nearest[0]) < 1.0 and abs(oy - cur_y) < 1.0), None)
+                ray_targets.append((pin_pt[0], nearest[0], stem_ref))
             else:
-                ray_targets.append((pin_pt[0], min(others, key=lambda pt: abs(pt[0] - pin_pt[0]))[0]))
+                same_row = [(r, ox, oy) for r, ox, oy in others if abs(oy - cur_y) < 40.0]
+                if same_row:
+                    nr, nox, _noy = min(same_row, key=lambda pt: abs(pt[1] - pin_pt[0]))
+                    ray_targets.append((pin_pt[0], nox, nr))
             if net_name in port_names:
-                ray_targets.append((pin_pt[0], min_x if is_left else max_x))
+                edge_x = min_x if is_left else max_x
+                has_peer_between = any(
+                    (b[2] < pin_pt[0] if is_left else b[0] > pin_pt[0]) and (b[1] - 12.0 <= cur_y <= b[3] + 12.0)
+                    for b in other_boxes
+                )
+                if not has_peer_between:
+                    ray_targets.append((pin_pt[0], edge_x, None))
 
-        cur_score = _score_passive_y(cur_y, cur_y, ray_targets, stem_spans, other_boxes, ray_aux)
+        cur_score = _score_passive_y(cur_y, cur_y, ray_targets, stem_spans, other_boxes_by_ref, inst_boxes, other_text_by_ref)
         if cur_score[0] == 0 and cur_score[1] == 0:
             continue
 
@@ -277,7 +297,7 @@ def _align_horizontal_passives_to_corridors(
         for dy in range(-56, 57, 4):
             if dy == 0:
                 continue
-            sc = _score_passive_y(cur_y + dy, cur_y, ray_targets, stem_spans, other_boxes, ray_aux)
+            sc = _score_passive_y(cur_y + dy, cur_y, ray_targets, stem_spans, other_boxes_by_ref, inst_boxes, other_text_by_ref)
             if sc >= best_score:
                 continue
             cand_sym = render_device_symbol(
@@ -292,20 +312,11 @@ def _align_horizontal_passives_to_corridors(
             placed_devs[ref] = best_sym
 
 def _align_shunt_vertical_passives(
-    module: Module,
-    placed_devs: dict[str, SymbolRender],
-    placed_insts: dict[str, SymbolRender],
-    slot_map: dict[str, object],
-    power_rails: set[str],
-    ground_rails: set[str],
+    module: Module, placed_devs: dict[str, SymbolRender], placed_insts: dict[str, SymbolRender],
+    slot_map: dict[str, object], power_rails: set[str], ground_rails: set[str],
+    *, locked_refs: frozenset[str] = frozenset(),
 ) -> None:
-    """Shift off-span vertical shunt passives under/over their connected horizontal net span.
-
-    When a vertical 2-terminal passive (e.g. a gate-bias resistor) taps into a horizontal
-    signal net spanning between two collinear pins ``[x_lo, x_hi]`` but sits outside that
-    span, shifting it horizontally to the midpoint ``(x_lo + x_hi) / 2`` replaces a stepped
-    dogleg with a clean 0-bend T-junction whenever 0 overlaps are preserved.
-    """
+    """Shift off-span vertical shunt passives under their connected horizontal span or nearby lead."""
     if len(placed_devs) < 2:
         return
     all_rails = power_rails | ground_rails
@@ -331,7 +342,7 @@ def _align_shunt_vertical_passives(
     for ref in sorted(placed_devs.keys()):
         sym = placed_devs[ref]
         dev = module.devices.get(ref)
-        if dev is None or dev.kind not in _PASSIVE_KINDS or not _is_vertical_two_term(sym):
+        if ref in locked_refs or dev is None or dev.kind not in _PASSIVE_KINDS or not _is_vertical_two_term(sym):
             continue
         cur_x, cur_y = _symbol_center(sym)
 
@@ -342,10 +353,7 @@ def _align_shunt_vertical_passives(
             if not net or net in all_rails:
                 continue
             py = sym.pins[pname][1]
-            if any(
-                oref != ref and abs(ox - cur_x) < 1.0 and abs(oy - py) >= 24.0
-                for oref, ox, oy in net_pins.get(net, ())
-            ):
+            if any(oref != ref and abs(ox - cur_x) < 1.0 and abs(oy - py) >= 24.0 for oref, ox, oy in net_pins.get(net, ())):
                 already_aligned = True
                 break
         if already_aligned:
@@ -380,175 +388,50 @@ def _align_shunt_vertical_passives(
             if best_span is not None:
                 break
 
-        if best_span is None:
-            continue
-        lo_x, hi_x, span_y = best_span
-        mid_x = round((lo_x + hi_x) * 0.5)
+        cands: list[float] = []
+        span_y: float | None = None
+        if best_span is not None:
+            lo_x, hi_x, span_y = best_span
+            mid_x = round((lo_x + hi_x) * 0.5)
+            cands.append(float(mid_x))
+            for delta in range(4, int(hi_x - lo_x) + 1, 4):
+                if mid_x - delta >= lo_x:
+                    cands.append(float(mid_x - delta))
+                if mid_x + delta <= hi_x:
+                    cands.append(float(mid_x + delta))
+        else:
+            # Fallback: snap under a nearby non-rail pin (e.g. 4-terminal or horizontal passive lead) within <= 48px
+            pin_cands = [
+                (abs(ox - cur_x), ox, oy)
+                for pname in ("P", "N")
+                for net in (dev.pins.get(pname, ""),)
+                if net and net not in all_rails
+                for oref, ox, oy in net_pins.get(net, ())
+                if oref != ref and abs(oy - cur_y) >= 40.0 and 1.0 <= abs(ox - cur_x) <= 48.0
+            ]
+            if not pin_cands:
+                continue
+            _, snap_x, span_y = min(pin_cands, key=lambda t: t[0])
+            cands.append(float(snap_x))
         cur_swapped = sym.pins["P"][1] > sym.pins["N"][1]
         slot = slot_map.get(ref)
-        cands: list[float] = [float(mid_x)]
-        for delta in range(4, int(hi_x - lo_x) + 1, 4):
-            if mid_x - delta >= lo_x:
-                cands.append(float(mid_x - delta))
-            if mid_x + delta <= hi_x:
-                cands.append(float(mid_x + delta))
         for cand_x in cands:
             if abs(cand_x - cur_x) > 96.0:
                 continue
             trial = render_device_symbol(
-                dev,
-                cand_x,
-                cur_y,
-                flip_x=getattr(slot, "flip_x", False),
-                horizontal=False,
-                swap_pn=cur_swapped,
+                dev, cand_x, cur_y, flip_x=getattr(slot, "flip_x", False), horizontal=False, swap_pn=cur_swapped
             )
-            if trial.bbox[1] - 4.0 <= span_y <= trial.bbox[3] + 4.0:
+            if span_y is not None and trial.bbox[1] - 4.0 <= span_y <= trial.bbox[3] + 4.0:
                 continue
-            test_bboxes = [
-                trial.bbox if r == ref else sr.bbox for r, sr in placed_devs.items()
-            ] + [sr.bbox for sr in placed_insts.values()]
+            test_bboxes = [trial.bbox if r == ref else sr.bbox for r, sr in placed_devs.items()] + [
+                sr.bbox for sr in placed_insts.values()
+            ]
             if count_overlaps(test_bboxes) == 0:
                 placed_devs[ref] = trial
                 break
 
 
-def _auto_orient_two_terminal_passives(
-    module: Module,
-    placed_devs: dict[str, SymbolRender],
-    placed_insts: dict[str, SymbolRender],
-    slot_map: dict[str, object],
-    port_sides: dict[str, tuple[str, ...]],
-    power_rails: set[str],
-    ground_rails: set[str],
-) -> None:
-    """Align symmetric two-terminal passives (res/cap/ind) so P/N pins face their connected neighbors.
-
-    Ensures VDD-connected vertical passives put the rail pin on top, VSS-connected ones put the
-    rail pin on bottom, and signal-path horizontal/vertical passives avoid unnecessary wrap-around
-    detours without changing symbol geometry or device polarity of diodes/sources.
-    """
-    if not placed_devs:
-        return
-
-    net_pts: dict[str, list[tuple[float, float, str]]] = defaultdict(list)
-    all_xs: list[float] = []
-    all_ys: list[float] = []
-    for ref, sym in placed_devs.items():
-        dev = module.devices.get(ref)
-        if dev is None:
-            continue
-        for pname, pt in sym.pins.items():
-            net = dev.pins.get(pname)
-            if net:
-                net_pts[net].append((pt[0], pt[1], ref))
-                all_xs.append(pt[0])
-                all_ys.append(pt[1])
-    for name, sym in placed_insts.items():
-        inst = module.instances.get(name)
-        if inst is None:
-            continue
-        for pname, pt in sym.pins.items():
-            net = inst.pin_bindings.get(pname)
-            if net:
-                net_pts[net].append((pt[0], pt[1], f"inst:{name}"))
-                all_xs.append(pt[0])
-                all_ys.append(pt[1])
-
-    if not all_xs:
-        return
-    min_x, max_x = min(all_xs), max(all_xs)
-    min_y, max_y = min(all_ys), max(all_ys)
-
-    side_by_port: dict[str, str] = {}
-    for side, ports in port_sides.items():
-        for port in ports:
-            side_by_port[port] = side
-
-    for ref, sym in list(placed_devs.items()):
-        dev = module.devices.get(ref)
-        if dev is None or dev.kind not in _PASSIVE_KINDS:
-            continue
-        if "P" not in sym.pins or "N" not in sym.pins:
-            continue
-        p_net = dev.pins.get("P", "")
-        n_net = dev.pins.get("N", "")
-        if not p_net or not n_net or p_net == n_net:
-            continue
-
-        p_pt = sym.pins["P"]
-        n_pt = sym.pins["N"]
-        cx = (p_pt[0] + n_pt[0]) * 0.5
-        cy = (p_pt[1] + n_pt[1]) * 0.5
-        is_horiz = abs(p_pt[1] - n_pt[1]) < 1.0
-        want_swap: bool | None = None
-
-        if not is_horiz:
-            # Rail-anchored vertical passives: power always up, ground always down
-            if (p_net in ground_rails and n_net not in ground_rails) or (
-                n_net in power_rails and p_net not in power_rails
-            ):
-                want_swap = True
-            elif (p_net in power_rails and n_net not in power_rails) or (
-                n_net in ground_rails and p_net not in ground_rails
-            ):
-                want_swap = False
-            else:
-                p_ys = [pt[1] for pt in net_pts.get(p_net, ()) if pt[2] != ref]
-                n_ys = [pt[1] for pt in net_pts.get(n_net, ()) if pt[2] != ref]
-                if p_net in side_by_port:
-                    if side_by_port[p_net] == "top":
-                        p_ys.append(min_y - 200.0)
-                    elif side_by_port[p_net] == "bottom":
-                        p_ys.append(max_y + 200.0)
-                if n_net in side_by_port:
-                    if side_by_port[n_net] == "top":
-                        n_ys.append(min_y - 200.0)
-                    elif side_by_port[n_net] == "bottom":
-                        n_ys.append(max_y + 200.0)
-                if p_ys and n_ys:
-                    avg_p_y = sum(p_ys) / len(p_ys)
-                    avg_n_y = sum(n_ys) / len(n_ys)
-                    if avg_p_y > avg_n_y + 8.0:
-                        want_swap = True
-                    elif avg_n_y > avg_p_y + 8.0:
-                        want_swap = False
-        else:
-            p_xs = [pt[0] for pt in net_pts.get(p_net, ()) if pt[2] != ref]
-            n_xs = [pt[0] for pt in net_pts.get(n_net, ()) if pt[2] != ref]
-            if p_net in side_by_port:
-                if side_by_port[p_net] == "left":
-                    p_xs.append(min_x - 200.0)
-                elif side_by_port[p_net] == "right":
-                    p_xs.append(max_x + 200.0)
-            if n_net in side_by_port:
-                if side_by_port[n_net] == "left":
-                    n_xs.append(min_x - 200.0)
-                elif side_by_port[n_net] == "right":
-                    n_xs.append(max_x + 200.0)
-            if p_xs and n_xs:
-                avg_p_x = sum(p_xs) / len(p_xs)
-                avg_n_x = sum(n_xs) / len(n_xs)
-                if avg_p_x > avg_n_x + 8.0:
-                    want_swap = True
-                elif avg_n_x > avg_p_x + 8.0:
-                    want_swap = False
-
-        if want_swap is None:
-            continue
-        # Only re-render when current pin order differs from desired order
-        cur_swapped = (p_pt[0] > n_pt[0]) if is_horiz else (p_pt[1] > n_pt[1])
-        if want_swap != cur_swapped:
-            slot = slot_map.get(ref)
-            placed_devs[ref] = render_device_symbol(
-                dev,
-                cx,
-                cy,
-                flip_x=getattr(slot, "flip_x", False),
-                horizontal=is_horiz,
-                swap_pn=want_swap,
-            )
-
+from .p4_orient_passives import _auto_orient_two_terminal_passives  # noqa: E402, F401
 
 __all__ = [
     "_align_shunt_vertical_passives",

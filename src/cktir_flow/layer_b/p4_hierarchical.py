@@ -9,6 +9,7 @@ from ..config import FlowConfig
 from ..layer_a import snap_to_grid
 from ..layer_a.bus import split_bus_bit
 from ..layer_a.primitives import SymbolRender, draw_subckt_block
+from ..layer_a.subckt_symbol import classify_subckt_pins
 
 
 def _indexed_bus_nets(module: Module, all_rails: set[str], *, min_bus_width: int = 4) -> set[str]:
@@ -172,7 +173,26 @@ def place_connectivity_hierarchical(
     local_left: dict[str, tuple[float, float]] = {}
     local_right: dict[str, tuple[float, float]] = {}
 
-    col_pitch = 420.0
+    max_blk_w = 180.0
+    for names in non_empty_cols:
+        for iname in names:
+            inst = module.instances[iname]
+            lay = classify_subckt_pins(
+                inst.pin_bindings,
+                module_name=inst.module_name,
+                power_rails=power_rails,
+                ground_rails=ground_rails,
+                module_ports=module.ports,
+            )
+            pr = draw_subckt_block(
+                0.0, 0.0, name=iname, module_name=inst.module_name,
+                ports=list(inst.pin_bindings.keys()),
+                left_ports=list(lay.left_inputs), left_controls=list(lay.left_controls),
+                right_ports=list(lay.right_outputs), top_ports=list(lay.top_power),
+                bottom_ports=list(lay.bottom_ground_neg), shape=lay.shape,
+            )
+            max_blk_w = max(max_blk_w, pr.bbox[2] - pr.bbox[0])
+    col_pitch = max(420.0, snap_to_grid(max_blk_w + 240.0, g))
     non_rail_ports = [pn for pn in module.ports if pn not in all_rails]
     max_lbl_w = max((max(28.0, len(pn) * 6.0 + 8.0) for pn in non_rail_ports), default=0.0)
     # Reserve clear left corridor between left port badges (x=82) and col-0 left pins (cx-79)
@@ -185,29 +205,28 @@ def place_connectivity_hierarchical(
         cur_y = 140.0
         for iname in names:
             inst = module.instances[iname]
-            l_p, r_p, t_p, b_p = classify_ports_fn(
-                inst.pin_bindings, power_rails, ground_rails, module.ports
+            layout = classify_subckt_pins(
+                inst.pin_bindings,
+                module_name=inst.module_name,
+                power_rails=power_rails,
+                ground_rails=ground_rails,
+                module_ports=module.ports,
             )
-            new_l: list[str] = []
-            new_r: list[str] = []
-            for pname in (*l_p, *r_p):
-                net = inst.pin_bindings.get(pname, "")
-                other_cols = net_cols.get(net, set()) - {c_idx}
-                if net in scalar_ports and c_idx == 0:
-                    new_l.append(pname)
-                elif (net in bus_ports and c_idx == len(non_empty_cols) - 1) or (
-                    other_cols and all(oc > c_idx for oc in other_cols)
-                ):
-                    new_r.append(pname)
-                elif other_cols and all(oc < c_idx for oc in other_cols):
-                    new_l.append(pname)
-                elif pname in r_p:
-                    new_r.append(pname)
-                else:
-                    new_l.append(pname)
-            l_p, r_p = new_l, new_r
-            rows = max(len(l_p), len(r_p), 1)
-            block_h = max(86.0, 26.0 + rows * 22.0)
+            probe = draw_subckt_block(
+                0.0,
+                0.0,
+                name=iname,
+                module_name=inst.module_name,
+                ports=list(inst.pin_bindings.keys()),
+                left_ports=list(layout.left_inputs),
+                left_controls=list(layout.left_controls),
+                right_ports=list(layout.right_outputs),
+                top_ports=list(layout.top_power),
+                bottom_ports=list(layout.bottom_ground_neg),
+                shape=layout.shape,
+            )
+            rows = max(len(layout.left_all), len(layout.right_outputs), 1)
+            block_h = probe.bbox[3] - probe.bbox[1]
             cy = snap_to_grid(cur_y + block_h / 2.0, g)
             sym = draw_subckt_block(
                 cx,
@@ -215,10 +234,12 @@ def place_connectivity_hierarchical(
                 name=iname,
                 module_name=inst.module_name,
                 ports=list(inst.pin_bindings.keys()),
-                left_ports=l_p,
-                right_ports=r_p,
-                top_ports=t_p,
-                bottom_ports=b_p,
+                left_ports=list(layout.left_inputs),
+                left_controls=list(layout.left_controls),
+                right_ports=list(layout.right_outputs),
+                top_ports=list(layout.top_power),
+                bottom_ports=list(layout.bottom_ground_neg),
+                shape=layout.shape,
             )
             placed_insts[iname] = sym
             cur_y = snap_to_grid(sym.bbox[3] + (88.0 if rows >= 12 else 64.0), g)

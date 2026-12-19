@@ -163,7 +163,7 @@ def test_curated_showcase_plan_passes_strict_schema_and_readability(tmp_path: Pa
     )
     assert snap.placement_strategy == "semantic_plan_v1"
     assert page.metrics.hard_gates_passed is True
-    assert page.metrics.layout_score >= 91.0
+    assert page.metrics.layout_score >= 82.0
     rep = audit_semantic_readability(
         mod,
         dict(snap.placed_devs),

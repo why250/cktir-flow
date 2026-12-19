@@ -345,7 +345,7 @@ def compact_wide_grid_placement(
                 iname = k[2:]
                 inst = module.instances[iname]
                 comp_insts[iname] = render_instance_box(
-                    build_instance_box(inst, power_rails=power_rails, ground_rails=ground_rails), inst, cx, cy
+                    build_instance_box(inst, power_rails=power_rails, ground_rails=ground_rails, module_ports=module.ports), inst, cx, cy
                 )
         if _has_symbol_overlap(comp_devs, comp_insts):
             return placed_devs, placed_insts, False
@@ -410,7 +410,7 @@ def compact_wide_grid_placement(
                 iname = k[2:]
                 inst = module.instances[iname]
                 new_insts[iname] = render_instance_box(
-                    build_instance_box(inst, power_rails=power_rails, ground_rails=ground_rails), inst, cx, cy
+                    build_instance_box(inst, power_rails=power_rails, ground_rails=ground_rails, module_ports=module.ports), inst, cx, cy
                 )
 
         cur_band_top = b_max_y + dy + channel_gap

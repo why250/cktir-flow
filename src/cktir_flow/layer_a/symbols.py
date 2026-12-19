@@ -63,4 +63,6 @@ def render_instance_box(box: GeometricBox, instance: Instance, cx: float, cy: fl
         right_ports=list(box.right_ports),
         top_ports=list(box.top_ports),
         bottom_ports=list(box.bottom_ports),
+        left_controls=list(box.left_controls),
+        shape=box.shape,
     )

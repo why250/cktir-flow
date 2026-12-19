@@ -19,6 +19,7 @@ from .export.canvas_json import export_eda_source_v3
 from .export.rnl import export_snapshot_rnl
 from .export.static_html import build_static_html
 from .layer_a.theme import VALID_THEMES
+from .layer_b.plan_export import export_semantic_plan
 from .layer_b.semantic_plan import SemanticPlanError
 
 SPICE_SUFFIXES = frozenset({".sp", ".spice", ".cir", ".net", ".cdl"})
@@ -203,7 +204,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
     )
     compiler = FlowSchematicCompiler(config=cfg)
     try:
-        page = compiler.compile(
+        snapshot, page = compiler.compile_with_snapshot(
             module,
             solver=args.solver,
             dc_op=dc_op,
@@ -235,7 +236,15 @@ def _cmd_render(args: argparse.Namespace) -> int:
     rnl_out: Path | None = args.rnl
     eda_out: Path | None = args.eda_source
     eda_dir: Path | None = args.eda_source_dir
-    if svg_out is None and html_out is None and rnl_out is None and eda_out is None and eda_dir is None:
+    export_plan_out: Path | None = getattr(args, "export_plan", None)
+    if (
+        svg_out is None
+        and html_out is None
+        and rnl_out is None
+        and eda_out is None
+        and eda_dir is None
+        and export_plan_out is None
+    ):
         svg_out = Path(f"{input_path.stem}.svg")
 
     if svg_out is not None:
@@ -272,12 +281,18 @@ def _cmd_render(args: argparse.Namespace) -> int:
             out_file.write_text(json.dumps(cell_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             eda_dir_files.append(str(out_file))
 
+    if export_plan_out is not None:
+        export_plan_out.parent.mkdir(parents=True, exist_ok=True)
+        plan_payload = export_semantic_plan(module, snapshot, grid_unit=cfg.grid_unit)
+        export_plan_out.write_text(json.dumps(plan_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
     summary = {
         "module": module.name,
         "score": round(float(page.metrics.layout_score), 2),
         "hard_gates_passed": bool(page.metrics.hard_gates_passed),
         "solver": str(page.solver_used),
         "plan": str(used_plan_path) if used_plan_path is not None else None,
+        "exported_plan": str(export_plan_out) if export_plan_out is not None else None,
         "svg": str(svg_out) if svg_out is not None else None,
         "html": str(html_out) if html_out is not None else None,
         "rnl": str(rnl_out) if rnl_out is not None else None,
@@ -326,6 +341,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--no-auto-plan", action="store_true", help="Disable automatic sibling <stem>.plan.json sidecar discovery.")
     p_render.add_argument("--plan-dir", type=Path, default=None, help="Optional directory of <module_name>.plan.json sidecars for --recursive --html builds.")
     p_render.add_argument("--strict-plan", action="store_true", help="Fail with exit code 2 instead of falling back to default P4 if plan validation or hard gates fail.")
+    p_render.add_argument("--export-plan", type=Path, default=None, help="Export the compiled schematic baseline as a round-trippable semantic-layout-plan-v3 JSON file.")
     p_render.add_argument("--dc-op", type=Path, default=None, help="Optional .dc_op.json operating-point sidecar file.")
     p_render.add_argument("--instance", default="", help="Optional hierarchical instance prefix for DC-OP overlay filtering.")
     p_render.add_argument("--strict", action="store_true", help="Exit with code 1 if any schematic hard gate fails.")

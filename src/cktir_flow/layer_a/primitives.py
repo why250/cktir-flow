@@ -247,59 +247,46 @@ def draw_bjt(
 
 
 def draw_subckt_block(
-    cx: float, cy: float, *, name: str, module_name: str, ports: list[str], left_ports: list[str] | None = None,
-    right_ports: list[str] | None = None, top_ports: list[str] | None = None, bottom_ports: list[str] | None = None,
+    cx: float,
+    cy: float,
+    *,
+    name: str,
+    module_name: str,
+    ports: list[str],
+    left_ports: list[str] | None = None,
+    right_ports: list[str] | None = None,
+    top_ports: list[str] | None = None,
+    bottom_ports: list[str] | None = None,
+    left_controls: list[str] | None = None,
+    shape: str | None = None,
 ) -> SymbolRender:
-    """Draw a clean hierarchical submodule block with directional left/right signal pins and top/bottom rail pins."""
-    w = 148.0 if len(ports) >= 8 else 130.0
-    if left_ports is None and right_ports is None:
-        l_ports = ports[: (len(ports) + 1) // 2]
-        r_ports = ports[(len(ports) + 1) // 2 :]
+    """Draw a hierarchical submodule symbol via the canonical Layer A subckt_symbol engine."""
+    from .subckt_symbol import (
+        SubcktPinLayout,
+        classify_subckt_pins,
+        detect_subckt_shape,
+        render_subckt_symbol,
+    )
+
+    if left_ports is None and right_ports is None and top_ports is None and bottom_ports is None:
+        layout = classify_subckt_pins({p: p for p in ports}, module_name=module_name)
     else:
-        l_ports = list(left_ports or [])
-        r_ports = list(right_ports or [])
-    t_ports = list(top_ports or [])
-    b_ports = list(bottom_ports or [])
-
-    rows = max(len(l_ports), len(r_ports), 1)
-    h = max(86.0, 26.0 + rows * 22.0)
-    x1, y1 = cx - w / 2, cy - h / 2
-    x2, y2 = cx + w / 2, cy + h / 2
-
-    title_x = (x1 + 4.0) if t_ports else cx
-    title_anchor = "start" if t_ports else "middle"
-    lines = [
-        f'  <g class="instance subckt" data-ref="{escape(name)}">',
-        f"    <title>{escape(name)} [{escape(module_name)}]</title>",
-        f'    <rect x="{x1:.1f}" y="{y1:.1f}" width="{w:.1f}" height="{h:.1f}" rx="6" class="subckt-body" fill="#f8fafc" stroke="#1d4ed8" stroke-width="1.8"/>',
-        f'    <rect x="{x1 + 1:.1f}" y="{y1 + 1:.1f}" width="{w - 2:.1f}" class="subckt-header" height="22.0" rx="5" fill="#dbeafe"/>',
-        f'    <line x1="{x1:.1f}" y1="{y1 + 23:.1f}" x2="{x2:.1f}" y2="{y1 + 23:.1f}" class="subckt-divider" stroke="#93c5fd" stroke-width="1"/>',
-        f'    <text x="{title_x:.1f}" y="{y1 - 7:.1f}" class="instance-name" text-anchor="{title_anchor}" font-size="11.5" font-weight="700" fill="#0f172a">{escape(name)}</text>',
-        f'    <text x="{cx:.1f}" y="{y1 + 16:.1f}" class="subckt-module" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">{escape(module_name)}</text>',
-    ]
-    pins: dict[str, tuple[float, float]] = {}
-    for idx, p in enumerate(l_ports):
-        py = y1 + 32.0 + idx * 20.0
-        lines.append(f'    <line x1="{x1 - 14:.1f}" y1="{py:.1f}" x2="{x1:.1f}" y2="{py:.1f}" class="subckt-pin-lead" stroke="#0f172a" stroke-width="1.8"/>')
-        lines.append(f'    <text x="{x1 + 6:.1f}" y="{py + 3:.1f}" class="subckt-pin" font-size="9" fill="#334155">{escape(p)}</text>')
-        pins[p] = (x1 - 14.0, py)
-    for idx, p in enumerate(r_ports):
-        py = y1 + 32.0 + idx * 20.0
-        lines.append(f'    <line x1="{x2:.1f}" y1="{py:.1f}" x2="{x2 + 14:.1f}" y2="{py:.1f}" class="subckt-pin-lead" stroke="#0f172a" stroke-width="1.8"/>')
-        lines.append(f'    <text x="{x2 - 6:.1f}" y="{py + 3:.1f}" text-anchor="end" class="subckt-pin" font-size="9" fill="#334155">{escape(p)}</text>')
-        pins[p] = (x2 + 14.0, py)
-    for idx, p in enumerate(t_ports):
-        px = x2 - 22.0 - idx * 28.0
-        lines.append(f'    <line x1="{px:.1f}" y1="{y1 - 12:.1f}" x2="{px:.1f}" y2="{y1:.1f}" stroke="#dc2626" stroke-width="1.6"/>')
-        pins[p] = (px, y1 - 12.0)
-    for idx, p in enumerate(b_ports):
-        px = cx + (idx - (len(b_ports) - 1) / 2.0) * 28.0
-        lines.append(f'    <line x1="{px:.1f}" y1="{y2:.1f}" x2="{px:.1f}" y2="{y2 + 10:.1f}" stroke="#334155" stroke-width="1.6"/>')
-        pins[p] = (px, y2 + 10.0)
-    lines.append("  </g>")
-    top_pad = 22.0 if t_ports else 18.0
-    bot_pad = 16.0 if b_ports else 6.0
-    return SymbolRender(svg="\n".join(lines), pins=pins, bbox=(x1 - 16, y1 - top_pad, x2 + 16, y2 + bot_pad))
+        l_in = list(left_ports or [])
+        l_ctrl = list(left_controls or [])
+        r_out = list(right_ports or [])
+        t_pwr = list(top_ports or [])
+        b_gnd = list(bottom_ports or [])
+        eff_shape = shape or detect_subckt_shape(module_name, l_in, l_ctrl, r_out, t_pwr, b_gnd)
+        layout = SubcktPinLayout(
+            left_inputs=tuple(l_in),
+            left_controls=tuple(l_ctrl),
+            right_outputs=tuple(r_out),
+            top_power=tuple(t_pwr),
+            bottom_ground_neg=tuple(b_gnd),
+            shape=eff_shape,
+        )
+    svg, pins, bbox = render_subckt_symbol(cx, cy, name=name, module_name=module_name, layout=layout)
+    return SymbolRender(svg=svg, pins=pins, bbox=bbox)
 
 
 def draw_power_flag(x: float, y: float, label: str) -> str:
@@ -419,6 +406,10 @@ def render_device_symbol(
         from .symbols_rf import draw_tcoil as _draw_tcoil
 
         return _draw_tcoil(cx, cy, ref=dev.ref, title=title, subtitle=sub)
+    if dev.kind == "mutual":
+        from .symbols_rf import draw_mutual_badge as _draw_mutual_badge
+
+        return _draw_mutual_badge(cx, cy, ref=dev.ref, title=title, subtitle=sub)
     if dev.kind in ("vcvs", "vccs", "ccvs", "cccs", "vswitch", "switch") and len(dev.pins) >= 4:
         from .symbols_rf import draw_four_terminal as _draw_four_terminal
 

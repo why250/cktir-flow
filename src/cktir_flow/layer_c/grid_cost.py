@@ -9,6 +9,7 @@ from cktir.model import Device, Module
 from cktir.motifs import Motif
 
 from ..layer_a.primitives import SymbolRender, draw_subckt_block
+from ..layer_a.subckt_symbol import classify_subckt_pins
 from ..layer_b.snapshot import QuotientBox
 from .dc_stratify import PlacementResult, _compute_dc_potential_rows
 from .general_flow import place_general_flow_backbone
@@ -53,34 +54,30 @@ def place_subckt_instances(
     next_free_x: float,
 ) -> float:
     """Place submodule instances with directional pins and multi-column wrapping."""
-    top_in_nets = {p.name for p in module.ports.values() if p.direction == "in"}
-    top_out_nets = {p.name for p in module.ports.values() if p.direction == "out"}
     inst_col_x = next_free_x
     inst_top_y = 140.0
     max_col_right = next_free_x
     for inst in module.instances.values():
         ports_list = list(inst.pin_bindings.keys())
-        t_ports = [pn for pn in ports_list if inst.pin_bindings.get(pn) in power_rails]
-        b_ports = [pn for pn in ports_list if inst.pin_bindings.get(pn) in ground_rails]
-        sig_ports = [pn for pn in ports_list if pn not in t_ports and pn not in b_ports]
-        l_fixed = [pn for pn in sig_ports if inst.pin_bindings.get(pn) in top_in_nets]
-        r_fixed = [pn for pn in sig_ports if inst.pin_bindings.get(pn) in top_out_nets and pn not in l_fixed]
-        rem = [pn for pn in sig_ports if pn not in l_fixed and pn not in r_fixed]
-        target_left = max(len(l_fixed), (len(sig_ports) + 1) // 2)
-        need_left = max(0, target_left - len(l_fixed))
-        l_ports: list[str] | None = l_fixed + rem[:need_left]
-        r_ports: list[str] | None = rem[need_left:] + r_fixed
-
+        layout = classify_subckt_pins(
+            inst.pin_bindings,
+            module_name=inst.module_name,
+            power_rails=power_rails,
+            ground_rails=ground_rails,
+            module_ports=module.ports,
+        )
         probe = draw_subckt_block(
             0.0,
             0.0,
             name=inst.name,
             module_name=inst.module_name,
             ports=ports_list,
-            left_ports=l_ports,
-            right_ports=r_ports,
-            top_ports=t_ports,
-            bottom_ports=b_ports,
+            left_ports=list(layout.left_inputs),
+            left_controls=list(layout.left_controls),
+            right_ports=list(layout.right_outputs),
+            top_ports=list(layout.top_power),
+            bottom_ports=list(layout.bottom_ground_neg),
+            shape=layout.shape,
         )
         blk_h = probe.bbox[3] - probe.bbox[1]
         blk_w = probe.bbox[2] - probe.bbox[0]
@@ -95,15 +92,17 @@ def place_subckt_instances(
             name=inst.name,
             module_name=inst.module_name,
             ports=ports_list,
-            left_ports=l_ports,
-            right_ports=r_ports,
-            top_ports=t_ports,
-            bottom_ports=b_ports,
+            left_ports=list(layout.left_inputs),
+            left_controls=list(layout.left_controls),
+            right_ports=list(layout.right_outputs),
+            top_ports=list(layout.top_power),
+            bottom_ports=list(layout.bottom_ground_neg),
+            shape=layout.shape,
         )
         res.placed_insts[inst.name] = sym
         used_bboxes.append(sym.bbox)
         max_col_right = max(max_col_right, sym.bbox[2])
-        inst_top_y = sym.bbox[3] + (88.0 if (t_ports or b_ports) else 64.0)
+        inst_top_y = sym.bbox[3] + (88.0 if (layout.top_power or layout.bottom_ground_neg) else 64.0)
     if module.instances:
         return max_col_right + 120.0
     return next_free_x

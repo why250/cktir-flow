@@ -18,16 +18,15 @@ from ..layer_c import (
     try_direct_orthogonal_route,
 )
 from ..layer_c.corridor_guide import (
-    build_diff_pair_mirror_bonus,
     build_waypoint_bonus_map,
-    merge_bonus_maps,
+    compute_net_hint_bonus,
     order_nets_with_diff_pairs,
 )
 from ..layer_c.ortho_router import (
     ASTAR_MAX_EXPANSIONS as _ASTAR_MAX_EXPANSIONS,
 )
 from ..layer_c.ortho_router import (
-    _count_perp_crossings,
+    _count_perp_crossings,  # noqa: F401
     _index_prior_hv,
 )
 from ..layer_c.ortho_router import (
@@ -44,7 +43,6 @@ from .p6_svg_emit import (
     classify_net_role,
     compute_full_extrema_viewbox,
     render_vdd_safe_power_rails,
-    select_crossing_stub_candidates,
     tag_wire_svg_lines,
 )
 from .semantic_plan import SemanticNetHints
@@ -131,15 +129,16 @@ def run_p6_closure(
                     continue
                 net_points[net].append((px, py))
 
-    all_bboxes = [s.bbox for s in placed_devs.values()] + [s.bbox for s in placed_insts.values()]
-    all_pin_pts = [
-        pt for sym in (*placed_devs.values(), *placed_insts.values()) for pt in sym.pins.values()
-    ]
+    from ..layer_a.symbols_rf import resolve_coupled_mutual_refs
+    coupled_mutuals = resolve_coupled_mutual_refs(module, placed_devs)
+    active_dev_syms = [s for r, s in placed_devs.items() if r not in coupled_mutuals]
+    all_bboxes = [s.bbox for s in active_dev_syms] + [s.bbox for s in placed_insts.values()]
+    all_pin_pts = [pt for sym in (*active_dev_syms, *placed_insts.values()) for pt in sym.pins.values()]
     min_active_y = min((b[1] for b in all_bboxes), default=None)
 
     inst_name_boxes = extract_symbol_text_obstacles([s.svg for s in placed_insts.values()])
     raw_dev_text_boxes = extract_symbol_text_obstacles(
-        [s.svg for s in placed_devs.values()],
+        [s.svg for s in active_dev_syms],
         include_device_values=True,
         include_device_refs=True,
     )
@@ -158,7 +157,17 @@ def run_p6_closure(
             vdd_label_boxes=vdd_label_boxes,
             min_active_y=min_active_y,
             local_rail_span_threshold=cfg.local_rail_span_threshold,
-            max_power_rail_drop=cfg.max_power_rail_drop or (float(cfg.semantic_plan_row_pitch) * 1.25 if snap.placement_strategy.startswith("semantic_plan") else 0.0),
+            max_power_rail_drop=cfg.max_power_rail_drop or (
+                float(cfg.semantic_plan_row_pitch) * 1.25
+                if snap.placement_strategy.startswith("semantic_plan")
+                else (
+                    375.0
+                    if snap.placement_strategy in {"cmos_digital", "cmos_combinational"}
+                    and all_bboxes
+                    and (max(b[3] for b in all_bboxes) - min(b[1] for b in all_bboxes)) > 360.0
+                    else 0.0
+                )
+            ),
             text_obstacles=inst_name_boxes + dev_text_boxes,
         )
     )
@@ -241,14 +250,10 @@ def run_p6_closure(
     ordered_nets = sorted(net_points, key=lambda n: (_net_hpwl(n), n))
     if net_hints is not None and net_hints.diff_pairs:
         ordered_nets = order_nets_with_diff_pairs(ordered_nets, net_hints.diff_pairs)
-    waypoint_bonuses: dict[str, dict[tuple[int, int], float]] = {
-        net_w: build_waypoint_bonus_map(pts_w, grid_unit=int(cfg.grid_unit))
-        for net_w, pts_w in (net_hints.waypoints if net_hints is not None else ())
-    }
-    diff_partner_prev: dict[str, str] = {}
-    if net_hints is not None:
-        for net_a, net_b in net_hints.diff_pairs:
-            diff_partner_prev[net_b] = net_a
+    waypoint_bonuses = {n: build_waypoint_bonus_map(pts, grid_unit=int(cfg.grid_unit)) for n, pts in (net_hints.waypoints if net_hints else ())}
+    corridor_sides = dict(net_hints.corridors) if net_hints else {}
+    must_route_set = frozenset(net_hints.must_route_nets) if net_hints else frozenset()
+    diff_partner_prev = {b: a for a, b in (net_hints.diff_pairs if net_hints else ())}
 
     def _run_routing_pass(
         net_order: list[str],
@@ -289,18 +294,16 @@ def run_p6_closure(
                 for pt in all_pin_pts
                 if not any(abs(pt[0] - p[0]) < 1.0 and abs(pt[1] - p[1]) < 1.0 for p in net_pts_cur)
             ]
-            partner_net = diff_partner_prev.get(net)
-            mirror_bonus = (
-                build_diff_pair_mirror_bonus(
-                    routed_segs_by_net[partner_net],
-                    net_points[partner_net],
-                    net_pts_cur,
-                    grid_unit=int(cfg.grid_unit),
-                )
-                if partner_net and partner_net in routed_segs_by_net and partner_net in net_points
-                else None
+            pref_cells = compute_net_hint_bonus(
+                net,
+                waypoint_bonuses=waypoint_bonuses,
+                corridor_sides=corridor_sides,
+                diff_partner_prev=diff_partner_prev,
+                routed_segs_by_net=routed_segs_by_net,
+                net_points=net_points,
+                all_bboxes=all_bboxes,
+                grid_unit=int(cfg.grid_unit),
             )
-            pref_cells = merge_bonus_maps(waypoint_bonuses.get(net), mirror_bonus)
             direct = (
                 try_direct_orthogonal_route(
                     net_pts_cur,
@@ -332,11 +335,11 @@ def run_p6_closure(
                     other_pins=other_pin_pts,
                     prior_segs=p_prior,
                     aux_obstacles=aux_obstacles,
-                    allow_distant_stubs=allow_stubs,
+                    allow_distant_stubs=(allow_stubs and net not in must_route_set),
                     min_stub_span_x=eff_stub_span,
                     history_cost=hist_cost,
                     crossing_penalty_weight=cfg.crossing_penalty_weight,
-                    signal_stub_span_threshold=(cfg.signal_stub_span_threshold if len(p_stubbed) < max_sig_stubs else 0.0),
+                    signal_stub_span_threshold=(cfg.signal_stub_span_threshold if len(p_stubbed) < max_sig_stubs and net not in must_route_set else 0.0),
                     force_local_stub=(net in force_stubs),
                     preferred_cells=pref_cells or None,
                     max_expansions=(
@@ -371,47 +374,32 @@ def run_p6_closure(
     wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = _run_routing_pass(
         ordered_nets, force_stubs=forced_stub_set
     )
-    max_rr_passes = max(1, cfg.max_reroute_passes) if (len(module.devices) + len(module.instances)) >= 25 else 1
-    history_cost: dict[tuple[int, int], float] = {}
-    for rr_idx in range(max_rr_passes):
-        if not (stubbed_nets and len(ordered_nets) <= 80):
-            break
-        for cell, cnt in occupancy.items():
-            if cnt >= 1:
-                history_cost[cell] = history_cost.get(cell, 0.0) + 3.0 * cnt
-        stub_set = set(stubbed_nets)
-        pass_order = sorted(stubbed_nets, key=lambda n: (-len(net_points[n]), _net_hpwl(n), n)) + [
-            n for n in ordered_nets if n not in stub_set
-        ]
-        p_next = _run_routing_pass(pass_order, hist_cost=history_cost, force_stubs=forced_stub_set)
-        cur_cross = _count_wire_crossings(all_segments, all_bboxes, aux_obstacles=aux_obstacles)
-        nxt_cross = _count_wire_crossings(p_next[4], all_bboxes, aux_obstacles=aux_obstacles)
-        if (nxt_cross, len(p_next[3]), p_next[1]) < (cur_cross, len(stubbed_nets), total_wire_len):
-            wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = p_next
-            routing_strategy = f"{routing_strategy}+ripup_pass{rr_idx + 2}"
-        else:
-            break
+    from .p6_closure_ops import run_ripup_and_bias_promotion
 
+    max_rr_passes = max(1, cfg.max_reroute_passes) if (len(module.devices) + len(module.instances)) >= 25 else 1
     _total_el = len(module.devices) + len(module.instances)
     _max_bias_stubs = (
         0 if (snap.folded_arrays or snap.placement_strategy in ("cmos_digital", "single_dut_tb") or cfg.signal_stub_span_threshold <= 0.0 or (_total_el < 14 and len(module.instances) <= 2))
         else (2 if (module.instances and len(module.instances) <= 10) else (3 if _total_el <= 45 else 5))
     )
-    if _max_bias_stubs > len(stubbed_nets):
-        promote_set = select_crossing_stub_candidates(
-            wires_svg,
-            net_points,
-            stubbed_nets,
-            span_threshold=cfg.signal_stub_span_threshold,
-            budget=_max_bias_stubs - len(stubbed_nets),
+    (wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels), routing_strategy, history_cost = (
+        run_ripup_and_bias_promotion(
+            ordered_nets=ordered_nets,
+            net_points=net_points,
+            net_hpwl=_net_hpwl,
+            run_pass=_run_routing_pass,
+            count_wire_crossings=_count_wire_crossings,
+            all_bboxes=all_bboxes,
+            aux_obstacles=aux_obstacles,
+            forced_stub_set=forced_stub_set,
+            must_route_set=must_route_set,
+            max_rr_passes=max_rr_passes,
+            max_bias_stubs=_max_bias_stubs,
+            signal_stub_span_threshold=cfg.signal_stub_span_threshold,
+            routing_strategy=routing_strategy,
+            initial_result=(wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels),
         )
-        if promote_set:
-            p_prom = _run_routing_pass(ordered_nets, force_stubs=forced_stub_set | promote_set)
-            ph_old, pv_old = _index_prior_hv(all_segments)
-            ph_new, pv_new = _index_prior_hv(p_prom[4])
-            if _count_perp_crossings(p_prom[4], ph_new, pv_new) < _count_perp_crossings(all_segments, ph_old, pv_old):
-                wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels = p_prom
-                routing_strategy = f"{routing_strategy}+bias_stubs"
+    )
 
     if port_bus_res is not None and port_bus_res.routed_nets and (set(stubbed_nets) & set(port_bus_res.routed_nets)):
         saved_extra_wires = list(extra_direct_wires)

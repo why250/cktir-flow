@@ -17,6 +17,12 @@ from .ortho_router import (
     _segment_hits_other_pin,
 )
 
+# Layer D -> Layer C routing-aesthetics feedback constants (mirrors layer_d.routing_aesthetics)
+_PARALLEL_GAP_MIN = 0.5
+_PARALLEL_GAP_MAX = 10.0
+_ASTAR_PARALLEL_PROXIMITY_COST = 1.5
+_PARALLEL_MAX_OBSTACLES = 25
+
 
 def _astar_pair_orthogonal(
     start: tuple[float, float], goal: tuple[float, float], obstacles: list[tuple[float, float, float, float]],
@@ -27,9 +33,14 @@ def _astar_pair_orthogonal(
     history_cost: Mapping[tuple[int, int], float] | None = None, max_expansions: int = _ASTAR_MAX_EXPANSIONS,
     crossing_penalty_weight: float = _ASTAR_WIRE_CROSS_COST,
     preferred_cells: Mapping[tuple[int, int], float] | None = None,
+    parallel_proximity_penalty: float | None = None,
 ) -> list[tuple[float, float]] | None:
     """State-aware orthogonal A* on 20px grid with off-grid pin snap stubs and legal perpendicular wire crossings."""
     step = _ASTAR_GRID
+    if parallel_proximity_penalty is None:
+        par_pen = 0.0 if (history_cost or len(obstacles) > _PARALLEL_MAX_OBSTACLES) else _ASTAR_PARALLEL_PROXIMITY_COST
+    else:
+        par_pen = parallel_proximity_penalty
     opins = other_pins or []
     psegs = prior_segs or []
     aobs = aux_obstacles or []
@@ -141,6 +152,8 @@ def _astar_pair_orthogonal(
     blocked_v_edges: set[tuple[int, int]] = set()  # (gx, min_gy) for vertical step (gx, min_gy)-(gx, min_gy+1)
     cross_h_edges: dict[tuple[int, int], int] = defaultdict(int)
     cross_v_edges: dict[tuple[int, int], int] = defaultdict(int)
+    near_parallel_h_edges: set[tuple[int, int]] = set()
+    near_parallel_v_edges: set[tuple[int, int]] = set()
 
     for box, inset in (*((b, 10.0) for b in obstacles), *((b, 1.0) for b in aobs)):
         ix1, iy1, ix2, iy2 = box[0] + inset, box[1] + inset, box[2] - inset, box[3] - inset
@@ -201,6 +214,34 @@ def _astar_pair_orthogonal(
                 if hx1 + 0.5 < gx_i * step < hx2 - 0.5:
                     cross_v_edges[(gx_i, gy_span)] += 1
 
+    if par_pen > 0.0:
+        for hy, hx1, hx2 in prior_h_segs:
+            if hx2 - hx1 < step - 0.5:
+                continue
+            gy_lo = max(min_gy, math.floor((hy - _PARALLEL_GAP_MAX) / step))
+            gy_hi = min(max_gy, math.ceil((hy + _PARALLEL_GAP_MAX) / step))
+            gx_lo = max(min_gx, math.floor((hx1 + 0.5) / step))
+            gx_hi = min(max_gx - 1, math.ceil((hx2 - 0.5) / step) - 1)
+            for gy_i in range(gy_lo, gy_hi + 1):
+                gap = abs(gy_i * step - hy)
+                if _PARALLEL_GAP_MIN < gap <= _PARALLEL_GAP_MAX:
+                    for gx_i in range(gx_lo, gx_hi + 1):
+                        if (gx_i + 1) * step > hx1 + 0.5 and gx_i * step < hx2 - 0.5:
+                            near_parallel_h_edges.add((gx_i, gy_i))
+        for vx, vy1, vy2 in prior_v_segs:
+            if vy2 - vy1 < step - 0.5:
+                continue
+            gx_lo = max(min_gx, math.floor((vx - _PARALLEL_GAP_MAX) / step))
+            gx_hi = min(max_gx, math.ceil((vx + _PARALLEL_GAP_MAX) / step))
+            gy_lo = max(min_gy, math.floor((vy1 + 0.5) / step))
+            gy_hi = min(max_gy - 1, math.ceil((vy2 - 0.5) / step) - 1)
+            for gx_i in range(gx_lo, gx_hi + 1):
+                gap = abs(gx_i * step - vx)
+                if _PARALLEL_GAP_MIN < gap <= _PARALLEL_GAP_MAX:
+                    for gy_i in range(gy_lo, gy_hi + 1):
+                        if (gy_i + 1) * step > vy1 + 0.5 and gy_i * step < vy2 - 0.5:
+                            near_parallel_v_edges.add((gx_i, gy_i))
+
     def _seg_blocked_and_cross_cost(ax: int, ay: int, bx: int, by: int, ndir: int) -> tuple[bool, float]:
         if (bx, by) in pin_cells or (bx, by) in prior_end_cells:
             return True, 0.0
@@ -209,12 +250,14 @@ def _astar_pair_orthogonal(
             if edge in blocked_h_edges or ((ax, ay) in prior_h_cells and (bx, by) in prior_h_cells):
                 return True, 0.0
             crosses = cross_h_edges.get(edge, 0) + (1 if (bx, by) in prior_v_cells else 0)
-            return False, crosses * min(crossing_penalty_weight, 5.0)
+            par_cost = par_pen if edge in near_parallel_h_edges else 0.0
+            return False, crosses * min(crossing_penalty_weight, 5.0) + par_cost
         edge = (ax, ay if ay < by else by)
         if edge in blocked_v_edges or ((ax, ay) in prior_v_cells and (bx, by) in prior_v_cells):
             return True, 0.0
         crosses = cross_v_edges.get(edge, 0) + (1 if (bx, by) in prior_h_cells else 0)
-        return False, crosses * min(crossing_penalty_weight, 5.0)
+        par_cost = par_pen if edge in near_parallel_v_edges else 0.0
+        return False, crosses * min(crossing_penalty_weight, 5.0) + par_cost
 
     # Heap entries: (f_score, g_score, x, y, direction) where direction: 0=H, 1=V, -1=start
     open_heap: list[tuple[float, float, int, int, int]] = []
