@@ -304,6 +304,7 @@ def run_p6_closure(
                 all_bboxes=all_bboxes,
                 grid_unit=int(cfg.grid_unit),
             )
+            is_declared_fb = bool(net_hints is not None and net in net_hints.feedback_nets)
             direct = (
                 try_direct_orthogonal_route(
                     net_pts_cur,
@@ -312,7 +313,7 @@ def run_p6_closure(
                     other_pins=other_pin_pts,
                     prior_segs=p_prior,
                 )
-                if dc_val is None and net not in force_stubs and not pref_cells
+                if dc_val is None and net not in force_stubs and not pref_cells and not is_declared_fb
                 else None
             )
             if direct is None and cfg.enable_hanan_steiner and dc_val is None and net not in force_stubs and net_hints is None and 3 <= len(net_pts_cur) <= 18:
@@ -331,7 +332,7 @@ def run_p6_closure(
                     obstacles=all_bboxes,
                     occupancy=p_occ,
                     used_labels=p_labels,
-                    prefer_outer_lane=(net in snap.feedback_cuts and len(net_pts_cur) >= 3),
+                    prefer_outer_lane=((net in snap.feedback_cuts and len(net_pts_cur) >= 3) or is_declared_fb),
                     other_pins=other_pin_pts,
                     prior_segs=p_prior,
                     aux_obstacles=aux_obstacles,

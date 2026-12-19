@@ -31,11 +31,12 @@ class SemanticReadabilityReport:
     bias_colinearity_violations: tuple[tuple[str, tuple[str, ...]], ...] = ()
     switch_driver_violations: tuple[tuple[str, str], ...] = ()
     outward_mirror_gates: tuple[str, ...] = ()
+    signal_path_reversals: tuple[tuple[str, str], ...] = ()
     micro_geometry: MicroGeometryAuditReport | None = None
 
     @property
     def passed(self) -> bool:
-        return not self.dc_inversions and not self.input_intrusions
+        return not self.dc_inversions and not self.input_intrusions and not self.signal_path_reversals
 
     @property
     def aesthetic_warning_count(self) -> int:
@@ -57,6 +58,7 @@ class SemanticReadabilityReport:
             ],
             "switch_driver_violations": [list(pair) for pair in self.switch_driver_violations],
             "outward_mirror_gates": list(self.outward_mirror_gates),
+            "signal_path_reversals": [list(pair) for pair in self.signal_path_reversals],
             "aesthetic_warning_count": self.aesthetic_warning_count,
             **({"micro_geometry": self.micro_geometry.to_dict()} if self.micro_geometry is not None else {}),
         }
@@ -454,6 +456,31 @@ def audit_intercolumn_bus_excess_bends(
     return tuple(excess)
 
 
+def audit_signal_path_monotonicity(
+    placed_devs: Mapping[str, SymbolRender],
+    placed_insts: Mapping[str, SymbolRender],
+    signal_paths: Sequence[Sequence[str]],
+    *,
+    x_tolerance: float = 20.0,
+) -> tuple[tuple[str, str], ...]:
+    """Detect left-to-right signal propagation reversals along declared v3 ``signal_paths``."""
+    if not signal_paths:
+        return ()
+    reversals: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for path in signal_paths:
+        for i in range(len(path) - 1):
+            u, v = path[i], path[i + 1]
+            su = placed_devs.get(u) or placed_insts.get(u)
+            sv = placed_devs.get(v) or placed_insts.get(v)
+            if su is None or sv is None:
+                continue
+            if _center_xy(su)[0] > _center_xy(sv)[0] + x_tolerance and (u, v) not in seen:
+                seen.add((u, v))
+                reversals.append((u, v))
+    return tuple(reversals)
+
+
 def audit_semantic_readability(
     module: Module,
     placed_devs: Mapping[str, SymbolRender],
@@ -462,6 +489,7 @@ def audit_semantic_readability(
     *,
     placed_insts: Mapping[str, SymbolRender] = (),
     sym_pairs: Sequence[tuple[str, str]] = (),
+    signal_paths: Sequence[Sequence[str]] = (),
     wire_segments: Sequence[tuple[float, float, float, float]] | None = None,
     port_anchors: Mapping[str, tuple[float, float]] | None = None,
 ) -> SemanticReadabilityReport:
@@ -479,6 +507,9 @@ def audit_semantic_readability(
         ),
         outward_mirror_gates=audit_mirror_gate_orientation(
             module, placed_devs, power_rails, ground_rails, sym_pairs=sym_pairs
+        ),
+        signal_path_reversals=audit_signal_path_monotonicity(
+            placed_devs, inst_map, signal_paths
         ),
         micro_geometry=(
             audit_micro_geometry(
@@ -499,6 +530,7 @@ __all__ = [
     "audit_intercolumn_bus_excess_bends",
     "audit_mirror_gate_orientation",
     "audit_semantic_readability",
+    "audit_signal_path_monotonicity",
     "audit_switch_driver_adjacency",
     "find_passive_bridge_chains",
 ]

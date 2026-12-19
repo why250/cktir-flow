@@ -153,6 +153,8 @@ def complete_partial_semantic_plan(
         port_anchors=plan.port_anchors,
         partial=False,
         density=plan.density,
+        rails=plan.rails,
+        signal_paths=plan.signal_paths,
     )
 
 
