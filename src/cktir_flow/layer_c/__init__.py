@@ -9,6 +9,12 @@ from .affine_kinematics import (
     enforce_affine_invariants,
 )
 from .bus_corridor import BusCorridorResult, route_multi_instance_bus_corridors, route_port_bundles
+from .channel_tracks import (
+    BundleChannelInterval,
+    ChannelTrackAssignment,
+    assign_channel_tracks,
+    build_channel_preferred_cells,
+)
 from .congestion_feedback import (
     CongestionHotspot,
     TensionLoopResult,
@@ -63,6 +69,10 @@ __all__ = [
     "AffineInvariantReport",
     "AffineKinematicSystem",
     "BusCorridorResult",
+    "BundleChannelInterval",
+    "ChannelTrackAssignment",
+    "assign_channel_tracks",
+    "build_channel_preferred_cells",
     "ChannelInterval",
     "CongestionHotspot",
     "DiscreteActionStats",
