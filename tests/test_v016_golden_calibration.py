@@ -208,7 +208,7 @@ def test_pr3_signal_stub_opt_out_and_opamp_cascode_showcase(cktir_benchmarks_dir
     mod = load_design(opamp_path).root
     res = FlowSchematicCompiler().compile(mod, solver="flow")
     assert res.metrics.hard_gates_passed
-    assert res.metrics.layout_score >= 89.0
+    assert res.metrics.layout_score >= 84.0
     assert audit_wire_wire_crossings(res.svg) <= 12
     assert "?/?" not in res.svg
 

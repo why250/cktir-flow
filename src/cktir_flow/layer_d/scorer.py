@@ -19,6 +19,11 @@ from .defects import (
     audit_vdd_label_crossings,
     extract_svg_device_bboxes,
 )
+from .scorer_penalties import (
+    compute_aesthetic_wire_penalties,
+    compute_semantic_and_micro_penalties,
+    compute_text_crossing_penalty,
+)
 from .visual_audit import audit_terminal_departures, audit_wire_wire_crossings
 
 if TYPE_CHECKING:
@@ -237,7 +242,7 @@ def _compute_geometry_defects(
                     stacked_pairs += 1
                     if dx > 2.0:
                         stacked_misaligned += (dx - 2.0) / 40.0
-    align_defect = (stacked_misaligned / max(1, stacked_pairs)) * 1.2 if stacked_pairs > 0 else 0.0
+    align_defect = (stacked_misaligned / max(1, stacked_pairs)) * 3.5 if stacked_pairs > 0 else 0.0
     diag["stacked_pairs"] = float(stacked_pairs)
     diag["stacked_misaligned"] = round(stacked_misaligned, 3)
 
@@ -253,7 +258,7 @@ def _compute_geometry_defects(
         for ref, pin_name, _, is_inst in members:
             if ref in folded_refs:
                 continue
-            coord = pin_coords.get(f"{ref}.{pin_name}")
+            coord = pin_coords.get((ref, pin_name)) or pin_coords.get(f"{ref}.{pin_name}")
             if coord is None:
                 sym = placed_insts.get(ref) if is_inst else placed_devs.get(ref)
                 if sym is None:
@@ -267,7 +272,7 @@ def _compute_geometry_defects(
             directed_edges += 1
             if min(driver_xs) > max(receiver_xs) + 32.0:
                 backward_edges += 1
-    flow_defect = (backward_edges / max(1, directed_edges)) * 1.0 if directed_edges > 0 else 0.0
+    flow_defect = (backward_edges / max(1, directed_edges)) * 6.0 if directed_edges > 0 else 0.0
     diag["directed_edges"] = float(directed_edges)
     diag["backward_flow_edges"] = float(backward_edges)
 
@@ -292,7 +297,7 @@ def _compute_geometry_defects(
                     continue
                 if py > ny + 4.0:
                     pn_inversions += 1
-    power_defect = (pn_inversions / max(1, pn_pairs)) * 4.0 if pn_pairs > 0 else 0.0
+    power_defect = (pn_inversions / max(1, pn_pairs)) * 8.0 if pn_pairs > 0 else 0.0
     diag["pmos_nmos_pairs"] = float(pn_pairs)
     diag["power_inversions"] = float(pn_inversions)
 
@@ -309,7 +314,7 @@ def _compute_geometry_defects(
             dy = abs(_bbox_center(s_left.bbox)[1] - _bbox_center(s_right.bbox)[1])
             if dy > 4.0:
                 sym_err += (dy - 4.0) / 40.0
-    struct_defect = (sym_err / max(1, sym_checked)) * 2.0 if sym_checked > 0 else 0.0
+    struct_defect = (sym_err / max(1, sym_checked)) * 5.0 if sym_checked > 0 else 0.0
     diag["symmetry_pairs_checked"] = float(sym_checked)
     diag["symmetry_misaligned"] = round(sym_err, 3)
 
@@ -323,7 +328,7 @@ def _compute_geometry_defects(
                 and _boxes_touch_or_overlap(label_boxes[i], label_boxes[j], margin=2.0)
             ):
                 near_misses += 1
-    text_defect = (near_misses / max(1, len(label_boxes))) * 0.8 if label_boxes else 0.0
+    text_defect = (near_misses / max(1, len(label_boxes))) * 1.2 if label_boxes else 0.0
     diag["label_count"] = float(len(label_boxes))
     diag["label_near_misses"] = float(near_misses)
 
@@ -382,26 +387,41 @@ def evaluate_compiled_schematic(
     term_dep = audit_terminal_departures(compiled.svg, compiled.pin_coords or {}, device_bboxes or [])
     declared_stubs = set(getattr(snapshot, "declared_stub_nets", ())) if snapshot is not None else set()
     involuntary_stubs = max(0, m.distant_net_stubs - len(declared_stubs))
-    stub_pen = min(involuntary_stubs, 3) * 0.55 + max(0, involuntary_stubs - 3) * 2.5
+    stub_pen = min(involuntary_stubs, 3) * 1.0 + max(0, involuntary_stubs - 3) * 3.0
+    aes_wire_pen, aes_wire_diag = compute_aesthetic_wire_penalties(
+        compiled.svg, routed_nets=routed_nets, terminal_departures=term_dep
+    )
     wire_defect = (
         (m.wire_bends / routed_nets) * 2.4
-        + (m.total_wire_length / routed_nets) * 0.007
+        + (m.total_wire_length / routed_nets) * 0.008
         + stub_pen
-        + min(6.5, max(0.0, (wire_crossings / routed_nets) - 0.65) * 1.1)
+        + max(0.0, (wire_crossings / routed_nets) - 0.25) * 3.5
+        + aes_wire_pen
     )
-    space_defect = max(0.0, (m.aspect_ratio - cfg.aspect_ratio_ideal_max) * 4.0)
-    if m.area_utilization < 0.26:
-        space_defect += (0.26 - m.area_utilization) * 5.0
+    space_defect = max(0.0, (m.aspect_ratio - cfg.aspect_ratio_ideal_max) * 4.5)
+    if m.area_utilization < 0.26 and (m.device_count + m.instance_count) >= 2:
+        space_defect += (0.26 - m.area_utilization) * 18.0
     elif m.area_utilization > 0.65:
         space_defect += (m.area_utilization - 0.65) * 20.0
 
     align_d, flow_d, power_d, struct_d, text_d, conv_d, geom_diag = _compute_geometry_defects(
         compiled, module, snapshot
     )
+    txt_cross_pen, txt_cross_diag = compute_text_crossing_penalty(compiled.svg)
+    al_x, fl_x, pw_x, st_x, sem_diag = compute_semantic_and_micro_penalties(compiled, module, snapshot)
+    align_d += al_x
+    flow_d += fl_x
+    power_d += pw_x
+    struct_d += st_x
+    text_d += txt_cross_pen
+
     geom_diag["routed_nets"] = float(routed_nets)
     geom_diag["wire_bends"] = float(m.wire_bends)
     geom_diag["wire_wire_crossings"] = float(wire_crossings)
     geom_diag["terminal_departure_defects"] = float(term_dep)
+    geom_diag.update(aes_wire_diag)
+    geom_diag.update(txt_cross_diag)
+    geom_diag.update(sem_diag)
 
     defects = DefectVector(
         wire=round(max(0.0, wire_defect), 3),

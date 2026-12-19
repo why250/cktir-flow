@@ -368,3 +368,187 @@ def test_f3_text_crossing_details_consistency_and_23_page_budget(
         assert counts["instance_name"] == 0, f"{p.name}: instance_name crossings={counts}"
         total_dev_val += counts["device_value"]
     assert total_dev_val <= 13, f"Expected <=13 device_value candidates across 23 pages, got {total_dev_val}"
+
+
+def test_scorer_v2_wires_uncapped_crossings_tail_bends_aesthetics_and_text_crossings() -> None:
+    """Scorer v2 penalizes spaghetti tail bends, short jog stubs, parallel double lines, and text crossings."""
+    from cktir.model import Device, Module, Port
+    from cktir.schematic import CompiledSchematic, LayoutMetrics
+
+    from cktir_flow.layer_d import count_net_tail_bends, evaluate_compiled_schematic
+
+    mod = Module(
+        name="SCORER_V2_WIRE_TEST",
+        kind="subckt",
+        ports={"IN": Port(name="IN", direction="in"), "OUT": Port(name="OUT", direction="out")},
+        devices={
+            "R1": Device(ref="R1", kind="res", variant="res", pins={"P": "IN", "N": "MID"}),
+            "R2": Device(ref="R2", kind="res", variant="res", pins={"P": "MID", "N": "OUT"}),
+        },
+    )
+    base_metrics = LayoutMetrics(
+        device_count=2,
+        instance_count=0,
+        motif_count=0,
+        device_overlaps=0,
+        total_wire_length=200.0,
+        wire_bends=2,
+        layout_score=100.0,
+        area_utilization=0.35,
+        aspect_ratio=1.5,
+    )
+
+    clean_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">'
+        '  <g class="wires">'
+        '    <path data-net="MID" d="M 100 100 L 200 100" stroke="#0369a1"/>'
+        "  </g>"
+        '  <g class="device"><text x="300" y="300" font-size="10" fill="#2563eb">10k</text></g>'
+        "</svg>"
+    )
+    # Ugly SVG: 1 spaghetti net with 7 bends (3 excess tail bends), short jogs, parallel double line, and wire-through-text
+    ugly_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">'
+        '  <g class="wires">'
+        '    <path data-net="MID" d="M 60 100 L 66 100 L 66 60 L 260 60 L 260 94 L 270 94 L 270 150 L 360 150 L 360 220" stroke="#0369a1"/>'
+        '    <path data-net="OUT" d="M 60 66 L 260 66 M 200 30 L 200 260" stroke="#0369a1"/>'
+        '    <path data-net="IN" d="M 100 120 L 400 120 M 100 140 L 400 140 M 100 160 L 400 160 M 100 180 L 400 180 M 280 296 L 360 296" stroke="#0369a1"/>'
+        "  </g>"
+        '  <g class="device"><text x="300" y="300" font-size="10" fill="#2563eb">10k</text></g>'
+        "</svg>"
+    )
+
+    excess_clean, max_clean = count_net_tail_bends(clean_svg, bend_threshold=4)
+    excess_ugly, max_ugly = count_net_tail_bends(ugly_svg, bend_threshold=4)
+    assert excess_clean == 0 and max_clean == 0
+    assert excess_ugly >= 3 and max_ugly >= 7
+
+    clean_rep = evaluate_compiled_schematic(
+        CompiledSchematic(svg=clean_svg, motifs=[], metrics=base_metrics, boxes=[], pin_coords={}),
+        mod,
+    )
+    ugly_rep = evaluate_compiled_schematic(
+        CompiledSchematic(svg=ugly_svg, motifs=[], metrics=base_metrics, boxes=[], pin_coords={}),
+        mod,
+    )
+    ugly_diag = dict(ugly_rep.diagnostics)
+    assert ugly_diag["tail_bend_excess"] >= 3.0
+    assert ugly_diag["short_jog_stubs"] >= 1.0
+    assert ugly_diag["parallel_double_lines"] >= 1.0
+    assert ugly_diag["text_crossings"] >= 1.0
+    assert ugly_rep.defects.wire > clean_rep.defects.wire + 5.0
+    assert ugly_rep.defects.text > clean_rep.defects.text + 2.0
+    assert ugly_rep.score < clean_rep.score - 10.0
+
+
+def test_scorer_v2_wires_semantic_and_micro_geometry_penalties() -> None:
+    """Scorer v2 penalizes DC inversions, input intrusions, and outward mirror gates."""
+    from cktir.model import Device, Module, Port
+    from cktir.schematic import CompiledSchematic, LayoutMetrics
+
+    from cktir_flow.layer_a.primitives import SymbolRender
+    from cktir_flow.layer_b.snapshot import PassSnapshot, SymmetryPair
+    from cktir_flow.layer_d import evaluate_compiled_schematic
+
+    mod = Module(
+        name="SCORER_V2_SEM_TEST",
+        kind="subckt",
+        ports={
+            "VIN": Port(name="VIN", direction="in"),
+            "VOUT": Port(name="VOUT", direction="out"),
+            "VDD": Port(name="VDD", direction="power"),
+            "VSS": Port(name="VSS", direction="ground"),
+        },
+        devices={
+            "MP1": Device(ref="MP1", kind="pmos", variant="pmos", pins={"D": "VOUT", "G": "VB", "S": "VDD"}),
+            "MP2": Device(ref="MP2", kind="pmos", variant="pmos", pins={"D": "N2", "G": "VB", "S": "VDD"}),
+            "MN1": Device(ref="MN1", kind="nmos", variant="nmos", pins={"D": "VOUT", "G": "VIN", "S": "VSS"}),
+            "MN_INTRUDER": Device(ref="MN_INTRUDER", kind="nmos", variant="nmos", pins={"D": "N2", "G": "N3", "S": "VSS"}),
+        },
+    )
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">\n'
+        '  <g class="wires">\n'
+        '    <path data-net="VOUT" d="M 100 100 L 200 100"/>\n'
+        '    <path data-net="VB" d="M 180 80 L 240 80"/>\n'
+        '  </g>\n</svg>'
+    )
+    metrics = LayoutMetrics(
+        device_count=4, instance_count=0, motif_count=1, device_overlaps=0,
+        total_wire_length=100.0, wire_bends=0, layout_score=100.0, area_utilization=0.35, aspect_ratio=1.5,
+    )
+
+    def _mos(cx: float, cy: float, *, gate_right: bool) -> SymbolRender:
+        gx = cx + 20.0 if gate_right else cx - 20.0
+        return SymbolRender(
+            svg="",
+            bbox=(cx - 20.0, cy - 20.0, cx + 20.0, cy + 20.0),
+            pins={"G": (gx, cy), "D": (cx, cy + 20.0), "S": (cx, cy - 20.0)},
+        )
+
+    # Clean: MP1/MP2 above MN1, gates facing inward, MN_INTRUDER to the right of MN1
+    clean_snap = PassSnapshot(
+        stage="P6",
+        module_name=mod.name,
+        power_rails=frozenset({"VDD"}),
+        ground_rails=frozenset({"VSS"}),
+        symmetry_pairs=(SymmetryPair(left_ref="MP1", right_ref="MP2", kind="match"),),
+        placed_devs=(
+            ("MP1", _mos(160.0, 80.0, gate_right=True)),
+            ("MP2", _mos(260.0, 80.0, gate_right=False)),
+            ("MN1", _mos(160.0, 200.0, gate_right=False)),
+            ("MN_INTRUDER", _mos(260.0, 200.0, gate_right=False)),
+        ),
+    )
+    # Flawed: MP1 placed below MN1 (DC inversion), MP1/MP2 gates face outward, MN_INTRUDER placed far left of input MN1
+    bad_snap = PassSnapshot(
+        stage="P6",
+        module_name=mod.name,
+        power_rails=frozenset({"VDD"}),
+        ground_rails=frozenset({"VSS"}),
+        symmetry_pairs=(SymmetryPair(left_ref="MP1", right_ref="MP2", kind="match"),),
+        placed_devs=(
+            ("MP1", _mos(160.0, 280.0, gate_right=False)),
+            ("MP2", _mos(260.0, 280.0, gate_right=True)),
+            ("MN1", _mos(160.0, 140.0, gate_right=False)),
+            ("MN_INTRUDER", _mos(40.0, 140.0, gate_right=False)),
+        ),
+    )
+    comp = CompiledSchematic(svg=svg, motifs=[], metrics=metrics, boxes=[], pin_coords={})
+    clean_rep = evaluate_compiled_schematic(comp, mod, snapshot=clean_snap)
+    bad_rep = evaluate_compiled_schematic(comp, mod, snapshot=bad_snap)
+    bad_diag = dict(bad_rep.diagnostics)
+
+    assert bad_diag["semantic_dc_inversions"] >= 1.0
+    assert bad_diag["semantic_input_intrusions"] >= 1.0
+    assert bad_diag["semantic_aesthetic_warnings"] >= 1.0
+    assert bad_rep.defects.power > clean_rep.defects.power + 2.5
+    assert bad_rep.defects.flow > clean_rep.defects.flow + 1.5
+    assert bad_rep.defects.struct > clean_rep.defects.struct + 2.0
+    assert bad_rep.score < clean_rep.score - 10.0
+
+
+def test_scorer_v2_separates_clean_textbook_from_severely_flawed_benchmarks(
+    cktir_benchmarks_dir: Path | None,
+) -> None:
+    """Clean textbook analog IP must stay >= 93 while high-crossing/flawed SAR stages drop <= 65."""
+    if cktir_benchmarks_dir is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+    from cktir import load_design
+    from cktir.schematic import compile_schematic
+
+    clean_res = compile_schematic(
+        load_design(cktir_benchmarks_dir / "analog_ip/01_five_t_ota.ckt.json").root,
+        compiler="flow",
+        solver="flow",
+    )
+    ugly_res = compile_schematic(
+        load_design(cktir_benchmarks_dir / "sar_adc/sar_seq_stage.ckt.json").root,
+        compiler="flow",
+        solver="flow",
+    )
+    assert clean_res.metrics.hard_gates_passed
+    assert ugly_res.metrics.hard_gates_passed
+    assert clean_res.metrics.layout_score >= 93.0
+    assert ugly_res.metrics.layout_score <= 65.0
+    assert clean_res.metrics.layout_score - ugly_res.metrics.layout_score >= 30.0
