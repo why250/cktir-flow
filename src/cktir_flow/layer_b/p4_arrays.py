@@ -10,6 +10,7 @@ from cktir.model import Module
 from ..config import FlowConfig
 from ..layer_a import D4_IDENTITY, build_device_box, render_device_box, snap_to_grid
 from ..layer_a.primitives import SymbolRender, draw_subckt_block
+from ..layer_a.subckt_symbol import classify_subckt_pins
 from .snapshot import FoldedArrayGroup
 
 _BIT_SUFFIX_RE = re.compile(r"^([A-Za-z_]+?)(\d+)$")
@@ -157,28 +158,18 @@ def _classify_instance_ports(
     power_rails: set[str],
     ground_rails: set[str],
     module_ports: dict[str, object],
+    *,
+    module_name: str = "",
 ) -> tuple[list[str], list[str], list[str], list[str]]:
-    """Split instance pins into left (inputs/controls), right (outputs/drives), top (power), bottom (ground)."""
-    left_p: list[str] = []
-    right_p: list[str] = []
-    top_p: list[str] = []
-    bot_p: list[str] = []
-    for pname, net in pin_bindings.items():
-        if net in power_rails:
-            top_p.append(pname)
-        elif net in ground_rails:
-            bot_p.append(pname)
-        else:
-            up = pname.upper()
-            is_out = (
-                any(tok in up for tok in ("OUT", "Q_OUT", "CLK_BIT", "CTRL_P", "CTRL_N", "BOT", "VOP", "VON", "RDY", "EOC"))
-                or (net in module_ports and getattr(module_ports[net], "direction", "") == "out")
-            )
-            if is_out and not any(tok in up for tok in ("D_IN",)):
-                right_p.append(pname)
-            else:
-                left_p.append(pname)
-    return left_p, right_p, top_p, bot_p
+    """Split instance pins via the canonical Layer A semantic classifier."""
+    layout = classify_subckt_pins(
+        pin_bindings,
+        module_name=module_name,
+        power_rails=power_rails,
+        ground_rails=ground_rails,
+        module_ports=module_ports,
+    )
+    return list(layout.left_all), list(layout.right_outputs), list(layout.top_power), list(layout.bottom_ground_neg)
 
 
 def _place_bit_slice_instance_array(
@@ -199,9 +190,31 @@ def _place_bit_slice_instance_array(
     """Place a bit-slice hierarchical array into a compact matrix with dedicated vertical bus corridors."""
     g = config.grid_unit
     all_rails = power_rails | ground_rails
-    col_pitch = 340.0
-    row_pitch = 200.0
-    start_x = snap_to_grid(260.0, g)
+    max_blk_w = 160.0
+    max_blk_h = 128.0
+    for pref in prefixes:
+        for b in bits:
+            iname = cell_map[(pref, b)]
+            inst = module.instances[iname]
+            lay = classify_subckt_pins(
+                inst.pin_bindings,
+                module_name=inst.module_name,
+                power_rails=power_rails,
+                ground_rails=ground_rails,
+                module_ports=module.ports,
+            )
+            pr = draw_subckt_block(
+                0.0, 0.0, name=iname, module_name=inst.module_name,
+                ports=list(inst.pin_bindings.keys()),
+                left_ports=list(lay.left_inputs), left_controls=list(lay.left_controls),
+                right_ports=list(lay.right_outputs), top_ports=list(lay.top_power),
+                bottom_ports=list(lay.bottom_ground_neg), shape=lay.shape,
+            )
+            max_blk_w = max(max_blk_w, pr.bbox[2] - pr.bbox[0])
+            max_blk_h = max(max_blk_h, pr.bbox[3] - pr.bbox[1])
+    start_x = snap_to_grid(max(260.0, max_blk_w / 2.0 + 186.0), g)
+    col_pitch = max(360.0, snap_to_grid(max_blk_w + 200.0, g))
+    row_pitch = max(200.0, snap_to_grid(max_blk_h + 52.0, g))
     start_y = snap_to_grid(180.0, g)
 
     placed_insts: dict[str, SymbolRender] = {}
@@ -216,8 +229,12 @@ def _place_bit_slice_instance_array(
             cy = snap_to_grid(start_y + r_idx * row_pitch, g)
             iname = cell_map[(pref, b)]
             inst = module.instances[iname]
-            l_p, r_p, t_p, b_p = _classify_instance_ports(
-                inst.pin_bindings, power_rails, ground_rails, module.ports
+            layout = classify_subckt_pins(
+                inst.pin_bindings,
+                module_name=inst.module_name,
+                power_rails=power_rails,
+                ground_rails=ground_rails,
+                module_ports=module.ports,
             )
             sym = draw_subckt_block(
                 cx,
@@ -225,10 +242,12 @@ def _place_bit_slice_instance_array(
                 name=iname,
                 module_name=inst.module_name,
                 ports=list(inst.pin_bindings.keys()),
-                left_ports=l_p,
-                right_ports=r_p,
-                top_ports=t_p,
-                bottom_ports=b_p,
+                left_ports=list(layout.left_inputs),
+                left_controls=list(layout.left_controls),
+                right_ports=list(layout.right_outputs),
+                top_ports=list(layout.top_power),
+                bottom_ports=list(layout.bottom_ground_neg),
+                shape=layout.shape,
             )
             placed_insts[iname] = sym
             for pname, (px, py) in sym.pins.items():
@@ -259,7 +278,7 @@ def _place_bit_slice_instance_array(
                 internal_svg.extend(_emit_stub_pill(stub_x, py, net, side=side))
             if net in module.ports:
                 p_idx = len(internally_routed)
-                port_x = snap_to_grid(start_x - 170.0, g) - p_idx * 4.0
+                port_x = snap_to_grid(start_x - max(170.0, max_blk_w / 2.0 + 104.0), g) - p_idx * 4.0
                 port_y = snap_to_grid(start_y + p_idx * 40.0, g)
                 internal_svg.append(
                     f'    <path d="M {port_x:.1f} {port_y:.1f} L {port_x + 8.0:.1f} {port_y:.1f}" data-net="{esc_n}" data-net-class="bus" '
@@ -279,7 +298,11 @@ def _place_bit_slice_instance_array(
             lane_idx = corridor_lanes_used[c_idx]
             corridor_lanes_used[c_idx] += 1
             col_center_x = snap_to_grid(start_x + c_idx * col_pitch, g)
-            trunk_x = col_center_x - (142.0 if config.signal_stub_span_threshold > 0.0 else 104.0) - lane_idx * 14.0
+            if all(px > col_center_x for px, _ in pts):
+                trunk_x = max(px for px, _ in pts) + 16.0 + lane_idx * 14.0
+            else:
+                off = 54.0 if config.signal_stub_span_threshold > 0.0 else 16.0
+                trunk_x = min(px for px, _ in pts) - off - lane_idx * 14.0
             min_y = pts[0][1]
             max_y = pts[-1][1]
             internal_svg.append(

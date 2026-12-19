@@ -3,6 +3,13 @@ from __future__ import annotations
 
 from .box import GeometricBox, PinPort, build_device_box, build_instance_box
 from .grid import Direction, GridBBox, GridPoint, is_on_grid, snap_to_grid
+from .subckt_symbol import (
+    SubcktGeometry,
+    SubcktPinLayout,
+    classify_subckt_pins,
+    compute_subckt_geometry,
+    detect_subckt_shape,
+)
 from .symbols import render_device_box, render_instance_box
 from .symmetry import (
     ALL_D4,
@@ -39,10 +46,15 @@ __all__ = [
     "PinSwapGroup",
     "SYMMETRIC_TWO_TERMINAL_KINDS",
     "SchematicTheme",
+    "SubcktGeometry",
+    "SubcktPinLayout",
     "THEMES",
     "VALID_THEMES",
     "build_device_box",
     "build_instance_box",
+    "classify_subckt_pins",
+    "compute_subckt_geometry",
+    "detect_subckt_shape",
     "get_theme",
     "is_on_grid",
     "render_device_box",
