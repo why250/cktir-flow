@@ -76,6 +76,10 @@ class GeometricBox:
             raw["P"], raw["N"] = raw["N"], raw["P"]
         return raw
 
+    def world_pin_normals(self, cx: float, cy: float) -> dict[str, tuple[float, float, Direction]]:
+        """Return absolute ``(x, y, outward_normal)`` for every pin under the active D4 transform."""
+        return {name: (cx + dx, cy + dy, d) for name, (dx, dy, d) in self.transformed_pins().items()}
+
     def world_pin_coords(self, cx: float, cy: float) -> dict[str, tuple[float, float]]:
         """Return absolute world coordinates for every pin when placed at center (cx, cy)."""
         return {name: (cx + dx, cy + dy) for name, (dx, dy, _) in self.transformed_pins().items()}
@@ -87,6 +91,27 @@ class GeometricBox:
         else:
             hw, hh = self.half_w, self.half_h
         return (cx - hw, cy - hh, cx + hw, cy + hh)
+
+    def world_label_keepout(
+        self,
+        cx: float,
+        cy: float,
+        *,
+        label_text: str | None = None,
+        side: Direction = Direction.RIGHT,
+        font_size: float = 9.0,
+        margin: float = 4.0,
+    ) -> tuple[float, float, float, float]:
+        """Return canonical world-space label keepout box placed outside the device body."""
+        x1, y1, x2, y2 = self.world_keepout_bbox(cx, cy)
+        text = self.box_id if label_text is None else label_text
+        if side == Direction.RIGHT:
+            return compute_label_keepout(text, x2 + margin + 3.0, cy, font_size=font_size, text_anchor="start")
+        if side == Direction.LEFT:
+            return compute_label_keepout(text, x1 - margin - 3.0, cy, font_size=font_size, text_anchor="end")
+        if side == Direction.UP:
+            return compute_label_keepout(text, cx, y1 - margin - 4.0, font_size=font_size, text_anchor="middle")
+        return compute_label_keepout(text, cx, y2 + margin + font_size, font_size=font_size, text_anchor="middle")
 
     def with_transform(self, transform: D4Transform) -> GeometricBox:
         return GeometricBox(
@@ -124,6 +149,31 @@ class GeometricBox:
             left_controls=self.left_controls,
             shape=self.shape,
         )
+
+
+
+def compute_label_keepout(
+    text: str,
+    anchor_x: float,
+    anchor_y: float,
+    *,
+    font_size: float = 9.0,
+    text_anchor: str = "middle",
+    pad_x: float = 3.0,
+    pad_y: float = 2.0,
+) -> tuple[float, float, float, float]:
+    """Return canonical axis-aligned keepout box ``(x1, y1, x2, y2)`` for an SVG text label."""
+    width = max(12.0, len(text) * font_size * 0.62)
+    height = max(10.0, font_size * 1.25)
+    if text_anchor == "start":
+        x1, x2 = anchor_x, anchor_x + width
+    elif text_anchor == "end":
+        x1, x2 = anchor_x - width, anchor_x
+    else:
+        x1, x2 = anchor_x - 0.5 * width, anchor_x + 0.5 * width
+    y1 = anchor_y - 0.8 * height
+    y2 = anchor_y + 0.2 * height
+    return (x1 - pad_x, y1 - pad_y, x2 + pad_x, y2 + pad_y)
 
 
 def build_device_box(

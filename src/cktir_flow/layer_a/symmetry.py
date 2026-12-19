@@ -1,6 +1,7 @@
 """Layer A: Strict separation of geometric orientation group D4 and electrical pin-swap group."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from .grid import Direction
@@ -111,3 +112,11 @@ class PinSwapGroup:
                 f"Electrical pin swap is forbidden for non-symmetric device kind '{device_kind}'. "
                 f"Allowed kinds: {sorted(SYMMETRIC_TWO_TERMINAL_KINDS)}."
             )
+
+
+def transform_pin_normals_d4(
+    pin_normals: Mapping[str, Direction],
+    transform: D4Transform,
+) -> dict[str, Direction]:
+    """Transform a pin-to-normal mapping under ``D4Transform`` while keeping pin names invariant."""
+    return {pin: transform.apply_normal(direction) for pin, direction in pin_normals.items()}
