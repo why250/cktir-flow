@@ -36,6 +36,7 @@ from ..layer_c.ortho_router import (
     route_net_orthogonal as _route_net_orthogonal,
 )
 from ..layer_c.route_polish import try_hanan_steiner_route
+from ..layer_c.stubs import is_high_fanout_gate_bus
 from ..layer_d import extract_symbol_text_obstacles
 from .p6_ports import place_port_badges
 from .p6_svg_emit import (
@@ -330,7 +331,9 @@ def run_p6_closure(
                     history_cost=hist_cost,
                     crossing_penalty_weight=cfg.crossing_penalty_weight,
                     signal_stub_span_threshold=(cfg.signal_stub_span_threshold if len(p_stubbed) < max_sig_stubs and net not in must_route_set else 0.0),
+                    signal_stub_min_crossings=(2 if is_high_fanout_gate_bus(net, module) else 4),
                     force_local_stub=(net in force_stubs),
+                    stub_eligible_topology=is_high_fanout_gate_bus(net, module),
                     preferred_cells=pref_cells or None,
                     max_expansions=(
                         3000

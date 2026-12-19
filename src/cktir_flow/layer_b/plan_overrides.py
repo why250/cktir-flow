@@ -297,11 +297,47 @@ def enforce_plan_align_x(
     return moved_total
 
 
+DENSITY_PITCH_PRESETS: dict[str, tuple[int, int]] = {
+    "compact": (100, 100),
+    "normal": (140, 140),
+    "spacious": (160, 160),
+}
+
+
+def parse_density(raw_val: Any, error_cls: type[Exception]) -> str:
+    """Validate optional top-level ``density`` spacing preset (``compact`` | ``normal`` | ``spacious``)."""
+    if raw_val is None:
+        return "normal"
+    if not isinstance(raw_val, str) or raw_val.strip().lower() not in DENSITY_PITCH_PRESETS:
+        allowed = ", ".join(sorted(DENSITY_PITCH_PRESETS))
+        raise error_cls(
+            "invalid_density",
+            f"Field 'density' must be one of ({allowed}), got {raw_val!r}.",
+            details={"density": raw_val, "allowed": sorted(DENSITY_PITCH_PRESETS)},
+        )
+    return raw_val.strip().lower()
+
+
+def resolve_density_pitches(
+    density: str,
+    default_col_pitch: int,
+    default_row_pitch: int,
+) -> tuple[int, int]:
+    """Resolve base (col_pitch, row_pitch) honoring declarative plan ``density``."""
+    key = (density or "normal").strip().lower()
+    if key == "normal" or key not in DENSITY_PITCH_PRESETS:
+        return default_col_pitch, default_row_pitch
+    return DENSITY_PITCH_PRESETS[key]
+
+
 __all__ = [
+    "DENSITY_PITCH_PRESETS",
     "enforce_plan_align_x",
+    "parse_density",
     "parse_corridors",
     "parse_must_route_nets",
     "parse_net_waypoints",
     "parse_placement_overrides",
     "parse_port_anchors",
+    "resolve_density_pitches",
 ]

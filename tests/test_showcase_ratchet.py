@@ -84,9 +84,10 @@ def test_ahuja_ota_showcase_ratchet_when_corpus_present() -> None:
 
     snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(mod, semantic_plan=plan)
     assert res.metrics.hard_gates_passed
-    assert snap.stubbed_nets == ()
-    assert res.metrics.layout_score >= 89.0
-    assert res.metrics.wire_bends <= 46
+    planned_stubs = set(plan.get("net_hints", {}).get("stub_nets", ()))
+    assert set(snap.stubbed_nets) <= planned_stubs
+    assert res.metrics.layout_score >= 93.0
+    assert res.metrics.wire_bends <= 24
 
     power_rails, ground_rails = classify_rails(mod)
     segs = extract_svg_wire_segments(res.svg)
@@ -96,4 +97,38 @@ def test_ahuja_ota_showcase_ratchet_when_corpus_present() -> None:
 
     aes = audit_routing_aesthetics(res.svg)
     assert len(aes.short_jog_stubs) <= 1
+    assert aes.parallel_double_lines == ()
+
+
+def test_strongarm_showcase_ratchet_when_corpus_present() -> None:
+    """Lock non-brittle readability invariants on StrongARM (jpqq8zh7r4) whenever golden corpus is available."""
+    corpus_sp = Path(__file__).resolve().parents[2] / "_golden_corpus" / "circuits" / "jpqq8zh7r4" / "source.sp"
+    if not corpus_sp.exists():
+        pytest.skip("golden corpus not present in environment")
+
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import build_pages_showcase as bps
+    from golden_diff_critic import _load_root_module
+
+    plan = bps.CURATED_CALIBRATION_PLANS["jpqq8zh7r4"]
+    mod = _load_root_module(corpus_sp)
+    assert mod is not None
+
+    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(mod, semantic_plan=plan)
+    assert res.metrics.hard_gates_passed
+    planned_stubs = set(plan.get("net_hints", {}).get("stub_nets", ()))
+    assert set(snap.stubbed_nets) <= planned_stubs
+    assert res.metrics.layout_score >= 95.0
+    assert res.metrics.wire_bends <= 12
+
+    power_rails, ground_rails = classify_rails(mod)
+    segs = extract_svg_wire_segments(res.svg)
+    port_anchors = {k[1]: v for k, v in res.pin_coords.items() if k[0] == "__port__"}
+    micro = audit_micro_geometry(mod, dict(snap.placed_devs), segs, port_anchors, power_rails, ground_rails)
+    assert micro.total_defects == 0
+
+    aes = audit_routing_aesthetics(res.svg)
+    assert aes.short_jog_stubs == ()
     assert aes.parallel_double_lines == ()
