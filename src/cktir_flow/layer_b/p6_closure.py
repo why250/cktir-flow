@@ -131,15 +131,19 @@ def run_p6_closure(
                     continue
                 net_points[net].append((px, py))
 
-    all_bboxes = [s.bbox for s in placed_devs.values()] + [s.bbox for s in placed_insts.values()]
+    from ..layer_a.symbols_rf import resolve_coupled_mutual_refs
+
+    coupled_mutuals = resolve_coupled_mutual_refs(module, placed_devs)
+    active_dev_syms = [s for r, s in placed_devs.items() if r not in coupled_mutuals]
+    all_bboxes = [s.bbox for s in active_dev_syms] + [s.bbox for s in placed_insts.values()]
     all_pin_pts = [
-        pt for sym in (*placed_devs.values(), *placed_insts.values()) for pt in sym.pins.values()
+        pt for sym in (*active_dev_syms, *placed_insts.values()) for pt in sym.pins.values()
     ]
     min_active_y = min((b[1] for b in all_bboxes), default=None)
 
     inst_name_boxes = extract_symbol_text_obstacles([s.svg for s in placed_insts.values()])
     raw_dev_text_boxes = extract_symbol_text_obstacles(
-        [s.svg for s in placed_devs.values()],
+        [s.svg for s in active_dev_syms],
         include_device_values=True,
         include_device_refs=True,
     )

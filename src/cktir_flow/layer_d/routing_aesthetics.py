@@ -40,10 +40,11 @@ class RoutingAestheticsReport:
 
     short_jog_stubs: tuple[ShortJogStub, ...] = ()
     parallel_double_lines: tuple[ParallelDoubleLine, ...] = ()
+    floating_mutual_boxes: tuple[str, ...] = ()
 
     @property
     def total_defects(self) -> int:
-        return len(self.short_jog_stubs) + len(self.parallel_double_lines)
+        return len(self.short_jog_stubs) + len(self.parallel_double_lines) + len(self.floating_mutual_boxes)
 
 
 def _iter_signal_subpaths(svg: str) -> list[list[tuple[float, float]]]:
@@ -172,6 +173,20 @@ def detect_parallel_double_lines(
     return tuple(hits)
 
 
+
+_MUTUAL_GROUP_RE = re.compile(r'<g\s+class="device mutual"\s+data-ref="([^"]+)"[^>]*>(.*?)</g>', re.DOTALL)
+
+
+def detect_floating_mutual_boxes(svg: str) -> tuple[str, ...]:
+    """Detect ``mutual`` (K) coupling devices rendered as floating 2-pin boxes instead of coupling arcs/badges."""
+    hits: list[str] = []
+    for m in _MUTUAL_GROUP_RE.finditer(svg):
+        ref, body = m.group(1), m.group(2)
+        if "<rect " in body and "<line " in body and "mutual-coupling" not in body:
+            hits.append(ref)
+    return tuple(hits)
+
+
 def audit_routing_aesthetics(
     svg: str,
     *,
@@ -185,4 +200,5 @@ def audit_routing_aesthetics(
         parallel_double_lines=detect_parallel_double_lines(
             svg, max_gap=max_parallel_gap, min_overlap=min_parallel_overlap
         ),
+        floating_mutual_boxes=detect_floating_mutual_boxes(svg),
     )

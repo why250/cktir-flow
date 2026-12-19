@@ -242,19 +242,21 @@ def _pick_clear_trunk_y(
 def _place_label_clear(
     lx: float, ly: float, text: str, obstacles: list[tuple[float, float, float, float]],
     used_labels: list[tuple[float, float, float, float]],
+    wire_segs: list[tuple[float, float, float, float]] | None = None,
 ) -> tuple[float, float, tuple[float, float, float, float]]:
-    """Find a non-overlapping position for a net label."""
-    w = max(22.0, len(text) * 5.6 + 6.0)
-    h = 12.0
+    """Find a non-overlapping position for a net label clearing obstacles and wires."""
+    w, h = max(22.0, len(text) * 5.6 + 6.0), 12.0
+    dxs = (0.0, w * 0.5 + 6.0, -(w * 0.5 + 6.0), 28.0, -28.0, 56.0, -56.0)
     for dy in (-6.0, 14.0, -18.0, 26.0, -30.0, 38.0):
-        for dx in (0.0, 28.0, -28.0, 56.0, -56.0):
+        for dx in dxs:
             cx, cy = lx + dx, ly + dy
             box = (cx - w / 2.0, cy - h + 2.0, cx + w / 2.0, cy + 2.0)
-            if not any(_bboxes_overlap(box, ob) for ob in obstacles) and not any(
-                _bboxes_overlap(box, lb) for lb in used_labels
-            ):
-                used_labels.append(box)
-                return cx, cy, box
+            if any(_bboxes_overlap(box, ob) for ob in obstacles) or any(_bboxes_overlap(box, lb) for lb in used_labels):
+                continue
+            if wire_segs and any(_segment_hits_box(s[0], s[1], s[2], s[3], box, inset=0.0) for s in wire_segs):
+                continue
+            used_labels.append(box)
+            return cx, cy, box
     box = (lx - w / 2.0, ly - h - 4.0, lx + w / 2.0, ly - 4.0)
     used_labels.append(box)
     return lx, ly - 6.0, box
@@ -513,14 +515,11 @@ def _route_net_orthogonal(
             )
             return stub_svg, stub_len, stub_bends, True, stub_segs
 
-    svg.append(
-        f'    <path d="{" ".join(subpaths)}" fill="none" stroke="{stroke}" '
-        f'stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>'
-    )
+    svg.append(f'    <path d="{" ".join(subpaths)}" fill="none" stroke="{stroke}" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>')
     for jx, jy in junction_dots:
         svg.append(f'    <circle cx="{jx:.1f}" cy="{jy:.1f}" r="3.2" fill="{stroke}"/>')
 
-    nlx, nly, _lbox = _place_label_clear(lx, ly, net, obs + aobs, ulabels)
+    nlx, nly, _lbox = _place_label_clear(lx, ly, net, obs + aobs, ulabels, wire_segs=segs)
     svg.append(
         f'    <text x="{nlx:.1f}" y="{nly:.1f}" text-anchor="middle" font-size="9" fill="#0f766e">{escape(net)}</text>'
     )

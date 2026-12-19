@@ -183,9 +183,27 @@ def run_p7_annotate(
 ) -> tuple[PassSnapshot, CompiledSchematic]:
     """Execute P7: assemble final SVG with 3-tier DC OP overlay, full-extrema viewBox, and Layer D audit."""
     cfg = config or FlowConfig()
+    from ..layer_a.primitives import _device_subtitle_simple
+    from ..layer_a.symbols_rf import draw_mutual_coupling_arc, resolve_coupled_mutual_refs
+
     placed_devs = dict(snap.placed_devs)
     placed_insts = dict(snap.placed_insts)
-    all_bboxes = [s.bbox for s in placed_devs.values()] + [s.bbox for s in placed_insts.values()]
+    coupled_mutuals = resolve_coupled_mutual_refs(module, placed_devs)
+    mutual_svg: list[str] = []
+    mutual_boxes: list[tuple[float, float, float, float]] = []
+    for m_ref, (l1_ref, l2_ref) in coupled_mutuals.items():
+        m_dev = module.devices[m_ref]
+        arc_svg, arc_box = draw_mutual_coupling_arc(
+            placed_devs[l1_ref],
+            placed_devs[l2_ref],
+            ref=m_ref,
+            title=f"{m_dev.ref} ({m_dev.kind}.{m_dev.variant})",
+            subtitle=_device_subtitle_simple(m_dev),
+        )
+        mutual_svg.append(arc_svg)
+        mutual_boxes.append(arc_box)
+    render_devs = {r: s for r, s in placed_devs.items() if r not in coupled_mutuals}
+    all_bboxes = [s.bbox for s in render_devs.values()] + [s.bbox for s in placed_insts.values()]
 
     pin_coords: dict[tuple[str, str], tuple[float, float]] = {}
     for ref, sym in placed_devs.items():
@@ -272,8 +290,9 @@ def run_p7_annotate(
                 *snap.wires_svg,
                 *snap.rail_flags_svg,
                 *snap.port_badges_svg,
-                *(sym.svg for sym in placed_devs.values()),
+                *(sym.svg for sym in render_devs.values()),
                 *(sym.svg for sym in placed_insts.values()),
+                *mutual_svg,
                 *dc_op_svg,
                 "</svg>",
             ]
@@ -306,7 +325,7 @@ def run_p7_annotate(
     report = evaluate_compiled_schematic(
         compiled,
         module,
-        device_bboxes=[s.bbox for s in placed_devs.values()],
+        device_bboxes=[s.bbox for s in render_devs.values()],
         config=cfg,
         snapshot=snap,
     )
