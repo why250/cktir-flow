@@ -27,6 +27,8 @@ from .p4_hierarchical import place_connectivity_hierarchical
 from .p4_orient import _align_horizontal_passives_to_corridors, _align_vertical_channel_pins
 from .p4_semantic import place_from_semantic_plan
 from .p4_testbench import _place_hierarchical_top_chip, _place_single_dut_testbench
+from .plan_complete import complete_partial_semantic_plan
+from .plan_overrides import enforce_plan_align_x
 from .semantic_plan import SemanticLayoutPlan
 from .snapshot import PassSnapshot, SymmetryPair
 
@@ -115,9 +117,28 @@ def run_p4_placement(
         and semantic_plan is not None
         and (module.devices or module.instances)
     ):
+        eff_plan = semantic_plan
+        if semantic_plan.partial:
+            base_snap = run_p4_placement(
+                module,
+                snap,
+                solver=solver,
+                config=cfg,
+                hierarchical_mode=hierarchical_mode,
+                semantic_plan=None,
+            )
+            eff_plan = complete_partial_semantic_plan(
+                module,
+                semantic_plan,
+                dict(base_snap.placed_devs),
+                dict(base_snap.placed_insts),
+                col_pitch=int(cfg.semantic_plan_col_pitch),
+                row_pitch=int(cfg.semantic_plan_row_pitch),
+                grid_unit=int(cfg.grid_unit),
+            )
         sem_res = place_from_semantic_plan(
             module,
-            semantic_plan,
+            eff_plan,
             cfg,
             start_step=semantic_pitch_step,
             power_rails=power_rails,
@@ -133,9 +154,15 @@ def run_p4_placement(
         sem_devs = dict(sem_res.placed_devs)
         if cfg.enable_semantic_plan_milp and sem_devs and not module.instances:
             all_rails = power_rails | ground_rails
+            slot_lookup = {s.ref: s for s in eff_plan.placements}
+            override_locked = {
+                s.ref for s in eff_plan.placements if s.is_override_locked() and s.ref in sem_devs
+            }
+            locked_snap = {ref: sem_devs[ref] for ref in override_locked}
             sym_locked = frozenset(
                 {sp.left_ref for sp in merged_sym}
                 | {sp.right_ref for sp in merged_sym}
+                | override_locked
                 | {
                     ref
                     for ref, dev in module.devices.items()
@@ -161,7 +188,7 @@ def run_p4_placement(
                 module,
                 sem_devs,
                 dict(sem_res.placed_insts),
-                {},
+                slot_lookup,
                 power_rails,
                 ground_rails,
             )
@@ -169,10 +196,21 @@ def run_p4_placement(
                 module,
                 sem_devs,
                 dict(sem_res.placed_insts),
-                {},
+                slot_lookup,
                 power_rails,
                 ground_rails,
             )
+            for ref, locked_sym in locked_snap.items():
+                sem_devs[ref] = locked_sym
+            if eff_plan.align_x:
+                enforce_plan_align_x(
+                    sem_devs,
+                    dict(sem_res.placed_insts),
+                    eff_plan.align_x,
+                    module,
+                    slot_map=slot_lookup,
+                    grid_unit=int(cfg.grid_unit),
+                )
         return snap.evolve(
             "P4",
             column_map=tuple(sorted(sem_res.col_map.items())),
