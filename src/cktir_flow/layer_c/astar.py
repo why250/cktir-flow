@@ -21,9 +21,7 @@ from .ortho_router import (
 _PARALLEL_GAP_MIN = 0.5
 _PARALLEL_GAP_MAX = 10.0
 _ASTAR_PARALLEL_PROXIMITY_COST = 1.5
-_SHORT_JOG_MIN = 2.0
-_SHORT_JOG_MAX = 18.0
-_ASTAR_SHORT_JOG_PENALTY = 1.5
+_PARALLEL_MAX_OBSTACLES = 25
 
 
 def _astar_pair_orthogonal(
@@ -39,10 +37,10 @@ def _astar_pair_orthogonal(
 ) -> list[tuple[float, float]] | None:
     """State-aware orthogonal A* on 20px grid with off-grid pin snap stubs and legal perpendicular wire crossings."""
     step = _ASTAR_GRID
-    _congested_retry = bool(history_cost) and max(history_cost.values(), default=0.0) >= 12.0
-    par_pen = 0.0 if (parallel_proximity_penalty is None and _congested_retry) else (
-        _ASTAR_PARALLEL_PROXIMITY_COST if parallel_proximity_penalty is None else parallel_proximity_penalty
-    )
+    if parallel_proximity_penalty is None:
+        par_pen = 0.0 if (history_cost or len(obstacles) > _PARALLEL_MAX_OBSTACLES) else _ASTAR_PARALLEL_PROXIMITY_COST
+    else:
+        par_pen = parallel_proximity_penalty
     opins = other_pins or []
     psegs = prior_segs or []
     aobs = aux_obstacles or []
@@ -128,13 +126,7 @@ def _astar_pair_orthogonal(
                 ]
             for seg_pts, end_dir, cost in variants:
                 if _stub_valid(seg_pts):
-                    jog_pen = 0.0
-                    if len(seg_pts) >= 3:
-                        for idx in range(len(seg_pts) - 1):
-                            seg_len = abs(seg_pts[idx + 1][0] - seg_pts[idx][0]) + abs(seg_pts[idx + 1][1] - seg_pts[idx][1])
-                            if _SHORT_JOG_MIN <= seg_len <= _SHORT_JOG_MAX:
-                                jog_pen += _ASTAR_SHORT_JOG_PENALTY
-                    cands.append(((gx_c, gy_c), seg_pts, end_dir, cost + jog_pen))
+                    cands.append(((gx_c, gy_c), seg_pts, end_dir, cost))
         return cands
 
     start_cands = _snap_candidates(start)
@@ -144,7 +136,7 @@ def _astar_pair_orthogonal(
 
     # Map each goal grid cell to its best snap stub (reversed: grid_cell -> goal)
     goal_map: dict[tuple[int, int], list[tuple[list[tuple[float, float]], int]]] = defaultdict(list)
-    for gcell, gpts, gdir, _gcost in sorted(goal_cands, key=lambda item: item[3]):
+    for gcell, gpts, gdir, _gcost in goal_cands:
         # gpts goes goal -> gcell; reversed goes gcell -> goal; first outgoing dir from gcell is gdir
         goal_map[gcell].append((list(reversed(gpts)), gdir))
     goal_cells = list(goal_map.keys())
@@ -224,7 +216,7 @@ def _astar_pair_orthogonal(
 
     if par_pen > 0.0:
         for hy, hx1, hx2 in prior_h_segs:
-            if hx2 - hx1 < 2.0 * step - 0.5:
+            if hx2 - hx1 < step - 0.5:
                 continue
             gy_lo = max(min_gy, math.floor((hy - _PARALLEL_GAP_MAX) / step))
             gy_hi = min(max_gy, math.ceil((hy + _PARALLEL_GAP_MAX) / step))
@@ -237,7 +229,7 @@ def _astar_pair_orthogonal(
                         if (gx_i + 1) * step > hx1 + 0.5 and gx_i * step < hx2 - 0.5:
                             near_parallel_h_edges.add((gx_i, gy_i))
         for vx, vy1, vy2 in prior_v_segs:
-            if vy2 - vy1 < 2.0 * step - 0.5:
+            if vy2 - vy1 < step - 0.5:
                 continue
             gx_lo = max(min_gx, math.floor((vx - _PARALLEL_GAP_MAX) / step))
             gx_hi = min(max_gx, math.ceil((vx + _PARALLEL_GAP_MAX) / step))

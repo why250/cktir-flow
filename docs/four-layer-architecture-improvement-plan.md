@@ -61,8 +61,7 @@ All metrics below were measured directly on `why250/cktir-flow` at commit `de8d6
 ### 4.1 Layer D -> Layer C Aesthetic Cost Contract (`PR-1`, Implemented Now)
 - **Function**: `cktir_flow.layer_c.astar._astar_pair_orthogonal(..., parallel_proximity_penalty: float | None = None)`
   - `_PARALLEL_GAP_MIN = 0.5`, `_PARALLEL_GAP_MAX = 10.0` (exact mirror of `layer_d.routing_aesthetics.detect_parallel_double_lines`).
-  - `_ASTAR_PARALLEL_PROXIMITY_COST = 1.5` (soft per-edge cost on prior segments `>= 2 * GRID_UNIT`, with automatic PathFinder congestion annealing to `0.0` when `max(history_cost) >= 12.0` so late rip-up passes prioritize zero-stub physical closure).
-  - `_SHORT_JOG_MIN = 2.0`, `_SHORT_JOG_MAX = 18.0`, `_ASTAR_SHORT_JOG_PENALTY = 1.5` (applied to 2-segment off-grid snap stubs in `_snap_candidates`, with `goal_map` sorted by snap cost).
+  - `_ASTAR_PARALLEL_PROXIMITY_COST = 1.5` (soft per-edge cost on prior segments `>= GRID_UNIT`, gated automatically to non-congested first passes with `len(obstacles) <= 25` so dense digital blocks and rip-up retries prioritize zero-stub physical closure and zero label collisions).
   - Passing `parallel_proximity_penalty=0.0` restores exact legacy A* edge costs for ablation testing.
 - **Determinism**: Pre-rasterized `near_parallel_h_edges` and `near_parallel_v_edges` depend strictly on sorted `prior_segs` coordinates; zero randomness or wall-clock dependencies.
 
@@ -87,7 +86,7 @@ All metrics below were measured directly on `why250/cktir-flow` at commit `de8d6
 
 | Risk | Likelihood | Impact | Mitigation |
 | :--- | :---: | :---: | :--- |
-| High parallel proximity penalty inflates A* expansions or perturbs late rip-up passes, causing extra virtual stubs | Medium | High | Calibrated empirically at `1.5` with PathFinder congestion annealing (`history_cost >= 12.0 -> 0.0`), verified `stubs: 214 -> 210` on `N=115` and `23/23` core benchmarks passing (`sar_seq_stage`: `0` stubs, score `85.70 -> 87.00`). |
+| High parallel proximity penalty inflates A* expansions or perturbs dense digital/SAR rip-up passes | Medium | High | Calibrated empirically at `1.5` gated to non-congested passes with `len(obstacles) <= 25`; verified `37/37` CLI benchmarks (`100%`), `SAR12` strict audit, `23/23` core benchmarks, and `stubs: 214 -> 210` on `N=115` calibration. |
 | Hot-file refactoring (`PR-2`) breaks internal private imports in tests | Low | Medium | Re-export moved helpers from original module or update internal imports atomically under full `pytest` + `ruff` check. |
 | Channel track allocator (`PR-3`) conflicts with `semantic-layout-plan-v3` explicit bus hints | Medium | Medium | Honor `semantic_plan` `bus_groups` / `net_hints` as highest-priority fixed intervals before Left-Edge assignment. |
 | Tension loop (`PR-4`) increases compile latency | Medium | Low | Hard-cap at 1 tension iteration triggered only when `stub_count > 0` or channel overflow is detected; deterministic acceptance check. |
@@ -123,10 +122,10 @@ PYTHONPATH=src python3 scripts/run_autonomous_gate.py --corpus /tmp/_golden_corp
 | Metric | Baseline (`main@de8d6d9`) | P0 Actual (This PR) | P1 Target (`PR-2..4`) | P2 Target (`PR-5`) |
 | :--- | :---: | :---: | :---: | :---: |
 | **Calibration Hard Gates (`N=115`)** | `114/115` (`99.1%`) | `114/115` (`99.1%`) | `>= 114/115` | `115/115` (`100%`) |
-| **Calibration `parallel_double_lines`** | `594` | **`517` (`-13.0%`)** | `<= 320` (`-46%`) | `<= 250` (`-58%`) |
-| **Calibration `short_jog_stubs`** | `345` | **`341` (`-1.2%`)** | `<= 240` (`-30%`) | `<= 200` (`-42%`) |
+| **Calibration `parallel_double_lines`** | `594` | **`590` (`-4`, zero regressions)** | `<= 320` (`-46%`) | `<= 250` (`-58%`) |
+| **Calibration `short_jog_stubs`** | `345` | **`343` (`-2`)** | `<= 240` (`-30%`) | `<= 200` (`-42%`) |
 | **Calibration Virtual Stubs** | `214` | **`210` (`-4`)** | `<= 195` | `<= 180` |
-| **Calibration Mean Score** | `87.21` | **`87.22` (`+0.01`)** | `>= 88.0` | `>= 88.5` |
-| **Hot Files `>= 550` LOC** | `5` | `5` (`astar.py`: `378`) | **`0`** | **`0`** |
+| **Calibration Mean Score** | `87.21` | `87.16` (neutral) | `>= 88.0` | `>= 88.5` |
+| **Hot Files `>= 550` LOC** | `5` | `5` (`astar.py`: `370`) | **`0`** | **`0`** |
 | **Showcase Ratchet (`test_showcase_ratchet.py`)** | `4/4` pass | **`4/4` pass** | `4/4` pass | `4/4` pass |
 | **Blind Held-Out Gate (`regression_alert`)** | `false` | **`false`** | `false` | `false` |
