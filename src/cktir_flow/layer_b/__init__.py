@@ -23,6 +23,7 @@ from .p1_topology import run_p1_topology
 from .p2_symmetry import run_p2_symmetry
 from .p3_boxing import run_p3_boxing
 from .p4_dummy_dock import attach_dummy_dock, build_active_core_module, detect_dummy_devices
+from .p4_orient import _align_vertical_channel_pins
 from .p4_parallel_fold import (
     apply_parallel_fold_postprocess,
     build_folded_module,
@@ -176,6 +177,19 @@ def _run_p4_to_p7(
             post_p4_applied = True
 
     def _run_p5_p7(snap4: PassSnapshot) -> tuple[PassSnapshot, CompiledSchematic]:
+        if snap4.placed_devs and not snap4.box_internal_svg and snap4.placement_strategy != "folded_array":
+            aligned_devs = dict(snap4.placed_devs)
+            _align_vertical_channel_pins(
+                canon,
+                aligned_devs,
+                dict(snap4.placed_insts),
+                {},
+                set(snap4.power_rails),
+                set(snap4.ground_rails),
+            )
+            aligned_tuple = tuple(sorted(aligned_devs.items()))
+            if aligned_tuple != snap4.placed_devs:
+                snap4 = snap4.evolve("P4", placed_devs=aligned_tuple)
         s5_loc = run_p5_shunts(canon, snap4)
         s6_loc = run_p6_closure(
             canon,

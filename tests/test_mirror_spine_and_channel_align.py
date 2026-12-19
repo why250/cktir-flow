@@ -234,3 +234,34 @@ def test_multi_tier_cascode_full_stack_align_and_obstructed_mirror_port_corridor
     )
     xm1_box = pdevs["XM1"].bbox
     assert vb1_y > xm1_box[3] + 4.0 or vb1_y < xm1_box[1] - 4.0
+
+
+def test_vertical_channel_align_fallback_anchor_avoids_blocker() -> None:
+    """When aligning onto the primary anchor causes an overlap, fallback to an alternate stack member."""
+    from cktir_flow.layer_a.primitives import count_overlaps, render_device_symbol
+    from cktir_flow.layer_b.p4_orient import _align_vertical_channel_pins
+
+    mod = Module(
+        name="fallback_anchor_stack",
+        ports={
+            "VDD": Port(name="VDD", direction="power"),
+            "VSS": Port(name="VSS", direction="ground"),
+            "IN": Port(name="IN", direction="in"),
+            "OUT": Port(name="OUT", direction="out"),
+        },
+    )
+    mod.devices["M_TOP"] = Device(ref="M_TOP", kind="pmos", variant="pfet", pins={"D": "OUT", "G": "IN", "S": "VDD", "B": "VDD"})
+    mod.devices["M_BOT"] = Device(ref="M_BOT", kind="nmos", variant="nfet", pins={"D": "OUT", "G": "IN", "S": "VSS", "B": "VSS"})
+    mod.devices["M_BLOCK"] = Device(ref="M_BLOCK", kind="pmos", variant="pfet", pins={"D": "n_other", "G": "IN", "S": "VDD", "B": "VDD"})
+
+    # M_BOT has higher anchor priority (larger cy), but M_BLOCK sits directly left of M_TOP so M_TOP cannot shift left.
+    # Fallback anchor M_TOP lets M_BOT shift right cleanly with zero overlaps.
+    placed = {
+        "M_TOP": render_device_symbol(mod.devices["M_TOP"], 340.0, 200.0, flip_x=False),
+        "M_BOT": render_device_symbol(mod.devices["M_BOT"], 300.0, 360.0, flip_x=False),
+        "M_BLOCK": render_device_symbol(mod.devices["M_BLOCK"], 250.0, 200.0, flip_x=False),
+    }
+    assert abs(placed["M_TOP"].pins["D"][0] - placed["M_BOT"].pins["D"][0]) > 30.0
+    _align_vertical_channel_pins(mod, placed, {}, {}, {"VDD"}, {"VSS"})
+    assert count_overlaps([sr.bbox for sr in placed.values()]) == 0
+    assert abs(placed["M_TOP"].pins["D"][0] - placed["M_BOT"].pins["D"][0]) < 0.5

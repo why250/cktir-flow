@@ -140,41 +140,42 @@ def _align_vertical_channel_pins(
                     stack.append(nb)
         if len(comp) < 2:
             continue
-        anchor_ref = max(comp, key=_anchor_priority)
-        target_x = _chan_x(anchor_ref)
-        trial_syms: dict[str, SymbolRender] = {}
-        for ref in comp:
-            if ref in locked_refs:
-                continue
-            dx = target_x - _chan_x(ref)
-            if abs(dx) < 0.5 or abs(dx) > 48.0:
-                continue
-            sym = placed_devs[ref]
-            base_cx, base_cy = _symbol_center(sym)
-            slot = slot_map.get(ref)
-            inferred_flip_x, inferred_horiz, inferred_swap = _infer_symbol_orientation(
-                module.devices[ref], sym
-            )
-            trial_syms[ref] = render_device_symbol(
-                module.devices[ref],
-                base_cx + dx,
-                base_cy,
-                flip_x=getattr(slot, "flip_x", inferred_flip_x) if slot is not None else inferred_flip_x,
-                horizontal=getattr(slot, "horizontal", inferred_horiz) if slot is not None else inferred_horiz,
-                swap_pn=inferred_swap,
-            )
-        if not trial_syms:
-            continue
-        test_bboxes = [
-            trial_syms[r].bbox if r in trial_syms else sr.bbox for r, sr in placed_devs.items()
-        ] + [sr.bbox for sr in placed_insts.values()]
-        if count_overlaps(test_bboxes) == 0:
-            placed_devs.update(trial_syms)
-        else:
-            for ref, cand_sym in trial_syms.items():
-                single_bboxes = [
-                    cand_sym.bbox if r == ref else sr.bbox for r, sr in placed_devs.items()
-                ] + [sr.bbox for sr in placed_insts.values()]
+        inst_boxes = [sr.bbox for sr in placed_insts.values()]
+        ordered_anchors = sorted(comp, key=_anchor_priority, reverse=True)
+        aligned_full = False
+        first_trials: dict[str, SymbolRender] = {}
+        for idx, anchor_ref in enumerate(ordered_anchors):
+            target_x = _chan_x(anchor_ref)
+            trial_syms: dict[str, SymbolRender] = {}
+            for ref in comp:
+                if ref in locked_refs:
+                    continue
+                dx = target_x - _chan_x(ref)
+                if abs(dx) < 0.5 or abs(dx) > 48.0:
+                    continue
+                sym = placed_devs[ref]
+                base_cx, base_cy = _symbol_center(sym)
+                slot = slot_map.get(ref)
+                fx, hz, sw = _infer_symbol_orientation(module.devices[ref], sym)
+                trial_syms[ref] = render_device_symbol(
+                    module.devices[ref], base_cx + dx, base_cy,
+                    flip_x=getattr(slot, "flip_x", fx) if slot is not None else fx,
+                    horizontal=getattr(slot, "horizontal", hz) if slot is not None else hz,
+                    swap_pn=sw,
+                )
+            if idx == 0:
+                first_trials = trial_syms
+            if not trial_syms:
+                aligned_full = True
+                break
+            test_bboxes = [trial_syms[r].bbox if r in trial_syms else sr.bbox for r, sr in placed_devs.items()] + inst_boxes
+            if count_overlaps(test_bboxes) == 0:
+                placed_devs.update(trial_syms)
+                aligned_full = True
+                break
+        if not aligned_full and first_trials:
+            for ref, cand_sym in first_trials.items():
+                single_bboxes = [cand_sym.bbox if r == ref else sr.bbox for r, sr in placed_devs.items()] + inst_boxes
                 if count_overlaps(single_bboxes) == 0:
                     placed_devs[ref] = cand_sym
 
