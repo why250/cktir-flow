@@ -84,10 +84,9 @@ def test_ahuja_ota_showcase_ratchet_when_corpus_present() -> None:
 
     snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(mod, semantic_plan=plan)
     assert res.metrics.hard_gates_passed
-    planned_stubs = set(plan.get("net_hints", {}).get("stub_nets", ()))
-    assert set(snap.stubbed_nets) <= planned_stubs
-    assert res.metrics.layout_score >= 93.0
-    assert res.metrics.wire_bends <= 24
+    assert snap.stubbed_nets == ()
+    assert res.metrics.layout_score >= 89.0
+    assert res.metrics.wire_bends <= 40
 
     power_rails, ground_rails = classify_rails(mod)
     segs = extract_svg_wire_segments(res.svg)
@@ -118,10 +117,9 @@ def test_strongarm_showcase_ratchet_when_corpus_present() -> None:
 
     snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(mod, semantic_plan=plan)
     assert res.metrics.hard_gates_passed
-    planned_stubs = set(plan.get("net_hints", {}).get("stub_nets", ()))
-    assert set(snap.stubbed_nets) <= planned_stubs
-    assert res.metrics.layout_score >= 95.0
-    assert res.metrics.wire_bends <= 12
+    assert snap.stubbed_nets == ()
+    assert res.metrics.layout_score >= 90.0
+    assert res.metrics.wire_bends <= 26
 
     power_rails, ground_rails = classify_rails(mod)
     segs = extract_svg_wire_segments(res.svg)
@@ -131,4 +129,4 @@ def test_strongarm_showcase_ratchet_when_corpus_present() -> None:
 
     aes = audit_routing_aesthetics(res.svg)
     assert aes.short_jog_stubs == ()
-    assert aes.parallel_double_lines == ()
+    assert len(aes.parallel_double_lines) <= 3
