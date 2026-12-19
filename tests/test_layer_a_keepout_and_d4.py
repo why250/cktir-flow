@@ -31,7 +31,7 @@ def test_compute_label_keepout_respects_svg_text_anchors() -> None:
 
 def test_geometric_box_world_label_keepout_clears_device_body_on_all_sides() -> None:
     """Device world_label_keepout must sit outside the transformed keepout body for every cardinal side."""
-    dev = Device(id="R1", kind="res", pins={"P": "a", "N": "b"})
+    dev = Device(ref="R1", kind="res", variant="ideal", pins={"P": "a", "N": "b"})
     box = build_device_box(dev).with_transform(D4_ROT90)
     body = box.world_keepout_bbox(200.0, 300.0)
 
@@ -48,7 +48,7 @@ def test_geometric_box_world_label_keepout_clears_device_body_on_all_sides() -> 
 
 def test_d4_pin_normal_transforms_satisfy_group_laws_and_pin_invariance() -> None:
     """Every D4 transform must preserve pin names, satisfy g * g^-1 = id, and match world_pin_normals."""
-    dev = Device(id="M1", kind="nmos", pins={"D": "out", "G": "in", "S": "vss", "B": "vss"})
+    dev = Device(ref="M1", kind="nmos", variant="nmos", pins={"D": "out", "G": "in", "S": "vss", "B": "vss"})
     base_box = build_device_box(dev)
     base_normals = {p: d for p, (_, _, d) in base_box.world_pin_normals(100.0, 100.0).items()}
 
