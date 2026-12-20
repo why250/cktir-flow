@@ -1,12 +1,20 @@
 """Layer D: 8-dimensional non-negative defect vector and zero-floor hard-gate geometric audits."""
 from __future__ import annotations
 
-import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
-_NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
-_PATH_TOKEN_RE = re.compile(r"[ML]|-?\d+(?:\.\d+)?")
+from .scene import (
+    ParsedSchematicScene,
+    estimate_text_bbox,
+    parse_schematic_svg_once,
+)
+from .scene import (
+    parse_path_segments as _parse_path_segments,
+)
+from .scene import (
+    svg_tag as _tag,
+)
 
 
 @dataclass(frozen=True)
@@ -95,36 +103,6 @@ class DefectVector:
         )
 
 
-def _tag(el: ET.Element) -> str:
-    return el.tag.rsplit("}", 1)[-1]
-
-
-def _parse_path_segments(d_attr: str) -> list[tuple[float, float, float, float]]:
-    tokens = _PATH_TOKEN_RE.findall(d_attr)
-    segs: list[tuple[float, float, float, float]] = []
-    i = 0
-    cur: tuple[float, float] | None = None
-    cmd = ""
-    while i < len(tokens):
-        tok = tokens[i]
-        if tok in ("M", "L"):
-            cmd = tok
-            i += 1
-            continue
-        if i + 1 >= len(tokens):
-            break
-        x, y = float(tokens[i]), float(tokens[i + 1])
-        i += 2
-        if cmd == "M":
-            cur = (x, y)
-            cmd = "L"
-        elif cmd == "L" and cur is not None:
-            if abs(cur[0] - x) > 1e-6 or abs(cur[1] - y) > 1e-6:
-                segs.append((cur[0], cur[1], x, y))
-            cur = (x, y)
-    return segs
-
-
 def _segment_intersects_bbox(
     x1: float,
     y1: float,
@@ -135,7 +113,6 @@ def _segment_intersects_bbox(
     bx1, by1, bx2, by2 = bbox
     if max(x1, x2) < bx1 or min(x1, x2) > bx2 or max(y1, y2) < by1 or min(y1, y2) > by2:
         return False
-    # Fast orthogonal check + Cohen-Sutherland style parametric clipping for diagonals
     if abs(y1 - y2) < 1e-6:
         return by1 <= y1 <= by2 and max(x1, x2) >= bx1 and min(x1, x2) <= bx2
     if abs(x1 - x2) < 1e-6:
@@ -159,87 +136,40 @@ def _segment_intersects_bbox(
     return t0 <= t1
 
 
-def audit_svg_viewbox_clipping(svg: str, *, tol: float = 0.5) -> int:
+def audit_svg_viewbox_clipping(
+    svg: str,
+    *,
+    tol: float = 0.5,
+    scene: ParsedSchematicScene | None = None,
+) -> int:
     """Count wire/shape endpoints or anchors falling outside the SVG viewBox."""
-    root = ET.fromstring(svg)
-    vb_raw = root.attrib.get("viewBox", "")
-    nums = [float(n) for n in _NUM_RE.findall(vb_raw)]
-    if len(nums) != 4:
+    sc = scene or parse_schematic_svg_once(svg)
+    if sc.viewbox is None:
         return 0
-    vx, vy, vw, vh = nums
+    vx, vy, vw, vh = sc.viewbox
     vx2, vy2 = vx + vw, vy + vh
 
-    clipped = 0
-
-    def _check_pt(px: float, py: float) -> None:
-        nonlocal clipped
-        if px < vx - tol or px > vx2 + tol or py < vy - tol or py > vy2 + tol:
-            clipped += 1
-
-    for elem in root.iter():
-        t = _tag(elem)
-        if t == "path":
-            for x1, y1, x2, y2 in _parse_path_segments(elem.attrib.get("d", "")):
-                _check_pt(x1, y1)
-                _check_pt(x2, y2)
-        elif t == "line":
-            _check_pt(float(elem.attrib.get("x1", "0")), float(elem.attrib.get("y1", "0")))
-            _check_pt(float(elem.attrib.get("x2", "0")), float(elem.attrib.get("y2", "0")))
-        elif t == "rect":
-            rx = float(elem.attrib.get("x", "0"))
-            ry = float(elem.attrib.get("y", "0"))
-            rw = float(elem.attrib.get("width", "0"))
-            rh = float(elem.attrib.get("height", "0"))
-            _check_pt(rx, ry)
-            _check_pt(rx + rw, ry + rh)
-        elif t == "polygon":
-            for pair in elem.attrib.get("points", "").split():
-                if "," in pair:
-                    px_s, py_s = pair.split(",", 1)
-                    _check_pt(float(px_s), float(py_s))
+    clipped = sum(
+        1
+        for px, py in sc.shape_points
+        if px < vx - tol or px > vx2 + tol or py < vy - tol or py > vy2 + tol
+    )
     from .visual_audit import audit_svg_text_clipping
 
-    clipped += audit_svg_text_clipping(svg, tol=tol)
+    clipped += audit_svg_text_clipping(svg, tol=tol, scene=sc)
     return clipped
 
 
-def audit_vdd_label_crossings(svg: str) -> int:
+def audit_vdd_label_crossings(
+    svg: str,
+    *,
+    scene: ParsedSchematicScene | None = None,
+) -> int:
     """Count signal wire segments crossing over any red power-rail label text box (e.g., VDD)."""
-    root = ET.fromstring(svg)
-    wire_segs: list[tuple[float, float, float, float]] = []
-    vdd_text_boxes: list[tuple[float, float, float, float]] = []
-
-    for elem in root:
-        t = _tag(elem)
-        cls = elem.attrib.get("class", "")
-        if t == "g" and cls == "wires":
-            for child in elem:
-                if _tag(child) == "path":
-                    wire_segs.extend(_parse_path_segments(child.attrib.get("d", "")))
-        elif t == "text" and (
-            elem.attrib.get("data-net-class") == "power"
-            or "power" in cls.split()
-            or elem.attrib.get("fill") == "#dc2626"
-        ):
-            lbl = (elem.text or "").strip()
-            if lbl:
-                tx = float(elem.attrib.get("x", "0"))
-                ty = float(elem.attrib.get("y", "0"))
-                half_w = max(14.0, len(lbl) * 3.8 + 4.0)
-                vdd_text_boxes.append((tx - half_w, ty - 11.0, tx + half_w, ty + 2.0))
-        elif t == "g" and cls in ("rail power", "power-flag"):
-            for child in elem:
-                if _tag(child) == "text":
-                    lbl = (child.text or "").strip()
-                    if lbl:
-                        tx = float(child.attrib.get("x", "0"))
-                        ty = float(child.attrib.get("y", "0"))
-                        half_w = max(12.0, len(lbl) * 3.5 + 3.0)
-                        vdd_text_boxes.append((tx - half_w, ty - 10.0, tx + half_w, ty + 2.0))
-
+    sc = scene or parse_schematic_svg_once(svg)
     crossings = 0
-    for seg in wire_segs:
-        for tbox in vdd_text_boxes:
+    for seg in sc.signal_wire_segments:
+        for tbox in sc.power_text_boxes:
             if _segment_intersects_bbox(*seg, tbox):
                 crossings += 1
     return crossings
@@ -250,89 +180,42 @@ def audit_devices_above_vdd(
     device_bboxes: list[tuple[float, float, float, float]],
     *,
     tol: float = 2.0,
+    scene: ParsedSchematicScene | None = None,
 ) -> int:
     """Count devices positioned above the unified top red power rail bus."""
     if not device_bboxes:
         return 0
-    root = ET.fromstring(svg)
-    rail_ys: list[float] = []
-    for elem in root:
-        if _tag(elem) == "path" and (
-            elem.attrib.get("data-net-class") == "power"
-            or "power" in elem.attrib.get("class", "").split()
-            or elem.attrib.get("stroke") == "#dc2626"
-        ):
-            for x1, y1, x2, y2 in _parse_path_segments(elem.attrib.get("d", "")):
-                if abs(y1 - y2) < 0.5 and abs(x2 - x1) >= 20.0:
-                    rail_ys.append(y1)
-    if not rail_ys:
+    sc = scene or parse_schematic_svg_once(svg)
+    if sc.top_power_rail_y is None:
         return 0
-    top_rail_y = min(rail_ys)
-    return sum(1 for bbox in device_bboxes if bbox[1] < top_rail_y - tol)
+    return sum(1 for bbox in device_bboxes if bbox[1] < sc.top_power_rail_y - tol)
 
 
-def extract_svg_device_bboxes(svg: str) -> list[tuple[float, float, float, float]]:
+def extract_svg_device_bboxes(
+    svg: str,
+    *,
+    scene: ParsedSchematicScene | None = None,
+) -> list[tuple[float, float, float, float]]:
     """Extract geometric bounding boxes of rendered device/instance groups from SVG."""
-    root = ET.fromstring(svg)
-    bboxes: list[tuple[float, float, float, float]] = []
-    for elem in root:
-        if _tag(elem) != "g":
-            continue
-        cls = elem.attrib.get("class", "")
-        if not (cls.startswith("device") or cls.startswith("instance")):
-            continue
-        xs: list[float] = []
-        ys: list[float] = []
-        for child in elem.iter():
-            ct = _tag(child)
-            if ct == "path":
-                for x1, y1, x2, y2 in _parse_path_segments(child.attrib.get("d", "")):
-                    xs.extend((x1, x2))
-                    ys.extend((y1, y2))
-            elif ct == "line":
-                xs.extend((float(child.attrib.get("x1", "0")), float(child.attrib.get("x2", "0"))))
-                ys.extend((float(child.attrib.get("y1", "0")), float(child.attrib.get("y2", "0"))))
-            elif ct == "rect":
-                rx = float(child.attrib.get("x", "0"))
-                ry = float(child.attrib.get("y", "0"))
-                rw = float(child.attrib.get("width", "0"))
-                rh = float(child.attrib.get("height", "0"))
-                xs.extend((rx, rx + rw))
-                ys.extend((ry, ry + rh))
-            elif ct == "circle":
-                cx = float(child.attrib.get("cx", "0"))
-                cy = float(child.attrib.get("cy", "0"))
-                r = float(child.attrib.get("r", "0"))
-                xs.extend((cx - r, cx + r))
-                ys.extend((cy - r, cy + r))
-            elif ct == "polygon":
-                for pair in child.attrib.get("points", "").split():
-                    if "," in pair:
-                        px_s, py_s = pair.split(",", 1)
-                        xs.append(float(px_s))
-                        ys.append(float(py_s))
-        if xs and ys:
-            bboxes.append((min(xs), min(ys), max(xs), max(ys)))
-    return bboxes
+    sc = scene or parse_schematic_svg_once(svg)
+    return list(sc.device_bboxes)
 
 
-def _estimate_text_bbox(el: ET.Element, *, pad_x: float = 2.0, pad_y: float = 1.5) -> tuple[float, float, float, float] | None:
+def _estimate_text_bbox(
+    el: ET.Element,
+    *,
+    pad_x: float = 2.0,
+    pad_y: float = 1.5,
+) -> tuple[float, float, float, float] | None:
     """Estimate conservative text bounding box from font-size, text-anchor, and text length."""
     txt = "".join(el.itertext()).strip()
     if not txt:
         return None
     tx = float(el.attrib.get("x", "0"))
     ty = float(el.attrib.get("y", "0"))
-    fs = float(el.attrib.get("font-size", "10"))
-    w = max(fs * 1.2, len(txt) * fs * 0.58)
+    fs = float(el.attrib.get("font-size", "10").replace("px", "").strip())
     anchor = el.attrib.get("text-anchor", "start")
-    if anchor == "middle":
-        x1, x2 = tx - w * 0.5, tx + w * 0.5
-    elif anchor == "end":
-        x1, x2 = tx - w, tx
-    else:
-        x1, x2 = tx, tx + w
-    return (x1 - pad_x, ty - fs - pad_y, x2 + pad_x, ty + fs * 0.25 + pad_y)
+    return estimate_text_bbox(tx, ty, txt, fs, anchor, pad_x=pad_x, pad_y=pad_y)
 
 
 def extract_symbol_text_obstacles(
@@ -372,89 +255,45 @@ def extract_symbol_text_obstacles(
     return boxes
 
 
-def text_crossing_details(svg: str) -> list[dict[str, object]]:
+def text_crossing_details(
+    svg: str,
+    *,
+    scene: ParsedSchematicScene | None = None,
+) -> list[dict[str, object]]:
     """Return detailed signal-wire intersections with header, instance_name, device_value, and dc_op text boxes."""
-    root = ET.fromstring(svg)
-    wire_segs: list[tuple[float, float, float, float]] = []
-    entries: list[tuple[str, str, tuple[float, float, float, float], int]] = []
-
-    elem_idx = 0
-    for elem in root:
-        t = _tag(elem)
-        cls = elem.attrib.get("class", "")
-        if t == "g" and cls == "wires":
-            for child in elem:
-                if _tag(child) == "path":
-                    wire_segs.extend(_parse_path_segments(child.attrib.get("d", "")))
-        elif t == "text":
-            txt = "".join(elem.itertext()).strip()
-            cat: str | None = None
-            if cls.startswith("schematic-header") or (
-                not cls and elem.attrib.get("data-net-class") != "power" and elem.attrib.get("fill") != "#dc2626"
-            ):
-                cat = "header"
-            elif cls == "instance-name":
-                cat = "instance_name"
-            elif cls == "device-value":
-                cat = "device_value"
-            elif cls == "dc-op":
-                cat = "dc_op"
-            if cat is not None:
-                tb = _estimate_text_bbox(elem)
-                if tb is not None:
-                    entries.append((cat, txt, tb, elem_idx))
-                    elem_idx += 1
-        elif t == "g" and cls.startswith("instance"):
-            ref = elem.attrib.get("data-ref", "")
-            found_name = False
-            for child in elem.iter():
-                if _tag(child) == "text":
-                    txt = "".join(child.itertext()).strip()
-                    c_cls = child.attrib.get("class", "")
-                    if c_cls == "instance-name" or (
-                        not found_name and ((ref and txt == ref) or child.attrib.get("fill") == "#0f172a")
-                    ):
-                        tb = _estimate_text_bbox(child)
-                        if tb is not None:
-                            entries.append(("instance_name", txt, tb, elem_idx))
-                            elem_idx += 1
-                        found_name = True
-        elif t == "g" and cls.startswith("device"):
-            for child in elem.iter():
-                if _tag(child) == "text":
-                    txt = "".join(child.itertext()).strip()
-                    c_cls = child.attrib.get("class", "")
-                    if c_cls == "device-value" or child.attrib.get("fill") == "#2563eb":
-                        tb = _estimate_text_bbox(child)
-                        if tb is not None:
-                            entries.append(("device_value", txt, tb, elem_idx))
-                            elem_idx += 1
-        elif t == "g" and cls == "dc-op-annotations":
-            for child in elem.iter():
-                if _tag(child) == "text":
-                    txt = "".join(child.itertext()).strip()
-                    tb = _estimate_text_bbox(child)
-                    if tb is not None:
-                        entries.append(("dc_op", txt, tb, elem_idx))
-                        elem_idx += 1
-
+    sc = scene or parse_schematic_svg_once(svg)
     findings: list[dict[str, object]] = []
-    for cat, txt, tb, idx in entries:
-        for seg in wire_segs:
+    for entry in sc.text_entries:
+        if entry.category is None:
+            continue
+        tb = estimate_text_bbox(
+            entry.x,
+            entry.y,
+            entry.text,
+            entry.font_size,
+            entry.anchor,
+            pad_x=2.0,
+            pad_y=1.5,
+        )
+        for seg in sc.signal_wire_segments:
             if _segment_intersects_bbox(*seg, tb):
                 findings.append(
                     {
-                        "category": cat,
-                        "text": txt,
+                        "category": entry.category,
+                        "text": entry.text,
                         "bbox": tb,
                         "wire_segment": seg,
-                        "element_index": idx,
+                        "element_index": entry.element_index,
                     }
                 )
     return findings
 
 
-def audit_text_crossings(svg: str) -> dict[str, int]:
+def audit_text_crossings(
+    svg: str,
+    *,
+    scene: ParsedSchematicScene | None = None,
+) -> dict[str, int]:
     """Count signal wire intersections with header, instance_name, device_value, and dc_op text boxes."""
     counts: dict[str, int] = {
         "header": 0,
@@ -462,8 +301,23 @@ def audit_text_crossings(svg: str) -> dict[str, int]:
         "device_value": 0,
         "dc_op": 0,
     }
-    for finding in text_crossing_details(svg):
+    for finding in text_crossing_details(svg, scene=scene):
         cat = str(finding["category"])
         if cat in counts:
             counts[cat] += 1
     return counts
+
+
+__all__ = [
+    "DefectVector",
+    "HardGateViolations",
+    "_parse_path_segments",
+    "_tag",
+    "audit_devices_above_vdd",
+    "audit_svg_viewbox_clipping",
+    "audit_text_crossings",
+    "audit_vdd_label_crossings",
+    "extract_svg_device_bboxes",
+    "extract_symbol_text_obstacles",
+    "text_crossing_details",
+]
