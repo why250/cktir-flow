@@ -1,7 +1,7 @@
 """Layer B — P1: Canonical topological ordering, rail/island discovery, and symmetry-safe Tarjan SCC cuts."""
 from __future__ import annotations
 
-from collections import defaultdict, deque
+from collections import defaultdict
 
 from cktir.model import Module
 from cktir.motifs import Motif, classify_rails, detect_motifs
@@ -121,7 +121,7 @@ def _protected_symmetry_pairs(module: Module, motifs: list[Motif]) -> set[frozen
     """Collect all symmetric pairs (cross-coupled, mirror, diff-pair) that must never be single-side cut."""
     protected: set[frozenset[str]] = set()
     for m in motifs:
-        if m.kind in ("cross_coupled", "current_mirror", "diff_pair") and len(m.devices) >= 2:
+        if m.kind in ("cross_coupled_pair", "cross_coupled", "current_mirror", "diff_pair") and len(m.devices) >= 2:
             for i in range(len(m.devices)):
                 for j in range(i + 1, len(m.devices)):
                     protected.add(frozenset((m.devices[i], m.devices[j])))
@@ -129,51 +129,6 @@ def _protected_symmetry_pairs(module: Module, motifs: list[Motif]) -> set[frozen
         if isinstance(pair, (list, tuple)) and len(pair) == 2:
             protected.add(frozenset((str(pair[0]), str(pair[1]))))
     return protected
-
-
-def _find_signal_islands(module: Module, all_rails: set[str]) -> tuple[frozenset[str], ...]:
-    """Partition devices and instances into connected signal islands (ignoring power/ground rails)."""
-    undir: dict[str, set[str]] = defaultdict(set)
-    net_members: dict[str, list[str]] = defaultdict(list)
-
-    all_nodes: list[str] = []
-    for ref in sorted(module.devices):
-        all_nodes.append(ref)
-        for net in module.devices[ref].pins.values():
-            if net and net not in all_rails:
-                net_members[net].append(ref)
-    for iname in sorted(module.instances):
-        node = f"inst:{iname}"
-        all_nodes.append(node)
-        for net in module.instances[iname].pin_bindings.values():
-            if net and net not in all_rails:
-                net_members[net].append(node)
-
-    for members in net_members.values():
-        uniq = sorted(set(members))
-        for i in range(len(uniq)):
-            for j in range(i + 1, len(uniq)):
-                undir[uniq[i]].add(uniq[j])
-                undir[uniq[j]].add(uniq[i])
-
-    visited: set[str] = set()
-    islands: list[frozenset[str]] = []
-    for node in sorted(all_nodes):
-        if node in visited:
-            continue
-        comp: set[str] = set()
-        q: deque[str] = deque([node])
-        visited.add(node)
-        while q:
-            cur = q.popleft()
-            comp.add(cur)
-            for nb in sorted(undir.get(cur, ())):
-                if nb not in visited:
-                    visited.add(nb)
-                    q.append(nb)
-        islands.append(frozenset(comp))
-    islands.sort(key=lambda s: (-len(s), min(s)))
-    return tuple(islands)
 
 
 def run_p1_topology(module: Module) -> PassSnapshot:
@@ -187,7 +142,6 @@ def run_p1_topology(module: Module) -> PassSnapshot:
 
     motifs = detect_motifs(module)
     protected_pairs = _protected_symmetry_pairs(module, motifs)
-    islands = _find_signal_islands(module, all_rails)
 
     adj, edge_nets = _build_directed_signal_graph(module, all_rails)
     sccs = _tarjan_sccs(all_nodes, adj)
@@ -224,7 +178,6 @@ def run_p1_topology(module: Module) -> PassSnapshot:
         instance_order=instance_order,
         power_rails=frozenset(power_rails),
         ground_rails=frozenset(ground_rails),
-        signal_islands=islands,
         feedback_cuts=frozenset(feedback_cuts),
         motifs=tuple(motifs),
     )

@@ -11,8 +11,6 @@ from ..layer_a.primitives import SymbolRender
 
 if TYPE_CHECKING:
     from ..layer_d.scorer import TieredScoreReport
-    from .spqr_decomp import SPQRComponent
-    from .wl_symmetry import WLMirrorOrbit
 
 
 @dataclass(frozen=True)
@@ -21,7 +19,7 @@ class SymmetryPair:
 
     left_ref: str
     right_ref: str
-    kind: str  # "diff_pair" | "current_mirror" | "cross_coupled" | "match" | "wl_mirror"
+    kind: str  # "diff_pair" | "current_mirror" | "cross_coupled_pair" | "match" | "wl_mirror"
 
 
 @dataclass(frozen=True)
@@ -78,19 +76,16 @@ class PassSnapshot:
     instance_order: tuple[str, ...] = ()
     power_rails: frozenset[str] = field(default_factory=frozenset)
     ground_rails: frozenset[str] = field(default_factory=frozenset)
-    signal_islands: tuple[frozenset[str], ...] = ()
     feedback_cuts: frozenset[str] = field(default_factory=frozenset)
 
     # P2: Symmetry axes, bipartite 1-WL mirror orbits & explicit flow spine
     motifs: tuple[Motif, ...] = ()
     cktir_boxes: tuple[SchematicBox, ...] = ()
     symmetry_pairs: tuple[SymmetryPair, ...] = ()
-    wl_mirror_orbits: tuple[WLMirrorOrbit, ...] = ()
     flow_spine: tuple[str, ...] = ()
 
     # P3: Quotient boxes, 3-pole SPQR components & folded multi-row passive arrays
     quotient_boxes: tuple[QuotientBox, ...] = ()
-    spqr_components: tuple[SPQRComponent, ...] = ()
     folded_arrays: tuple[FoldedArrayGroup, ...] = ()
     parallel_fold_groups: tuple[ParallelFoldGroup, ...] = ()
 
@@ -105,10 +100,6 @@ class PassSnapshot:
     internally_routed_nets: frozenset[str] = field(default_factory=frozenset)
     placement_strategy: str = ""
     fallback_reason: str = ""
-
-    # P5: Shunt/bypass corridor attachments & local substrate ties
-    shunt_attachments: tuple[tuple[str, str], ...] = ()
-    substrate_ties: tuple[tuple[str, str], ...] = ()
 
     # P6: Routed wires, trimmed rails, port badges, and full-extrema viewBox
     wires_svg: tuple[str, ...] = ()
@@ -126,7 +117,6 @@ class PassSnapshot:
     viewbox: tuple[float, float, float, float] = (0.0, 0.0, 720.0, 340.0)
 
     # P7: Three-tier annotations & final SVG
-    annotations_svg: tuple[str, ...] = ()
     svg: str = ""
     score_report: TieredScoreReport | None = None
 

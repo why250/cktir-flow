@@ -12,7 +12,7 @@ from cktir.model import Device, Module, Port
 from cktir_flow import FlowConfig, FlowSchematicCompiler
 from cktir_flow.cli import build_parser
 from cktir_flow.layer_a.primitives import render_device_symbol
-from cktir_flow.layer_b.candidate_select import (
+from cktir_flow.layer_b.candidates import (
     build_candidate_configs,
     compute_combined_score,
     select_best_candidate,
@@ -128,9 +128,14 @@ def test_pr1_publish_calibration_loop_dashboard_and_bt_weights() -> None:
         "reasons": [],
     }
     md = pub._render_dashboard(rec, None, triggers, held_json)
-    assert "## Top Held-Out Wire-Length Offenders" in md
-    assert "`offender_a`" in md
-    assert "+950.5" in md
+    assert "## Split Summary" in md
+    assert "## Held-Out Mean Feature Deltas" in md
+    assert "92.0%" in md
+    # Blind-set isolation: never leak individual held-out circuit IDs or rows
+    assert "Top Held-Out" not in md
+    assert "offender_a" not in md
+    assert "offender_b" not in md
+    assert "`c1`" not in md
 
 
 # ---------------------------------------------------------------------------

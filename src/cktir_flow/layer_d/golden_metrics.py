@@ -1,18 +1,37 @@
 """Layer D: Style-agnostic SVG geometry feature extractor for golden-corpus calibration."""
 from __future__ import annotations
 
-import math
-import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
-from .defects import _parse_path_segments, _tag
-from .visual_audit import audit_svg_text_clipping, audit_svg_text_overlaps, audit_wire_wire_crossings
+from .scene import (
+    IDENTITY_AFFINE as _IDENTITY,
+)
+from .scene import (
+    ParsedSchematicScene,
+    parse_schematic_svg_once,
+)
+from .scene import (
+    apply_point as _apply_pt,
+)
+from .scene import (
+    mul_affine as _mul_affine,
+)
+from .scene import (
+    parse_path_segments as _parse_path_segments,
+)
+from .scene import (
+    parse_points_segments as _parse_points_segments,
+)
+from .scene import (
+    parse_transform as _parse_transform,
+)
+from .scene import (
+    svg_tag as _tag,
+)
+from .visual_audit import audit_svg_text_clipping, audit_svg_text_overlaps
 
-_NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
-_TF_CMD_RE = re.compile(r"(translate|scale|rotate|matrix)\s*\(([^)]*)\)")
 _GEOM_TAGS: frozenset[str] = frozenset({"line", "path", "circle", "polygon", "polyline", "rect"})
-_IDENTITY: tuple[float, float, float, float, float, float] = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 
 
 @dataclass(frozen=True)
@@ -40,51 +59,6 @@ class LayoutFeatureVector:
         }
 
 
-def _mul_affine(m1: tuple[float, ...], m2: tuple[float, ...]) -> tuple[float, float, float, float, float, float]:
-    a1, b1, c1, d1, e1, f1 = m1
-    a2, b2, c2, d2, e2, f2 = m2
-    return (a1 * a2 + c1 * b2, b1 * a2 + d1 * b2, a1 * c2 + c1 * d2, b1 * c2 + d1 * d2,
-            a1 * e2 + c1 * f2 + e1, b1 * e2 + d1 * f2 + f1)
-
-
-def _parse_transform(tf_str: str) -> tuple[float, float, float, float, float, float]:
-    if not tf_str:
-        return _IDENTITY
-    mat = _IDENTITY
-    for cmd, args_str in _TF_CMD_RE.findall(tf_str):
-        vals = [float(v) for v in _NUM_RE.findall(args_str)]
-        if cmd == "translate" and vals:
-            mat = _mul_affine(mat, (1.0, 0.0, 0.0, 1.0, vals[0], vals[1] if len(vals) > 1 else 0.0))
-        elif cmd == "scale" and vals:
-            mat = _mul_affine(mat, (vals[0], 0.0, 0.0, vals[1] if len(vals) > 1 else vals[0], 0.0, 0.0))
-        elif cmd == "rotate" and vals:
-            ca, sa = math.cos(math.radians(vals[0])), math.sin(math.radians(vals[0]))
-            rot = (ca, sa, -sa, ca, 0.0, 0.0)
-            if len(vals) >= 3:
-                cx, cy = vals[1], vals[2]
-                mat = _mul_affine(_mul_affine(_mul_affine(mat, (1.0, 0.0, 0.0, 1.0, cx, cy)), rot), (1.0, 0.0, 0.0, 1.0, -cx, -cy))
-            else:
-                mat = _mul_affine(mat, rot)
-        elif cmd == "matrix" and len(vals) == 6:
-            mat = _mul_affine(mat, (vals[0], vals[1], vals[2], vals[3], vals[4], vals[5]))
-    return mat
-
-
-def _apply_pt(m: tuple[float, ...], x: float, y: float) -> tuple[float, float]:
-    return (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
-
-
-def _parse_points_segments(points_str: str, *, closed: bool = False) -> list[tuple[float, float, float, float]]:
-    nums = [float(x) for x in _NUM_RE.findall(points_str or "")]
-    pts = [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
-    if len(pts) < 2:
-        return []
-    segs = [(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) for i in range(len(pts) - 1)]
-    if closed and len(pts) >= 3:
-        segs.append((pts[-1][0], pts[-1][1], pts[0][0], pts[0][1]))
-    return segs
-
-
 def _is_symbol_group(elem: ET.Element) -> bool:
     if _tag(elem) != "g":
         return False
@@ -103,7 +77,7 @@ def _bbox_of_subtree(
     ys: list[float] = []
     prim_count = 0
 
-    def _add_pts(tf: tuple[float, ...], pts: list[tuple[float, float]]) -> None:
+    def _add_pts(tf: tuple[float, float, float, float, float, float], pts: list[tuple[float, float]]) -> None:
         for px, py in pts:
             wx, wy = _apply_pt(tf, px, py)
             xs.append(wx)
@@ -177,7 +151,10 @@ def _union_bbox_area(boxes: list[tuple[float, float, float, float]]) -> float:
     return total
 
 
-def _collect_group_bboxes(root: ET.Element) -> tuple[list[tuple[float, float, float, float]], set[int]]:
+def _collect_group_bboxes(
+    root: ET.Element,
+    viewbox: tuple[float, float, float, float] | None,
+) -> tuple[list[tuple[float, float, float, float]], set[int]]:
     """Extract world-space symbol bboxes from classed/data-symbol groups or classless leaf-<g> fallback."""
     boxes: list[tuple[float, float, float, float]] = []
     symbol_nodes: set[int] = set()
@@ -196,8 +173,7 @@ def _collect_group_bboxes(root: ET.Element) -> tuple[list[tuple[float, float, fl
     if boxes:
         return boxes, symbol_nodes
 
-    vb = [float(x) for x in _NUM_RE.findall(root.attrib.get("viewBox", ""))]
-    canvas_area = (vb[2] * vb[3]) if len(vb) == 4 and vb[2] > 0 and vb[3] > 0 else 1e9
+    canvas_area = (viewbox[2] * viewbox[3]) if (viewbox is not None and viewbox[2] > 0 and viewbox[3] > 0) else 1e9
 
     def _walk_classless(node: ET.Element, tf: tuple[float, float, float, float, float, float]) -> None:
         if _tag(node) == "g":
@@ -323,14 +299,17 @@ def _count_interior_departures(segs: list[tuple[float, float, float, float]], bo
     return defects
 
 
-def extract_layout_features(svg: str) -> LayoutFeatureVector:
+def extract_layout_features(
+    svg: str,
+    *,
+    scene: ParsedSchematicScene | None = None,
+) -> LayoutFeatureVector:
     """Extract style-agnostic geometric features identically for Golden and Flow SVGs."""
-    try:
-        root = ET.fromstring(svg)
-    except ET.ParseError:
+    sc = scene or parse_schematic_svg_once(svg)
+    if sc.root is None:
         return LayoutFeatureVector(0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0.0)
 
-    boxes, symbol_nodes = _collect_group_bboxes(root)
+    boxes, symbol_nodes = _collect_group_bboxes(sc.root, sc.viewbox)
     if boxes:
         cell_boxes = [
             (b[0] - max(0.0, (48.0 - (b[2] - b[0])) * 0.5), b[1] - max(0.0, (48.0 - (b[3] - b[1])) * 0.5),
@@ -342,16 +321,15 @@ def extract_layout_features(svg: str) -> LayoutFeatureVector:
         env_w, env_h = max(1.0, max_x - min_x), max(1.0, max_y - min_y)
         util, ar = min(1.0, _union_bbox_area(cell_boxes) / (env_w * env_h)), max(env_w / env_h, env_h / env_w)
     else:
-        vb = [float(x) for x in _NUM_RE.findall(root.attrib.get("viewBox", ""))]
-        vw, vh = (vb[2], vb[3]) if len(vb) == 4 else (1.0, 1.0)
+        vw, vh = (sc.viewbox[2], sc.viewbox[3]) if sc.viewbox is not None else (1.0, 1.0)
         util, ar = 0.0, max(vw / max(1.0, vh), vh / max(1.0, vw))
 
-    net_count, total_len, total_bends, stub_count, segs, net_segs = _collect_wire_stats(root, symbol_nodes)
-    crossings = max(audit_wire_wire_crossings(svg), _count_orthogonal_crossings(net_segs))
+    net_count, total_len, total_bends, stub_count, segs, net_segs = _collect_wire_stats(sc.root, symbol_nodes)
+    crossings = _count_orthogonal_crossings(net_segs)
     return LayoutFeatureVector(
         area_utilization=round(util, 4), aspect_ratio=round(ar, 3),
         wire_bends_per_net=round(total_bends / net_count, 3), wire_len_per_net=round(total_len / net_count, 2),
         wire_crossings_per_net=round(crossings / net_count, 3), local_stub_ratio=round(min(1.0, stub_count / max(1, net_count)), 4),
-        text_overlaps=audit_svg_text_overlaps(svg), text_clipping=audit_svg_text_clipping(svg),
+        text_overlaps=audit_svg_text_overlaps(svg, scene=sc), text_clipping=audit_svg_text_clipping(svg, scene=sc),
         terminal_departures=_count_interior_departures(segs, boxes), symmetry_alignment=_compute_symmetry_alignment(boxes),
     )

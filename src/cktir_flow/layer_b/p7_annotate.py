@@ -1,19 +1,24 @@
 """Layer B — P7: Three-tier collision-free annotation, DC OP overlay, SVG assembly, and Layer D full audit."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+from collections.abc import Mapping, Sequence
 from html import escape
 
 from cktir.model import Module
 from cktir.schematic import CompiledSchematic, LayoutMetrics
 
 from ..config import FlowConfig
-from ..layer_a.primitives import compute_compactness_metrics, count_overlaps
-from ..layer_a.theme import get_theme
+from ..layer_a.primitives import SymbolRender, compute_compactness_metrics, count_overlaps
+from ..layer_a.theme import SchematicTheme, get_theme
 from ..layer_c.ortho_router import count_wire_crossings, segment_hits_box
 from ..layer_d import apply_score_to_metrics, evaluate_compiled_schematic
 from .p4_parallel_fold import apply_compact_labels, expand_viewbox_for_texts, reflow_collided_device_labels
 from .snapshot import PassSnapshot
+
+_HEADER_SCORE_RE = re.compile(
+    r'(<text\b[^>]*class="schematic-header-meta"[^>]*>[^<]*?score:\s*)-?\d+(?:\.\d+)?(</text>)'
+)
 
 
 def _format_dc_op_value(key: str, val: float) -> str:
@@ -60,7 +65,6 @@ def _build_dc_op_annotations(
     placed_devs = dict(snap.placed_devs)
     placed_insts = dict(snap.placed_insts)
 
-    # Map lowercase net names and device refs to anchor coordinates
     net_anchors: dict[str, tuple[float, float]] = {}
     dev_anchors: dict[str, tuple[float, float]] = {}
     for ref in sorted(placed_devs):
@@ -88,7 +92,6 @@ def _build_dc_op_annotations(
     added_boxes: list[tuple[float, float, float, float]] = []
     callout_rows: list[tuple[str, str]] = []
 
-    # Tier 1 (direct) + Tier 2 (8-neighborhood offset)
     tier_offsets = (
         (10.0, -14.0),
         (10.0, 14.0),
@@ -142,7 +145,6 @@ def _build_dc_op_annotations(
         if not placed:
             callout_rows.append((key, val_str))
 
-    # Tier 3: High-density callout box docked cleanly outside active schematic on the right margin
     if callout_rows:
         max_chars = max(len(f"{k}  {v}") for k, v in callout_rows)
         box_w = max(168.0, max_chars * 6.0 + 24.0)
@@ -174,6 +176,79 @@ def _build_dc_op_annotations(
     return svg_group, added_boxes, (vx, vy, vw, vh)
 
 
+def _build_svg(
+    module: Module,
+    snap: PassSnapshot,
+    *,
+    render_devs: Mapping[str, SymbolRender],
+    placed_insts: Mapping[str, SymbolRender],
+    mutual_svg: Sequence[str],
+    dc_op_svg: Sequence[str],
+    viewbox: tuple[float, float, float, float],
+    theme: SchematicTheme,
+    cfg: FlowConfig,
+    motif_summary: str,
+    subtitle: str,
+    utilization: float,
+    score_val: float = 100.0,
+) -> str:
+    """Assemble final SVG once and run compact-label, collision reflow, and viewBox expansion."""
+    vx, vy, vw, vh = viewbox
+    header_x = vx + 24.0
+    header_y = vy + 34.0
+    meta_txt = f"flow · motifs: {motif_summary} · util: {utilization:.0%} · score: {score_val:.1f}"
+    title_w = (len(module.name) + len(module.kind) + 3) * 17.0 * 0.56
+    meta_w = len(meta_txt) * 10.5 * 0.56
+    eff_vw = vw if cfg.minimal_frame else max(vw, float(int(title_w + meta_w + 84.0)))
+    svg_lines: list[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" data-theme="{escape(theme.name)}" '
+        f'width="{int(eff_vw)}" height="{int(vh)}" '
+        f'viewBox="{int(vx)} {int(vy)} {int(eff_vw)} {int(vh)}" '
+        f'font-family="{escape(theme.font_family)}">',
+    ]
+    if theme.name != "classic":
+        svg_lines.append(theme.to_svg_style_block())
+    if cfg.minimal_frame:
+        svg_lines.append(
+            f'  <rect class="schematic-bg" x="{vx:.1f}" y="{vy:.1f}" width="{vw:.1f}" height="{vh:.1f}" '
+            f'fill="{theme.canvas_bg}" stroke="none"/>'
+        )
+    else:
+        svg_lines.extend(
+            [
+                f'  <rect class="schematic-bg" x="{vx + 0.5:.1f}" y="{vy + 0.5:.1f}" width="{eff_vw - 1:.1f}" height="{vh - 1:.1f}" '
+                f'fill="{theme.canvas_bg}" stroke="{theme.canvas_border}" stroke-width="1" rx="10"/>',
+                f'  <line class="schematic-header-divider" x1="{vx + 20:.1f}" y1="{vy + 68:.1f}" x2="{vx + eff_vw - 20:.1f}" y2="{vy + 68:.1f}" '
+                f'stroke="{theme.header_divider}" stroke-width="1.2"/>',
+                f'  <text class="schematic-header-title" x="{header_x:.1f}" y="{header_y:.1f}" font-size="17" font-weight="700" fill="{theme.header_title}">'
+                f'{escape(module.name)} <tspan font-size="13" font-weight="500" fill="{theme.header_kind}">({escape(module.kind)})</tspan></text>',
+                f'  <text class="schematic-header-subtitle" x="{header_x:.1f}" y="{vy + 54:.1f}" font-size="11.5" fill="{theme.header_subtitle}">{escape(subtitle)}</text>',
+                f'  <text class="schematic-header-meta" x="{vx + eff_vw - 24:.1f}" y="{header_y:.1f}" text-anchor="end" font-size="10.5" fill="{theme.header_meta}">'
+                f"flow · motifs: {escape(motif_summary)} · util: {utilization:.0%} · score: {score_val:.1f}</text>",
+            ]
+        )
+    svg_lines.extend(
+        [
+            *snap.wires_svg,
+            *snap.rail_flags_svg,
+            *snap.port_badges_svg,
+            *(sym.svg for sym in render_devs.values()),
+            *(sym.svg for sym in placed_insts.values()),
+            *mutual_svg,
+            *dc_op_svg,
+            "</svg>",
+        ]
+    )
+    return expand_viewbox_for_texts(
+        reflow_collided_device_labels(apply_compact_labels("\n".join(svg_lines) + "\n", label_style=cfg.label_style))
+    )
+
+
+def _patch_header_score(svg: str, score_val: float) -> str:
+    """Update the rendered header score text in place without rebuilding or reflowing the SVG."""
+    return _HEADER_SCORE_RE.sub(rf"\g<1>{score_val:.1f}\2", svg, count=1)
+
+
 def run_p7_annotate(
     module: Module,
     snap: PassSnapshot,
@@ -181,7 +256,7 @@ def run_p7_annotate(
     dc_op: Mapping[str, float] | None = None,
     config: FlowConfig | None = None,
 ) -> tuple[PassSnapshot, CompiledSchematic]:
-    """Execute P7: assemble final SVG with 3-tier DC OP overlay, full-extrema viewBox, and Layer D audit."""
+    """Execute P7: assemble final SVG once with 3-tier DC OP overlay, full-extrema viewBox, and Layer D audit."""
     cfg = config or FlowConfig()
     from ..layer_a.primitives import _device_subtitle_simple
     from ..layer_a.symbols_rf import draw_mutual_coupling_arc, resolve_coupled_mutual_refs
@@ -251,54 +326,6 @@ def run_p7_annotate(
     )
     subtitle = module.desc or f"CktIR Flow Schematic ({motif_summary})"
 
-    def _build_svg(score_val: float) -> str:
-        header_x = vx + 24.0
-        header_y = vy + 34.0
-        meta_txt = f"flow · motifs: {motif_summary} · util: {utilization:.0%} · score: {score_val:.1f}"
-        title_w = (len(module.name) + len(module.kind) + 3) * 17.0 * 0.56
-        meta_w = len(meta_txt) * 10.5 * 0.56
-        eff_vw = vw if cfg.minimal_frame else max(vw, float(int(title_w + meta_w + 84.0)))
-        svg_lines: list[str] = [
-            f'<svg xmlns="http://www.w3.org/2000/svg" data-theme="{escape(theme.name)}" '
-            f'width="{int(eff_vw)}" height="{int(vh)}" '
-            f'viewBox="{int(vx)} {int(vy)} {int(eff_vw)} {int(vh)}" '
-            f'font-family="{escape(theme.font_family)}">',
-        ]
-        if theme.name != "classic":
-            svg_lines.append(theme.to_svg_style_block())
-        if cfg.minimal_frame:
-            svg_lines.append(
-                f'  <rect class="schematic-bg" x="{vx:.1f}" y="{vy:.1f}" width="{vw:.1f}" height="{vh:.1f}" '
-                f'fill="{theme.canvas_bg}" stroke="none"/>'
-            )
-        else:
-            svg_lines.extend(
-                [
-                    f'  <rect class="schematic-bg" x="{vx + 0.5:.1f}" y="{vy + 0.5:.1f}" width="{eff_vw - 1:.1f}" height="{vh - 1:.1f}" '
-                    f'fill="{theme.canvas_bg}" stroke="{theme.canvas_border}" stroke-width="1" rx="10"/>',
-                    f'  <line class="schematic-header-divider" x1="{vx + 20:.1f}" y1="{vy + 68:.1f}" x2="{vx + eff_vw - 20:.1f}" y2="{vy + 68:.1f}" '
-                    f'stroke="{theme.header_divider}" stroke-width="1.2"/>',
-                    f'  <text class="schematic-header-title" x="{header_x:.1f}" y="{header_y:.1f}" font-size="17" font-weight="700" fill="{theme.header_title}">'
-                    f'{escape(module.name)} <tspan font-size="13" font-weight="500" fill="{theme.header_kind}">({escape(module.kind)})</tspan></text>',
-                    f'  <text class="schematic-header-subtitle" x="{header_x:.1f}" y="{vy + 54:.1f}" font-size="11.5" fill="{theme.header_subtitle}">{escape(subtitle)}</text>',
-                    f'  <text class="schematic-header-meta" x="{vx + eff_vw - 24:.1f}" y="{header_y:.1f}" text-anchor="end" font-size="10.5" fill="{theme.header_meta}">'
-                    f"flow · motifs: {escape(motif_summary)} · util: {utilization:.0%} · score: {score_val:.1f}</text>",
-                ]
-            )
-        svg_lines.extend(
-            [
-                *snap.wires_svg,
-                *snap.rail_flags_svg,
-                *snap.port_badges_svg,
-                *(sym.svg for sym in render_devs.values()),
-                *(sym.svg for sym in placed_insts.values()),
-                *mutual_svg,
-                *dc_op_svg,
-                "</svg>",
-            ]
-        )
-        return expand_viewbox_for_texts(reflow_collided_device_labels(apply_compact_labels("\n".join(svg_lines) + "\n", label_style=cfg.label_style)))
-
     prelim_metrics = LayoutMetrics(
         device_count=len(placed_devs),
         instance_count=len(placed_insts),
@@ -313,8 +340,23 @@ def run_p7_annotate(
         wire_device_crossings=crossings,
         label_collisions=label_collisions,
     )
+    assembled_svg = _build_svg(
+        module,
+        snap,
+        render_devs=render_devs,
+        placed_insts=placed_insts,
+        mutual_svg=mutual_svg,
+        dc_op_svg=dc_op_svg,
+        viewbox=final_vb,
+        theme=theme,
+        cfg=cfg,
+        motif_summary=motif_summary,
+        subtitle=subtitle,
+        utilization=utilization,
+        score_val=100.0,
+    )
     compiled = CompiledSchematic(
-        svg=_build_svg(100.0),
+        svg=assembled_svg,
         motifs=list(snap.motifs),
         metrics=prelim_metrics,
         boxes=list(snap.cktir_boxes),
@@ -330,7 +372,8 @@ def run_p7_annotate(
         snapshot=snap,
     )
     compiled.metrics = apply_score_to_metrics(compiled.metrics, report)
-    compiled.svg = _build_svg(compiled.metrics.layout_score)
+    if not cfg.minimal_frame:
+        compiled.svg = _patch_header_score(compiled.svg, compiled.metrics.layout_score)
 
     final_snap = snap.evolve("P7", viewbox=final_vb, svg=compiled.svg, score_report=report)
     return final_snap, compiled

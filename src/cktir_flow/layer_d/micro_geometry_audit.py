@@ -1,7 +1,6 @@
 """Layer D — Deterministic micro-geometry readability audits for compiled schematics."""
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
@@ -10,12 +9,11 @@ from typing import Any
 from cktir.model import Module
 
 from ..layer_a.primitives import SymbolRender
+from .scene import ParsedSchematicScene, parse_schematic_svg_once
 
 _ACTIVE_KINDS: frozenset[str] = frozenset({"nmos", "pmos", "npn", "pnp"})
 _TWO_TERM_KINDS: frozenset[str] = frozenset({"res", "cap", "ind", "diode", "isrc", "vsrc"})
 _PASSIVE_KINDS: frozenset[str] = frozenset({"res", "cap", "ind"})
-_PATH_D_RE = re.compile(r'<path[^>]*\bd="([^"]+)"')
-_TOKEN_RE = re.compile(r"[ML]\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)")
 
 
 @dataclass(frozen=True)
@@ -46,26 +44,14 @@ class MicroGeometryAuditReport:
         }
 
 
-def extract_svg_wire_segments(svg_text: str) -> list[tuple[float, float, float, float]]:
+def extract_svg_wire_segments(
+    svg_text: str,
+    *,
+    scene: ParsedSchematicScene | None = None,
+) -> list[tuple[float, float, float, float]]:
     """Extract orthogonal wire segments from ``data-net`` SVG ``<path>`` elements."""
-    segs: list[tuple[float, float, float, float]] = []
-    for line in svg_text.splitlines():
-        if "data-net=" not in line or "<path" not in line:
-            continue
-        m = _PATH_D_RE.search(line)
-        if not m:
-            continue
-        d_attr = m.group(1)
-        cur: tuple[float, float] | None = None
-        for part in re.finditer(r"([ML])\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)", d_attr):
-            cmd, xs, ys = part.group(1), float(part.group(2)), float(part.group(3))
-            if cmd == "M":
-                cur = (xs, ys)
-            elif cmd == "L" and cur is not None:
-                if abs(cur[0] - xs) >= 0.5 or abs(cur[1] - ys) >= 0.5:
-                    segs.append((cur[0], cur[1], xs, ys))
-                cur = (xs, ys)
-    return segs
+    sc = scene or parse_schematic_svg_once(svg_text)
+    return list(sc.data_net_wire_segments)
 
 
 def _is_vertical_two_term(sym: SymbolRender) -> bool:

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from cktir.model import Device, Instance
 
+from .device_catalog import axis_anchor_for_kind, is_four_terminal_device, is_varactor_device
 from .grid import Direction
 from .symmetry import D4_IDENTITY, D4Transform, PinSwapGroup
 
@@ -273,7 +274,34 @@ def build_device_box(
             axis_anchor=(0.0, 0.0),
             transform=transform,
         )
-    if (kind == "cap" and "CTRL" in device.pins) or kind == "varicap":
+    if kind == "mutual":
+        return GeometricBox(
+            box_id=device.ref,
+            kind=kind,
+            half_w=36.0,
+            half_h=14.0,
+            pins=(),
+            axis_anchor=axis_anchor_for_kind(kind),
+            transform=transform,
+        )
+    if is_four_terminal_device(device):
+        pins = (
+            PinPort("CP", -34.0, -14.0, Direction.LEFT),
+            PinPort("CN", -34.0, 14.0, Direction.LEFT),
+            PinPort("P", 34.0, -14.0, Direction.RIGHT),
+            PinPort("N", 34.0, 14.0, Direction.RIGHT),
+        )
+        return GeometricBox(
+            box_id=device.ref,
+            kind=kind,
+            half_w=26.0,
+            half_h=28.0,
+            pins=pins,
+            axis_anchor=axis_anchor_for_kind(kind),
+            transform=transform,
+            pin_swapped=pin_swapped,
+        )
+    if is_varactor_device(device):
         pins = (
             PinPort("P", 0.0, -34.0, Direction.UP),
             PinPort("N", 0.0, 34.0, Direction.DOWN),

@@ -9,6 +9,12 @@ from dataclasses import dataclass
 from cktir.model import Device, Module
 
 from ..layer_a.primitives import SymbolRender
+from ..layer_b.netlist_query import (
+    device_touches_conducting as _touches_conducting,
+)
+from ..layer_b.netlist_query import (
+    other_conducting_net as _other_conducting_net,
+)
 from ..layer_b.snapshot import QuotientBox
 from .dc_stratify import PlacementResult
 from .ortho_router import _channel_axis_dx
@@ -27,30 +33,7 @@ class FlowColumnSlot:
     is_horizontal_pair: bool = False
 
 
-def _other_conducting_net(dev: Device, entry_net: str) -> str:
-    kind = dev.kind.lower()
-    if kind in ("nmos", "pmos"):
-        d_n, s_n = dev.pins.get("D", ""), dev.pins.get("S", "")
-        return s_n if d_n == entry_net else (d_n if s_n == entry_net else "")
-    if kind in ("npn", "pnp"):
-        c_n, e_n = dev.pins.get("C", ""), dev.pins.get("E", "")
-        return c_n if e_n == entry_net else (e_n if c_n == entry_net else "")
-    if kind == "diode":
-        a_n, k_n = dev.pins.get("A", ""), dev.pins.get("K", "")
-        return k_n if a_n == entry_net else (a_n if k_n == entry_net else "")
-    p_n, n_n = dev.pins.get("P", ""), dev.pins.get("N", "")
-    return n_n if p_n == entry_net else (p_n if n_n == entry_net else "")
 
-
-def _touches_conducting(dev: Device, net: str) -> bool:
-    kind = dev.kind.lower()
-    if kind in ("nmos", "pmos"):
-        return net in (dev.pins.get("D", ""), dev.pins.get("S", ""))
-    if kind in ("npn", "pnp"):
-        return net in (dev.pins.get("C", ""), dev.pins.get("E", ""))
-    if kind == "diode":
-        return net in (dev.pins.get("A", ""), dev.pins.get("K", ""))
-    return net in (dev.pins.get("P", ""), dev.pins.get("N", ""))
 
 
 def _downward_exit_net(dev: Device, power_rails: set[str], ground_rails: set[str]) -> str:

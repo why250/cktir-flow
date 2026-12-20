@@ -7,24 +7,8 @@ from collections.abc import Sequence
 
 from cktir.model import Module
 
-from ..layer_a.primitives import SymbolRender, render_device_symbol
-
-
-def _infer_flip_x(sym: SymbolRender) -> bool:
-    """Infer whether a rendered 3-terminal symbol was horizontally flipped."""
-    g_pt = sym.pins.get("G") or sym.pins.get("B")
-    d_pt = sym.pins.get("D") or sym.pins.get("C")
-    if g_pt is not None and d_pt is not None:
-        return g_pt[0] > d_pt[0]
-    return False
-
-
-def _infer_horizontal(sym: SymbolRender) -> bool:
-    """Infer whether a 2-terminal passive symbol was rendered horizontally."""
-    if len(sym.pins) != 2:
-        return False
-    pts = list(sym.pins.values())
-    return abs(pts[0][0] - pts[1][0]) > abs(pts[0][1] - pts[1][1])
+from ..layer_a.primitives import SymbolRender, rerender_symbol, symbol_center
+from ..layer_b.netlist_query import UnionFind
 
 
 def _has_dev_overlap(devs: dict[str, SymbolRender], pad: float = 4.0) -> bool:
@@ -60,33 +44,15 @@ def compact_excess_canyons_2d(
         return placed_devs, False
 
     def _build_groups(cur_devs: dict[str, SymbolRender], axis: int) -> list[list[str]]:
-        refs = sorted(cur_devs.keys())
-        parent = {r: r for r in refs}
-
-        def _find(x: str) -> str:
-            while parent[x] != x:
-                parent[x] = parent[parent[x]]
-                x = parent[x]
-            return x
-
-        def _union(a: str, b: str) -> None:
-            if a in parent and b in parent:
-                ra, rb = _find(a), _find(b)
-                if ra != rb:
-                    parent[rb] = ra
-
+        uf = UnionFind(sorted(cur_devs.keys()))
         for sp in symmetry_pairs:
             l_ref = getattr(sp, "left_ref", None)
             r_ref = getattr(sp, "right_ref", None)
             if l_ref not in cur_devs or r_ref not in cur_devs:
                 continue
             if axis == 0 or abs(cur_devs[l_ref].bbox[1] - cur_devs[r_ref].bbox[1]) <= 20.0:
-                _union(l_ref, r_ref)
-
-        groups_map: dict[str, list[str]] = defaultdict(list)
-        for r in refs:
-            groups_map[_find(r)].append(r)
-        return [sorted(mems) for mems in groups_map.values()]
+                uf.union(l_ref, r_ref)
+        return uf.groups()
 
     skip_nets = (rails or set()) | (power_rails or set()) | (ground_rails or set())
     p_rails = power_rails or set()
@@ -223,11 +189,10 @@ def compact_excess_canyons_2d(
             cand_work = dict(work)
             for r in mems:
                 sym = work[r]
-                cx = (sym.bbox[0] + sym.bbox[2]) * 0.5 + (delta if axis == 0 else 0.0)
-                cy = (sym.bbox[1] + sym.bbox[3]) * 0.5 + (delta if axis == 1 else 0.0)
-                cand_work[r] = render_device_symbol(
-                    module.devices[r], cx, cy, flip_x=_infer_flip_x(sym), horizontal=_infer_horizontal(sym)
-                )
+                base_cx, base_cy = symbol_center(sym)
+                cx = base_cx + (delta if axis == 0 else 0.0)
+                cy = base_cy + (delta if axis == 1 else 0.0)
+                cand_work[r] = rerender_symbol(module.devices[r], sym, cx=cx, cy=cy)
             if _has_dev_overlap(cand_work) or _count_rail_blocks(cand_work) > _count_rail_blocks(work):
                 continue
             if _net_hpwl_axis(cand_work, rel_nets, axis) <= before_hpwl - 10.0:

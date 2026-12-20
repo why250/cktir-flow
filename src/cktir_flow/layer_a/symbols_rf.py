@@ -62,7 +62,7 @@ def draw_bjt(
         "E": (lead_x, top_y) if is_pnp else (lead_x, bot_y),
         "C": (lead_x, bot_y) if is_pnp else (lead_x, top_y),
     }
-    return SymbolRender(svg="\n".join(lines), pins=pins, bbox=(cx - 38.0, cy - 36.0, cx + 38.0, cy + 36.0))
+    return SymbolRender(svg="\n".join(lines), pins=pins, bbox=(cx - 38.0, cy - 36.0, cx + 38.0, cy + 36.0), cx=cx, cy=cy, flip_x=flip_x)
 
 
 def draw_tcoil(
@@ -113,6 +113,8 @@ def draw_tcoil(
         svg="\n".join(lines),
         pins={"P1": p1, "P2": p2, "CT": ct},
         bbox=(cx - 36.0, cy - 30.0, cx + 36.0, cy + 36.0),
+        cx=cx,
+        cy=cy,
     )
 
 
@@ -197,10 +199,16 @@ def draw_varactor(
 
     if swap_pn:
         p_pt, n_pt = n_pt, p_pt
+    eff_flip = (bool(ctrl_top) if ctrl_top is not None else bool(flip_x)) if horizontal else bool(flip_x)
     return SymbolRender(
         svg="\n".join(lines),
         pins={"P": p_pt, "N": n_pt, "CTRL": ctrl_pt},
         bbox=bbox,
+        cx=cx,
+        cy=cy,
+        flip_x=eff_flip,
+        horizontal=horizontal,
+        swap_pn=swap_pn,
     )
 
 
@@ -257,6 +265,9 @@ def draw_four_terminal(
         svg="\n".join(lines),
         pins={"CP": cp, "CN": cn, "P": p_out, "N": n_out},
         bbox=(cx - 26.0, cy - 26.0, cx + 26.0, cy + 28.0),
+        cx=cx,
+        cy=cy,
+        swap_pn=swap_pn,
     )
 
 
@@ -286,6 +297,8 @@ def draw_mutual_badge(
         svg="\n".join(lines),
         pins={},
         bbox=(x0 - 2.0, y0 - 2.0, x0 + bw + 2.0, y0 + bh + 2.0),
+        cx=cx,
+        cy=cy,
     )
 
 

@@ -14,26 +14,6 @@ from .snapshot import PassSnapshot
 _DigitalCluster = tuple[str, list[str], list[str], set[str]]
 
 
-def build_cross_coupled_x_svg(
-    left_sym: SymbolRender,
-    right_sym: SymbolRender,
-    *,
-    stroke: str = "#0284c7",
-) -> list[str]:
-    """Emit symmetric 45-degree X-crossing diagonals for a cross-coupled pair (endpoint-only audit safe)."""
-    ld_x, ld_y = left_sym.pins["D"]
-    lg_x, lg_y = left_sym.pins["G"]
-    rd_x, rd_y = right_sym.pins["D"]
-    rg_x, rg_y = right_sym.pins["G"]
-    mid_x = (ld_x + rd_x) / 2.0
-    d1 = f"M {ld_x:.1f} {ld_y:.1f} L {mid_x - 16:.1f} {ld_y:.1f} L {mid_x + 16:.1f} {rg_y:.1f} L {rg_x:.1f} {rg_y:.1f}"
-    d2 = f"M {rd_x:.1f} {rd_y:.1f} L {mid_x + 16:.1f} {rd_y:.1f} L {mid_x - 16:.1f} {lg_y:.1f} L {lg_x:.1f} {lg_y:.1f}"
-    return [
-        f'    <path d="{d1}" fill="none" stroke="{stroke}" stroke-width="1.8" stroke-linejoin="round"/>',
-        f'    <path d="{d2}" fill="none" stroke="{stroke}" stroke-width="1.8" stroke-linejoin="round"/>',
-    ]
-
-
 def _align_gate_columns(
     module: Module,
     p_list: list[str],

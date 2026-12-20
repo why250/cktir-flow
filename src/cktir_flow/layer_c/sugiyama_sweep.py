@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from cktir.model import Module
 
-from ..layer_a.primitives import SymbolRender, count_overlaps
+from ..layer_a.primitives import SymbolRender, count_overlaps, symbol_center
 from ..layer_b.snapshot import SymmetryPair
 from .slot_actions import rerender_shifted_symbol
 
@@ -23,7 +23,7 @@ class SugiyamaSweepResult:
 
 
 def _center_xy(sym: SymbolRender) -> tuple[float, float]:
-    return (0.5 * (sym.bbox[0] + sym.bbox[2]), 0.5 * (sym.bbox[1] + sym.bbox[3]))
+    return symbol_center(sym)
 
 
 def _dc_tier(module: Module, ref: str, power_rails: set[str], ground_rails: set[str]) -> int:

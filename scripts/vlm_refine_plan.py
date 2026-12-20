@@ -13,25 +13,24 @@ Example:
 from __future__ import annotations
 
 import argparse
-import base64
 import copy
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
-import tempfile
-import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from cktir.import_spice import import_spice_file
 from cktir.model import Module
-from cktir.parser import load_design
 
+from _common import (
+    extract_json_object,
+    load_target_module,
+    make_vlm_image_transport,
+)
 from cktir_flow.compiler import FlowSchematicCompiler
 from cktir_flow.layer_b.semantic_plan import (
     SEMANTIC_PLAN_SCHEMA,
@@ -40,7 +39,6 @@ from cktir_flow.layer_b.semantic_plan import (
 )
 from cktir_flow.layer_d import audit_page
 
-SPICE_SUFFIXES = frozenset({".sp", ".spice", ".cir", ".net", ".cdl"})
 _USER_AGENT = "cktir-flow-vlm-refine-plan/0.28"
 _ALLOWED_PATCH_KEYS: frozenset[str] = frozenset(
     {"set_placements", "add_stub_nets", "add_groups", "set_waypoints", "set_port_sides", "rationale"}
@@ -86,39 +84,6 @@ class VlmRefineResult:
     final_defects: int
     accepted_count: int
     history: tuple[VlmRefineIteration, ...]
-
-
-def load_target_module(input_path: Path, *, subckt: str | None = None) -> Module:
-    """Load a target Module from a ``.ckt.json`` or SPICE file."""
-    if input_path.suffix.lower() in SPICE_SUFFIXES:
-        with tempfile.TemporaryDirectory(prefix="cktir_vlm_mod_") as tmp:
-            written = import_spice_file(input_path, Path(tmp))
-            if not written:
-                raise ValueError(f"No modules imported from SPICE file: {input_path}")
-            all_mods: dict[str, Module] = {}
-            root_mod: Module | None = None
-            for ckt_file in written:
-                d = load_design(ckt_file)
-                all_mods.update(d.modules)
-                root_mod = d.root
-            assert root_mod is not None
-            return all_mods.get(subckt, root_mod) if subckt else root_mod
-    design = load_design(input_path)
-    return design.modules.get(subckt, design.root) if subckt else design.root
-
-
-def extract_json_object(raw_text: str) -> dict[str, Any]:
-    """Parse a JSON object from VLM output, stripping optional markdown fences."""
-    cleaned = raw_text.strip()
-    fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, flags=re.DOTALL | re.IGNORECASE)
-    if fence:
-        cleaned = fence.group(1).strip()
-    elif "{" in cleaned and "}" in cleaned:
-        cleaned = cleaned[cleaned.index("{") : cleaned.rindex("}") + 1]
-    obj = json.loads(cleaned)
-    if not isinstance(obj, dict):
-        raise ValueError(f"Expected JSON object from VLM, got {type(obj).__name__}.")
-    return obj
 
 
 def rasterize_svg_optional(svg_text: str) -> tuple[bytes, str]:
@@ -284,67 +249,14 @@ def _make_default_vlm_transport(
     timeout: int = 90,
 ) -> VlmTransport:
     """Create a stdlib-only OpenAI-compatible or Gemini REST multimodal transport."""
-    is_gemini = (base_url is None and model.lower().startswith("gemini")) or (
-        base_url is not None and "generativelanguage.googleapis.com" in base_url
+    return make_vlm_image_transport(
+        system_prompt=_VLM_SYSTEM_PROMPT,
+        api_key=api_key,
+        model=model,
+        base_url=base_url,
+        timeout=timeout,
+        user_agent=_USER_AGENT,
     )
-
-    def _transport(image_bytes: bytes, image_mime: str, payload_ctx: dict[str, Any]) -> str:
-        prompt_text = json.dumps(payload_ctx, ensure_ascii=False)
-        b64_img = base64.b64encode(image_bytes).decode("ascii")
-        if is_gemini:
-            url = (
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-                f"?key={api_key}"
-            )
-            parts: list[dict[str, Any]] = [{"text": f"{_VLM_SYSTEM_PROMPT}\n\n{prompt_text}"}]
-            if image_mime == "image/png":
-                parts.append({"inline_data": {"mime_type": image_mime, "data": b64_img}})
-            else:
-                parts.append({"text": f"Rendered SVG:\n{image_bytes.decode('utf-8', errors='replace')[:12000]}"})
-            body = json.dumps(
-                {"contents": [{"role": "user", "parts": parts}], "generationConfig": {"temperature": 0.1}}
-            ).encode("utf-8")
-            req = urllib.request.Request(
-                url, data=body, headers={"Content-Type": "application/json", "User-Agent": _USER_AGENT}
-            )
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            return str(data["candidates"][0]["content"]["parts"][0]["text"])
-
-        url = (base_url or "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
-        user_content: list[dict[str, Any]] = [{"type": "text", "text": prompt_text}]
-        if image_mime == "image/png":
-            user_content.append(
-                {"type": "image_url", "image_url": {"url": f"data:{image_mime};base64,{b64_img}"}}
-            )
-        else:
-            user_content.append(
-                {"type": "text", "text": f"Rendered SVG:\n{image_bytes.decode('utf-8', errors='replace')[:12000]}"}
-            )
-        body = json.dumps(
-            {
-                "model": model,
-                "temperature": 0.1,
-                "messages": [
-                    {"role": "system", "content": _VLM_SYSTEM_PROMPT},
-                    {"role": "user", "content": user_content},
-                ],
-            }
-        ).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-                "User-Agent": _USER_AGENT,
-            },
-        )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        return str(data["choices"][0]["message"]["content"])
-
-    return _transport
 
 
 def run_vlm_refine_loop(

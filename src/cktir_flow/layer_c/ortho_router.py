@@ -1,7 +1,6 @@
 """Orthogonal A* routing, obstacle checking, and distant-stub rendering."""
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from html import escape
 
@@ -12,12 +11,14 @@ from .ortho_geom import (  # noqa: F401
     _ASTAR_MAX_EXPANSIONS,
     _ASTAR_STEP_COST,
     _ASTAR_WIRE_CROSS_COST,
+    _DIFF_SIGNAL_RE,
     _DISTANT_MANHATTAN,
     _DISTANT_SPAN_X,
     _channel_axis_dx,
     _count_perp_crossings,
     _count_wire_crossings,
     _index_prior_hv,
+    _is_bias_or_control_net,
     _pick_clear_trunk_y,
     _place_label_clear,
     _segment_conflicts_prior_wires,
@@ -25,24 +26,7 @@ from .ortho_geom import (  # noqa: F401
     _segment_hits_box,
     _segment_hits_other_pin,
 )
-from .stubs import _render_distant_stubs  # noqa: E402, F401
-
-_BIAS_CTRL_NET_RE = re.compile(
-    r"^(?:vb|ib|bias|vref|iref|vcm|en|enb|rst|reset|clk|clkb|pd|pdb|ctrl|sel|sw|phi|sample|comp|done|ready|valid|start|sar)[a-z0-9_\[\]]*$",
-    re.IGNORECASE,
-)
-_DIFF_SIGNAL_RE = re.compile(
-    r"^(?:in|out|vin|vout|vip|vinn|vop|von|inp|inn|outp|outn|out_p|out_n|d_in|d_out)[0-9_]*[pn]?$",
-    re.IGNORECASE,
-)
-
-
-def _is_bias_or_control_net(net: str) -> bool:
-    """Return True for non-differential bias/control/clock nets eligible for local stub promotion."""
-    n = net.strip()
-    if not n or _DIFF_SIGNAL_RE.match(n):
-        return False
-    return bool(_BIAS_CTRL_NET_RE.match(n))
+from .stubs import _render_distant_stubs  # noqa: F401
 
 
 def _route_net_orthogonal(

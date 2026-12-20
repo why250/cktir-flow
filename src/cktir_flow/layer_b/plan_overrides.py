@@ -5,7 +5,7 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from ..config import GRID_UNIT
-from ..layer_a.primitives import SymbolRender, count_overlaps, render_device_symbol
+from ..layer_a.primitives import SymbolRender, count_overlaps, rerender_symbol, symbol_center
 
 _ALLOWED_WAYPOINT_KEYS: frozenset[str] = frozenset({"net", "points"})
 _ALLOWED_CORRIDOR_KEYS: frozenset[str] = frozenset({"net", "side"})
@@ -219,7 +219,7 @@ def _device_channel_x(dev: Any, sym: SymbolRender) -> float:
         return float(sym.pins["D"][0])
     if dev.kind in ("npn", "pnp") and "C" in sym.pins:
         return float(sym.pins["C"][0])
-    return 0.5 * (sym.bbox[0] + sym.bbox[2])
+    return symbol_center(sym)[0]
 
 
 def enforce_plan_align_x(
@@ -270,18 +270,14 @@ def enforce_plan_align_x(
             if abs(dx) < 1e-6:
                 continue
             saved[ref] = sym
-            cx = 0.5 * (sym.bbox[0] + sym.bbox[2])
-            cy = 0.5 * (sym.bbox[1] + sym.bbox[3])
-            flip_x = bool(slot.flip_x) if slot is not None else (
-                dev.kind in ("nmos", "pmos") and "G" in sym.pins and "D" in sym.pins and sym.pins["G"][0] > sym.pins["D"][0]
-            )
-            horiz = bool(slot.horizontal) if slot is not None else (
-                len(sym.pins) == 2 and abs(next(iter(sym.pins.values()))[1] - list(sym.pins.values())[1][1]) < 1.0
-            )
-            placed_devs[ref] = render_device_symbol(
+            cx, cy = symbol_center(sym)
+            flip_x = bool(slot.flip_x) if slot is not None else sym.flip_x
+            horiz = bool(slot.horizontal) if slot is not None else sym.horizontal
+            placed_devs[ref] = rerender_symbol(
                 dev,
-                cx + dx,
-                cy,
+                sym,
+                cx=cx + dx,
+                cy=cy,
                 flip_x=flip_x,
                 horizontal=horiz,
             )

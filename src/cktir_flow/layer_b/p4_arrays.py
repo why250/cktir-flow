@@ -10,7 +10,7 @@ from cktir.model import Module
 from ..config import FlowConfig
 from ..layer_a import D4_IDENTITY, build_device_box, render_device_box, snap_to_grid
 from ..layer_a.primitives import SymbolRender, draw_subckt_block
-from ..layer_a.subckt_symbol import classify_subckt_pins
+from ..layer_a.subckt_symbol import classify_subckt_pins, compute_subckt_geometry
 from .snapshot import FoldedArrayGroup
 
 _BIT_SUFFIX_RE = re.compile(r"^([A-Za-z_]+?)(\d+)$")
@@ -203,15 +203,9 @@ def _place_bit_slice_instance_array(
                 ground_rails=ground_rails,
                 module_ports=module.ports,
             )
-            pr = draw_subckt_block(
-                0.0, 0.0, name=iname, module_name=inst.module_name,
-                ports=list(inst.pin_bindings.keys()),
-                left_ports=list(lay.left_inputs), left_controls=list(lay.left_controls),
-                right_ports=list(lay.right_outputs), top_ports=list(lay.top_power),
-                bottom_ports=list(lay.bottom_ground_neg), shape=lay.shape,
-            )
-            max_blk_w = max(max_blk_w, pr.bbox[2] - pr.bbox[0])
-            max_blk_h = max(max_blk_h, pr.bbox[3] - pr.bbox[1])
+            geom = compute_subckt_geometry(iname, inst.module_name, lay)
+            max_blk_w = max(max_blk_w, 2.0 * geom.keepout_half_w)
+            max_blk_h = max(max_blk_h, 2.0 * geom.keepout_half_h)
     start_x = snap_to_grid(max(260.0, max_blk_w / 2.0 + 186.0), g)
     col_pitch = max(360.0, snap_to_grid(max_blk_w + 200.0, g))
     row_pitch = max(200.0, snap_to_grid(max_blk_h + 52.0, g))

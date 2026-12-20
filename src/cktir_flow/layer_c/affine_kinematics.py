@@ -10,7 +10,7 @@ from cktir.model import Module
 
 from ..config import GRID_UNIT
 from ..layer_a import snap_to_grid
-from ..layer_a.primitives import SymbolRender
+from ..layer_a.primitives import SymbolRender, symbol_center
 from ..layer_b.snapshot import SymmetryPair
 from .slot_actions import bboxes_overlap, rerender_shifted_symbol
 
@@ -149,7 +149,7 @@ class AffineKinematicSystem:
 
 
 def _center_xy(sym: SymbolRender) -> tuple[float, float]:
-    return (0.5 * (sym.bbox[0] + sym.bbox[2]), 0.5 * (sym.bbox[1] + sym.bbox[3]))
+    return symbol_center(sym)
 
 
 def _detect_common_gate_bias_rows(

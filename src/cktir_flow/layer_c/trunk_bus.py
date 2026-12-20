@@ -5,34 +5,14 @@ from collections.abc import Sequence
 
 from ..config import GRID_UNIT
 from .channel_tracks import count_parallel_double_line_conflicts, suggest_clear_parallel_tracks
-from .ortho_router import (
+from .ortho_geom import (
     _count_perp_crossings,
+    _has_foreign_t_touch,
     _segment_conflicts_prior_wires,
     _segment_hits_any_obstacle,
     _segment_hits_box,
     _segment_hits_other_pin,
 )
-
-
-def _has_foreign_t_touch(
-    segs: Sequence[tuple[float, float, float, float]],
-    prior_segs: Sequence[tuple[float, float, float, float]],
-    tol: float = 1.6,
-) -> bool:
-    """Return True if any segment endpoint touches a foreign prior wire (or vice versa)."""
-    for x1, y1, x2, y2 in segs:
-        for px1, py1, px2, py2 in prior_segs:
-            for ex, ey in ((x1, y1), (x2, y2)):
-                if abs(py1 - py2) < 0.5 and abs(ey - py1) <= tol and min(px1, px2) - tol <= ex <= max(px1, px2) + tol:
-                    return True
-                if abs(px1 - px2) < 0.5 and abs(ex - px1) <= tol and min(py1, py2) - tol <= ey <= max(py1, py2) + tol:
-                    return True
-            for ex, ey in ((px1, py1), (px2, py2)):
-                if abs(y1 - y2) < 0.5 and abs(ey - y1) <= tol and min(x1, x2) - tol <= ex <= max(x1, x2) + tol:
-                    return True
-                if abs(x1 - x2) < 0.5 and abs(ex - x1) <= tol and min(y1, y2) - tol <= ey <= max(y1, y2) + tol:
-                    return True
-    return False
 
 
 def _segs_strictly_clear(

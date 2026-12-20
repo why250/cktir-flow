@@ -22,7 +22,7 @@ from .p4_arrays import (
     _place_folded_passive_array_module,
 )
 from .p4_cmos_comb import is_pure_cmos_combinational, place_cmos_combinational_cell
-from .p4_digital import _place_cmos_digital_cell, build_cross_coupled_x_svg
+from .p4_digital import _place_cmos_digital_cell
 from .p4_hierarchical import place_connectivity_hierarchical
 from .p4_orient import _align_horizontal_passives_to_corridors, _align_vertical_channel_pins
 from .p4_semantic import place_from_semantic_plan
@@ -34,7 +34,6 @@ from .snapshot import PassSnapshot, SymmetryPair
 
 __all__ = [
     "_classify_instance_ports",
-    "build_cross_coupled_x_svg",
     "run_p4_placement",
 ]
 

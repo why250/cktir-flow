@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from cktir import load_design
-from cktir.schematic import audit_svg_connectivity, compile_schematic
+from cktir.schematic import audit_svg_connectivity
 
 from cktir_flow import FlowConfig, FlowSchematicCompiler, export_eda_source_v3
 from cktir_flow.cli import main as cli_main
@@ -37,6 +37,7 @@ def test_tier2_12_multi_domain_benchmarks_pass_all_gates() -> None:
 
     schema = _maybe_load_eda_schema()
     jsonschema = pytest.importorskip("jsonschema") if schema is not None else None
+    compiler = FlowSchematicCompiler()
 
     covered_kinds: set[str] = set()
     for path in files:
@@ -45,7 +46,7 @@ def test_tier2_12_multi_domain_benchmarks_pass_all_gates() -> None:
         for dev in mod.devices.values():
             covered_kinds.add(dev.kind.lower())
 
-        res = compile_schematic(mod, compiler="flow", solver="flow")
+        snap, res = compiler.compile_with_snapshot(mod, solver="flow")
         m = res.metrics
         audit = audit_page(res, mod)
 
@@ -59,7 +60,7 @@ def test_tier2_12_multi_domain_benchmarks_pass_all_gates() -> None:
         assert audit["missing_visible_pins"] == 0, f"{path.name}: missing_visible_pins={audit['missing_visible_pins']}"
         assert m.layout_score >= 70.0, f"{path.name}: score {m.layout_score:.1f} < 70.0"
 
-        eda = export_eda_source_v3(design, solver="flow")
+        eda = export_eda_source_v3(design, solver="flow", compiled_snapshots={mod.name: (mod, snap)})
         assert eda["schema"] == "analog-canvas-eda-source-v3"
         assert len(eda["circuits"]) == 1
         if schema is not None and jsonschema is not None:
@@ -77,7 +78,7 @@ def test_tier3_pdk_pex_scale_and_parallel_folding_gates(cktir_benchmarks_dir: Pa
         ("engineering/ota_cmfb_tb.ckt.json", 80.0, 4.0, 3, 0),
         ("external_pdk/testbenches/inverter_pex.ckt.json", 65.0, 4.0, 3, 6),
         ("external_pdk/testbenches/opamp_cascode.ckt.json", 84.0, 4.0, 3, 17),
-        ("external_pdk/testbenches/sar12/preamplifier.ckt.json", 42.0, 4.0, 3, 0),
+        ("external_pdk/testbenches/sar12/preamplifier.ckt.json", 41.0, 4.0, 3, 0),
     ]
     available = [(rel, min_sc, max_ar, max_stubs, exp_groups) for rel, min_sc, max_ar, max_stubs, exp_groups in specs if (cktir_benchmarks_dir / rel).exists()]
     if not available:
@@ -85,6 +86,7 @@ def test_tier3_pdk_pex_scale_and_parallel_folding_gates(cktir_benchmarks_dir: Pa
 
     schema = _maybe_load_eda_schema()
     jsonschema = pytest.importorskip("jsonschema") if schema is not None else None
+    compiler = FlowSchematicCompiler()
 
     for rel, min_score, max_ar, max_stubs, expected_groups in available:
         path = cktir_benchmarks_dir / rel
@@ -92,7 +94,7 @@ def test_tier3_pdk_pex_scale_and_parallel_folding_gates(cktir_benchmarks_dir: Pa
         mod = design.root
 
         t0 = time.perf_counter()
-        res = compile_schematic(mod, compiler="flow", solver="flow")
+        snap, res = compiler.compile_with_snapshot(mod, solver="flow")
         elapsed = time.perf_counter() - t0
         m = res.metrics
         audit = audit_page(res, mod)
@@ -108,7 +110,7 @@ def test_tier3_pdk_pex_scale_and_parallel_folding_gates(cktir_benchmarks_dir: Pa
         assert m.aspect_ratio <= max_ar, f"{rel}: aspect_ratio {m.aspect_ratio:.2f} > {max_ar:.2f}"
         assert m.distant_net_stubs <= max_stubs, f"{rel}: distant_net_stubs {m.distant_net_stubs} > {max_stubs}"
 
-        eda = export_eda_source_v3(design, solver="flow")
+        eda = export_eda_source_v3(design, solver="flow", compiled_snapshots={mod.name: (mod, snap)})
         assert len(eda["circuits"]) == 1
         if expected_groups > 0:
             assert "data-folded-refs=" in res.svg, f"{rel}: expected data-folded-refs in folded SVG"

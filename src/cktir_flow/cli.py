@@ -143,6 +143,7 @@ def _compile_recursive_submodules(
     solver: str,
     plan_dir: Path | None = None,
     strict_semantic_plan: bool = False,
+    snapshots_out: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     compiled_subs: dict[str, Any] = {}
     queue: list[Module] = [root]
@@ -158,12 +159,15 @@ def _compile_recursive_submodules(
                 continue
             seen.add(sub_name)
             sub_plan = _find_plan_in_dir(plan_dir, sub_name)
-            compiled_subs[sub_name] = compiler.compile(
+            sub_snap, sub_page = compiler.compile_with_snapshot(
                 sub_mod,
                 solver=solver,
                 semantic_plan=sub_plan,
                 strict_semantic_plan=strict_semantic_plan,
             )
+            compiled_subs[sub_name] = sub_page
+            if snapshots_out is not None:
+                snapshots_out[sub_name] = sub_snap
             queue.append(sub_mod)
     return compiled_subs
 
@@ -213,6 +217,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
             strict_semantic_plan=bool(args.strict_plan),
             use_cktir_semantics=bool(getattr(args, "use_cktir_semantics", False)),
         )
+        compiled_snapshots: dict[str, Any] = {module.name: snapshot}
         submodules = (
             _compile_recursive_submodules(
                 module,
@@ -221,6 +226,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
                 solver=args.solver,
                 plan_dir=plan_dir,
                 strict_semantic_plan=bool(args.strict_plan),
+                snapshots_out=compiled_snapshots,
             )
             if args.html is not None and args.recursive
             else None
@@ -259,28 +265,69 @@ def _cmd_render(args: argparse.Namespace) -> int:
         )
         html_out.write_text(html_doc, encoding="utf-8")
 
-    if rnl_out is not None:
-        rnl_out.parent.mkdir(parents=True, exist_ok=True)
-        rnl_out.write_text(export_snapshot_rnl(design, solver=args.solver, config=cfg), encoding="utf-8")
-
-    if eda_out is not None:
-        eda_out.parent.mkdir(parents=True, exist_ok=True)
-        eda_payload = export_eda_source_v3(
-            design, module_name=eda_module_name, solver=args.solver, config=cfg
+    def _ensure_compiled(mod_name: str) -> None:
+        if mod_name in compiled_snapshots:
+            return
+        target_mod = all_modules.get(mod_name) or design.modules[mod_name]
+        sub_plan = _find_plan_in_dir(plan_dir, mod_name)
+        sub_snap, _sub_page = compiler.compile_with_snapshot(
+            target_mod,
+            solver=args.solver,
+            semantic_plan=sub_plan,
+            strict_semantic_plan=bool(args.strict_plan),
         )
-        eda_out.write_text(json.dumps(eda_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        compiled_snapshots[mod_name] = sub_snap
 
-    eda_dir_files: list[str] = []
-    if eda_dir is not None:
-        eda_dir.mkdir(parents=True, exist_ok=True)
-        for mod_name in sorted(all_modules.keys()):
-            cell_payload = export_eda_source_v3(
-                design, module_name=mod_name, solver=args.solver, config=cfg
+    try:
+        if rnl_out is not None:
+            for mod_name in sorted(design.modules.keys()):
+                _ensure_compiled(mod_name)
+            rnl_out.parent.mkdir(parents=True, exist_ok=True)
+            rnl_out.write_text(
+                export_snapshot_rnl(
+                    design,
+                    solver=args.solver,
+                    config=cfg,
+                    compiled_snapshots=compiled_snapshots,
+                ),
+                encoding="utf-8",
             )
-            safe_name = mod_name.replace("/", "_").replace("\\", "_")
-            out_file = eda_dir / f"{safe_name}.eda.json"
-            out_file.write_text(json.dumps(cell_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            eda_dir_files.append(str(out_file))
+
+        if eda_out is not None:
+            target_eda_name = eda_module_name or design.root.name
+            _ensure_compiled(target_eda_name)
+            eda_out.parent.mkdir(parents=True, exist_ok=True)
+            eda_payload = export_eda_source_v3(
+                design,
+                module_name=eda_module_name,
+                solver=args.solver,
+                config=cfg,
+                compiled_snapshots=compiled_snapshots,
+            )
+            eda_out.write_text(json.dumps(eda_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+        eda_dir_files: list[str] = []
+        if eda_dir is not None:
+            eda_dir.mkdir(parents=True, exist_ok=True)
+            for mod_name in sorted(all_modules.keys()):
+                _ensure_compiled(mod_name)
+                cell_payload = export_eda_source_v3(
+                    design,
+                    module_name=mod_name,
+                    solver=args.solver,
+                    config=cfg,
+                    compiled_snapshots=compiled_snapshots,
+                )
+                safe_name = mod_name.replace("/", "_").replace("\\", "_")
+                out_file = eda_dir / f"{safe_name}.eda.json"
+                out_file.write_text(json.dumps(cell_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                eda_dir_files.append(str(out_file))
+    except SemanticPlanError as exc:
+        if args.json:
+            print(json.dumps(exc.to_dict(), ensure_ascii=False))
+        else:
+            print(f"error: semantic plan failed ({exc.reason}): {exc}", file=sys.stderr)
+        return 2
 
     if export_plan_out is not None:
         export_plan_out.parent.mkdir(parents=True, exist_ok=True)

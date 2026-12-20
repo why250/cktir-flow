@@ -1,7 +1,6 @@
 """Layer D: Three-tier asymmetric gating scorer and cktir.LayoutMetrics bridge."""
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
@@ -9,16 +8,16 @@ from cktir.model import Module
 from cktir.schematic import CompiledSchematic, LayoutMetrics, audit_svg_connectivity
 
 from ..config import FlowConfig
+from ..layer_a.device_catalog import IMPLICIT_BULK_PINS as _IMPLICIT_BULK_PINS
 from .defects import (
     DefectVector,
     HardGateViolations,
-    _parse_path_segments,
-    _tag,
     audit_devices_above_vdd,
     audit_svg_viewbox_clipping,
     audit_vdd_label_crossings,
     extract_svg_device_bboxes,
 )
+from .scene import ParsedSchematicScene, parse_schematic_svg_once
 from .scorer_penalties import (
     compute_aesthetic_wire_penalties,
     compute_semantic_and_micro_penalties,
@@ -31,17 +30,6 @@ if TYPE_CHECKING:
 
 _DRIVER_PINS = frozenset({"D", "OUT", "OUTP", "OUTN", "Q", "QB", "Y", "C", "E", "VOUT"})
 _RECEIVER_PINS = frozenset({"G", "IN", "INP", "INN", "B", "CLK", "D_IN", "VIN", "VIP", "VINN"})
-
-# Standard schematic symbols omit implicit bulk/substrate terminals (MOSFET B, PDK passive/BJT SUB).
-_IMPLICIT_BULK_PINS: dict[str, frozenset[str]] = {
-    "nmos": frozenset({"B", "SUB"}),
-    "pmos": frozenset({"B", "SUB"}),
-    "npn": frozenset({"SUB", "S"}),
-    "pnp": frozenset({"SUB", "S"}),
-    "res": frozenset({"SUB", "B"}),
-    "cap": frozenset({"SUB", "B"}),
-    "ind": frozenset({"SUB", "B"}),
-}
 
 AUDITED_METRICS: tuple[str, ...] = (
     "connectivity_opens",
@@ -132,40 +120,6 @@ def _bbox_center(bbox: tuple[float, float, float, float]) -> tuple[float, float]
     return ((bbox[0] + bbox[2]) * 0.5, (bbox[1] + bbox[3]) * 0.5)
 
 
-def _extract_svg_wire_segments(svg: str) -> list[tuple[float, float, float, float]]:
-    root = ET.fromstring(svg)
-    segs: list[tuple[float, float, float, float]] = []
-    for elem in root.iter():
-        if _tag(elem) == "g" and elem.attrib.get("class") == "wires":
-            for child in elem:
-                if _tag(child) == "path":
-                    segs.extend(_parse_path_segments(child.attrib.get("d", "")))
-    return segs
-
-
-def _extract_svg_text_boxes(svg: str) -> list[tuple[float, float, float, float]]:
-    root = ET.fromstring(svg)
-    boxes: list[tuple[float, float, float, float]] = []
-    for elem in root.iter():
-        if _tag(elem) == "text":
-            txt = (elem.text or "").strip()
-            if not txt:
-                continue
-            tx = float(elem.attrib.get("x", "0"))
-            ty = float(elem.attrib.get("y", "0"))
-            fs = float(elem.attrib.get("font-size", "10"))
-            w = max(12.0, len(txt) * fs * 0.55)
-            anchor = elem.attrib.get("text-anchor", "start")
-            if anchor == "middle":
-                x1, x2 = tx - w * 0.5, tx + w * 0.5
-            elif anchor == "end":
-                x1, x2 = tx - w, tx
-            else:
-                x1, x2 = tx, tx + w
-            boxes.append((x1, ty - fs, x2, ty + 2.0))
-    return boxes
-
-
 def _boxes_touch_or_overlap(
     a: tuple[float, float, float, float],
     b: tuple[float, float, float, float],
@@ -184,9 +138,14 @@ def _compute_geometry_defects(
     compiled: CompiledSchematic,
     module: Module,
     snapshot: PassSnapshot | None,
+    *,
+    scene: ParsedSchematicScene | None = None,
+    excluded_align_pairs: set[frozenset[str]] | None = None,
+    excluded_power_pairs: set[frozenset[str]] | None = None,
 ) -> tuple[float, float, float, float, float, float, dict[str, float]]:
     """Compute align, flow, power, struct, text, and conv defects + raw diagnostics."""
     diag: dict[str, float] = {}
+    sc = scene or parse_schematic_svg_once(compiled.svg)
 
     placed_devs = dict(snapshot.placed_devs) if snapshot is not None else {}
     placed_insts = dict(snapshot.placed_insts) if snapshot is not None else {}
@@ -220,6 +179,8 @@ def _compute_geometry_defects(
                 net_members.setdefault(net, []).append((ref, pin_name.upper(), "instance", True))
 
     # 1. align: X-center alignment across vertically stacked non-folded devices sharing a signal net
+    # (skipping pairs already scored by micro_geometry_audit.misaligned_vertical_stacks)
+    skip_align = excluded_align_pairs or set()
     stacked_pairs = 0
     stacked_misaligned = 0.0
     seen_stack_pairs: set[tuple[str, str]] = set()
@@ -231,7 +192,8 @@ def _compute_geometry_defects(
             for j in range(i + 1, len(dev_refs)):
                 r1, r2 = dev_refs[i], dev_refs[j]
                 key = (r1, r2)
-                if key in seen_stack_pairs or frozenset(key) in sym_pair_set:
+                pair_fs = frozenset(key)
+                if key in seen_stack_pairs or pair_fs in sym_pair_set:
                     continue
                 seen_stack_pairs.add(key)
                 c1 = _bbox_center(placed_devs[r1].bbox)
@@ -240,7 +202,7 @@ def _compute_geometry_defects(
                 dy = abs(c1[1] - c2[1])
                 if dy > dx and dx < 28.0:
                     stacked_pairs += 1
-                    if dx > 2.0:
+                    if dx > 2.0 and pair_fs not in skip_align:
                         stacked_misaligned += (dx - 2.0) / 40.0
     align_defect = (stacked_misaligned / max(1, stacked_pairs)) * 3.5 if stacked_pairs > 0 else 0.0
     diag["stacked_pairs"] = float(stacked_pairs)
@@ -277,6 +239,8 @@ def _compute_geometry_defects(
     diag["backward_flow_edges"] = float(backward_edges)
 
     # 3. power: PMOS-above-NMOS vertical polarity ordering across shared signal nets
+    # (skipping pairs already scored by semantic_audit.audit_dc_flow_monotonicity)
+    skip_power = excluded_power_pairs or set()
     pn_pairs = 0
     pn_inversions = 0
     seen_pn: set[tuple[str, str]] = set()
@@ -291,6 +255,8 @@ def _compute_geometry_defects(
                     continue
                 seen_pn.add((pr, nr))
                 pn_pairs += 1
+                if frozenset((pr, nr)) in skip_power:
+                    continue
                 px, py = _bbox_center(placed_devs[pr].bbox)
                 nx, ny = _bbox_center(placed_devs[nr].bbox)
                 if abs(px - nx) > 90.0:
@@ -319,7 +285,11 @@ def _compute_geometry_defects(
     diag["symmetry_misaligned"] = round(sym_err, 3)
 
     # 5. text: label near-miss crowding (2px proximity without double-counting hard-gate overlaps)
-    label_boxes = list(snapshot.used_labels) if (snapshot is not None and snapshot.used_labels) else _extract_svg_text_boxes(compiled.svg)
+    label_boxes = (
+        list(snapshot.used_labels)
+        if (snapshot is not None and snapshot.used_labels)
+        else [bbox for _txt, bbox in sc.text_boxes]
+    )
     near_misses = 0
     for i in range(len(label_boxes)):
         for j in range(i + 1, len(label_boxes)):
@@ -333,7 +303,11 @@ def _compute_geometry_defects(
     diag["label_near_misses"] = float(near_misses)
 
     # 6. conv: schematic convention adherence (orthogonal wire segments & half-pixel grid snap)
-    segs = list(snapshot.wire_segments) if (snapshot is not None and snapshot.wire_segments) else _extract_svg_wire_segments(compiled.svg)
+    segs = (
+        list(snapshot.wire_segments)
+        if (snapshot is not None and snapshot.wire_segments)
+        else list(sc.signal_wire_segments)
+    )
     non_orth = 0
     off_grid = 0
     for x1, y1, x2, y2 in segs:
@@ -356,13 +330,15 @@ def evaluate_compiled_schematic(
     device_bboxes: list[tuple[float, float, float, float]] | None = None,
     config: FlowConfig | None = None,
     snapshot: PassSnapshot | None = None,
+    scene: ParsedSchematicScene | None = None,
 ) -> TieredScoreReport:
     """Run full Layer D zero-trust audit and 8-dimensional defect scoring over a CompiledSchematic."""
     cfg = config or FlowConfig()
+    sc = scene or parse_schematic_svg_once(compiled.svg)
     audit = audit_svg_connectivity(compiled, module)
-    clipping = audit_svg_viewbox_clipping(compiled.svg)
-    vdd_cross = audit_vdd_label_crossings(compiled.svg)
-    above_vdd = audit_devices_above_vdd(compiled.svg, device_bboxes or [])
+    clipping = audit_svg_viewbox_clipping(compiled.svg, scene=sc)
+    vdd_cross = audit_vdd_label_crossings(compiled.svg, scene=sc)
+    above_vdd = audit_devices_above_vdd(compiled.svg, device_bboxes or [], scene=sc)
 
     m = compiled.metrics
     hard_gates = HardGateViolations(
@@ -383,13 +359,13 @@ def evaluate_compiled_schematic(
     for inst in module.instances.values():
         sig_nets.update(n for n in inst.pin_bindings.values() if n)
     routed_nets = max(1, len(sig_nets))
-    wire_crossings = audit_wire_wire_crossings(compiled.svg)
-    term_dep = audit_terminal_departures(compiled.svg, compiled.pin_coords or {}, device_bboxes or [])
+    wire_crossings = audit_wire_wire_crossings(compiled.svg, scene=sc)
+    term_dep = audit_terminal_departures(compiled.svg, compiled.pin_coords or {}, device_bboxes or [], scene=sc)
     declared_stubs = set(getattr(snapshot, "declared_stub_nets", ())) if snapshot is not None else set()
     involuntary_stubs = max(0, m.distant_net_stubs - len(declared_stubs))
     stub_pen = min(involuntary_stubs, 3) * 1.0 + max(0, involuntary_stubs - 3) * 3.0
     aes_wire_pen, aes_wire_diag = compute_aesthetic_wire_penalties(
-        compiled.svg, routed_nets=routed_nets, terminal_departures=term_dep
+        compiled.svg, routed_nets=routed_nets, terminal_departures=term_dep, scene=sc
     )
     wire_defect = (
         (m.wire_bends / routed_nets) * 2.4
@@ -404,11 +380,25 @@ def evaluate_compiled_schematic(
     elif m.area_utilization > 0.65:
         space_defect += (m.area_utilization - 0.65) * 20.0
 
-    align_d, flow_d, power_d, struct_d, text_d, conv_d, geom_diag = _compute_geometry_defects(
-        compiled, module, snapshot
+    sem_align_pairs: set[frozenset[str]] = set()
+    sem_power_pairs: set[frozenset[str]] = set()
+    al_x, fl_x, pw_x, st_x, sem_diag = compute_semantic_and_micro_penalties(
+        compiled,
+        module,
+        snapshot,
+        scene=sc,
+        out_align_pairs=sem_align_pairs,
+        out_power_pairs=sem_power_pairs,
     )
-    txt_cross_pen, txt_cross_diag = compute_text_crossing_penalty(compiled.svg)
-    al_x, fl_x, pw_x, st_x, sem_diag = compute_semantic_and_micro_penalties(compiled, module, snapshot)
+    align_d, flow_d, power_d, struct_d, text_d, conv_d, geom_diag = _compute_geometry_defects(
+        compiled,
+        module,
+        snapshot,
+        scene=sc,
+        excluded_align_pairs=sem_align_pairs,
+        excluded_power_pairs=sem_power_pairs,
+    )
+    txt_cross_pen, txt_cross_diag = compute_text_crossing_penalty(compiled.svg, scene=sc)
     align_d += al_x
     flow_d += fl_x
     power_d += pw_x
@@ -465,12 +455,13 @@ def count_missing_visible_pins(compiled: CompiledSchematic, module: Module) -> i
 
 def audit_page(compiled: CompiledSchematic, module: Module) -> dict[str, int]:
     """Run a single uniform SVG audit over any CompiledSchematic (builtin or flow)."""
+    sc = parse_schematic_svg_once(compiled.svg)
     missing_visible_pins = count_missing_visible_pins(compiled, module)
     audit = audit_svg_connectivity(compiled, module)
-    outside_points = audit_svg_viewbox_clipping(compiled.svg)
-    vdd_cross = audit_vdd_label_crossings(compiled.svg)
-    svg_dev_bboxes = extract_svg_device_bboxes(compiled.svg)
-    above_vdd = audit_devices_above_vdd(compiled.svg, svg_dev_bboxes)
+    outside_points = audit_svg_viewbox_clipping(compiled.svg, scene=sc)
+    vdd_cross = audit_vdd_label_crossings(compiled.svg, scene=sc)
+    svg_dev_bboxes = extract_svg_device_bboxes(compiled.svg, scene=sc)
+    above_vdd = audit_devices_above_vdd(compiled.svg, svg_dev_bboxes, scene=sc)
     return {
         "opens": len(audit.opens),
         "shorts": len(audit.shorts),

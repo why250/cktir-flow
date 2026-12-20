@@ -171,10 +171,6 @@ class FlowSchematicCompiler:
             from .layer_b.semantics_bridge import seed_plan_from_semantics
 
             effective_plan = seed_plan_from_semantics(module)
-
-        # Layer A: validate and build canonical geometric box IR
-        self.build_layer_a_boxes(module)
-
         # Layer B (P1 -> P7) + Layer D full audit (single-pass when candidate_search_k == 1)
         if self.config.candidate_search_k <= 1:
             return run_layer_b_pipeline(
@@ -188,7 +184,7 @@ class FlowSchematicCompiler:
                 strict_semantic_plan=strict_semantic_plan,
             )
 
-        from .layer_b.candidate_select import (
+        from .layer_b.candidates import (
             CandidateResult,
             build_candidate_configs,
             compute_combined_score,

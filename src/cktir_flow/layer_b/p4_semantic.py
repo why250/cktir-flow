@@ -9,7 +9,7 @@ from cktir.model import Module
 
 from ..config import GRID_UNIT, FlowConfig
 from ..layer_a.primitives import SymbolRender, count_overlaps, draw_subckt_block, render_device_symbol
-from ..layer_a.subckt_symbol import SubcktPinLayout, classify_subckt_pins
+from ..layer_a.subckt_symbol import SubcktPinLayout, classify_subckt_pins, compute_subckt_geometry
 from .legalizer import legalize_override_placements
 from .p4_orient import (
     _align_shunt_vertical_passives,
@@ -170,21 +170,9 @@ def place_from_semantic_plan(
                     g_rails,
                 )
                 inst_layouts[slot.ref] = layout
-                probe = draw_subckt_block(
-                    0.0,
-                    0.0,
-                    name=slot.ref,
-                    module_name=inst.module_name,
-                    ports=list(inst.pin_bindings.keys()),
-                    left_ports=list(layout.left_inputs),
-                    left_controls=list(layout.left_controls),
-                    right_ports=list(layout.right_outputs),
-                    top_ports=list(layout.top_power),
-                    bottom_ports=list(layout.bottom_ground_neg),
-                    shape=layout.shape,
-                )
-                probe_w = probe.bbox[2] - probe.bbox[0]
-                probe_h = probe.bbox[3] - probe.bbox[1]
+                geom = compute_subckt_geometry(slot.ref, inst.module_name, layout)
+                probe_w = 2.0 * geom.keepout_half_w
+                probe_h = 2.0 * geom.keepout_half_h
                 inst_half_h[slot.ref] = probe_h / 2.0
                 max_inst_w = max(max_inst_w, probe_w)
                 max_inst_h = max(max_inst_h, probe_h)

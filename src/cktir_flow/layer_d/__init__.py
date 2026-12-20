@@ -38,6 +38,12 @@ from .routing_aesthetics import (
     detect_parallel_double_lines,
     detect_short_jog_stubs,
 )
+from .scene import (
+    ParsedSchematicScene,
+    TextEntry,
+    WirePathEntry,
+    parse_schematic_svg_once,
+)
 from .scorer import (
     AUDITED_METRICS,
     TieredScoreReport,
@@ -78,9 +84,12 @@ __all__ = [
     "HardGateViolations",
     "LayoutFeatureVector",
     "MicroGeometryAuditReport",
+    "ParsedSchematicScene",
     "SemanticReadabilityReport",
     "PairwiseAuditEntry",
+    "TextEntry",
     "TieredScoreReport",
+    "WirePathEntry",
     "apply_score_to_metrics",
     "audit_devices_above_vdd",
     "audit_bridge_chord_spans",
@@ -119,6 +128,7 @@ __all__ = [
     "extract_svg_text_boxes",
     "extract_symbol_text_obstacles",
     "fit_bradley_terry_weights",
+    "parse_schematic_svg_once",
     "render_visual_diff_png",
     "score_feature_vector",
     "text_crossing_details",

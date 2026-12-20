@@ -1,14 +1,9 @@
 """Layer D: General routing aesthetics anti-pattern detectors (short jog stubs & parallel double lines)."""
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
-_PATH_TAG_RE = re.compile(r"<path\b([^>]*)/>")
-_D_ATTR_RE = re.compile(r'\bd="([^"]+)"')
-_STROKE_ATTR_RE = re.compile(r'\bstroke="(#[0-9a-fA-F]{3,8})"')
-_TOKEN_RE = re.compile(r"[ML]\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)")
-_RAIL_STROKES: frozenset[str] = frozenset({"#dc2626", "#475569", "#1e293b", "#334155", "#64748b", "#0f172a"})
+from .scene import ParsedSchematicScene, parse_schematic_svg_once
 
 
 @dataclass(frozen=True)
@@ -47,33 +42,6 @@ class RoutingAestheticsReport:
         return len(self.short_jog_stubs) + len(self.parallel_double_lines) + len(self.floating_mutual_boxes)
 
 
-def _iter_signal_subpaths(svg: str) -> list[list[tuple[float, float]]]:
-    """Extract orthogonal signal-wire polylines from SVG <path> elements."""
-    subpaths: list[list[tuple[float, float]]] = []
-    for match in _PATH_TAG_RE.finditer(svg):
-        attrs = match.group(1)
-        d_m = _D_ATTR_RE.search(attrs)
-        s_m = _STROKE_ATTR_RE.search(attrs)
-        if not d_m or not s_m:
-            continue
-        d_attr, stroke = d_m.group(1), s_m.group(1).lower()
-        if stroke in _RAIL_STROKES:
-            continue
-        cur: list[tuple[float, float]] = []
-        for tok in _TOKEN_RE.finditer(d_attr):
-            cmd = tok.group(0)[0]
-            pt = (float(tok.group(1)), float(tok.group(2)))
-            if cmd == "M":
-                if len(cur) >= 2:
-                    subpaths.append(cur)
-                cur = [pt]
-            else:
-                cur.append(pt)
-        if len(cur) >= 2:
-            subpaths.append(cur)
-    return subpaths
-
-
 def _seg_dir(a: tuple[float, float], b: tuple[float, float]) -> tuple[str, float]:
     dx = abs(b[0] - a[0])
     dy = abs(b[1] - a[1])
@@ -90,6 +58,7 @@ def detect_short_jog_stubs(
     min_jog_len: float = 2.0,
     max_jog_len: float = 18.0,
     min_neighbor_len: float = 18.0,
+    scene: ParsedSchematicScene | None = None,
 ) -> tuple[ShortJogStub, ...]:
     """Detect off-grid A* snap stubs and micro-doglegs inside signal wire polylines.
 
@@ -99,8 +68,9 @@ def detect_short_jog_stubs(
     - Interior micro-jogs: a short orthogonal segment sandwiched between two perpendicular
       segments of length >= ``min_neighbor_len``.
     """
+    sc = scene or parse_schematic_svg_once(svg)
     hits: list[ShortJogStub] = []
-    for pts in _iter_signal_subpaths(svg):
+    for pts in sc.signal_subpaths:
         segs = [(pts[i], pts[i + 1], *_seg_dir(pts[i], pts[i + 1])) for i in range(len(pts) - 1)]
         segs = [s for s in segs if s[2] in ("H", "V")]
         n = len(segs)
@@ -127,11 +97,13 @@ def detect_parallel_double_lines(
     min_gap: float = 0.5,
     max_gap: float = 10.0,
     min_overlap: float = 20.0,
+    scene: ParsedSchematicScene | None = None,
 ) -> tuple[ParallelDoubleLine, ...]:
     """Detect closely spaced parallel signal wire segments that visually blur into double lines."""
+    sc = scene or parse_schematic_svg_once(svg)
     h_segs: list[tuple[float, float, float]] = []
     v_segs: list[tuple[float, float, float]] = []
-    for pts in _iter_signal_subpaths(svg):
+    for pts in sc.signal_subpaths:
         for i in range(len(pts) - 1):
             p1, p2 = pts[i], pts[i + 1]
             orient, length = _seg_dir(p1, p2)
@@ -173,18 +145,14 @@ def detect_parallel_double_lines(
     return tuple(hits)
 
 
-
-_MUTUAL_GROUP_RE = re.compile(r'<g\s+class="device mutual"\s+data-ref="([^"]+)"[^>]*>(.*?)</g>', re.DOTALL)
-
-
-def detect_floating_mutual_boxes(svg: str) -> tuple[str, ...]:
+def detect_floating_mutual_boxes(
+    svg: str,
+    *,
+    scene: ParsedSchematicScene | None = None,
+) -> tuple[str, ...]:
     """Detect ``mutual`` (K) coupling devices rendered as floating 2-pin boxes instead of coupling arcs/badges."""
-    hits: list[str] = []
-    for m in _MUTUAL_GROUP_RE.finditer(svg):
-        ref, body = m.group(1), m.group(2)
-        if "<rect " in body and "<line " in body and "mutual-coupling" not in body:
-            hits.append(ref)
-    return tuple(hits)
+    sc = scene or parse_schematic_svg_once(svg)
+    return sc.floating_mutual_refs
 
 
 def audit_routing_aesthetics(
@@ -193,12 +161,14 @@ def audit_routing_aesthetics(
     max_jog_len: float = 18.0,
     max_parallel_gap: float = 10.0,
     min_parallel_overlap: float = 20.0,
+    scene: ParsedSchematicScene | None = None,
 ) -> RoutingAestheticsReport:
     """Run all general routing aesthetic anti-pattern checks on a compiled schematic SVG."""
+    sc = scene or parse_schematic_svg_once(svg)
     return RoutingAestheticsReport(
-        short_jog_stubs=detect_short_jog_stubs(svg, max_jog_len=max_jog_len),
+        short_jog_stubs=detect_short_jog_stubs(svg, max_jog_len=max_jog_len, scene=sc),
         parallel_double_lines=detect_parallel_double_lines(
-            svg, max_gap=max_parallel_gap, min_overlap=min_parallel_overlap
+            svg, max_gap=max_parallel_gap, min_overlap=min_parallel_overlap, scene=sc
         ),
-        floating_mutual_boxes=detect_floating_mutual_boxes(svg),
+        floating_mutual_boxes=detect_floating_mutual_boxes(svg, scene=sc),
     )

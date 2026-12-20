@@ -4,30 +4,16 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-_SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
-
-from calibrate_scorer import run_calibration  # noqa: E402
-
-from cktir_flow import __version__ as CKTIR_FLOW_VERSION  # noqa: E402
+from _common import git_sha
+from calibrate_scorer import run_calibration
+from cktir_flow import __version__ as CKTIR_FLOW_VERSION
 
 
 def _detect_corpus_sha(manifest_path: Path) -> str:
-    try:
-        out = subprocess.check_output(
-            ["git", "-C", str(manifest_path.resolve().parent), "rev-parse", "--short", "HEAD"],
-            stderr=subprocess.DEVNULL,
-            text=True,
-        ).strip()
-        return out or "unknown"
-    except Exception:
-        return "unknown"
+    return git_sha(manifest_path.resolve().parent)
 
 
 def _load_history(history_path: Path) -> list[dict]:
@@ -83,7 +69,7 @@ def evaluate_triggers(current: dict, prev: dict | None) -> dict:
     }
 
 
-def _render_dashboard(current: dict, prev: dict | None, triggers: dict, heldout_json: dict) -> str:
+def _render_dashboard(current: dict, prev: dict | None, triggers: dict, heldout_json: dict | None = None) -> str:
     def _delta(key: str, pct: bool = False) -> str:
         if prev is None or key not in prev:
             return "—"
@@ -118,21 +104,7 @@ def _render_dashboard(current: dict, prev: dict | None, triggers: dict, heldout_
     for feat, val in sorted(current["heldout_deltas"].items()):
         lines.append(f"| `{feat}` | {val:+.4f} |")
 
-    top_inv = heldout_json.get("top_inversions", [])[:5]
-    if top_inv:
-        lines.extend(["", "## Top Held-Out Inversion Cases", "", "| Circuit | Golden | Flow | Gap |", "| :--- | ---: | ---: | ---: |"])
-        for c in top_inv:
-            lines.append(f"| `{c['circuit_id']}` | {c['golden_score']:.1f} | {c['flow_score']:.1f} | {c['gap']:+.2f} |")
-    entries = heldout_json.get("entries", [])
-    if entries:
-        offenders = sorted(entries, key=lambda e: float(e.get("feature_deltas", {}).get("wire_len_per_net", 0.0)), reverse=True)[:5]
-        lines.extend(["", "## Top Held-Out Wire-Length Offenders", "", "| Circuit | `wire_len_per_net` Δ | `wire_bends_per_net` Δ | `wire_crossings_per_net` Δ |", "| :--- | ---: | ---: | ---: |"])
-        for e in offenders:
-            fd = e.get("feature_deltas", {})
-            lines.append(
-                f"| `{e['circuit_id']}` | {float(fd.get('wire_len_per_net', 0.0)):+.1f} | "
-                f"{float(fd.get('wire_bends_per_net', 0.0)):+.2f} | {float(fd.get('wire_crossings_per_net', 0.0)):+.2f} |"
-            )
+    del heldout_json  # Held-out reporting is strictly aggregate-only per blind-set isolation.
     lines.append("")
     return "\n".join(lines)
 

@@ -15,6 +15,7 @@ from .plan_overrides import (
     parse_placement_overrides,
     parse_port_anchors,
 )
+from .semantic_plan_io import _plan_to_raw_dict
 
 SEMANTIC_PLAN_SCHEMA: str = "semantic-layout-plan-v1"
 SEMANTIC_PLAN_V2_SCHEMA: str = "semantic-layout-plan-v2"
@@ -347,7 +348,6 @@ def _parse_v2_extensions(
     )
 
 
-from .semantic_plan_io import _plan_to_raw_dict  # noqa: E402, F401
 
 
 def parse_semantic_plan(

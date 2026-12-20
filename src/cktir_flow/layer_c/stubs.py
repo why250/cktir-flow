@@ -4,6 +4,7 @@ from __future__ import annotations
 from xml.sax.saxutils import escape
 
 from ..layer_a.primitives import bboxes_overlap as _bboxes_overlap
+from . import ortho_geom as _rt
 
 
 def _render_distant_stubs(
@@ -15,8 +16,6 @@ def _render_distant_stubs(
     aux_obstacles: list[tuple[float, float, float, float]] | None = None,
 ) -> tuple[list[str], float, int, list[tuple[float, float, float, float]]]:
     """Emit short local labeled stubs clear of obstacles, flags/ports, and prior labels."""
-    from . import ortho_router as _rt
-
     svg: list[str] = []
     subpaths: list[str] = []
     segs: list[tuple[float, float, float, float]] = []
@@ -281,25 +280,3 @@ def _render_distant_stubs(
     return svg, wire_len, 0, segs
 
 
-def is_high_fanout_gate_bus(net: str, module: object, *, min_gates: int = 3) -> bool:
-    """Pure-topology detector for bias/clock gate buses driving ``>= min_gates`` MOSFET gates.
-
-    Catches non-standard bias/clock names (e.g. ``g1``) without hardcoding net names,
-    while excluding differential input ports (``vin*``/``in*``).
-    """
-    n_low = (net or "").strip().lower()
-    if not n_low or n_low.startswith(("vin", "in_", "inp", "inn")):
-        return False
-    devices = getattr(module, "devices", None)
-    if not isinstance(devices, dict):
-        return False
-    gate_hits = 0
-    for dev in devices.values():
-        if getattr(dev, "kind", "") not in ("nmos", "pmos"):
-            continue
-        pins = getattr(dev, "pins", {})
-        if pins.get("G") == net:
-            gate_hits += 1
-            if gate_hits >= min_gates:
-                return True
-    return False
