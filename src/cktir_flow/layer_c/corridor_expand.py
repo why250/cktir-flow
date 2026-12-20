@@ -8,27 +8,11 @@ from cktir.model import Module
 from cktir.motifs import Motif
 
 from ..layer_a.box import build_instance_box
-from ..layer_a.primitives import SymbolRender, render_device_symbol
+from ..layer_a.primitives import SymbolRender, rerender_symbol, symbol_center
 from ..layer_a.symbols import render_instance_box
 from .visibility_compact import compact_excess_canyons_2d
 
 _Cluster = tuple[float, float, list[str]]
-
-
-def _infer_flip_x(sym: SymbolRender) -> bool:
-    if "G" in sym.pins and "D" in sym.pins:
-        return sym.pins["G"][0] > sym.pins["D"][0]
-    if "B" in sym.pins and "C" in sym.pins:
-        return sym.pins["B"][0] > sym.pins["C"][0]
-    return False
-
-
-def _infer_horizontal(sym: SymbolRender) -> bool:
-    if "P" in sym.pins and "N" in sym.pins:
-        return abs(sym.pins["P"][1] - sym.pins["N"][1]) < 1.0
-    if "A" in sym.pins and "K" in sym.pins:
-        return abs(sym.pins["A"][1] - sym.pins["K"][1]) < 1.0
-    return False
 
 
 def _snap(val: float, grid_unit: int) -> float:
@@ -334,13 +318,12 @@ def compact_wide_grid_placement(
         comp_insts: dict[str, SymbolRender] = {}
         for k, sym in all_syms.items():
             dx_k = cluster_dx.get(k, 0.0)
-            cx = (sym.bbox[0] + sym.bbox[2]) * 0.5 + dx_k
-            cy = (sym.bbox[1] + sym.bbox[3]) * 0.5
+            base_cx, base_cy = symbol_center(sym)
+            cx = base_cx + dx_k
+            cy = base_cy
             if k.startswith("d:"):
                 ref = k[2:]
-                comp_devs[ref] = render_device_symbol(
-                    module.devices[ref], cx, cy, flip_x=_infer_flip_x(sym), horizontal=_infer_horizontal(sym)
-                )
+                comp_devs[ref] = rerender_symbol(module.devices[ref], sym, cx=cx, cy=cy)
             else:
                 iname = k[2:]
                 inst = module.instances[iname]
@@ -399,13 +382,12 @@ def compact_wide_grid_placement(
 
         for k in band_keys:
             sym = all_syms[k]
-            cx = (sym.bbox[0] + sym.bbox[2]) * 0.5 + cluster_dx[k]
-            cy = (sym.bbox[1] + sym.bbox[3]) * 0.5 + dy
+            base_cx, base_cy = symbol_center(sym)
+            cx = base_cx + cluster_dx[k]
+            cy = base_cy + dy
             if k.startswith("d:"):
                 ref = k[2:]
-                new_devs[ref] = render_device_symbol(
-                    module.devices[ref], cx, cy, flip_x=_infer_flip_x(sym), horizontal=_infer_horizontal(sym)
-                )
+                new_devs[ref] = rerender_symbol(module.devices[ref], sym, cx=cx, cy=cy)
             else:
                 iname = k[2:]
                 inst = module.instances[iname]

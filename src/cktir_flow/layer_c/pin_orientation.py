@@ -5,8 +5,8 @@ from collections import defaultdict
 
 from cktir.model import Module
 
-from ..layer_a.primitives import SymbolRender, render_device_symbol
-from .corridor_expand import _has_symbol_overlap, _infer_flip_x, _infer_horizontal
+from ..layer_a.primitives import SymbolRender, rerender_symbol, symbol_center
+from .corridor_expand import _has_symbol_overlap
 
 _ACTIVE_34_KINDS: frozenset[str] = frozenset({"nmos", "pmos", "npn", "pnp", "njfet", "pjfet", "nfet", "pfet"})
 
@@ -103,8 +103,7 @@ def optimize_device_orientations(
         if not ctrl_net or ctrl_net in rail_set:
             continue
 
-        cx = (sym.bbox[0] + sym.bbox[2]) * 0.5
-        cy = (sym.bbox[1] + sym.bbox[3]) * 0.5
+        cx, cy = symbol_center(sym)
         peer_xs = [x for owner, x, _ in net_pins.get(ctrl_net, ()) if owner != f"d:{ref}"]
         if not peer_xs:
             continue
@@ -113,14 +112,7 @@ def optimize_device_orientations(
         if (pin_x - cx) * (centroid_x - cx) >= 0.0:
             continue
 
-        cur_flip = _infer_flip_x(sym)
-        cand = render_device_symbol(
-            dev,
-            cx,
-            cy,
-            flip_x=not cur_flip,
-            horizontal=_infer_horizontal(sym),
-        )
+        cand = rerender_symbol(dev, sym, cx=cx, cy=cy, flip_x=not sym.flip_x)
         test_devs = dict(devs)
         test_devs[ref] = cand
         if _has_symbol_overlap(test_devs, placed_insts):
@@ -183,7 +175,7 @@ def refine_band_x_order(
     devs = dict(placed_devs)
 
     unlocked = [
-        (ref, (devs[ref].bbox[0] + devs[ref].bbox[2]) * 0.5, (devs[ref].bbox[1] + devs[ref].bbox[3]) * 0.5)
+        (ref, *symbol_center(devs[ref]))
         for ref in sorted(devs)
         if ref not in locked_refs
     ]
@@ -203,19 +195,19 @@ def refine_band_x_order(
         for band in bands:
             if len(band) < 2:
                 continue
-            band.sort(key=lambda r: ((devs[r].bbox[0] + devs[r].bbox[2]) * 0.5, r))
+            band.sort(key=lambda r: (symbol_center(devs[r])[0], r))
             for i in range(len(band) - 1):
                 ra, rb = band[i], band[i + 1]
                 sa, sb = devs[ra], devs[rb]
                 da, db = module.devices.get(ra), module.devices.get(rb)
                 if da is None or db is None:
                     continue
-                cxa, cya = (sa.bbox[0] + sa.bbox[2]) * 0.5, (sa.bbox[1] + sa.bbox[3]) * 0.5
-                cxb, cyb = (sb.bbox[0] + sb.bbox[2]) * 0.5, (sb.bbox[1] + sb.bbox[3]) * 0.5
+                cxa, cya = symbol_center(sa)
+                cxb, cyb = symbol_center(sb)
                 if abs(cxb - cxa) > 320.0:
                     continue
-                new_a = render_device_symbol(da, cxb, cya, flip_x=_infer_flip_x(sa), horizontal=_infer_horizontal(sa))
-                new_b = render_device_symbol(db, cxa, cyb, flip_x=_infer_flip_x(sb), horizontal=_infer_horizontal(sb))
+                new_a = rerender_symbol(da, sa, cx=cxb, cy=cya)
+                new_b = rerender_symbol(db, sb, cx=cxa, cy=cyb)
                 test_devs = dict(devs)
                 test_devs[ra], test_devs[rb] = new_a, new_b
                 if _has_symbol_overlap(test_devs, placed_insts):

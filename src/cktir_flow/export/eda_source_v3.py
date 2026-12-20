@@ -10,20 +10,9 @@ from cktir.model import Design, Module
 
 from ..compiler import FlowSchematicCompiler
 from ..config import FlowConfig
+from ..layer_a.device_catalog import EDA_DEVICE_CLASS_MAP as _DEVICE_CLASS_MAP
 from ..layer_b.snapshot import PassSnapshot
 from .canvas_json import export_snapshot_canvas_json
-
-_DEVICE_CLASS_MAP: dict[str, str] = {
-    "nmos": "mos",
-    "pmos": "mos",
-    "res": "resistor",
-    "cap": "capacitor",
-    "ind": "inductor",
-    "tcoil": "inductor",
-    "vsrc": "voltage-source",
-    "isrc": "current-source",
-    "subckt": "subcircuit",
-}
 
 _WIRE_PATH_RE = re.compile(r'<path\b[^>]*\bd="([^"]+)"[^>]*\bdata-net="([^"]+)"')
 _COORD_TOKEN_RE = re.compile(r"[ML]\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)")

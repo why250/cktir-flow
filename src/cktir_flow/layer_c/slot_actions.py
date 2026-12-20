@@ -8,7 +8,7 @@ from cktir.model import Device, Module
 
 from ..config import FlowConfig
 from ..layer_a import PinSwapGroup, snap_to_grid
-from ..layer_a.primitives import SymbolRender, render_device_symbol
+from ..layer_a.primitives import SymbolRender, rerender_symbol, symbol_center
 
 _PASSIVE_KINDS = frozenset({"res", "cap", "ind"})
 
@@ -28,29 +28,15 @@ def bboxes_overlap(a: tuple[float, float, float, float], b: tuple[float, float, 
 
 
 def infer_flip_x(sym: SymbolRender) -> bool:
-    if "G" in sym.pins and "D" in sym.pins:
-        return sym.pins["G"][0] > sym.pins["D"][0]
-    if "B" in sym.pins and "C" in sym.pins:
-        return sym.pins["B"][0] > sym.pins["C"][0]
-    return False
+    return sym.flip_x
 
 
 def infer_horizontal(sym: SymbolRender) -> bool:
-    if "P" in sym.pins and "N" in sym.pins:
-        return abs(sym.pins["P"][1] - sym.pins["N"][1]) < 1.0
-    if "A" in sym.pins and "K" in sym.pins:
-        return abs(sym.pins["A"][1] - sym.pins["K"][1]) < 1.0
-    return False
+    return sym.horizontal
 
 
 def infer_pn_swapped(sym: SymbolRender) -> bool:
-    if "P" not in sym.pins or "N" not in sym.pins:
-        return False
-    px, py = sym.pins["P"]
-    nx, ny = sym.pins["N"]
-    if abs(py - ny) < 1.0:
-        return px > nx
-    return py > ny
+    return sym.swap_pn
 
 
 def rerender_shifted_symbol(
@@ -62,15 +48,7 @@ def rerender_shifted_symbol(
     flip_pn: bool = False,
 ) -> SymbolRender:
     """Re-render a device at (cx, cy) while preserving flip_x, horizontal, and P<->N pin swap."""
-    flip_x = infer_flip_x(old_sym)
-    horiz = infer_horizontal(old_sym)
-    swapped = infer_pn_swapped(old_sym) ^ flip_pn
-    sym = render_device_symbol(dev, cx, cy, flip_x=flip_x, horizontal=horiz)
-    if swapped and "P" in sym.pins and "N" in sym.pins:
-        new_pins = dict(sym.pins)
-        new_pins["P"], new_pins["N"] = new_pins["N"], new_pins["P"]
-        return SymbolRender(svg=sym.svg, pins=new_pins, bbox=sym.bbox)
-    return sym
+    return rerender_symbol(dev, old_sym, cx=cx, cy=cy, swap_pn=old_sym.swap_pn ^ flip_pn)
 
 
 def flip_passive_symbol_pins(sym: SymbolRender) -> SymbolRender:
@@ -79,7 +57,16 @@ def flip_passive_symbol_pins(sym: SymbolRender) -> SymbolRender:
         return sym
     new_pins = dict(sym.pins)
     new_pins["P"], new_pins["N"] = new_pins["N"], new_pins["P"]
-    return SymbolRender(svg=sym.svg, pins=new_pins, bbox=sym.bbox)
+    return SymbolRender(
+        svg=sym.svg,
+        pins=new_pins,
+        bbox=sym.bbox,
+        cx=sym.cx,
+        cy=sym.cy,
+        flip_x=sym.flip_x,
+        horizontal=sym.horizontal,
+        swap_pn=not sym.swap_pn,
+    )
 
 
 def compute_total_hpwl(
@@ -197,7 +184,7 @@ def apply_v1_floating_row_shifts(
     if not cur_devs:
         return cur_devs, 0
     cur_cost = compute_weighted_slot_cost(module, cur_devs, placed_insts, all_rails)
-    min_cy_floor = min((s.bbox[1] + s.bbox[3]) / 2.0 for s in cur_devs.values())
+    min_cy_floor = min(symbol_center(s)[1] for s in cur_devs.values())
     shifts = 0
 
     for ref in sorted(cur_devs):
@@ -211,8 +198,7 @@ def apply_v1_floating_row_shifts(
             continue
 
         sym = cur_devs[ref]
-        cx = (sym.bbox[0] + sym.bbox[2]) / 2.0
-        cy = (sym.bbox[1] + sym.bbox[3]) / 2.0
+        cx, cy = symbol_center(sym)
         sig_nets = {n for n in (p_net, n_net) if n and n not in all_rails}
         peer_ys: list[float] = []
         for oref, osym in cur_devs.items():
@@ -283,8 +269,7 @@ def apply_v2_column_series_swaps(
             continue
         dev_a = module.devices[ref_a]
         sym_a = cur_devs[ref_a]
-        cxa = (sym_a.bbox[0] + sym_a.bbox[2]) / 2.0
-        cya = (sym_a.bbox[1] + sym_a.bbox[3]) / 2.0
+        cxa, cya = symbol_center(sym_a)
         nets_a = {n for n in dev_a.pins.values() if n and n not in all_rails}
         rails_a = {n for n in dev_a.pins.values() if n in all_rails}
 
@@ -293,8 +278,7 @@ def apply_v2_column_series_swaps(
                 continue
             dev_b = module.devices[ref_b]
             sym_b = cur_devs[ref_b]
-            cxb = (sym_b.bbox[0] + sym_b.bbox[2]) / 2.0
-            cyb = (sym_b.bbox[1] + sym_b.bbox[3]) / 2.0
+            cxb, cyb = symbol_center(sym_b)
             if abs(cxa - cxb) > col_tol or abs(cya - cyb) < 40.0:
                 continue
             # Do not swap two devices hard-pinned to rails

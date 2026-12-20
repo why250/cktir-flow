@@ -10,7 +10,7 @@ from cktir.model import Module
 
 from ..config import FlowConfig
 from ..layer_a import snap_to_grid
-from ..layer_a.primitives import SymbolRender
+from ..layer_a.primitives import SymbolRender, symbol_center
 from ..layer_b.snapshot import SymmetryPair
 from .affine_kinematics import (
     AffineInvariantReport,
@@ -61,7 +61,7 @@ def _compute_signal_hpwl(
 
 
 def _center_xy(sym: SymbolRender) -> tuple[float, float]:
-    return (0.5 * (sym.bbox[0] + sym.bbox[2]), 0.5 * (sym.bbox[1] + sym.bbox[3]))
+    return symbol_center(sym)
 
 
 def solve_joint_2d_milp(

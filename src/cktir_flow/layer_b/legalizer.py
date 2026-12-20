@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from cktir.model import Module
 
 from ..config import GRID_UNIT
-from ..layer_a.primitives import SymbolRender, bboxes_overlap, render_device_symbol
+from ..layer_a.primitives import SymbolRender, bboxes_overlap, rerender_symbol, symbol_center
 from .semantic_plan import SemanticDeviceSlot
 
 _MIN_COORD_FLOOR: float = 60.0
@@ -46,25 +46,32 @@ def _translate_symbol(
         return sym
     if module is not None and ref in module.devices:
         dev = module.devices[ref]
-        cx0, cy0 = _bbox_center(sym.bbox)
+        cx0, cy0 = symbol_center(sym)
         slot = slot_map.get(ref) if slot_map is not None else None
-        flip_x = slot.flip_x if slot is not None else False
-        horizontal = slot.horizontal if slot is not None else False
-        probe = render_device_symbol(dev, cx0, cy0, flip_x=flip_x, horizontal=horizontal)
-        pcx, pcy = _bbox_center(probe.bbox)
-        anchor_x = cx0 + (cx0 - pcx) + dx
-        anchor_y = cy0 + (cy0 - pcy) + dy
-        return render_device_symbol(
+        flip_x = slot.flip_x if slot is not None else sym.flip_x
+        horizontal = slot.horizontal if slot is not None else sym.horizontal
+        return rerender_symbol(
             dev,
-            anchor_x,
-            anchor_y,
+            sym,
+            cx=cx0 + dx,
+            cy=cy0 + dy,
             flip_x=flip_x,
             horizontal=horizontal,
         )
     new_pins = {pname: (px + dx, py + dy) for pname, (px, py) in sym.pins.items()}
     new_bbox = _shift_bbox(sym.bbox, dx, dy)
     new_svg = f'  <g transform="translate({dx:.1f},{dy:.1f})">\n{sym.svg}\n  </g>'
-    return SymbolRender(svg=new_svg, pins=new_pins, bbox=new_bbox)
+    cx0, cy0 = symbol_center(sym)
+    return SymbolRender(
+        svg=new_svg,
+        pins=new_pins,
+        bbox=new_bbox,
+        cx=cx0 + dx,
+        cy=cy0 + dy,
+        flip_x=sym.flip_x,
+        horizontal=sym.horizontal,
+        swap_pn=sym.swap_pn,
+    )
 
 
 def _iter_l1_diamond(max_radius: int) -> list[tuple[int, int]]:

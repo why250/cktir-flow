@@ -10,30 +10,11 @@ from cktir.model import Design, Module
 
 from ..compiler import FlowSchematicCompiler
 from ..config import GRID_UNIT, FlowConfig
+from ..layer_a.device_catalog import SPICE_PIN_ORDER as _SPICE_PIN_ORDER
 from ..layer_b.snapshot import PassSnapshot
 
 RnlDialect = Literal["rnl04", "legacy"]
 
-_TWO_PIN = {"P": 1, "A": 1, "+": 1, "POS": 1, "1": 1, "N": 2, "K": 2, "-": 2, "NEG": 2, "2": 2}
-_FOUR_PIN_CTL = {"P": 1, "N": 2, "CP": 3, "CN": 4}
-_SPICE_PIN_ORDER: dict[str, dict[str, int]] = {
-    "nmos": {"D": 1, "G": 2, "S": 3, "B": 4},
-    "pmos": {"D": 1, "G": 2, "S": 3, "B": 4},
-    "res": _TWO_PIN,
-    "cap": _TWO_PIN,
-    "ind": _TWO_PIN,
-    "diode": _TWO_PIN,
-    "vsrc": _TWO_PIN,
-    "isrc": _TWO_PIN,
-    "npn": {"C": 1, "B": 2, "E": 3, "S": 4},
-    "pnp": {"C": 1, "B": 2, "E": 3, "S": 4},
-    "vcvs": _FOUR_PIN_CTL,
-    "vccs": _FOUR_PIN_CTL,
-    "ccvs": {"P": 1, "N": 2},
-    "cccs": {"P": 1, "N": 2},
-    "switch": _FOUR_PIN_CTL,
-    "tcoil": {"P1": 1, "P2": 2, "TAP": 3, "C": 3},
-}
 
 
 def extract_snapshot_geometry(

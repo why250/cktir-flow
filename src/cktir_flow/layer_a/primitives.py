@@ -9,11 +9,25 @@ from cktir.model import Device
 
 @dataclass(frozen=True)
 class SymbolRender:
-    """Rendered SVG group plus absolute pin coordinates and bounding box."""
+    """Rendered SVG group plus absolute pin coordinates, bounding box, and pose metadata."""
 
     svg: str
     pins: dict[str, tuple[float, float]]
     bbox: tuple[float, float, float, float]  # (x1, y1, x2, y2)
+    cx: float = 0.0
+    cy: float = 0.0
+    flip_x: bool = False
+    horizontal: bool = False
+    swap_pn: bool = False
+
+
+def symbol_center(sym: SymbolRender) -> tuple[float, float]:
+    """Return canonical anchor center ``(cx, cy)`` without asymmetric-bbox midpoint drift."""
+    if sym.cx != 0.0 or sym.cy != 0.0 or (
+        sym.bbox[0] <= 0.0 <= sym.bbox[2] and sym.bbox[1] <= 0.0 <= sym.bbox[3]
+    ):
+        return (sym.cx, sym.cy)
+    return (0.5 * (sym.bbox[0] + sym.bbox[2]), 0.5 * (sym.bbox[1] + sym.bbox[3]))
 
 
 def _tx(cx: float, dx: float, flip_x: bool) -> float:
@@ -88,7 +102,7 @@ def draw_mosfet(
         "S": (lead_x, top_y) if is_pmos else (lead_x, bot_y),
         "D": (lead_x, bot_y) if is_pmos else (lead_x, top_y),
     }
-    return SymbolRender(svg="\n".join(lines), pins=pins, bbox=(cx - 38, cy - 36, cx + 38, cy + 36))
+    return SymbolRender(svg="\n".join(lines), pins=pins, bbox=(cx - 38, cy - 36, cx + 38, cy + 36), cx=cx, cy=cy, flip_x=flip_x)
 
 
 def draw_two_terminal(
@@ -155,7 +169,8 @@ def draw_two_terminal(
         pin_names = ("A", "K") if kind == "diode" else ("P", "N")
         if swap_pn and kind in ("res", "cap", "ind"):
             p1, p2 = p2, p1
-        return SymbolRender(svg="\n".join(lines), pins={pin_names[0]: p1, pin_names[1]: p2}, bbox=(cx - 36, cy - 28, cx + 36, cy + 30))
+        eff_swap = bool(swap_pn and kind in ("res", "cap", "ind"))
+        return SymbolRender(svg="\n".join(lines), pins={pin_names[0]: p1, pin_names[1]: p2}, bbox=(cx - 36, cy - 28, cx + 36, cy + 30), cx=cx, cy=cy, horizontal=True, swap_pn=eff_swap)
 
     p1 = (cx, cy - 34)
     p2 = (cx, cy + 34)
@@ -205,7 +220,8 @@ def draw_two_terminal(
     pin_names = ("A", "K") if kind == "diode" else ("P", "N")
     if swap_pn and kind in ("res", "cap", "ind"):
         p1, p2 = p2, p1
-    return SymbolRender(svg="\n".join(lines), pins={pin_names[0]: p1, pin_names[1]: p2}, bbox=(cx - 22, cy - 36, cx + 68, cy + 36))
+    eff_swap = bool(swap_pn and kind in ("res", "cap", "ind"))
+    return SymbolRender(svg="\n".join(lines), pins={pin_names[0]: p1, pin_names[1]: p2}, bbox=(cx - 22, cy - 36, cx + 68, cy + 36), cx=cx, cy=cy, horizontal=False, swap_pn=eff_swap)
 
 
 def draw_subckt_block(
@@ -248,7 +264,7 @@ def draw_subckt_block(
             shape=eff_shape,
         )
     svg, pins, bbox = render_subckt_symbol(cx, cy, name=name, module_name=module_name, layout=layout)
-    return SymbolRender(svg=svg, pins=pins, bbox=bbox)
+    return SymbolRender(svg=svg, pins=pins, bbox=bbox, cx=cx, cy=cy)
 
 
 def draw_power_flag(x: float, y: float, label: str) -> str:
@@ -389,16 +405,16 @@ def render_device_symbol(
     if dev.kind in ("vcvs", "vccs", "ccvs", "cccs", "vswitch", "switch") and len(dev.pins) >= 4:
         from .symbols_rf import draw_four_terminal as _draw_four_terminal
 
-        swap_pn = False
-        if dev.kind in ("vswitch", "switch"):
+        eff_4t_swap = bool(swap_pn) if swap_pn is not None else False
+        if swap_pn is None and dev.kind in ("vswitch", "switch"):
             p_net = str(dev.pins.get("P", "")).upper()
             n_net = str(dev.pins.get("N", "")).upper()
             pwr = {"VDD", "AVDD", "DVDD", "VCC", "VPWR", "VDDIO"}
             gnd = {"VSS", "AVSS", "DVSS", "GND", "VGND", "0"}
             if (n_net in pwr and p_net not in pwr) or (p_net in gnd and n_net not in gnd):
-                swap_pn = True
+                eff_4t_swap = True
         return _draw_four_terminal(
-            cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, swap_pn=swap_pn
+            cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, swap_pn=eff_4t_swap
         )
     eff_swap = (
         bool(swap_pn)
@@ -407,6 +423,28 @@ def render_device_symbol(
     )
     return draw_two_terminal(
         cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, horizontal=horizontal, swap_pn=eff_swap
+    )
+
+
+def rerender_symbol(
+    dev: Device,
+    sym: SymbolRender,
+    *,
+    cx: float | None = None,
+    cy: float | None = None,
+    flip_x: bool | None = None,
+    horizontal: bool | None = None,
+    swap_pn: bool | None = None,
+) -> SymbolRender:
+    """Re-render ``dev`` at ``(cx, cy)`` preserving unspecified pose fields from ``sym``."""
+    cur_cx, cur_cy = symbol_center(sym)
+    return render_device_symbol(
+        dev,
+        cur_cx if cx is None else cx,
+        cur_cy if cy is None else cy,
+        flip_x=sym.flip_x if flip_x is None else flip_x,
+        horizontal=sym.horizontal if horizontal is None else horizontal,
+        swap_pn=sym.swap_pn if swap_pn is None else swap_pn,
     )
 
 

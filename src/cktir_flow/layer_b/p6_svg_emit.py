@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Sequence
 from html import escape
 
 from cktir.schematic.api import parse_svg_path_segments as _parse_svg_path_segments
@@ -389,3 +390,59 @@ _OUTPUT_PORT_RE = re.compile(
 def is_output_port_name(name: str) -> bool:
     """Return True when an untyped SPICE inout port name denotes a schematic output."""
     return bool(_OUTPUT_PORT_RE.match(name.strip()))
+
+
+def render_safe_ground_flags(
+    ground_pins: Sequence[tuple[float, float, str]],
+    *,
+    all_bboxes: Sequence[tuple[float, float, float, float]],
+    all_pin_pts: Sequence[tuple[float, float]],
+    flag_bboxes: list[tuple[float, float, float, float]],
+) -> list[str]:
+    """Emit ground flags, side-jogging horizontally if a downward flag hits another pin."""
+    from ..layer_a.primitives import draw_ground_flag
+
+    out: list[str] = []
+    for px, py, net in ground_pins:
+        fb = (px - 13.0, py + 6.0, px + 13.0, py + 36.0)
+        hits_other_pin = any(
+            (abs(ox - px) > 1.0 or abs(oy - py) > 1.0)
+            and fb[0] - 2.0 <= ox <= fb[2] + 2.0
+            and fb[1] - 2.0 <= oy <= fb[3] + 2.0
+            for ox, oy in all_pin_pts
+        )
+        if not hits_other_pin:
+            out.append(draw_ground_flag(px, py, net))
+            flag_bboxes.append(fb)
+            continue
+        chosen_gx = px
+        chosen_fb = fb
+        for dx in (-36.0, 36.0, -28.0, 28.0, -48.0, 48.0):
+            gx = px + dx
+            cand_fb = (gx - 13.0, py + 6.0, gx + 13.0, py + 36.0)
+            if any(
+                (abs(ox - px) > 1.0 or abs(oy - py) > 1.0)
+                and cand_fb[0] - 2.0 <= ox <= cand_fb[2] + 2.0
+                and cand_fb[1] - 2.0 <= oy <= cand_fb[3] + 2.0
+                for ox, oy in all_pin_pts
+            ):
+                continue
+            if any(
+                cand_fb[0] < ob[2] and cand_fb[2] > ob[0] and cand_fb[1] < ob[3] and cand_fb[3] > ob[1]
+                for ob in (*all_bboxes, *flag_bboxes)
+            ):
+                continue
+            chosen_gx = gx
+            chosen_fb = cand_fb
+            break
+        if abs(chosen_gx - px) > 0.5:
+            g_svg = draw_ground_flag(chosen_gx, py, net).replace(
+                '  <g class="rail ground">\n',
+                f'  <g class="rail ground">\n    <line x1="{px:.1f}" y1="{py:.1f}" x2="{chosen_gx:.1f}" y2="{py:.1f}" stroke="#334155" stroke-width="2"/>\n',
+                1,
+            )
+            out.append(g_svg)
+        else:
+            out.append(draw_ground_flag(px, py, net))
+        flag_bboxes.append(chosen_fb)
+    return out

@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from cktir.model import Module
 
-from ..layer_a.primitives import SymbolRender, count_overlaps, render_device_symbol
+from ..layer_a.primitives import SymbolRender, count_overlaps, render_device_symbol, symbol_center
 
 _ACTIVE_KINDS: frozenset[str] = frozenset({"nmos", "pmos", "npn", "pnp"})
 _TWO_TERM_KINDS: frozenset[str] = frozenset({"res", "cap", "ind", "diode", "isrc", "vsrc"})
@@ -21,34 +21,13 @@ def _is_vertical_two_term(sym: SymbolRender) -> bool:
 
 
 def _symbol_center(sym: SymbolRender) -> tuple[float, float]:
-    if "P" in sym.pins and "N" in sym.pins:
-        p_pt = sym.pins["P"]
-        n_pt = sym.pins["N"]
-        return ((p_pt[0] + n_pt[0]) * 0.5, (p_pt[1] + n_pt[1]) * 0.5)
-    return ((sym.bbox[0] + sym.bbox[2]) * 0.5, (sym.bbox[1] + sym.bbox[3]) * 0.5)
+    return symbol_center(sym)
 
 
 def _infer_symbol_orientation(dev: object, sym: SymbolRender) -> tuple[bool, bool, bool]:
-    """Infer (flip_x, horizontal, swap_pn) directly from a rendered symbol's pin geometry."""
-    kind = getattr(dev, "kind", "")
-    if kind in _ACTIVE_KINDS:
-        g_pt = sym.pins.get("G") or sym.pins.get("B")
-        ch_pt = sym.pins.get("D") or sym.pins.get("C") or sym.pins.get("S") or sym.pins.get("E")
-        flip_x = bool(g_pt is not None and ch_pt is not None and g_pt[0] > ch_pt[0])
-        return (flip_x, False, False)
-    if "P" in sym.pins and "N" in sym.pins:
-        p_pt = sym.pins["P"]
-        n_pt = sym.pins["N"]
-        horizontal = abs(p_pt[1] - n_pt[1]) < 1.0
-        swap_pn = (p_pt[0] > n_pt[0]) if horizontal else (p_pt[1] > n_pt[1])
-        ctrl_pt = sym.pins.get("CTRL")
-        if ctrl_pt is not None:
-            cx_mid = 0.5 * (p_pt[0] + n_pt[0])
-            cy_mid = 0.5 * (p_pt[1] + n_pt[1])
-            flip_x = (ctrl_pt[1] < cy_mid) if horizontal else (ctrl_pt[0] > cx_mid)
-            return (flip_x, horizontal, swap_pn)
-        return (False, horizontal, swap_pn)
-    return (False, False, False)
+    """Read canonical (flip_x, horizontal, swap_pn) pose metadata from SymbolRender."""
+    _ = dev
+    return (sym.flip_x, sym.horizontal, sym.swap_pn)
 
 
 def _align_vertical_channel_pins(
@@ -118,7 +97,7 @@ def _align_vertical_channel_pins(
         for pn in ("D", "S", "C", "E", "P", "N"):
             if pn in sym.pins:
                 return sym.pins[pn][0]
-        return (sym.bbox[0] + sym.bbox[2]) * 0.5
+        return symbol_center(sym)[0]
 
     def _anchor_priority(ref: str) -> tuple[int, int, int, float, str]:
         dev = module.devices[ref]
@@ -126,7 +105,7 @@ def _align_vertical_channel_pins(
         is_active = 1 if dev.kind in _ACTIVE_KINDS else 0
         g_net = dev.pins.get("G") or dev.pins.get("B") or ""
         is_input_port_gate = 1 if g_net in port_names else 0
-        cy = (placed_devs[ref].bbox[1] + placed_devs[ref].bbox[3]) * 0.5
+        cy = symbol_center(placed_devs[ref])[1]
         return (is_locked, is_active, is_input_port_gate, cy, ref)
 
     visited: set[str] = set()
@@ -297,7 +276,7 @@ def _align_horizontal_passives_to_corridors(
 
         slot = slot_map.get(ref)
         inferred_flip_x, inferred_horiz, inferred_swap = _infer_symbol_orientation(dev, sym)
-        base_cx, base_cy = 0.5 * (sym.bbox[0] + sym.bbox[2]), 0.5 * (sym.bbox[1] + sym.bbox[3])
+        base_cx, base_cy = symbol_center(sym)
         padded_other = [(b[0] - 4.0, b[1] - 4.0, b[2] + 4.0, b[3] + 4.0) for b in other_boxes]
         best_score, best_sym = cur_score, None
         for dy in range(-56, 57, 4):

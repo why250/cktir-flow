@@ -121,7 +121,7 @@ def _protected_symmetry_pairs(module: Module, motifs: list[Motif]) -> set[frozen
     """Collect all symmetric pairs (cross-coupled, mirror, diff-pair) that must never be single-side cut."""
     protected: set[frozenset[str]] = set()
     for m in motifs:
-        if m.kind in ("cross_coupled", "current_mirror", "diff_pair") and len(m.devices) >= 2:
+        if m.kind in ("cross_coupled_pair", "cross_coupled", "current_mirror", "diff_pair") and len(m.devices) >= 2:
             for i in range(len(m.devices)):
                 for j in range(i + 1, len(m.devices)):
                     protected.add(frozenset((m.devices[i], m.devices[j])))
