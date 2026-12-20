@@ -22,7 +22,12 @@ from ..layer_a.primitives import (
 from ..layer_d import apply_score_to_metrics, evaluate_compiled_schematic
 from .p1_topology import classify_rails
 from .p4_dummy_dock import _emit_stub_pill
-from .p4_parallel_fold import apply_compact_labels, expand_viewbox_for_texts, reflow_collided_device_labels
+from .p4_parallel_fold import (
+    apply_compact_labels,
+    expand_viewbox_for_texts,
+    reflow_collided_device_labels,
+    resize_svg_canvas_frame,
+)
 from .snapshot import PassSnapshot
 
 _TAP_KINDS: frozenset[str] = frozenset({"res", "diode"})
@@ -275,27 +280,7 @@ def attach_tap_dock(
     new_vy2 = max(vy + vh, math.ceil(fy2 + 24.0))
     new_vw = new_vx2 - new_vx
     new_vh = new_vy2 - new_vy
-    merged_svg = _VB_RE.sub(f'viewBox="{int(new_vx)} {int(new_vy)} {int(new_vw)} {int(new_vh)}"', merged_svg, count=1)
-    merged_svg = re.sub(r'(<svg\b[^>]*\bwidth=")\d+(")', rf"\g<1>{int(new_vw)}\2", merged_svg, count=1)
-    merged_svg = re.sub(r'(<svg\b[^>]*\bheight=")\d+(")', rf"\g<1>{int(new_vh)}\2", merged_svg, count=1)
-    merged_svg = re.sub(
-        r'(<rect\s+class="schematic-bg"[^>]*\bx=")-?\d+(?:\.\d+)?("\s+y=")-?\d+(?:\.\d+)?("\s+width=")-?\d+(?:\.\d+)?("\s+height=")-?\d+(?:\.\d+)?(")',
-        rf"\g<1>{new_vx + 0.5:.1f}\g<2>{new_vy + 0.5:.1f}\g<3>{new_vw - 1.0:.1f}\g<4>{new_vh - 1.0:.1f}\g<5>",
-        merged_svg,
-        count=1,
-    )
-    merged_svg = re.sub(
-        r'(<line\s+class="schematic-header-divider"[^>]*\bx2=")-?\d+(?:\.\d+)?(")',
-        rf"\g<1>{new_vx + new_vw - 20.0:.1f}\2",
-        merged_svg,
-        count=1,
-    )
-    merged_svg = re.sub(
-        r'(<text\s+class="schematic-header-meta"[^>]*\bx=")-?\d+(?:\.\d+)?(")',
-        rf"\g<1>{new_vx + new_vw - 24.0:.1f}\2",
-        merged_svg,
-        count=1,
-    )
+    merged_svg = resize_svg_canvas_frame(merged_svg, new_vx, new_vy, new_vw, new_vh)
     merged_svg = expand_viewbox_for_texts(
         reflow_collided_device_labels(apply_compact_labels(merged_svg, label_style=cfg.label_style))
     )

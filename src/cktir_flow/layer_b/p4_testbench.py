@@ -10,7 +10,13 @@ from cktir.model import Module
 from ..config import FlowConfig
 from ..layer_a import D4_IDENTITY, D4_ROT90, build_device_box, render_device_box, snap_to_grid
 from ..layer_a.primitives import SymbolRender, draw_subckt_block
-from ..layer_a.subckt_symbol import _is_control_pin, _is_negative_or_ground, _is_positive_supply, classify_subckt_pins
+from ..layer_a.subckt_symbol import (
+    _is_control_pin,
+    _is_negative_or_ground,
+    _is_positive_supply,
+    classify_subckt_pins,
+    compute_subckt_geometry,
+)
 
 
 def _place_single_dut_testbench(
@@ -167,20 +173,8 @@ def _place_hierarchical_top_chip(
                 ground_rails=ground_rails,
                 module_ports=module.ports,
             )
-            probe = draw_subckt_block(
-                0.0,
-                0.0,
-                name=iname,
-                module_name=inst.module_name,
-                ports=list(inst.pin_bindings.keys()),
-                left_ports=list(layout.left_inputs),
-                left_controls=list(layout.left_controls),
-                right_ports=list(layout.right_outputs),
-                top_ports=list(layout.top_power),
-                bottom_ports=list(layout.bottom_ground_neg),
-                shape=layout.shape,
-            )
-            block_h = probe.bbox[3] - probe.bbox[1]
+            geom = compute_subckt_geometry(iname, inst.module_name, layout)
+            block_h = 2.0 * geom.keepout_half_h
             cy = snap_to_grid(cur_y + block_h / 2.0, g)
             sym = draw_subckt_block(
                 cx,

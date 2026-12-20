@@ -4,6 +4,7 @@ from __future__ import annotations
 from xml.sax.saxutils import escape
 
 from ..layer_a.primitives import bboxes_overlap as _bboxes_overlap
+from . import ortho_geom as _rt
 
 
 def _render_distant_stubs(
@@ -15,8 +16,6 @@ def _render_distant_stubs(
     aux_obstacles: list[tuple[float, float, float, float]] | None = None,
 ) -> tuple[list[str], float, int, list[tuple[float, float, float, float]]]:
     """Emit short local labeled stubs clear of obstacles, flags/ports, and prior labels."""
-    from . import ortho_router as _rt
-
     svg: list[str] = []
     subpaths: list[str] = []
     segs: list[tuple[float, float, float, float]] = []

@@ -3,17 +3,25 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from dataclasses import dataclass
 from html import escape
 
 from cktir.model import Module
 
 from ..layer_a.bus import split_bus_bit
 from ..layer_a.primitives import SymbolRender
-from .bus_corridor import (
-    BusCorridorResult,
-    _find_clear_vertical_x,
-    _validate_candidate_segments,
-)
+from .ortho_geom import _find_clear_vertical_x, _validate_candidate_segments
+
+
+@dataclass(frozen=True)
+class BusCorridorResult:
+    """Bundled bus wires routed cleanly in a dedicated top/bottom corridor."""
+
+    routed_nets: frozenset[str]
+    svg_paths: tuple[str, ...]
+    segments: tuple[tuple[float, float, float, float], ...]
+    total_length: float
+    total_bends: int
 
 
 def route_port_bundles(

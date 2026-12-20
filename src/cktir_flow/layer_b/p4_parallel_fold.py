@@ -161,6 +161,43 @@ def reflow_collided_device_labels(svg: str) -> str:
     return "\n".join(out_lines) + ("\n" if svg.endswith("\n") else "")
 
 
+def resize_svg_canvas_frame(
+    svg: str,
+    new_vx: float,
+    new_vy: float,
+    new_vw: float,
+    new_vh: float,
+) -> str:
+    """Update SVG viewBox, width/height, background rect, header divider, and meta anchor."""
+    out = re.sub(
+        r'viewBox="[^"]+"',
+        f'viewBox="{int(new_vx)} {int(new_vy)} {int(new_vw)} {int(new_vh)}"',
+        svg,
+        count=1,
+    )
+    out = re.sub(r'(<svg\b[^>]*\bwidth=")\d+(")', rf"\g<1>{int(new_vw)}\2", out, count=1)
+    out = re.sub(r'(<svg\b[^>]*\bheight=")\d+(")', rf"\g<1>{int(new_vh)}\2", out, count=1)
+    out = re.sub(
+        r'(<rect\s+class="schematic-bg"[^>]*\bx=")-?\d+(?:\.\d+)?("\s+y=")-?\d+(?:\.\d+)?("\s+width=")-?\d+(?:\.\d+)?("\s+height=")-?\d+(?:\.\d+)?(")',
+        rf"\g<1>{new_vx + 0.5:.1f}\g<2>{new_vy + 0.5:.1f}\g<3>{new_vw - 1.0:.1f}\g<4>{new_vh - 1.0:.1f}\g<5>",
+        out,
+        count=1,
+    )
+    out = re.sub(
+        r'(<line\s+class="schematic-header-divider"[^>]*\bx2=")-?\d+(?:\.\d+)?(")',
+        rf"\g<1>{new_vx + new_vw - 20.0:.1f}\2",
+        out,
+        count=1,
+    )
+    out = re.sub(
+        r'(<text\s+class="schematic-header-meta"[^>]*\bx=")-?\d+(?:\.\d+)?(")',
+        rf"\g<1>{new_vx + new_vw - 24.0:.1f}\2",
+        out,
+        count=1,
+    )
+    return out
+
+
 def expand_viewbox_for_texts(svg: str, *, margin: float = 20.0) -> str:
     """Expand SVG viewBox/background frame if any ``<text>`` element extends beyond current bounds."""
     vb_m = _VB_RE.search(svg)
@@ -186,28 +223,7 @@ def expand_viewbox_for_texts(svg: str, *, margin: float = 20.0) -> str:
 
     new_vw = new_vx2 - new_vx
     new_vh = new_vy2 - new_vy
-    out = _VB_RE.sub(f'viewBox="{int(new_vx)} {int(new_vy)} {int(new_vw)} {int(new_vh)}"', svg, count=1)
-    out = re.sub(r'(<svg\b[^>]*\bwidth=")\d+(")', rf"\g<1>{int(new_vw)}\2", out, count=1)
-    out = re.sub(r'(<svg\b[^>]*\bheight=")\d+(")', rf"\g<1>{int(new_vh)}\2", out, count=1)
-    out = re.sub(
-        r'(<rect\s+class="schematic-bg"[^>]*\bx=")-?\d+(?:\.\d+)?("\s+y=")-?\d+(?:\.\d+)?("\s+width=")-?\d+(?:\.\d+)?("\s+height=")-?\d+(?:\.\d+)?(")',
-        rf"\g<1>{new_vx + 0.5:.1f}\g<2>{new_vy + 0.5:.1f}\g<3>{new_vw - 1.0:.1f}\g<4>{new_vh - 1.0:.1f}\g<5>",
-        out,
-        count=1,
-    )
-    out = re.sub(
-        r'(<line\s+class="schematic-header-divider"[^>]*\bx2=")-?\d+(?:\.\d+)?(")',
-        rf"\g<1>{new_vx + new_vw - 20.0:.1f}\2",
-        out,
-        count=1,
-    )
-    out = re.sub(
-        r'(<text\s+class="schematic-header-meta"[^>]*\bx=")-?\d+(?:\.\d+)?(")',
-        rf"\g<1>{new_vx + new_vw - 24.0:.1f}\2",
-        out,
-        count=1,
-    )
-    return out
+    return resize_svg_canvas_frame(svg, new_vx, new_vy, new_vw, new_vh)
 
 
 def detect_parallel_fold_groups(
