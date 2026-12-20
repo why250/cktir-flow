@@ -47,14 +47,46 @@ def _load_ota_15t(tmp_path: Path):
     return mod
 
 
-def _load_curated_showcase_plans() -> dict:
+_OTA_15T_VALID_PLAN: dict[str, object] = {
+    "schema": SEMANTIC_PLAN_SCHEMA,
+    "circuit_role": "PMOS-input differential OTA with symmetric push-pull current-mirror output stages",
+    "symmetry_pairs": [
+        ["XM9", "XM10"],
+        ["XM11", "XM12"],
+        ["XM7", "XM8"],
+        ["XM2", "XM4"],
+        ["XM5", "XM6"],
+        ["XM1", "XM3"],
+        ["CL", "C2"],
+    ],
+    "placements": [
+        {"ref": "ISS", "col": 0.5, "tier": 0.0, "flip_x": False},
+        {"ref": "XM9", "col": 0.0, "tier": 1.0, "flip_x": False},
+        {"ref": "XM10", "col": 1.0, "tier": 1.0, "flip_x": True},
+        {"ref": "XM11", "col": 0.0, "tier": 2.0, "flip_x": False},
+        {"ref": "XM12", "col": 1.0, "tier": 2.0, "flip_x": False},
+        {"ref": "XM7", "col": 2.2, "tier": 0.0, "flip_x": True},
+        {"ref": "XM5", "col": 2.2, "tier": 2.0, "flip_x": False},
+        {"ref": "XM2", "col": 3.2, "tier": 0.0, "flip_x": False},
+        {"ref": "XM1", "col": 3.2, "tier": 2.0, "flip_x": False},
+        {"ref": "CL", "col": 4.1, "tier": 2.0, "flip_x": False},
+        {"ref": "C2", "col": 5.0, "tier": 2.0, "flip_x": False},
+        {"ref": "XM4", "col": 5.9, "tier": 0.0, "flip_x": True},
+        {"ref": "XM3", "col": 5.9, "tier": 2.0, "flip_x": True},
+        {"ref": "XM8", "col": 6.9, "tier": 0.0, "flip_x": False},
+        {"ref": "XM6", "col": 6.9, "tier": 2.0, "flip_x": True},
+    ],
+}
+
+
+def _load_curated_calibration_plans() -> dict:
     script_path = REPO_ROOT / "scripts" / "build_pages_showcase.py"
     spec = importlib.util.spec_from_file_location("build_pages_showcase", script_path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
-    return dict(mod.CURATED_SEMANTIC_PLANS)
+    return dict(mod.CURATED_CALIBRATION_PLANS)
 
 
 def test_parse_semantic_plan_rejects_unknown_fields_and_non_bool_flags() -> None:
@@ -137,7 +169,7 @@ def test_semantic_readability_catches_center_outward_intrusion_and_dc_inversion(
     assert {"C2", "XM3", "XM4"} <= set(exc_info.value.details["input_intrusions"])
 
     # 2. Inverted DC flow: ISS placed below XM9/XM10 (tier 2.0 vs tier 1.0)
-    curated = _load_curated_showcase_plans()["ss2hsg8c7j"]
+    curated = _OTA_15T_VALID_PLAN
     inverted_dc = {
         **curated,
         "placements": [
@@ -153,7 +185,7 @@ def test_semantic_readability_catches_center_outward_intrusion_and_dc_inversion(
 
 def test_curated_showcase_plan_passes_strict_schema_and_readability(tmp_path: Path) -> None:
     mod = _load_ota_15t(tmp_path)
-    curated_plan = _load_curated_showcase_plans()["ss2hsg8c7j"]
+    curated_plan = _OTA_15T_VALID_PLAN
 
     compiler = FlowSchematicCompiler(FlowConfig(theme="paper"))
     snap, page = compiler.compile_with_snapshot(
@@ -175,9 +207,9 @@ def test_curated_showcase_plan_passes_strict_schema_and_readability(tmp_path: Pa
     assert rep.input_intrusions == ()
 
 
-def test_all_eight_curated_showcase_plans_validate_strictly() -> None:
-    plans = _load_curated_showcase_plans()
-    assert len(plans) == 8
+def test_all_curated_calibration_plans_validate_strictly() -> None:
+    plans = _load_curated_calibration_plans()
+    assert len(plans) == 6
     for cid, plan in plans.items():
         placements = plan["placements"]
         dev_refs = [p["ref"] for p in placements if not str(p["ref"]).startswith("inst:")]

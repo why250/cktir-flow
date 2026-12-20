@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from html import unescape
 from typing import Any
 
@@ -292,6 +293,7 @@ def export_eda_source_v3(
     module_name: str | None = None,
     solver: str = "flow",
     config: FlowConfig | None = None,
+    compiled_snapshots: Mapping[str, PassSnapshot | tuple[Module, PassSnapshot]] | None = None,
 ) -> dict[str, Any]:
     """Clean-room Apache-2.0 serializer emitting the ``analog-canvas-eda-source-v3`` handoff schema.
 
@@ -309,8 +311,13 @@ def export_eda_source_v3(
     else:
         raise KeyError(f"Module {module_name!r} not found in design (available: {sorted(design.modules)}).")
 
-    compiler = FlowSchematicCompiler(config=config)
-    snapshot, _compiled = compiler.compile_with_snapshot(target_mod, solver=solver)
+    snapshot: PassSnapshot | None = None
+    if compiled_snapshots and target_mod.name in compiled_snapshots:
+        entry = compiled_snapshots[target_mod.name]
+        snapshot = entry[1] if isinstance(entry, tuple) else entry
+    if snapshot is None:
+        compiler = FlowSchematicCompiler(config=config)
+        snapshot, _compiled = compiler.compile_with_snapshot(target_mod, solver=solver)
 
     return {
         "schema": "analog-canvas-eda-source-v3",

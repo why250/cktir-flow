@@ -41,8 +41,11 @@ def build_viewer_html(file_path: str | Path, kernel: WorkbenchKernel | None = No
     .card {{ background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 1px 4px rgba(15,23,42,0.08); }}
     .toolbar {{ display: flex; gap: 8px; margin-bottom: 10px; align-items: center; flex-wrap: wrap; }}
     .toolbar button, .toolbar select {{ padding: 4px 10px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 5px; cursor: pointer; font-size: 12px; }}
-    .svg-wrap {{ overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; background: #f8fafc; }}
+    .svg-wrap {{ overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; background: #f8fafc; cursor: grab; }}
+    .svg-wrap.dragging {{ cursor: grabbing; user-select: none; }}
     .svg-wrap svg {{ transition: transform 0.15s ease; transform-origin: top left; }}
+    #svg-stage .net-hl {{ opacity: 1 !important; stroke: #f59e0b !important; stroke-width: 3px !important; filter: drop-shadow(0 0 3px #f59e0b); }}
+    #svg-stage .net-dim {{ opacity: 0.22; }}
     .device, .instance {{ cursor: pointer; }}
     .device.selected, .instance.selected {{ filter: drop-shadow(0 0 4px #2563eb); }}
     pre {{ background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 12px; }}
