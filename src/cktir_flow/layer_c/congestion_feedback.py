@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,21 +11,6 @@ from cktir.schematic import CompiledSchematic
 
 from ..config import GRID_UNIT
 from ..layer_a.primitives import SymbolRender, count_overlaps, render_device_symbol
-from ..layer_b.snapshot import SymmetryPair
-from .affine_kinematics import enforce_affine_invariants
-from .pathfinder import PathFinderConfig, PathFinderResult, route_nets_pathfinder
-
-
-@dataclass(frozen=True)
-class TensionLoopResult:
-    """Outcome of multi-round congestion-to-placement tension feedback."""
-
-    placed_devs: dict[str, SymbolRender]
-    rounds_run: int
-    initial_overuse: int
-    final_overuse: int
-    corridors_expanded: int
-    pathfinder_result: PathFinderResult
 
 
 @dataclass(frozen=True)
@@ -240,109 +225,10 @@ def compute_corridor_tension(
     return {k: round(v, 4) for k, v in sorted(tensions.items()) if v > 0.0}
 
 
-def _collect_signal_net_pins(
-    module: Module,
-    placed_devs: Mapping[str, SymbolRender],
-    all_rails: set[str],
-) -> dict[str, list[tuple[float, float]]]:
-    net_pins: dict[str, list[tuple[float, float]]] = defaultdict(list)
-    for ref in sorted(placed_devs):
-        dev = module.devices.get(ref)
-        if dev is None:
-            continue
-        for pname, (px, py) in placed_devs[ref].pins.items():
-            net = dev.pins.get(pname)
-            if net and net not in all_rails:
-                net_pins[net].append((px, py))
-    return {n: pts for n, pts in net_pins.items() if len(pts) >= 2}
-
-
-def run_congestion_tension_loop(
-    module: Module,
-    placed_devs: Mapping[str, SymbolRender],
-    all_rails: Collection[str],
-    *,
-    symmetry_pairs: Sequence[SymmetryPair] = (),
-    max_rounds: int = 2,
-    delta_px: int = 2 * GRID_UNIT,
-    grid_unit: int = GRID_UNIT,
-    pathfinder_config: PathFinderConfig | None = None,
-) -> TensionLoopResult:
-    """Run bounded congestion-to-placement tension feedback loop using PathFinder heatmaps.
-
-    Each round:
-    1. Routes signal nets via ``route_nets_pathfinder`` to obtain a congestion heatmap.
-    2. If ``remaining_overuse == 0``, stops early.
-    3. Otherwise computes per-corridor tension forces, widens the highest-tension corridors,
-       re-projects onto affine symmetry/bias-row invariants via ``enforce_affine_invariants``,
-       and commits the expanded placement only if overuse or total congestion strictly drops
-       with zero overlaps.
-    """
-    rails_set = set(all_rails)
-    current = dict(placed_devs)
-    obstacles = [s.bbox for s in current.values()]
-    net_pins = _collect_signal_net_pins(module, current, rails_set)
-    best_pf = route_nets_pathfinder(
-        net_pins, obstacles, grid_unit=grid_unit, config=pathfinder_config
-    )
-    initial_overuse = best_pf.remaining_overuse
-    corridors_expanded = 0
-    rounds_run = 0
-
-    for _ in range(max(0, max_rounds)):
-        if best_pf.remaining_overuse == 0 and not best_pf.congestion_map:
-            break
-        rounds_run += 1
-        tensions = compute_corridor_tension(best_pf.congestion_map, current, grid_unit=grid_unit)
-        if not tensions:
-            break
-        # Expand top-2 highest-tension corridors
-        top_cols = tuple(
-            col for col, _ in sorted(tensions.items(), key=lambda item: (-item[1], item[0]))[:2]
-        )
-        widened = widen_congested_columns(module, current, top_cols, delta_px=delta_px)
-        if widened == current:
-            break
-        if symmetry_pairs:
-            widened, _, _ = enforce_affine_invariants(
-                module, widened, symmetry_pairs, rails_set, grid_unit=grid_unit
-            )
-        if count_overlaps([s.bbox for s in widened.values()]) > 0:
-            break
-
-        cand_pf = route_nets_pathfinder(
-            _collect_signal_net_pins(module, widened, rails_set),
-            [s.bbox for s in widened.values()],
-            grid_unit=grid_unit,
-            config=pathfinder_config,
-        )
-        prev_score = sum(best_pf.congestion_map.values())
-        cand_score = sum(cand_pf.congestion_map.values())
-        if (cand_pf.remaining_overuse < best_pf.remaining_overuse) or (
-            cand_pf.remaining_overuse == best_pf.remaining_overuse and cand_score < prev_score - 1e-6
-        ):
-            current = widened
-            best_pf = cand_pf
-            corridors_expanded += len(top_cols)
-        else:
-            break
-
-    return TensionLoopResult(
-        placed_devs=current,
-        rounds_run=rounds_run,
-        initial_overuse=initial_overuse,
-        final_overuse=best_pf.remaining_overuse,
-        corridors_expanded=corridors_expanded,
-        pathfinder_result=best_pf,
-    )
-
-
 __all__ = [
     "CongestionHotspot",
-    "TensionLoopResult",
     "compute_corridor_tension",
     "detect_congested_columns",
     "extract_congestion_hotspots",
-    "run_congestion_tension_loop",
     "widen_congested_columns",
 ]

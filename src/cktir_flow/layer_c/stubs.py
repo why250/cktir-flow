@@ -281,25 +281,3 @@ def _render_distant_stubs(
     return svg, wire_len, 0, segs
 
 
-def is_high_fanout_gate_bus(net: str, module: object, *, min_gates: int = 3) -> bool:
-    """Pure-topology detector for bias/clock gate buses driving ``>= min_gates`` MOSFET gates.
-
-    Catches non-standard bias/clock names (e.g. ``g1``) without hardcoding net names,
-    while excluding differential input ports (``vin*``/``in*``).
-    """
-    n_low = (net or "").strip().lower()
-    if not n_low or n_low.startswith(("vin", "in_", "inp", "inn")):
-        return False
-    devices = getattr(module, "devices", None)
-    if not isinstance(devices, dict):
-        return False
-    gate_hits = 0
-    for dev in devices.values():
-        if getattr(dev, "kind", "") not in ("nmos", "pmos"):
-            continue
-        pins = getattr(dev, "pins", {})
-        if pins.get("G") == net:
-            gate_hits += 1
-            if gate_hits >= min_gates:
-                return True
-    return False

@@ -29,9 +29,8 @@ from .p4_parallel_fold import (
     build_folded_module,
     detect_parallel_fold_groups,
 )
-from .p4_placement import build_cross_coupled_x_svg, run_p4_placement
+from .p4_placement import run_p4_placement
 from .p4_tap_dock import attach_tap_dock, build_core_without_taps, detect_tap_devices
-from .p5_shunts import run_p5_shunts
 from .p6_closure import run_p6_closure
 from .p7_annotate import run_p7_annotate
 from .semantic_plan import (
@@ -43,8 +42,6 @@ from .semantic_plan import (
     parse_semantic_plan,
 )
 from .snapshot import FoldedArrayBank, FoldedArrayGroup, ParallelFoldGroup, PassSnapshot, QuotientBox, SymmetryPair
-from .spqr_decomp import SPQRComponent, SPQRDecomposition, SPQRRole, run_3pole_spqr_decomposition
-from .wl_symmetry import WLMirrorOrbit, WLRefinementResult, run_bipartite_1wl_refinement
 
 
 def canonicalize_module(module: Module) -> Module:
@@ -193,10 +190,9 @@ def _run_p4_to_p7(
             aligned_tuple = tuple(sorted(aligned_devs.items()))
             if aligned_tuple != snap4.placed_devs:
                 snap4 = snap4.evolve("P4", placed_devs=aligned_tuple)
-        s5_loc = run_p5_shunts(canon, snap4)
         s6_loc = run_p6_closure(
             canon,
-            s5_loc,
+            snap4,
             dc_op=dc_op,
             max_stub_span_x=max_stub_span_x,
             config=cfg,
@@ -486,28 +482,19 @@ __all__ = [
     "PassSnapshot",
     "QuotientBox",
     "SEMANTIC_PLAN_SCHEMA",
-    "SPQRComponent",
-    "SPQRDecomposition",
-    "SPQRRole",
     "SemanticDeviceSlot",
     "SemanticLayoutPlan",
     "SemanticPlanError",
     "SemanticRails",
     "SymmetryPair",
-    "WLMirrorOrbit",
-    "WLRefinementResult",
-    "build_cross_coupled_x_svg",
     "canonicalize_module",
     "choose_candidate",
     "parse_semantic_plan",
-    "run_3pole_spqr_decomposition",
-    "run_bipartite_1wl_refinement",
     "run_layer_b_pipeline",
     "run_p1_topology",
     "run_p2_symmetry",
     "run_p3_boxing",
     "run_p4_placement",
-    "run_p5_shunts",
     "run_p6_closure",
     "run_p7_annotate",
 ]

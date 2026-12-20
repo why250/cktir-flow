@@ -15,7 +15,6 @@ from cktir_flow.layer_a.primitives import render_device_symbol
 from cktir_flow.layer_c import (
     CongestionHotspot,
     extract_congestion_hotspots,
-    negotiate_ripup_reroute,
 )
 from cktir_flow.layer_c.congestion_feedback import detect_congested_columns
 
@@ -94,17 +93,6 @@ def test_extract_congestion_hotspots_from_history_and_gridpoints() -> None:
     hs_occ = extract_congestion_hotspots({}, {(5, 1): 3, (2, 1): 1}, grid_unit=20)
     assert len(hs_occ) == 1
     assert hs_occ[0].grid_x == 5 and hs_occ[0].cost == 2.0
-
-
-def test_negotiate_ripup_reroute_populates_history_out() -> None:
-    nets = [
-        ("n1", GridPoint(0, 1), GridPoint(6, 1)),
-        ("n2", GridPoint(3, 0), GridPoint(3, 2)),
-    ]
-    history_out: dict[GridPoint, float] = {}
-    sol = negotiate_ripup_reroute(nets, blocked_cells=set(), max_passes=3, history_out=history_out)
-    assert set(sol.keys()) == {"n1", "n2"}
-    assert isinstance(history_out, dict)
 
 
 def test_detect_congested_columns_prefers_real_router_hotspots() -> None:

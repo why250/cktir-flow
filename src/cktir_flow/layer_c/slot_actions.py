@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from cktir.model import Device, Module
 
+from ..config import FlowConfig
 from ..layer_a import PinSwapGroup, snap_to_grid
 from ..layer_a.primitives import SymbolRender, render_device_symbol
 
@@ -371,3 +372,93 @@ def apply_v3_polarity_flips(
             flips += 1
 
     return cur_devs, flips
+
+
+@dataclass(frozen=True)
+class RefinementResult:
+    """Result of constrained V1/V2/V3 discrete slot refinement."""
+
+    placed_devs: dict[str, SymbolRender]
+    accepted_moves: int
+    initial_hpwl: float
+    final_hpwl: float
+    action_stats: DiscreteActionStats = DiscreteActionStats()
+
+
+def refine_slots_zero_regression(
+    module: Module,
+    placed_devs: dict[str, SymbolRender],
+    placed_insts: dict[str, SymbolRender],
+    all_rails: set[str],
+    *,
+    config: FlowConfig | None = None,
+    locked_refs: frozenset[str] = frozenset(),
+) -> RefinementResult:
+    """Run constrained V1/V2/V3 discrete slot refinement with zero-regression guard."""
+    cfg = config or FlowConfig()
+    cur_devs = dict(placed_devs)
+    initial_hpwl = compute_total_hpwl(module, cur_devs, placed_insts, all_rails)
+
+    # Action V1: floating passive vertical row shift toward peer pin rows
+    cur_devs, v1_moves = apply_v1_floating_row_shifts(
+        module,
+        cur_devs,
+        placed_insts,
+        all_rails,
+        locked_refs=locked_refs,
+        grid_unit=cfg.grid_unit,
+    )
+
+    # Action V2: same-column series passive vertical swap
+    cur_devs, v2_moves = apply_v2_column_series_swaps(
+        module,
+        cur_devs,
+        placed_insts,
+        all_rails,
+        locked_refs=locked_refs,
+    )
+
+    # Action V3: 180-degree electrical P<->N flip on unlocked symmetric passives
+    cur_devs, v3_moves = apply_v3_polarity_flips(
+        module,
+        cur_devs,
+        placed_insts,
+        all_rails,
+        locked_refs=locked_refs,
+        max_k=cfg.slot_search_max_k,
+    )
+
+    final_hpwl = compute_total_hpwl(module, cur_devs, placed_insts, all_rails)
+
+    # Strict HPWL non-regression fallback if weighted crossing trade-off inflated raw HPWL significantly
+    if final_hpwl > initial_hpwl + 1e-3 and v1_moves + v2_moves + v3_moves > 0:
+        cur_devs, v3_only = apply_v3_polarity_flips(
+            module,
+            dict(placed_devs),
+            placed_insts,
+            all_rails,
+            locked_refs=locked_refs,
+            max_k=cfg.slot_search_max_k,
+        )
+        final_hpwl = compute_total_hpwl(module, cur_devs, placed_insts, all_rails)
+        if final_hpwl > initial_hpwl + 1e-3:
+            cur_devs = dict(placed_devs)
+            final_hpwl = initial_hpwl
+            v3_only = 0
+        stats = DiscreteActionStats(v3_polarity_flips=v3_only)
+        accepted = v3_only
+    else:
+        stats = DiscreteActionStats(
+            v1_row_shifts=v1_moves,
+            v2_series_swaps=v2_moves,
+            v3_polarity_flips=v3_moves,
+        )
+        accepted = v1_moves + v2_moves + v3_moves
+
+    return RefinementResult(
+        placed_devs=cur_devs,
+        accepted_moves=accepted,
+        initial_hpwl=initial_hpwl,
+        final_hpwl=final_hpwl,
+        action_stats=stats,
+    )

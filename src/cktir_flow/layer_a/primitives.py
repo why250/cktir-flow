@@ -208,44 +208,6 @@ def draw_two_terminal(
     return SymbolRender(svg="\n".join(lines), pins={pin_names[0]: p1, pin_names[1]: p2}, bbox=(cx - 22, cy - 36, cx + 68, cy + 36))
 
 
-def draw_bjt(
-    cx: float, cy: float, *, kind: str, ref: str, title: str, subtitle: str, flip_x: bool = False,
-) -> SymbolRender:
-    """Draw a standard NPN or PNP bipolar transistor."""
-    stroke = "#0f172a"
-    base_x = _tx(cx, -34, flip_x)
-    bar_x = _tx(cx, -8, flip_x)
-    lead_x = _tx(cx, 16, flip_x)
-    top_y = cy - 34
-    bot_y = cy + 34
-
-    lines = [
-        f'  <g class="device bjt" data-ref="{escape(ref)}">',
-        f"    <title>{escape(title)}</title>",
-        f'    <line x1="{base_x:.1f}" y1="{cy:.1f}" x2="{bar_x:.1f}" y2="{cy:.1f}" stroke="{stroke}" stroke-width="2"/>',
-        f'    <line x1="{bar_x:.1f}" y1="{cy - 16:.1f}" x2="{bar_x:.1f}" y2="{cy + 16:.1f}" stroke="{stroke}" stroke-width="2.6"/>',
-        f'    <line x1="{bar_x:.1f}" y1="{cy - 8:.1f}" x2="{lead_x:.1f}" y2="{cy - 20:.1f}" stroke="{stroke}" stroke-width="2"/>',
-        f'    <line x1="{lead_x:.1f}" y1="{cy - 20:.1f}" x2="{lead_x:.1f}" y2="{top_y:.1f}" stroke="{stroke}" stroke-width="2"/>',
-        f'    <line x1="{bar_x:.1f}" y1="{cy + 8:.1f}" x2="{lead_x:.1f}" y2="{cy + 20:.1f}" stroke="{stroke}" stroke-width="2"/>',
-        f'    <line x1="{lead_x:.1f}" y1="{cy + 20:.1f}" x2="{lead_x:.1f}" y2="{bot_y:.1f}" stroke="{stroke}" stroke-width="2"/>',
-        (
-            f'    <polygon points="{_tx(cx, -1, flip_x):.1f},{cy - 12:.1f} {_tx(cx, 7, flip_x):.1f},{cy - 19:.1f} {_tx(cx, 9, flip_x):.1f},{cy - 12:.1f}" class="arrow" fill="{stroke}"/>'
-            if kind == "pnp"
-            else f'    <polygon points="{_tx(cx, 12, flip_x):.1f},{cy + 18:.1f} {_tx(cx, 3, flip_x):.1f},{cy + 17:.1f} {_tx(cx, 6, flip_x):.1f},{cy + 11:.1f}" class="arrow" fill="{stroke}"/>'
-        ),
-        f'    <text class="device-ref" x="{_tx(cx, 23, flip_x):.1f}" y="{cy - 4:.1f}" text-anchor="{"end" if flip_x else "start"}" font-size="11.5" font-weight="700" fill="#0f172a">{escape(ref)}</text>',
-        f'    <text class="device-value" x="{_tx(cx, 24, flip_x):.1f}" y="{cy + 12:.1f}" text-anchor="{"end" if flip_x else "start"}" font-size="10" fill="#2563eb">{escape(subtitle)}</text>',
-        "  </g>",
-    ]
-    is_pnp = kind == "pnp"
-    pins = {
-        "B": (base_x, cy),
-        "E": (lead_x, top_y) if is_pnp else (lead_x, bot_y),
-        "C": (lead_x, bot_y) if is_pnp else (lead_x, top_y),
-    }
-    return SymbolRender(svg="\n".join(lines), pins=pins, bbox=(cx - 38, cy - 36, cx + 38, cy + 36))
-
-
 def draw_subckt_block(
     cx: float,
     cy: float,

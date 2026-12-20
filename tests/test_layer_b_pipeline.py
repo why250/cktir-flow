@@ -41,7 +41,7 @@ def test_p1_to_p7_snapshot_monotonic_history(five_t_ota_module: Module) -> None:
     compiler = FlowSchematicCompiler()
     snap, compiled = compiler.compile_with_snapshot(five_t_ota_module)
     assert snap.stage == "P7"
-    assert snap.history == ("P1", "P2", "P3", "P4", "P5", "P6", "P7")
+    assert snap.history == ("P1", "P2", "P3", "P4", "P6", "P7")
     assert snap.power_rails == frozenset({"VDD"})
     assert snap.ground_rails == frozenset({"VSS"})
     assert compiled.metrics.hard_gates_passed

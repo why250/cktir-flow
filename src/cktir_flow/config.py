@@ -60,25 +60,18 @@ class FlowConfig:
     enable_bridge_chord_placement: bool = True
     enable_congestion_feedback: bool = True
 
-    # Algorithm deepening controls (1-WL, 3-pole SPQR, affine kinematics, 2D MILP, P&R)
-    enable_wl_symmetry: bool = True
-    enable_spqr_decomp: bool = True
+    # Algorithm deepening controls (affine kinematics, 2D MILP, Left-Edge, Hanan, Sugiyama, VPSC)
     enable_affine_kinematics: bool = True
     enable_joint_milp_2d: bool = True
     enable_left_edge_packing: bool = True
-    enable_pathfinder_routing: bool = False
     enable_hanan_steiner: bool = True
     enable_sugiyama_sweep: bool = True
     enable_vpsc_repair: bool = True
-    enable_trunk_bus_routing: bool = True
     flat_stub_span_threshold: float = 960.0
-    tension_loop_max_rounds: int = 2
 
-    # MILP hierarchical objective weights: W_jog >> W_tee >> W_rail >> W_center >> W_stay
+    # MILP hierarchical objective weights: W_jog >> W_tee >> W_stay
     w_jog: float = 1000.0
     w_tee: float = 100.0
-    w_rail: float = 20.0
-    w_center: float = 5.0
     w_stay: float = 1.0
 
     def __post_init__(self) -> None:
@@ -108,5 +101,3 @@ class FlowConfig:
             raise ValueError(
                 f"semantic_plan_max_pitch_steps must be >= 0, got {self.semantic_plan_max_pitch_steps}"
             )
-        if self.tension_loop_max_rounds < 0:
-            raise ValueError(f"tension_loop_max_rounds must be >= 0, got {self.tension_loop_max_rounds}")
