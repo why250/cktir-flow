@@ -19,7 +19,7 @@ class SymmetryPair:
 
     left_ref: str
     right_ref: str
-    kind: str  # "diff_pair" | "current_mirror" | "cross_coupled" | "match" | "wl_mirror"
+    kind: str  # "diff_pair" | "current_mirror" | "cross_coupled_pair" | "match" | "wl_mirror"
 
 
 @dataclass(frozen=True)

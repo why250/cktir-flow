@@ -12,7 +12,7 @@ from cktir.motifs import Motif
 
 from .config import MILP_NODE_LIMIT
 from .layer_a.boxes import SchematicBox
-from .layer_a.primitives import SymbolRender
+from .layer_a.primitives import SymbolRender, rerender_symbol, symbol_center
 from .layer_a.primitives import render_device_symbol as _render_device_symbol
 from .layer_c.dc_stratify import PlacementResult
 from .layer_c.grid_placer import GridSlotPlacementSolver
@@ -95,15 +95,11 @@ class SimulatedAnnealingPlacementSolver:
 
         def _swap_symbols(a_ref: str, b_ref: str, devs_map: dict[str, SymbolRender]) -> None:
             sa, sb = devs_map[a_ref], devs_map[b_ref]
-            ax = (sa.bbox[0] + sa.bbox[2]) / 2.0
-            ay = (sa.bbox[1] + sa.bbox[3]) / 2.0
-            bx = (sb.bbox[0] + sb.bbox[2]) / 2.0
-            by = (sb.bbox[1] + sb.bbox[3]) / 2.0
+            ax, ay = symbol_center(sa)
+            bx, by = symbol_center(sb)
             da, db = module.devices[a_ref], module.devices[b_ref]
-            horiz_a = (sa.bbox[2] - sa.bbox[0]) > (sa.bbox[3] - sa.bbox[1])
-            horiz_b = (sb.bbox[2] - sb.bbox[0]) > (sb.bbox[3] - sb.bbox[1])
-            devs_map[a_ref] = _render_device_symbol(da, bx, by, horizontal=horiz_b)
-            devs_map[b_ref] = _render_device_symbol(db, ax, ay, horizontal=horiz_a)
+            devs_map[a_ref] = rerender_symbol(da, sb, cx=bx, cy=by)
+            devs_map[b_ref] = rerender_symbol(db, sa, cx=ax, cy=ay)
 
         temp = max(20.0, cur_cost * 0.1)
         for _step in range(self.iterations):
@@ -182,8 +178,7 @@ class HighsMilpPlacementSolver:
             slots = []
             for ref in grp:
                 sym = new_devs[ref]
-                cx = (sym.bbox[0] + sym.bbox[2]) / 2.0
-                cy = (sym.bbox[1] + sym.bbox[3]) / 2.0
+                cx, cy = symbol_center(sym)
                 horiz = (sym.bbox[2] - sym.bbox[0]) > (sym.bbox[3] - sym.bbox[1])
                 slots.append((cx, cy, horiz))
             anchors: list[tuple[float, float] | None] = []
@@ -196,7 +191,7 @@ class HighsMilpPlacementSolver:
                         continue
                     for oref, osym in new_devs.items():
                         if oref not in grp_set and net in module.devices[oref].pins.values():
-                            pts.append(((osym.bbox[0] + osym.bbox[2]) / 2.0, (osym.bbox[1] + osym.bbox[3]) / 2.0))
+                            pts.append(symbol_center(osym))
                 anchors.append((sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)) if pts else None)
 
             h = highspy.Highs()

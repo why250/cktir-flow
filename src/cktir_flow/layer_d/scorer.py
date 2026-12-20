@@ -9,6 +9,7 @@ from cktir.model import Module
 from cktir.schematic import CompiledSchematic, LayoutMetrics, audit_svg_connectivity
 
 from ..config import FlowConfig
+from ..layer_a.device_catalog import IMPLICIT_BULK_PINS as _IMPLICIT_BULK_PINS
 from .defects import (
     DefectVector,
     HardGateViolations,
@@ -31,17 +32,6 @@ if TYPE_CHECKING:
 
 _DRIVER_PINS = frozenset({"D", "OUT", "OUTP", "OUTN", "Q", "QB", "Y", "C", "E", "VOUT"})
 _RECEIVER_PINS = frozenset({"G", "IN", "INP", "INN", "B", "CLK", "D_IN", "VIN", "VIP", "VINN"})
-
-# Standard schematic symbols omit implicit bulk/substrate terminals (MOSFET B, PDK passive/BJT SUB).
-_IMPLICIT_BULK_PINS: dict[str, frozenset[str]] = {
-    "nmos": frozenset({"B", "SUB"}),
-    "pmos": frozenset({"B", "SUB"}),
-    "npn": frozenset({"SUB", "S"}),
-    "pnp": frozenset({"SUB", "S"}),
-    "res": frozenset({"SUB", "B"}),
-    "cap": frozenset({"SUB", "B"}),
-    "ind": frozenset({"SUB", "B"}),
-}
 
 AUDITED_METRICS: tuple[str, ...] = (
     "connectivity_opens",

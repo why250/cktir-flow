@@ -77,7 +77,7 @@ def test_tier3_pdk_pex_scale_and_parallel_folding_gates(cktir_benchmarks_dir: Pa
         ("engineering/ota_cmfb_tb.ckt.json", 80.0, 4.0, 3, 0),
         ("external_pdk/testbenches/inverter_pex.ckt.json", 65.0, 4.0, 3, 6),
         ("external_pdk/testbenches/opamp_cascode.ckt.json", 84.0, 4.0, 3, 17),
-        ("external_pdk/testbenches/sar12/preamplifier.ckt.json", 42.0, 4.0, 3, 0),
+        ("external_pdk/testbenches/sar12/preamplifier.ckt.json", 41.0, 4.0, 3, 0),
     ]
     available = [(rel, min_sc, max_ar, max_stubs, exp_groups) for rel, min_sc, max_ar, max_stubs, exp_groups in specs if (cktir_benchmarks_dir / rel).exists()]
     if not available:

@@ -10,7 +10,7 @@ from cktir.model import Module
 from cktir.schematic import CompiledSchematic
 
 from ..config import GRID_UNIT
-from ..layer_a.primitives import SymbolRender, count_overlaps, render_device_symbol
+from ..layer_a.primitives import SymbolRender, count_overlaps, rerender_symbol, symbol_center
 
 
 @dataclass(frozen=True)
@@ -86,17 +86,6 @@ def extract_congestion_hotspots(
     )
 
 
-def _infer_flip_x(sym: SymbolRender) -> bool:
-    return 'data-flip-x="1"' in sym.svg or "scale(-1" in sym.svg
-
-
-def _infer_horizontal(sym: SymbolRender) -> bool:
-    if len(sym.pins) != 2:
-        return False
-    pts = list(sym.pins.values())
-    return abs(pts[0][0] - pts[1][0]) > abs(pts[0][1] - pts[1][1])
-
-
 def detect_congested_columns(
     module: Module,
     placed_devs: dict[str, SymbolRender],
@@ -124,7 +113,7 @@ def detect_congested_columns(
     # Cluster devices into columns by rounded X center
     col_buckets: dict[int, list[str]] = defaultdict(list)
     for ref, sym in placed_devs.items():
-        cx = 0.5 * (sym.bbox[0] + sym.bbox[2])
+        cx = symbol_center(sym)[0]
         col_buckets[int(round(cx / 80.0))].append(ref)
 
     if len(col_buckets) < 2:
@@ -172,8 +161,7 @@ def widen_congested_columns(
     sorted_cols = sorted(set(congested_cols))
     result: dict[str, SymbolRender] = {}
     for ref, sym in placed_devs.items():
-        cx = 0.5 * (sym.bbox[0] + sym.bbox[2])
-        cy = 0.5 * (sym.bbox[1] + sym.bbox[3])
+        cx, cy = symbol_center(sym)
         col_key = int(round(cx / 80.0))
         shifts = sum(1 for c in sorted_cols if col_key > c)
         if shifts == 0:
@@ -181,12 +169,11 @@ def widen_congested_columns(
             continue
         new_cx = float(int(round((cx + shifts * delta_px) / GRID_UNIT) * GRID_UNIT))
         new_cy = float(int(round(cy / GRID_UNIT) * GRID_UNIT))
-        result[ref] = render_device_symbol(
+        result[ref] = rerender_symbol(
             module.devices[ref],
-            new_cx,
-            new_cy,
-            flip_x=_infer_flip_x(sym),
-            horizontal=_infer_horizontal(sym),
+            sym,
+            cx=new_cx,
+            cy=new_cy,
         )
 
     if count_overlaps([sr.bbox for sr in result.values()]) > 0:
@@ -208,7 +195,7 @@ def compute_corridor_tension(
     if not congestion_map or not placed_devs:
         return {}
     col_keys = sorted(
-        {int(round((0.5 * (s.bbox[0] + s.bbox[2])) / 80.0)) for s in placed_devs.values()}
+        {int(round(symbol_center(s)[0] / 80.0)) for s in placed_devs.values()}
     )
     if len(col_keys) < 2:
         return {}

@@ -9,7 +9,7 @@ from cktir.model import Module
 
 from ..config import FlowConfig
 from ..layer_a import snap_to_grid
-from ..layer_a.primitives import SymbolRender
+from ..layer_a.primitives import SymbolRender, symbol_center
 from .slot_actions import bboxes_overlap, rerender_shifted_symbol
 
 _bboxes_overlap = bboxes_overlap
@@ -282,7 +282,7 @@ def solve_vertical_jog_milp(
     shifts_applied = 0
     tees_centered = 0
     tee_refs = {ref for ref, _py, _my in tee_targets}
-    min_cy_floor = min((s.bbox[1] + s.bbox[3]) / 2.0 for s in placed_devs.values())
+    min_cy_floor = min(symbol_center(s)[1] for s in placed_devs.values())
 
     for ref in movable_refs:
         k_val = int(round(sol[shift_var[ref]]))
@@ -291,10 +291,10 @@ def solve_vertical_jog_milp(
         dy = float(k_val * cfg.grid_unit)
         old_sym = updated[ref]
         dev = module.devices[ref]
-        old_cy = (old_sym.bbox[1] + old_sym.bbox[3]) / 2.0
+        old_cy = symbol_center(old_sym)[1]
         if k_val > 0 and old_cy <= min_cy_floor + 10.0 and any(n in all_rails for n in dev.pins.values()):
             continue
-        cx = (old_sym.bbox[0] + old_sym.bbox[2]) / 2.0
+        cx = symbol_center(old_sym)[0]
         cy = snap_to_grid(old_cy + dy, cfg.grid_unit)
         if cy < min_cy_floor - 1.0:
             continue

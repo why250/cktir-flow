@@ -10,29 +10,11 @@ from cktir.model import Design, Module
 
 from ..compiler import FlowSchematicCompiler
 from ..config import GRID_UNIT, FlowConfig
+from ..layer_a.device_catalog import CANVAS_SYMBOL_MAP
 from ..layer_b.snapshot import PassSnapshot
 from .rnl import extract_snapshot_geometry
 
-DEFAULT_SYMBOL_MAP: dict[str, str] = {
-    "nmos": "analog.nmos4",
-    "pmos": "analog.pmos4",
-    "res": "passive.resistor",
-    "cap": "passive.capacitor",
-    "ind": "passive.inductor",
-    "diode": "analog.diode",
-    "npn": "analog.npn",
-    "pnp": "analog.pnp",
-    "vsrc": "source.vdc",
-    "isrc": "source.idc",
-    "vcvs": "source.vcvs",
-    "vccs": "source.vccs",
-    "ccvs": "source.ccvs",
-    "cccs": "source.cccs",
-    "switch": "analog.switch",
-    "tline": "passive.tline",
-    "subckt": "hierarchy.block",
-}
-
+DEFAULT_SYMBOL_MAP: dict[str, str] = CANVAS_SYMBOL_MAP
 
 def _norm_xy(
     x: float,

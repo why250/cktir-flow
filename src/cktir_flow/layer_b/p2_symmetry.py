@@ -26,7 +26,7 @@ def run_p2_symmetry(module: Module, snap: PassSnapshot) -> PassSnapshot:
     sym_pairs: list[SymmetryPair] = []
 
     for m in motifs_list:
-        if m.kind in ("diff_pair", "current_mirror", "cross_coupled") and len(m.devices) >= 2:
+        if m.kind in ("diff_pair", "current_mirror", "cross_coupled_pair", "cross_coupled") and len(m.devices) >= 2:
             left_ref, right_ref = m.devices[0], m.devices[1]
             key = frozenset((left_ref, right_ref))
             if key not in seen_pairs:
