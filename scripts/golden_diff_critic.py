@@ -14,19 +14,21 @@ from __future__ import annotations
 import argparse
 import base64
 import json
-import os
 import re
-import subprocess
-import tempfile
-import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from cktir.import_spice import import_spice_file
-from cktir.model import Module
-from cktir.parser import load_design
-
+from _common import (
+    extract_json_object,
+    git_sha,
+)
+from _common import (
+    load_root_module as _load_root_module,
+)
+from _common import (
+    make_multimodal_transport as _common_make_multimodal_transport,
+)
 from cktir_flow import FlowSchematicCompiler
 from cktir_flow.layer_b.snapshot import PassSnapshot
 from cktir_flow.layer_d import (
@@ -70,16 +72,7 @@ CRITIC_SYSTEM_PROMPT = (
 
 
 def _detect_repo_commit() -> str:
-    try:
-        out = subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=str(Path(__file__).resolve().parents[1]),
-            stderr=subprocess.DEVNULL,
-            text=True,
-        ).strip()
-        return out or "unknown"
-    except Exception:
-        return "unknown"
+    return git_sha()
 
 
 
@@ -110,11 +103,6 @@ def _load_plan_for_circuit(
     if plan_source == "none":
         return None
     if plan_source == "curated":
-        import sys
-
-        sdir = str(Path(__file__).resolve().parent)
-        if sdir not in sys.path:
-            sys.path.insert(0, sdir)
         from build_pages_showcase import CURATED_CALIBRATION_PLANS
 
         raw = CURATED_CALIBRATION_PLANS.get(cid)
@@ -124,21 +112,6 @@ def _load_plan_for_circuit(
         if cand.is_file():
             loaded = json.loads(cand.read_text(encoding="utf-8"))
             return loaded if isinstance(loaded, dict) else None
-    return None
-
-
-def _load_root_module(netlist_path: Path) -> Module | None:
-    if netlist_path.suffix.lower() == ".json":
-        design = load_design(netlist_path)
-        mod = design.root
-        return mod if (mod.devices or mod.instances) else None
-    with tempfile.TemporaryDirectory(prefix="cktir_critic_") as tmp:
-        written = import_spice_file(netlist_path, Path(tmp))
-        for ckt_file in written:
-            design = load_design(ckt_file)
-            mod = design.root
-            if mod.devices or mod.instances:
-                return mod
     return None
 
 
@@ -157,20 +130,6 @@ def _hotspots_from_snapshot(snap: PassSnapshot, *, grid_unit: int) -> list[dict[
     ]
 
 
-def extract_json_object(raw_text: str) -> dict[str, Any]:
-    """Parse a JSON object from LLM text, stripping optional ```json ... ``` fences."""
-    cleaned = raw_text.strip()
-    fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, flags=re.DOTALL | re.IGNORECASE)
-    if fence:
-        cleaned = fence.group(1).strip()
-    elif "{" in cleaned and "}" in cleaned:
-        cleaned = cleaned[cleaned.index("{") : cleaned.rindex("}") + 1]
-    parsed = json.loads(cleaned)
-    if not isinstance(parsed, dict):
-        raise ValueError(f"Expected JSON object from Critic transport, got {type(parsed).__name__}")
-    return parsed
-
-
 def make_multimodal_transport(
     *,
     provider: str = "auto",
@@ -180,119 +139,14 @@ def make_multimodal_transport(
     timeout_s: float = 120.0,
 ) -> CriticTransport:
     """Create a stdlib-only multimodal REST transport for Gemini or OpenAI-compatible VLM APIs."""
-    key = api_key or os.environ.get("LLM_API_KEY") or os.environ.get("GEMINI_API_KEY") or ""
-    if not key:
-        raise RuntimeError(
-            "Missing VLM API key. Set GEMINI_API_KEY or LLM_API_KEY in the environment."
-        )
-    resolved_base = (base_url or os.environ.get("LLM_BASE_URL") or "").strip().rstrip("/")
-    resolved_model = (model or os.environ.get("LLM_MODEL") or "").strip()
-
-    prov = provider.strip().lower()
-    use_gemini = prov == "gemini" or (
-        prov == "auto"
-        and (
-            (not resolved_base and bool(os.environ.get("GEMINI_API_KEY")) and not os.environ.get("LLM_API_KEY"))
-            or ("generativelanguage.googleapis.com" in resolved_base)
-        )
+    return _common_make_multimodal_transport(
+        provider=provider,
+        api_key=api_key,
+        base_url=base_url,
+        model=model,
+        timeout_s=timeout_s,
+        user_agent=_USER_AGENT,
     )
-
-    if use_gemini:
-        gem_model = resolved_model or "gemini-2.5-pro"
-        gem_base = resolved_base or "https://generativelanguage.googleapis.com/v1beta"
-
-        def _call_gemini(messages: list[dict[str, Any]]) -> str:
-            sys_parts: list[str] = []
-            contents: list[dict[str, Any]] = []
-            for msg in messages:
-                role = str(msg.get("role", "user"))
-                if role == "system":
-                    sys_parts.append(str(msg.get("content", "")))
-                    continue
-                parts: list[dict[str, Any]] = []
-                content = msg.get("content", "")
-                if isinstance(content, str):
-                    parts.append({"text": content})
-                elif isinstance(content, list):
-                    for item in content:
-                        if item.get("type") == "text":
-                            parts.append({"text": str(item.get("text", ""))})
-                        elif item.get("type") == "image_b64":
-                            parts.append(
-                                {
-                                    "inlineData": {
-                                        "mimeType": str(item.get("mime_type", "image/png")),
-                                        "data": str(item.get("data", "")),
-                                    }
-                                }
-                            )
-                contents.append({"role": "model" if role == "assistant" else "user", "parts": parts})
-
-            payload: dict[str, Any] = {
-                "contents": contents,
-                "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"},
-            }
-            if sys_parts:
-                payload["systemInstruction"] = {"parts": [{"text": "\n\n".join(sys_parts)}]}
-            url = f"{gem_base}/models/{gem_model}:generateContent?key={key}"
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json", "User-Agent": _USER_AGENT},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            return str(data["candidates"][0]["content"]["parts"][0]["text"])
-
-        return _call_gemini
-
-    oai_base = resolved_base or "https://api.openai.com/v1"
-    oai_model = resolved_model or "gpt-4o"
-
-    def _call_openai(messages: list[dict[str, Any]]) -> str:
-        oai_msgs: list[dict[str, Any]] = []
-        for msg in messages:
-            role = str(msg.get("role", "user"))
-            content = msg.get("content", "")
-            if isinstance(content, list):
-                parts: list[dict[str, Any]] = []
-                for item in content:
-                    if item.get("type") == "text":
-                        parts.append({"type": "text", "text": str(item.get("text", ""))})
-                    elif item.get("type") == "image_b64":
-                        mime = str(item.get("mime_type", "image/png"))
-                        parts.append(
-                            {
-                                "type": "image_url",
-                                "image_url": {"url": f"data:{mime};base64,{item.get('data', '')}"},
-                            }
-                        )
-                oai_msgs.append({"role": role, "content": parts})
-            else:
-                oai_msgs.append({"role": role, "content": str(content)})
-
-        payload = {
-            "model": oai_model,
-            "temperature": 0.0,
-            "response_format": {"type": "json_object"},
-            "messages": oai_msgs,
-        }
-        req = urllib.request.Request(
-            f"{oai_base}/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Authorization": f"Bearer {key}",
-                "Content-Type": "application/json",
-                "User-Agent": _USER_AGENT,
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        return str(data["choices"][0]["message"]["content"])
-
-    return _call_openai
 
 
 def _build_critic_messages(

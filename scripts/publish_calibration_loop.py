@@ -4,30 +4,16 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-_SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
-
-from calibrate_scorer import run_calibration  # noqa: E402
-
-from cktir_flow import __version__ as CKTIR_FLOW_VERSION  # noqa: E402
+from _common import git_sha
+from calibrate_scorer import run_calibration
+from cktir_flow import __version__ as CKTIR_FLOW_VERSION
 
 
 def _detect_corpus_sha(manifest_path: Path) -> str:
-    try:
-        out = subprocess.check_output(
-            ["git", "-C", str(manifest_path.resolve().parent), "rev-parse", "--short", "HEAD"],
-            stderr=subprocess.DEVNULL,
-            text=True,
-        ).strip()
-        return out or "unknown"
-    except Exception:
-        return "unknown"
+    return git_sha(manifest_path.resolve().parent)
 
 
 def _load_history(history_path: Path) -> list[dict]:

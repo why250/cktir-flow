@@ -9,6 +9,8 @@ from typing import Any
 from cktir.model import Module
 from cktir.schematic import CompiledSchematic
 
+from ..viewer_js import NET_HIGHLIGHT_JS_CORE, PAN_ZOOM_JS_CORE
+
 
 def _collect_topology_index(module: Module) -> tuple[list[str], list[str]]:
     devices = sorted(list(module.devices.keys()) + list(module.instances.keys()))
@@ -160,6 +162,8 @@ def build_static_html(
 <script id="cktir-modules" type="application/json">{modules_json}</script>
 <script>
 (() => {{
+{PAN_ZOOM_JS_CORE}
+{NET_HIGHLIGHT_JS_CORE}
   const vp = document.getElementById("viewport");
   const stage = document.getElementById("stage");
   const filterInput = document.getElementById("filter-input");
@@ -172,58 +176,20 @@ def build_static_html(
   const meta = JSON.parse(document.getElementById("cktir-meta").textContent || "{{}}");
   const modules = JSON.parse(document.getElementById("cktir-modules").textContent || "{{}}");
   const navStack = [{{ label: meta.module, moduleName: meta.module }}];
-  let scale = 1, tx = 0, ty = 0, dragging = false, moved = false, sx = 0, sy = 0, activeNet = null;
+  const viewState = {{ scale: 1, tx: 0, ty: 0 }};
 
   function activeSvg() {{ return stage.querySelector("svg"); }}
-  function apply() {{ stage.style.transform = `translate(${{tx}}px, ${{ty}}px) scale(${{scale}})`; }}
+  function apply() {{ stage.style.transform = `translate(${{viewState.tx}}px, ${{viewState.ty}}px) scale(${{viewState.scale}})`; }}
 
-  function fit() {{
-    const svg = activeSvg();
-    if (!svg) return;
-    const vb = svg.viewBox && svg.viewBox.baseVal;
-    const sw = (vb && vb.width) || svg.getBoundingClientRect().width || 800;
-    const sh = (vb && vb.height) || svg.getBoundingClientRect().height || 600;
-    const pad = 24;
-    const w = Math.max(100, vp.clientWidth - pad * 2);
-    const h = Math.max(100, vp.clientHeight - pad * 2);
-    scale = Math.min(w / sw, h / sh, 2.0);
-    tx = (vp.clientWidth - sw * scale) / 2;
-    ty = (vp.clientHeight - sh * scale) / 2;
-    apply();
-  }}
-
-  function zoomAt(factor, cx, cy) {{
-    const next = Math.min(8, Math.max(0.15, scale * factor));
-    const ratio = next / scale;
-    tx = cx - (cx - tx) * ratio;
-    ty = cy - (cy - ty) * ratio;
-    scale = next;
-    apply();
-  }}
-
-  function clearNetHighlight() {{
-    activeNet = null;
-    netPill.style.display = "none";
-    netPill.textContent = "";
-    const svg = activeSvg();
-    if (!svg) return;
-    svg.querySelectorAll(".cktir-net-hl, .cktir-dim").forEach((el) => el.classList.remove("cktir-net-hl", "cktir-dim"));
-  }}
-
-  function highlightNet(netName) {{
-    const svg = activeSvg();
-    if (!svg || !netName) return;
-    if (activeNet === netName) {{ clearNetHighlight(); return; }}
-    clearNetHighlight();
-    activeNet = netName;
-    netPill.textContent = `Net: ${{netName}}`;
-    netPill.style.display = "inline-block";
-    const allWireEls = svg.querySelectorAll("[data-net]");
-    allWireEls.forEach((el) => {{
-      if (el.getAttribute("data-net") === netName) {{ el.classList.add("cktir-net-hl"); }}
-      else {{ el.classList.add("cktir-dim"); }}
-    }});
-  }}
+  const pz = cktirCreatePanZoom(vp, {{ state: viewState, apply, minScale: 0.15, maxScale: 8.0 }});
+  const fit = () => pz.fitSvg(activeSvg(), viewState, apply, 24, 2.0);
+  const netHl = cktirCreateNetHighlighter(activeSvg, {{
+    hlClass: "cktir-net-hl",
+    dimClass: "cktir-dim",
+    wasDragged: pz.wasDragged,
+    onSelect: (netName) => {{ netPill.textContent = `Net: ${{netName}}`; netPill.style.display = "inline-block"; }},
+    onClear: () => {{ netPill.style.display = "none"; netPill.textContent = ""; }},
+  }});
 
   function renderCrumbs() {{
     if (navStack.length <= 1) {{
@@ -265,7 +231,7 @@ def build_static_html(
       if (modName && modules[modName]) {{
         g.classList.add("drillable");
         g.addEventListener("click", (e) => {{
-          if (moved) return;
+          if (pz.wasDragged()) return;
           e.stopPropagation();
           const ref = g.getAttribute("data-ref") || modName;
           navStack.push({{ label: `${{ref}} (${{modName}})`, moduleName: modName }});
@@ -273,20 +239,14 @@ def build_static_html(
         }});
       }}
     }});
-    svg.querySelectorAll("[data-net]").forEach((el) => {{
-      el.addEventListener("click", (e) => {{
-        if (moved) return;
-        e.stopPropagation();
-        highlightNet(el.getAttribute("data-net"));
-      }});
-    }});
+    netHl.bindNetClicks();
   }}
 
   function showCurrentModule() {{
     const cur = navStack[navStack.length - 1];
     const mod = modules[cur.moduleName];
     if (!mod) return;
-    clearNetHighlight();
+    netHl.clearNetHighlight();
     stage.innerHTML = mod.svg;
     hdrTitle.textContent = cur.moduleName;
     scorePill.textContent = `Score: ${{Number(mod.layout_score || 0).toFixed(1)}}`;
@@ -297,29 +257,9 @@ def build_static_html(
     fit();
   }}
 
-  vp.addEventListener("wheel", (e) => {{
-    e.preventDefault();
-    const r = vp.getBoundingClientRect();
-    zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
-  }}, {{ passive: false }});
-
-  vp.addEventListener("pointerdown", (e) => {{
-    dragging = true; moved = false; sx = e.clientX - tx; sy = e.clientY - ty;
-    vp.classList.add("dragging"); vp.setPointerCapture(e.pointerId);
-  }});
-  vp.addEventListener("pointermove", (e) => {{
-    if (!dragging) return;
-    const nx = e.clientX - sx, ny = e.clientY - sy;
-    if (Math.hypot(nx - tx, ny - ty) > 3) moved = true;
-    tx = nx; ty = ny; apply();
-  }});
-  const stopDrag = () => {{ dragging = false; vp.classList.remove("dragging"); }};
-  vp.addEventListener("pointerup", stopDrag);
-  vp.addEventListener("pointercancel", stopDrag);
-  vp.addEventListener("click", () => {{ if (!moved && activeNet) clearNetHighlight(); }});
-
-  document.getElementById("zoom-in").addEventListener("click", () => zoomAt(1.25, vp.clientWidth / 2, vp.clientHeight / 2));
-  document.getElementById("zoom-out").addEventListener("click", () => zoomAt(0.8, vp.clientWidth / 2, vp.clientHeight / 2));
+  vp.addEventListener("click", () => {{ if (!pz.wasDragged() && netHl.getActiveNet()) netHl.clearNetHighlight(); }});
+  document.getElementById("zoom-in").addEventListener("click", () => pz.zoomAt(1.25, vp.clientWidth / 2, vp.clientHeight / 2));
+  document.getElementById("zoom-out").addEventListener("click", () => pz.zoomAt(0.8, vp.clientWidth / 2, vp.clientHeight / 2));
   document.getElementById("reset-view").addEventListener("click", fit);
   document.getElementById("theme-toggle").addEventListener("click", () => vp.classList.toggle("dark-canvas"));
   document.getElementById("download-svg").addEventListener("click", () => {{

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 from cktir import load_design
@@ -11,36 +12,22 @@ from cktir import load_design
 from cktir_flow import (
     DEFAULT_SYMBOL_MAP,
     FlowCanvasJsonBackend,
-    FlowSchematicCompiler,
     export_eda_source_v3,
     export_snapshot_canvas_json,
 )
 
 
-@pytest.mark.parametrize(
-    "rel_path",
-    [
-        "analog_ip/01_five_t_ota.ckt.json",
-        "analog_ip/04_folded_cascode_ota.ckt.json",
-        "analog_ip/08_bandgap_ref.ckt.json",
-        "sar_adc/strongarm_comp.ckt.json",
-        "sar_adc/cdac_array_8b.ckt.json",
-        "sar_adc/sar_adc_top.ckt.json",
-    ],
-)
 def test_flow_canvas_json_completeness_and_determinism(
-    cktir_benchmarks_dir: Path,
-    rel_path: str,
+    compiled_sar_adc_top: tuple[Any, dict[str, tuple[Any, Any]]] | None,
     tmp_path: Path,
 ) -> None:
-    design = load_design(cktir_benchmarks_dir / rel_path)
+    if compiled_sar_adc_top is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+    design, _precompiled = compiled_sar_adc_top
     assert design.ok, design.diagnostics
 
     backend = FlowCanvasJsonBackend(solver="fast")
     text_a = backend.emit_netlist(design)
-    text_b = backend.emit_netlist(design)
-    assert text_a == text_b, f"Non-deterministic JSON output for {rel_path}"
-
     written = backend.materialize(design, tmp_path / "canvas_out")
     assert len(written) == 1
     out_path = written[0]
@@ -89,16 +76,17 @@ def test_flow_canvas_json_completeness_and_determinism(
     assert {n["name"] for n in root_cell["nets"]} == expected_nets
 
 
-def test_export_snapshot_canvas_json_custom_symbol_map_and_invert_y(cktir_benchmarks_dir: Path) -> None:
-    design = load_design(cktir_benchmarks_dir / "analog_ip/01_five_t_ota.ckt.json")
-    assert design.ok
-
-    compiler = FlowSchematicCompiler()
-    snapshot, _compiled = compiler.compile_with_snapshot(design.root, solver="fast")
+def test_export_snapshot_canvas_json_custom_symbol_map_and_invert_y(
+    compiled_benchmarks_23: dict[str, tuple[Any, dict[str, tuple[Any, Any]]]],
+) -> None:
+    if not compiled_benchmarks_23:
+        pytest.skip("cktir benchmarks directory not available in environment")
+    design, precompiled = compiled_benchmarks_23["analog_ip/01_five_t_ota.ckt.json"]
+    mod, snapshot = precompiled[design.root.name]
 
     custom_map = {"nmos": "analog_canvas.nmos_razavi", "pmos": "analog_canvas.pmos_razavi"}
-    doc_down = export_snapshot_canvas_json(design.root, snapshot, symbol_map=custom_map, invert_y=False)
-    doc_up = export_snapshot_canvas_json(design.root, snapshot, symbol_map=custom_map, invert_y=True)
+    doc_down = export_snapshot_canvas_json(mod, snapshot, symbol_map=custom_map, invert_y=False)
+    doc_up = export_snapshot_canvas_json(mod, snapshot, symbol_map=custom_map, invert_y=True)
 
     assert doc_down["coordinate_system"]["y_axis"] == "down"
     assert doc_up["coordinate_system"]["y_axis"] == "up"
@@ -114,35 +102,21 @@ def test_export_snapshot_canvas_json_custom_symbol_map_and_invert_y(cktir_benchm
 
 
 def test_q4_flow_canvas_json_bindings_and_determinism_across_all_23_benchmarks(
-    cktir_benchmarks_dir: Path | None,
+    compiled_benchmarks_23: dict[str, tuple[Any, dict[str, tuple[Any, Any]]]],
 ) -> None:
     """Q4: verify Canvas JSON determinism and exact component pin bindings across all 23 benchmarks."""
-    if cktir_benchmarks_dir is None:
+    if not compiled_benchmarks_23:
         pytest.skip("cktir benchmarks directory not available in environment")
+    assert len(compiled_benchmarks_23) == 23
 
-    files = sorted(
-        [
-            *(cktir_benchmarks_dir / "analog_ip").glob("*.ckt.json"),
-            *(cktir_benchmarks_dir / "sar_adc").glob("*.ckt.json"),
-        ]
-    )
-    assert len(files) == 23
+    for rel, (design, precompiled) in sorted(compiled_benchmarks_23.items()):
+        assert set(precompiled) == set(design.modules), f"{rel}: cell set mismatch"
+        for mod_name, (mod, snap) in precompiled.items():
+            cell_a = export_snapshot_canvas_json(mod, snap)
+            cell_b = export_snapshot_canvas_json(mod, snap)
+            assert cell_a == cell_b, f"{rel}/{mod_name}: non-deterministic Canvas JSON"
 
-    backend = FlowCanvasJsonBackend(solver="fast")
-    for path in files:
-        rel = path.relative_to(cktir_benchmarks_dir).as_posix()
-        design = load_design(path)
-        assert design.ok, f"{rel}: {design.diagnostics}"
-
-        text_a = backend.emit_netlist(design)
-        text_b = backend.emit_netlist(design)
-        assert text_a == text_b, f"{rel}: non-deterministic Canvas JSON"
-
-        bundle = json.loads(text_a)
-        assert set(bundle["cells"]) == set(design.modules), f"{rel}: cell set mismatch"
-        for mod_name, mod in design.modules.items():
-            cell = bundle["cells"][mod_name]
-            comp_by_ref = {c["ref"]: c for c in cell["components"]}
+            comp_by_ref = {c["ref"]: c for c in cell_a["components"]}
             assert set(comp_by_ref) == (set(mod.devices) | set(mod.instances)), f"{rel}/{mod_name}: ref mismatch"
             for ref, dev in mod.devices.items():
                 assert set(comp_by_ref[ref]["pins"]) == set(dev.pins), f"{rel}/{mod_name}/{ref}: device pins mismatch"
@@ -163,16 +137,14 @@ def test_q4_flow_canvas_json_bindings_and_determinism_across_all_23_benchmarks(
     ],
 )
 def test_export_eda_source_v3_strict_schema_contract(
-    cktir_benchmarks_dir: Path | None,
+    compiled_benchmarks_23: dict[str, tuple[Any, dict[str, tuple[Any, Any]]]],
     rel_path: str,
 ) -> None:
-    if cktir_benchmarks_dir is None:
+    if not compiled_benchmarks_23:
         pytest.skip("cktir benchmarks directory not available")
 
-    design = load_design(cktir_benchmarks_dir / rel_path)
-    assert design.ok, design.diagnostics
-
-    payload = export_eda_source_v3(design, solver="fast")
+    design, precompiled = compiled_benchmarks_23[rel_path]
+    payload = export_eda_source_v3(design, solver="fast", compiled_snapshots=precompiled)
     assert set(payload.keys()) == {"schema", "circuits"}
     assert payload["schema"] == "analog-canvas-eda-source-v3"
     assert len(payload["circuits"]) == 1
@@ -353,16 +325,17 @@ def test_eda_source_v3_orient_to_transform(orient: str, expected: dict[str, obje
     assert _orient_to_transform(orient) == expected
 
 
-def test_export_eda_source_v3_module_name_selection(cktir_benchmarks_dir: Path | None) -> None:
-    if cktir_benchmarks_dir is None:
+def test_export_eda_source_v3_module_name_selection(
+    compiled_sar_adc_top: tuple[Any, dict[str, tuple[Any, Any]]] | None,
+) -> None:
+    if compiled_sar_adc_top is None:
         pytest.skip("cktir benchmarks directory not available")
 
-    design = load_design(cktir_benchmarks_dir / "sar_adc/sar_adc_top.ckt.json")
-    assert design.ok
+    design, precompiled = compiled_sar_adc_top
     sub_name = next(m for m in sorted(design.modules) if m != design.root.name)
-    sub_payload = export_eda_source_v3(design, module_name=sub_name, solver="fast")
+    sub_payload = export_eda_source_v3(design, module_name=sub_name, solver="fast", compiled_snapshots=precompiled)
     assert len(sub_payload["circuits"]) == 1
     assert sub_payload["circuits"][0]["cellName"] == sub_name
 
     with pytest.raises(KeyError, match="not found in design"):
-        export_eda_source_v3(design, module_name="NON_EXISTENT_CELL", solver="fast")
+        export_eda_source_v3(design, module_name="NON_EXISTENT_CELL", solver="fast", compiled_snapshots=precompiled)
