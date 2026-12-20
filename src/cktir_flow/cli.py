@@ -211,6 +211,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
             instance_prefix=args.instance or "",
             semantic_plan=semantic_plan_raw,
             strict_semantic_plan=bool(args.strict_plan),
+            use_cktir_semantics=bool(getattr(args, "use_cktir_semantics", False)),
         )
         submodules = (
             _compile_recursive_submodules(
@@ -339,6 +340,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--eda-source-dir", type=Path, default=None, help="Batch-export every module in design.modules as <DIR>/<cellName>.eda.json (maxItems: 1 each).")
     p_render.add_argument("--plan", type=Path, default=None, help="Optional semantic-layout-plan-v1 JSON file for hybrid LLM/guided placement.")
     p_render.add_argument("--no-auto-plan", action="store_true", help="Disable automatic sibling <stem>.plan.json sidecar discovery.")
+    p_render.add_argument("--use-cktir-semantics", action="store_true", help="Seed a partial semantic-layout-plan-v3 from module.semantics when no explicit --plan is given.")
     p_render.add_argument("--plan-dir", type=Path, default=None, help="Optional directory of <module_name>.plan.json sidecars for --recursive --html builds.")
     p_render.add_argument("--strict-plan", action="store_true", help="Fail with exit code 2 instead of falling back to default P4 if plan validation or hard gates fail.")
     p_render.add_argument("--export-plan", type=Path, default=None, help="Export the compiled schematic baseline as a round-trippable semantic-layout-plan-v3 JSON file.")

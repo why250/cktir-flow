@@ -24,6 +24,7 @@ from .layer_b.semantic_plan import (
     SemanticRails,
     parse_semantic_plan,
 )
+from .layer_b.semantics_bridge import seed_plan_from_semantics
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 from .viewer import build_viewer_html, serve_web_viewer
 
@@ -51,6 +52,7 @@ __all__ = [
     "MILP_NODE_LIMIT",
     "SimulatedAnnealingPlacementSolver",
     "__version__",
+    "seed_plan_from_semantics",
     "build_static_html",
     "build_viewer_html",
     "export_design_canvas_json",

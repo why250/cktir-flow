@@ -154,6 +154,7 @@ class FlowSchematicCompiler:
         max_stub_span_x: float | None = None,
         semantic_plan: Mapping[str, Any] | SemanticLayoutPlan | None = None,
         strict_semantic_plan: bool = False,
+        use_cktir_semantics: bool = False,
     ) -> tuple[PassSnapshot, CompiledSchematic]:
         """Execute Layer A -> Layer B (P1..P7) -> Layer D and return both PassSnapshot and CompiledSchematic."""
         s_key = (solver or "default").strip().lower()
@@ -163,6 +164,13 @@ class FlowSchematicCompiler:
             )
         if s_key == "milp" and not has_highspy():
             raise RuntimeError("solver='milp' requested, but 'highspy' is not installed.")
+
+        # Optional cktir.semantics -> semantic-layout-plan-v3 seeding (explicit semantic_plan always wins)
+        effective_plan = semantic_plan
+        if effective_plan is None and use_cktir_semantics:
+            from .layer_b.semantics_bridge import seed_plan_from_semantics
+
+            effective_plan = seed_plan_from_semantics(module)
 
         # Layer A: validate and build canonical geometric box IR
         self.build_layer_a_boxes(module)
@@ -176,7 +184,7 @@ class FlowSchematicCompiler:
                 instance_prefix=instance_prefix,
                 max_stub_span_x=max_stub_span_x,
                 config=self.config,
-                semantic_plan=semantic_plan,
+                semantic_plan=effective_plan,
                 strict_semantic_plan=strict_semantic_plan,
             )
 
@@ -196,7 +204,7 @@ class FlowSchematicCompiler:
                 instance_prefix=instance_prefix,
                 max_stub_span_x=max_stub_span_x,
                 config=cand_cfg,
-                semantic_plan=semantic_plan,
+                semantic_plan=effective_plan,
                 strict_semantic_plan=strict_semantic_plan,
             )
             results.append(CandidateResult(label, cand_cfg, snap, comp, compute_combined_score(comp)))
@@ -213,6 +221,7 @@ class FlowSchematicCompiler:
         max_stub_span_x: float | None = None,
         semantic_plan: Mapping[str, Any] | SemanticLayoutPlan | None = None,
         strict_semantic_plan: bool = False,
+        use_cktir_semantics: bool = False,
     ) -> CompiledSchematic:
         """Compile a coordinate-free CktIR Module into a zero-trust audited schematic."""
         _, compiled = self.compile_with_snapshot(
@@ -223,6 +232,7 @@ class FlowSchematicCompiler:
             max_stub_span_x=max_stub_span_x,
             semantic_plan=semantic_plan,
             strict_semantic_plan=strict_semantic_plan,
+            use_cktir_semantics=use_cktir_semantics,
         )
         return compiled
 
