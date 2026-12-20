@@ -1,6 +1,7 @@
 """Layer B — Deterministic bridge from optional cktir Module.semantics to semantic-layout-plan-v3."""
 from __future__ import annotations
 
+import importlib
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -25,10 +26,13 @@ def _load_fresh_semantics(module: Any) -> dict[str, Any]:
     if not isinstance(raw_sem, Mapping) or not raw_sem:
         return {}
     try:
-        from cktir.semantics import filter_fresh_semantics  # type: ignore[import-not-found]
+        sem_mod = importlib.import_module("cktir.semantics")
+        filter_fn = getattr(sem_mod, "filter_fresh_semantics", None)
     except ImportError:
-        return dict(raw_sem)
-    return filter_fresh_semantics(module)
+        filter_fn = None
+    if callable(filter_fn):
+        return filter_fn(module)
+    return dict(raw_sem)
 
 
 def _device_tier(module: Any, ref: str) -> float:
