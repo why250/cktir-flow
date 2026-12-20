@@ -334,7 +334,7 @@ def select_crossing_stub_candidates(
 
     from cktir.schematic.api import parse_svg_path_segments as _parse_segs
 
-    from ..layer_c.ortho_router import (
+    from ..layer_c.ortho_geom import (
         _DIFF_SIGNAL_RE,
         _count_perp_crossings,
         _index_prior_hv,

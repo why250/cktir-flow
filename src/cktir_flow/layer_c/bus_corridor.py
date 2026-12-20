@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from dataclasses import dataclass
 from html import escape
 
 from cktir.model import Module
@@ -11,110 +10,8 @@ from cktir.model import Module
 from ..layer_a.bus import split_bus_bit
 from ..layer_a.primitives import SymbolRender
 from .left_edge import plan_bundle_left_edge_lanes
-from .ortho_router import segment_hits_box as _segment_hits_box
-
-
-@dataclass(frozen=True)
-class BusCorridorResult:
-    """Bundled bus wires routed cleanly in a dedicated top/bottom corridor."""
-
-    routed_nets: frozenset[str]
-    svg_paths: tuple[str, ...]
-    segments: tuple[tuple[float, float, float, float], ...]
-    total_length: float
-    total_bends: int
-
-
-def _pt_on_ortho_seg(px: float, py: float, seg: tuple[float, float, float, float], tol: float = 1.6) -> bool:
-    x1, y1, x2, y2 = seg
-    if abs(y1 - y2) < 0.5:
-        return abs(py - y1) <= tol and (min(x1, x2) - tol <= px <= max(x1, x2) + tol)
-    if abs(x1 - x2) < 0.5:
-        return abs(px - x1) <= tol and (min(y1, y2) - tol <= py <= max(y1, y2) + tol)
-    return False
-
-
-def _segs_collinear_overlap(
-    s1: tuple[float, float, float, float],
-    s2: tuple[float, float, float, float],
-    tol: float = 1.6,
-) -> bool:
-    x1a, y1a, x1b, y1b = s1
-    x2a, y2a, x2b, y2b = s2
-    h1 = abs(y1a - y1b) < 0.5
-    h2 = abs(y2a - y2b) < 0.5
-    if h1 and h2 and abs(y1a - y2a) <= tol:
-        return max(min(x1a, x1b), min(x2a, x2b)) <= min(max(x1a, x1b), max(x2a, x2b)) + tol
-    v1 = abs(x1a - x1b) < 0.5
-    v2 = abs(x2a - x2b) < 0.5
-    if v1 and v2 and abs(x1a - x2a) <= tol:
-        return max(min(y1a, y1b), min(y2a, y2b)) <= min(max(y1a, y1b), max(y2a, y2b)) + tol
-    return False
-
-
-def _seg_endpoint_touches_seg(
-    s1: tuple[float, float, float, float],
-    s2: tuple[float, float, float, float],
-    tol: float = 1.6,
-) -> bool:
-    return (
-        _pt_on_ortho_seg(s1[0], s1[1], s2, tol=tol)
-        or _pt_on_ortho_seg(s1[2], s1[3], s2, tol=tol)
-        or _pt_on_ortho_seg(s2[0], s2[1], s1, tol=tol)
-        or _pt_on_ortho_seg(s2[2], s2[3], s1, tol=tol)
-    )
-
-
-def _validate_candidate_segments(
-    cand_segs: list[tuple[float, float, float, float]],
-    *,
-    obstacles: list[tuple[float, float, float, float]],
-    foreign_pins: list[tuple[float, float]],
-    prior_segs: list[tuple[float, float, float, float]],
-    aux_obstacles: list[tuple[float, float, float, float]] | None = None,
-) -> bool:
-    """Validate that candidate segments hit zero obstacles, zero aux obstacles, zero foreign pins, and zero foreign wire contacts."""
-    aux_obs = aux_obstacles or ()
-    for seg in cand_segs:
-        x1, y1, x2, y2 = seg
-        if any(_segment_hits_box(x1, y1, x2, y2, b, inset=4.0) for b in obstacles):
-            return False
-        if any(_segment_hits_box(x1, y1, x2, y2, b, inset=0.0) for b in aux_obs):
-            return False
-        if any(_pt_on_ortho_seg(fx, fy, seg, tol=1.6) for fx, fy in foreign_pins):
-            return False
-        for ps in prior_segs:
-            if _segs_collinear_overlap(seg, ps, tol=1.6) or _seg_endpoint_touches_seg(seg, ps, tol=1.6):
-                return False
-    return True
-
-
-def _find_clear_vertical_x(
-    pin_pt: tuple[float, float],
-    lane_y: float,
-    start_x: float,
-    step_dx: float,
-    *,
-    obstacles: list[tuple[float, float, float, float]],
-    foreign_pins: list[tuple[float, float]],
-    prior_segs: list[tuple[float, float, float, float]],
-    aux_obstacles: list[tuple[float, float, float, float]] | None = None,
-    max_steps: int = 24,
-) -> float | None:
-    """Find a clear vertical drop lane x near start_x within a fixed search bound."""
-    px, py = pin_pt
-    for k in range(max_steps):
-        cx = start_x + k * step_dx
-        segs: list[tuple[float, float, float, float]] = []
-        if abs(cx - px) > 1e-6:
-            segs.append((px, py, cx, py))
-        if abs(lane_y - py) > 1e-6:
-            segs.append((cx, py, cx, lane_y))
-        if _validate_candidate_segments(
-            segs, obstacles=obstacles, foreign_pins=foreign_pins, prior_segs=prior_segs, aux_obstacles=aux_obstacles
-        ):
-            return cx
-    return None
+from .ortho_geom import _find_clear_vertical_x, _validate_candidate_segments
+from .port_bundles import BusCorridorResult, route_port_bundles  # noqa: F401
 
 
 def route_multi_instance_bus_corridors(
@@ -417,4 +314,3 @@ def route_multi_instance_bus_corridors(
     )
 
 
-from .port_bundles import route_port_bundles  # noqa: E402, F401

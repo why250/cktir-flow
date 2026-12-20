@@ -1,6 +1,9 @@
 """Orthogonal A* routing, obstacle checking, and distant-stub rendering."""
 from __future__ import annotations
 
+import re
+from collections.abc import Sequence
+
 from cktir.model import Device
 
 from ..layer_a.primitives import bboxes_overlap as _bboxes_overlap
@@ -257,3 +260,165 @@ def _place_label_clear(
     used_labels.append(box)
     return lx, ly - 6.0, box
 
+
+
+def _normalize_other_pins(
+    other_pins: Sequence[tuple[float, float]] | set[tuple[int, int]],
+) -> list[tuple[float, float]]:
+    """Normalize integer or float pin tuples into float (x, y) pairs."""
+    return [(float(p[0]), float(p[1])) for p in other_pins]
+
+
+def _segs_clear(
+    segs: Sequence[tuple[float, float, float, float]],
+    obstacles: Sequence[tuple[float, float, float, float]],
+    aux_obstacles: Sequence[tuple[float, float, float, float]],
+    other_pins: Sequence[tuple[float, float]],
+    prior_segs: Sequence[tuple[float, float, float, float]],
+) -> bool:
+    """Return True if all orthogonal segments clear obstacles, foreign pins, and prior wires."""
+    obs_list = list(obstacles)
+    aux_list = list(aux_obstacles)
+    opins_list = list(other_pins)
+    psegs_list = list(prior_segs)
+    for x1, y1, x2, y2 in segs:
+        if abs(x2 - x1) < 0.5 and abs(y2 - y1) < 0.5:
+            continue
+        if _segment_hits_any_obstacle(x1, y1, x2, y2, obs_list, aux_list):
+            return False
+        if _segment_hits_other_pin(x1, y1, x2, y2, opins_list):
+            return False
+        if _segment_conflicts_prior_wires(x1, y1, x2, y2, psegs_list):
+            return False
+    return True
+
+
+def _has_foreign_t_touch(
+    segs: Sequence[tuple[float, float, float, float]],
+    prior_segs: Sequence[tuple[float, float, float, float]],
+    tol: float = 1.6,
+) -> bool:
+    """Return True if any segment endpoint touches a foreign prior wire (or vice versa)."""
+    for x1, y1, x2, y2 in segs:
+        for px1, py1, px2, py2 in prior_segs:
+            for ex, ey in ((x1, y1), (x2, y2)):
+                if abs(py1 - py2) < 0.5 and abs(ey - py1) <= tol and min(px1, px2) - tol <= ex <= max(px1, px2) + tol:
+                    return True
+                if abs(px1 - px2) < 0.5 and abs(ex - px1) <= tol and min(py1, py2) - tol <= ey <= max(py1, py2) + tol:
+                    return True
+            for ex, ey in ((px1, py1), (px2, py2)):
+                if abs(y1 - y2) < 0.5 and abs(ey - y1) <= tol and min(x1, x2) - tol <= ex <= max(x1, x2) + tol:
+                    return True
+                if abs(x1 - x2) < 0.5 and abs(ex - x1) <= tol and min(y1, y2) - tol <= ey <= max(y1, y2) + tol:
+                    return True
+    return False
+
+
+_BIAS_CTRL_NET_RE = re.compile(
+    r"^(?:vb|ib|bias|vref|iref|vcm|en|enb|rst|reset|clk|clkb|pd|pdb|ctrl|sel|sw|phi|sample|comp|done|ready|valid|start|sar)[a-z0-9_\[\]]*$",
+    re.IGNORECASE,
+)
+_DIFF_SIGNAL_RE = re.compile(
+    r"^(?:in|out|vin|vout|vip|vinn|vop|von|inp|inn|outp|outn|out_p|out_n|d_in|d_out)[0-9_]*[pn]?$",
+    re.IGNORECASE,
+)
+
+
+def _is_bias_or_control_net(net: str) -> bool:
+    """Return True for non-differential bias/control/clock nets eligible for local stub promotion."""
+    n = net.strip()
+    if not n or _DIFF_SIGNAL_RE.match(n):
+        return False
+    return bool(_BIAS_CTRL_NET_RE.match(n))
+
+
+def _pt_on_ortho_seg(px: float, py: float, seg: tuple[float, float, float, float], tol: float = 1.6) -> bool:
+    x1, y1, x2, y2 = seg
+    if abs(y1 - y2) < 0.5:
+        return abs(py - y1) <= tol and (min(x1, x2) - tol <= px <= max(x1, x2) + tol)
+    if abs(x1 - x2) < 0.5:
+        return abs(px - x1) <= tol and (min(y1, y2) - tol <= py <= max(y1, y2) + tol)
+    return False
+
+
+def _segs_collinear_overlap(
+    s1: tuple[float, float, float, float],
+    s2: tuple[float, float, float, float],
+    tol: float = 1.6,
+) -> bool:
+    x1a, y1a, x1b, y1b = s1
+    x2a, y2a, x2b, y2b = s2
+    h1 = abs(y1a - y1b) < 0.5
+    h2 = abs(y2a - y2b) < 0.5
+    if h1 and h2 and abs(y1a - y2a) <= tol:
+        return max(min(x1a, x1b), min(x2a, x2b)) <= min(max(x1a, x1b), max(x2a, x2b)) + tol
+    v1 = abs(x1a - x1b) < 0.5
+    v2 = abs(x2a - x2b) < 0.5
+    if v1 and v2 and abs(x1a - x2a) <= tol:
+        return max(min(y1a, y1b), min(y2a, y2b)) <= min(max(y1a, y1b), max(y2a, y2b)) + tol
+    return False
+
+
+def _seg_endpoint_touches_seg(
+    s1: tuple[float, float, float, float],
+    s2: tuple[float, float, float, float],
+    tol: float = 1.6,
+) -> bool:
+    return (
+        _pt_on_ortho_seg(s1[0], s1[1], s2, tol=tol)
+        or _pt_on_ortho_seg(s1[2], s1[3], s2, tol=tol)
+        or _pt_on_ortho_seg(s2[0], s2[1], s1, tol=tol)
+        or _pt_on_ortho_seg(s2[2], s2[3], s1, tol=tol)
+    )
+
+
+def _validate_candidate_segments(
+    cand_segs: list[tuple[float, float, float, float]],
+    *,
+    obstacles: list[tuple[float, float, float, float]],
+    foreign_pins: list[tuple[float, float]],
+    prior_segs: list[tuple[float, float, float, float]],
+    aux_obstacles: list[tuple[float, float, float, float]] | None = None,
+) -> bool:
+    """Validate that candidate segments hit zero obstacles, zero aux obstacles, zero foreign pins, and zero foreign wire contacts."""
+    aux_obs = aux_obstacles or ()
+    for seg in cand_segs:
+        x1, y1, x2, y2 = seg
+        if any(_segment_hits_box(x1, y1, x2, y2, b, inset=4.0) for b in obstacles):
+            return False
+        if any(_segment_hits_box(x1, y1, x2, y2, b, inset=0.0) for b in aux_obs):
+            return False
+        if any(_pt_on_ortho_seg(fx, fy, seg, tol=1.6) for fx, fy in foreign_pins):
+            return False
+        for ps in prior_segs:
+            if _segs_collinear_overlap(seg, ps, tol=1.6) or _seg_endpoint_touches_seg(seg, ps, tol=1.6):
+                return False
+    return True
+
+
+def _find_clear_vertical_x(
+    pin_pt: tuple[float, float],
+    lane_y: float,
+    start_x: float,
+    step_dx: float,
+    *,
+    obstacles: list[tuple[float, float, float, float]],
+    foreign_pins: list[tuple[float, float]],
+    prior_segs: list[tuple[float, float, float, float]],
+    aux_obstacles: list[tuple[float, float, float, float]] | None = None,
+    max_steps: int = 24,
+) -> float | None:
+    """Find a clear vertical drop lane x near start_x within a fixed search bound."""
+    px, py = pin_pt
+    for k in range(max_steps):
+        cx = start_x + k * step_dx
+        segs: list[tuple[float, float, float, float]] = []
+        if abs(cx - px) > 1e-6:
+            segs.append((px, py, cx, py))
+        if abs(lane_y - py) > 1e-6:
+            segs.append((cx, py, cx, lane_y))
+        if _validate_candidate_segments(
+            segs, obstacles=obstacles, foreign_pins=foreign_pins, prior_segs=prior_segs, aux_obstacles=aux_obstacles
+        ):
+            return cx
+    return None

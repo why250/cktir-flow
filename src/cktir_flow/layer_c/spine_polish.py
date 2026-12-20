@@ -6,35 +6,9 @@ from collections.abc import Sequence
 
 from .ortho_geom import (
     _count_perp_crossings,
-    _segment_conflicts_prior_wires,
-    _segment_hits_any_obstacle,
-    _segment_hits_other_pin,
+    _normalize_other_pins,
+    _segs_clear,
 )
-
-
-def _segs_clear(
-    segs: Sequence[tuple[float, float, float, float]],
-    obstacles: Sequence[tuple[float, float, float, float]],
-    aux_obstacles: Sequence[tuple[float, float, float, float]],
-    other_pins: Sequence[tuple[float, float]],
-    prior_segs: Sequence[tuple[float, float, float, float]],
-) -> bool:
-    for x1, y1, x2, y2 in segs:
-        if abs(x2 - x1) < 0.5 and abs(y2 - y1) < 0.5:
-            continue
-        if _segment_hits_any_obstacle(x1, y1, x2, y2, obstacles, aux_obstacles):
-            return False
-        if _segment_hits_other_pin(x1, y1, x2, y2, other_pins):
-            return False
-        if _segment_conflicts_prior_wires(x1, y1, x2, y2, prior_segs):
-            return False
-    return True
-
-
-def _normalize_other_pins(
-    other_pins: Sequence[tuple[float, float]] | set[tuple[int, int]],
-) -> list[tuple[float, float]]:
-    return [(float(p[0]), float(p[1])) for p in other_pins]
 
 
 def try_collinear_spine_route(

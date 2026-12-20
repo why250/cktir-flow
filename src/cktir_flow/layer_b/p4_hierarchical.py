@@ -9,7 +9,7 @@ from ..config import FlowConfig
 from ..layer_a import snap_to_grid
 from ..layer_a.bus import split_bus_bit
 from ..layer_a.primitives import SymbolRender, draw_subckt_block
-from ..layer_a.subckt_symbol import classify_subckt_pins
+from ..layer_a.subckt_symbol import classify_subckt_pins, compute_subckt_geometry
 
 
 def _indexed_bus_nets(module: Module, all_rails: set[str], *, min_bus_width: int = 4) -> set[str]:
@@ -184,14 +184,8 @@ def place_connectivity_hierarchical(
                 ground_rails=ground_rails,
                 module_ports=module.ports,
             )
-            pr = draw_subckt_block(
-                0.0, 0.0, name=iname, module_name=inst.module_name,
-                ports=list(inst.pin_bindings.keys()),
-                left_ports=list(lay.left_inputs), left_controls=list(lay.left_controls),
-                right_ports=list(lay.right_outputs), top_ports=list(lay.top_power),
-                bottom_ports=list(lay.bottom_ground_neg), shape=lay.shape,
-            )
-            max_blk_w = max(max_blk_w, pr.bbox[2] - pr.bbox[0])
+            geom = compute_subckt_geometry(iname, inst.module_name, lay)
+            max_blk_w = max(max_blk_w, 2.0 * geom.keepout_half_w)
     col_pitch = max(420.0, snap_to_grid(max_blk_w + 240.0, g))
     non_rail_ports = [pn for pn in module.ports if pn not in all_rails]
     max_lbl_w = max((max(28.0, len(pn) * 6.0 + 8.0) for pn in non_rail_ports), default=0.0)
@@ -212,21 +206,9 @@ def place_connectivity_hierarchical(
                 ground_rails=ground_rails,
                 module_ports=module.ports,
             )
-            probe = draw_subckt_block(
-                0.0,
-                0.0,
-                name=iname,
-                module_name=inst.module_name,
-                ports=list(inst.pin_bindings.keys()),
-                left_ports=list(layout.left_inputs),
-                left_controls=list(layout.left_controls),
-                right_ports=list(layout.right_outputs),
-                top_ports=list(layout.top_power),
-                bottom_ports=list(layout.bottom_ground_neg),
-                shape=layout.shape,
-            )
+            geom = compute_subckt_geometry(iname, inst.module_name, layout)
             rows = max(len(layout.left_all), len(layout.right_outputs), 1)
-            block_h = probe.bbox[3] - probe.bbox[1]
+            block_h = 2.0 * geom.keepout_half_h
             cy = snap_to_grid(cur_y + block_h / 2.0, g)
             sym = draw_subckt_block(
                 cx,

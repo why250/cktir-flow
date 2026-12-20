@@ -6,7 +6,7 @@ import math
 from collections import defaultdict
 from collections.abc import Mapping
 
-from .ortho_router import (
+from .ortho_geom import (
     _ASTAR_BEND_COST,
     _ASTAR_GRID,
     _ASTAR_MAX_EXPANSIONS,

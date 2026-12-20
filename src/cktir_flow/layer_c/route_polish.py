@@ -5,38 +5,16 @@ from collections import defaultdict
 from collections.abc import Sequence
 
 from .hanan_steiner import build_hanan_steiner_tree
-from .ortho_router import (
+from .ortho_geom import (
     _count_perp_crossings,
+    _has_foreign_t_touch,
     _is_bias_or_control_net,
-    _segment_conflicts_prior_wires,
+    _normalize_other_pins,
     _segment_hits_any_obstacle,
-    _segment_hits_other_pin,
+    _segs_clear,
 )
-
-
-def _segs_clear(
-    segs: Sequence[tuple[float, float, float, float]],
-    obstacles: Sequence[tuple[float, float, float, float]],
-    aux_obstacles: Sequence[tuple[float, float, float, float]],
-    other_pins: Sequence[tuple[float, float]],
-    prior_segs: Sequence[tuple[float, float, float, float]],
-) -> bool:
-    for x1, y1, x2, y2 in segs:
-        if abs(x2 - x1) < 0.5 and abs(y2 - y1) < 0.5:
-            continue
-        if _segment_hits_any_obstacle(x1, y1, x2, y2, obstacles, aux_obstacles):
-            return False
-        if _segment_hits_other_pin(x1, y1, x2, y2, other_pins):
-            return False
-        if _segment_conflicts_prior_wires(x1, y1, x2, y2, prior_segs):
-            return False
-    return True
-
-
-def _normalize_other_pins(
-    other_pins: Sequence[tuple[float, float]] | set[tuple[int, int]],
-) -> list[tuple[float, float]]:
-    return [(float(p[0]), float(p[1])) for p in other_pins]
+from .spine_polish import try_collinear_spine_route  # noqa: F401
+from .trunk_bus import try_orthogonal_trunk_bus_route
 
 
 def try_direct_or_l_route(
@@ -245,8 +223,6 @@ def try_hanan_steiner_route(
     """
     if not (3 <= len(pins) <= 18):
         return None
-    from .trunk_bus import try_orthogonal_trunk_bus_route
-
     trunk_cand = (
         try_orthogonal_trunk_bus_route(
             pins,
@@ -271,19 +247,8 @@ def try_hanan_steiner_route(
     max_xings = 2 if crossing_penalty >= 16.0 else 3
     if not _segs_clear(tree.segments, obstacles, aux_obstacles, opins, prior_segs):
         return trunk_cand
-    # Reject any T-touch where a Steiner segment endpoint lands on a foreign prior wire
-    for x1, y1, x2, y2 in tree.segments:
-        for px1, py1, px2, py2 in prior_segs:
-            for ex, ey in ((x1, y1), (x2, y2)):
-                if abs(py1 - py2) < 0.5 and abs(ey - py1) <= 1.6 and min(px1, px2) - 1.6 <= ex <= max(px1, px2) + 1.6:
-                    return trunk_cand
-                if abs(px1 - px2) < 0.5 and abs(ex - px1) <= 1.6 and min(py1, py2) - 1.6 <= ey <= max(py1, py2) + 1.6:
-                    return trunk_cand
-            for ex, ey in ((px1, py1), (px2, py2)):
-                if abs(y1 - y2) < 0.5 and abs(ey - y1) <= 1.6 and min(x1, x2) - 1.6 <= ex <= max(x1, x2) + 1.6:
-                    return trunk_cand
-                if abs(x1 - x2) < 0.5 and abs(ex - x1) <= 1.6 and min(y1, y2) - 1.6 <= ey <= max(y1, y2) + 1.6:
-                    return trunk_cand
+    if _has_foreign_t_touch(tree.segments, prior_segs):
+        return trunk_cand
     steiner_xings = _count_perp_crossings(tree.segments, ph, pv)
     if steiner_xings > max_xings:
         return trunk_cand
@@ -319,7 +284,6 @@ def try_hanan_steiner_route(
     return svg_lines, tree.steiner_length, bends, segs
 
 
-from .spine_polish import try_collinear_spine_route  # noqa: E402, F401
 
 
 def try_clean_u_detour_tap(

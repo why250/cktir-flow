@@ -12,7 +12,7 @@ from cktir.model import Device, Module, Port
 from cktir_flow import FlowConfig, FlowSchematicCompiler
 from cktir_flow.cli import build_parser
 from cktir_flow.layer_a.primitives import render_device_symbol
-from cktir_flow.layer_b.candidate_select import (
+from cktir_flow.layer_b.candidates import (
     build_candidate_configs,
     compute_combined_score,
     select_best_candidate,

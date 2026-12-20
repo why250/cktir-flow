@@ -177,7 +177,7 @@ class FlowSchematicCompiler:
                 strict_semantic_plan=strict_semantic_plan,
             )
 
-        from .layer_b.candidate_select import (
+        from .layer_b.candidates import (
             CandidateResult,
             build_candidate_configs,
             compute_combined_score,

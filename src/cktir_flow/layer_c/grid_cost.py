@@ -9,7 +9,8 @@ from cktir.model import Device, Module
 from cktir.motifs import Motif
 
 from ..layer_a.primitives import SymbolRender, draw_subckt_block
-from ..layer_a.subckt_symbol import classify_subckt_pins
+from ..layer_a.subckt_symbol import classify_subckt_pins, compute_subckt_geometry
+from ..layer_b.netlist_query import device_touches_conducting, other_conducting_net
 from ..layer_b.snapshot import QuotientBox
 from .dc_stratify import PlacementResult, _compute_dc_potential_rows
 from .general_flow import place_general_flow_backbone
@@ -18,30 +19,6 @@ from .ortho_router import _channel_axis_dx
 CommitDevFn = Callable[..., SymbolRender]
 
 
-def other_conducting_net(dev: Device, entry_net: str) -> str:
-    """Return the opposite conducting terminal net for a device given one terminal net."""
-    if dev.kind in ("nmos", "pmos"):
-        d_n, s_n = dev.pins.get("D", ""), dev.pins.get("S", "")
-        return s_n if d_n == entry_net else (d_n if s_n == entry_net else "")
-    if dev.kind in ("npn", "pnp"):
-        c_n, e_n = dev.pins.get("C", ""), dev.pins.get("E", "")
-        return c_n if e_n == entry_net else (e_n if c_n == entry_net else "")
-    if dev.kind == "diode":
-        a_n, k_n = dev.pins.get("A", ""), dev.pins.get("K", "")
-        return k_n if a_n == entry_net else (a_n if k_n == entry_net else "")
-    p_n, n_n = dev.pins.get("P", ""), dev.pins.get("N", "")
-    return n_n if p_n == entry_net else (p_n if n_n == entry_net else "")
-
-
-def device_touches_conducting(dev: Device, net: str) -> bool:
-    """Return True if a device's conducting terminals connect to ``net``."""
-    if dev.kind in ("nmos", "pmos"):
-        return net in (dev.pins.get("D", ""), dev.pins.get("S", ""))
-    if dev.kind in ("npn", "pnp"):
-        return net in (dev.pins.get("C", ""), dev.pins.get("E", ""))
-    if dev.kind == "diode":
-        return net in (dev.pins.get("A", ""), dev.pins.get("K", ""))
-    return net in (dev.pins.get("P", ""), dev.pins.get("N", ""))
 
 
 def place_subckt_instances(
@@ -66,21 +43,9 @@ def place_subckt_instances(
             ground_rails=ground_rails,
             module_ports=module.ports,
         )
-        probe = draw_subckt_block(
-            0.0,
-            0.0,
-            name=inst.name,
-            module_name=inst.module_name,
-            ports=ports_list,
-            left_ports=list(layout.left_inputs),
-            left_controls=list(layout.left_controls),
-            right_ports=list(layout.right_outputs),
-            top_ports=list(layout.top_power),
-            bottom_ports=list(layout.bottom_ground_neg),
-            shape=layout.shape,
-        )
-        blk_h = probe.bbox[3] - probe.bbox[1]
-        blk_w = probe.bbox[2] - probe.bbox[0]
+        geom = compute_subckt_geometry(inst.name, inst.module_name, layout)
+        blk_h = 2.0 * geom.keepout_half_h
+        blk_w = 2.0 * geom.keepout_half_w
         if inst_top_y > 140.0 and inst_top_y + blk_h > 760.0:
             inst_col_x = max_col_right + 180.0
             inst_top_y = 140.0

@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from cktir.model import Module
 
 from ..layer_a.primitives import SymbolRender, rerender_symbol, symbol_center
+from ..layer_b.netlist_query import UnionFind
 
 
 def _has_dev_overlap(devs: dict[str, SymbolRender], pad: float = 4.0) -> bool:
@@ -43,33 +44,15 @@ def compact_excess_canyons_2d(
         return placed_devs, False
 
     def _build_groups(cur_devs: dict[str, SymbolRender], axis: int) -> list[list[str]]:
-        refs = sorted(cur_devs.keys())
-        parent = {r: r for r in refs}
-
-        def _find(x: str) -> str:
-            while parent[x] != x:
-                parent[x] = parent[parent[x]]
-                x = parent[x]
-            return x
-
-        def _union(a: str, b: str) -> None:
-            if a in parent and b in parent:
-                ra, rb = _find(a), _find(b)
-                if ra != rb:
-                    parent[rb] = ra
-
+        uf = UnionFind(sorted(cur_devs.keys()))
         for sp in symmetry_pairs:
             l_ref = getattr(sp, "left_ref", None)
             r_ref = getattr(sp, "right_ref", None)
             if l_ref not in cur_devs or r_ref not in cur_devs:
                 continue
             if axis == 0 or abs(cur_devs[l_ref].bbox[1] - cur_devs[r_ref].bbox[1]) <= 20.0:
-                _union(l_ref, r_ref)
-
-        groups_map: dict[str, list[str]] = defaultdict(list)
-        for r in refs:
-            groups_map[_find(r)].append(r)
-        return [sorted(mems) for mems in groups_map.values()]
+                uf.union(l_ref, r_ref)
+        return uf.groups()
 
     skip_nets = (rails or set()) | (power_rails or set()) | (ground_rails or set())
     p_rails = power_rails or set()
