@@ -8,8 +8,6 @@ from cktir.model import Module
 from cktir.schematic.api import parse_svg_path_segments as _parse_svg_path_segments
 
 from ..config import CrossingStyle, FlowConfig
-from ..layer_a.primitives import draw_ground_flag
-from ..layer_a.primitives import ground_flag_bbox as _ground_flag_bbox
 from ..layer_c import (
     extract_congestion_hotspots,
     route_multi_instance_bus_corridors,
@@ -42,6 +40,7 @@ from .p6_svg_emit import (
     apply_bridge_hops_to_wires,
     classify_net_role,
     compute_full_extrema_viewbox,
+    render_safe_ground_flags,
     render_vdd_safe_power_rails,
     tag_wire_svg_lines,
 )
@@ -85,6 +84,7 @@ def run_p6_closure(
 
     net_points: dict[str, list[tuple[float, float]]] = defaultdict(list)
     power_pins: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    ground_pins: list[tuple[float, float, str]] = []
     rail_flags_svg: list[str] = []
     flag_bboxes: list[tuple[float, float, float, float]] = []
     vdd_label_boxes: list[tuple[float, float, float, float]] = []
@@ -106,8 +106,7 @@ def run_p6_closure(
             if net in power_rails:
                 power_pins[net].append((px, py))
             elif net in ground_rails:
-                rail_flags_svg.append(draw_ground_flag(px, py, net))
-                flag_bboxes.append(_ground_flag_bbox(px, py))
+                ground_pins.append((px, py, net))
             else:
                 if net in folded_common_nets or (net, ref, pin_name) in internal_box_pins:
                     continue
@@ -122,8 +121,7 @@ def run_p6_closure(
             if net in power_rails:
                 power_pins[net].append((px, py))
             elif net in ground_rails:
-                rail_flags_svg.append(draw_ground_flag(px, py, net))
-                flag_bboxes.append(_ground_flag_bbox(px, py))
+                ground_pins.append((px, py, net))
             else:
                 if net in folded_common_nets:
                     continue
@@ -148,6 +146,9 @@ def run_p6_closure(
         if not any(b[0] - 2.0 <= px <= b[2] + 2.0 and b[1] - 2.0 <= py <= b[3] + 2.0 for px, py in all_pin_pts)
     ]
 
+    rail_flags_svg.extend(
+        render_safe_ground_flags(ground_pins, all_bboxes=all_bboxes, all_pin_pts=all_pin_pts, flag_bboxes=flag_bboxes)
+    )
     rail_flags_svg.extend(
         render_vdd_safe_power_rails(
             power_pins,

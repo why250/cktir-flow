@@ -105,3 +105,49 @@ def test_device_catalog_single_source_of_truth_and_box_support() -> None:
     sym_k = render_device_box(box_k, k1, 200.0, 140.0)
     assert sym_k.pins == {}
     assert sym_k.cx == 200.0 and sym_k.cy == 140.0
+
+
+def test_trunk_deconflict_emits_same_net_cross_junction_dot() -> None:
+    """Interior HxV crossings of the same net must emit a junction dot to avoid opens."""
+    from cktir_flow.layer_c.trunk_deconflict import _render_ortho_segments
+
+    segs = [
+        (531.0, 268.0, 531.0, 739.0),
+        (474.0, 335.0, 541.0, 335.0),
+    ]
+    svg_lines, _total_len, _bends = _render_ortho_segments(segs, stroke="#0284c7")
+    assert any('cx="531.0" cy="335.0"' in line and "<circle" in line for line in svg_lines)
+
+
+def test_p6_closure_side_jogs_ground_flag_colliding_with_pin() -> None:
+    """Ground flags whose default downward bbox hits another pin side-jog cleanly."""
+    from cktir_flow.layer_a.primitives import render_device_symbol
+    from cktir_flow.layer_b.p6_closure import run_p6_closure
+    from cktir_flow.layer_b.snapshot import PassSnapshot
+
+    c1 = Device(ref="C1", kind="cap", variant="cap", pins={"P": "n1", "N": "VSS"}, value="1p")
+    c2 = Device(ref="C2", kind="cap", variant="cap", pins={"P": "n2", "N": "VSS"}, value="1p")
+    mod = Module(
+        name="stacked_caps_gnd",
+        ports={
+            "n1": Port(name="n1", direction="in"),
+            "n2": Port(name="n2", direction="out"),
+            "VSS": Port(name="VSS", direction="inout"),
+        },
+        devices={"C1": c1, "C2": c2},
+    )
+    s1 = render_device_symbol(c1, 200.0, 140.0, horizontal=False)
+    s2 = render_device_symbol(c2, 200.0, 225.0, horizontal=False)
+    snap_in = PassSnapshot(
+        stage="P4",
+        module_name=mod.name,
+        ground_rails=("VSS",),
+        placed_devs=(("C1", s1), ("C2", s2)),
+    )
+    snap_out = run_p6_closure(mod, snap_in)
+    p2 = s2.pins["P"]
+    assert not any(
+        ob[0] <= p2[0] <= ob[2] and ob[1] <= p2[1] <= ob[3]
+        for ob in snap_out.aux_obstacles
+    )
+    assert any('x1="200.0" y1="174.0"' in line for line in snap_out.rail_flags_svg)

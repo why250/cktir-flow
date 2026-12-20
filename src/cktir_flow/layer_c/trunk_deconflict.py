@@ -75,6 +75,21 @@ def _render_ortho_segments(
                 if abs(px - x1) <= 0.5 and lo + 0.5 < py < hi - 0.5:
                     juncs.add((px, py))
 
+    h_segs = [
+        (min(x1, x2), max(x1, x2), round((y1 + y2) * 0.5, 1))
+        for x1, y1, x2, y2 in segs
+        if abs(y1 - y2) <= 0.5 and abs(x2 - x1) >= 0.5
+    ]
+    v_segs = [
+        (round((x1 + x2) * 0.5, 1), min(y1, y2), max(y1, y2))
+        for x1, y1, x2, y2 in segs
+        if abs(x1 - x2) <= 0.5 and abs(y2 - y1) >= 0.5
+    ]
+    for hx1, hx2, hy in h_segs:
+        for vx, vy1, vy2 in v_segs:
+            if hx1 + 0.5 < vx < hx2 - 0.5 and vy1 + 0.5 < hy < vy2 - 0.5:
+                juncs.add((vx, hy))
+
     for jx, jy in sorted(juncs):
         svg_lines.append(f'    <circle cx="{jx:.1f}" cy="{jy:.1f}" r="2.6" fill="{stroke}"/>')
     svg_lines.extend(preserve_lines)
