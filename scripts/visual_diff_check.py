@@ -56,14 +56,17 @@ def main() -> int:
 
     if args.before_svg and args.out_diff_png:
         args.out_diff_png.parent.mkdir(parents=True, exist_ok=True)
-        render_visual_diff_png(
+        ok = render_visual_diff_png(
             args.before_svg.read_text(encoding="utf-8"),
             res.svg,
             args.out_diff_png,
-            left_label="BEFORE",
-            right_label="AFTER",
+            title=f"{mod.name} (BEFORE -> AFTER)",
+            flow_score=float(res.metrics.layout_score),
         )
-        print(f"wrote diff png: {args.out_diff_png}")
+        if ok:
+            print(f"wrote diff png: {args.out_diff_png}")
+        else:
+            print("skipped diff png (optional cairosvg/Pillow not installed)")
     return 0
 
 

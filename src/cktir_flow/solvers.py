@@ -10,6 +10,7 @@ from typing import Any
 from cktir.model import Module
 from cktir.motifs import Motif
 
+from .config import MILP_NODE_LIMIT
 from .layer_a.boxes import SchematicBox
 from .layer_a.primitives import SymbolRender
 from .layer_a.primitives import render_device_symbol as _render_device_symbol
@@ -132,7 +133,8 @@ class SimulatedAnnealingPlacementSolver:
 class HighsMilpPlacementSolver:
     """HiGHS MILP slot-assignment solver with simulated-annealing fallback."""
 
-    def __init__(self, *, time_limit_s: float = 2.0) -> None:
+    def __init__(self, *, node_limit: int = MILP_NODE_LIMIT, time_limit_s: float | None = None) -> None:
+        self.node_limit = int(node_limit)
         self.time_limit_s = time_limit_s
 
     def solve(
@@ -199,7 +201,7 @@ class HighsMilpPlacementSolver:
 
             h = highspy.Highs()
             h.setOptionValue("output_flag", False)
-            h.setOptionValue("time_limit", float(self.time_limit_s))
+            h.setOptionValue("mip_max_nodes", int(self.node_limit))
             x_vars = [[h.addBinary() for _j in range(n)] for _i in range(n)]
             for i in range(n):
                 h.addConstr(sum(x_vars[i][j] for j in range(n)) == 1)

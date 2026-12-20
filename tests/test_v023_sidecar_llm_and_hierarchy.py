@@ -242,16 +242,18 @@ def test_e3_hierarchical_sar_adc_top_semantic_plan(cktir_benchmarks_dir: Path | 
 
 def test_e4_two_way_semantic_showcase_html_omits_baseline_panel() -> None:
     showcase = _load_script_module("build_pages_showcase.py")
-    heldout_ids = {spec.circuit_id for spec in showcase.CURATED_HELDOUT}
-    assert heldout_ids == set(showcase.CURATED_SEMANTIC_PLANS.keys())
+    assert not hasattr(showcase, "CURATED_HELDOUT")
+    assert not hasattr(showcase, "CURATED_SEMANTIC_PLANS")
+    cal_ids = {spec.circuit_id for spec in showcase.CURATED_CALIBRATION}
+    assert cal_ids == set(showcase.CURATED_CALIBRATION_PLANS.keys())
     sample_records = [
         {
-            "id": "ss2hsg8c7j",
-            "title": "High-Slew-Rate Op-Amp",
-            "name": "ss2hsg8c7j",
+            "id": "synth_ota_15t",
+            "title": "Synthetic 15T Op-Amp",
+            "name": "synth_ota_15t",
             "category": "Analog OpAmp",
-            "blurb": "15T op amp",
-            "split": "heldout",
+            "blurb": "15T synthetic op amp",
+            "split": "calibration",
             "license": "CC0-1.0",
             "deviceCount": 15,
             "placementStrategy": "semantic_plan_v1",

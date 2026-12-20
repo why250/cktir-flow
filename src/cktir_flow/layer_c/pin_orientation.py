@@ -33,7 +33,7 @@ def _build_net_pin_map(
         inst = module.instances.get(iname)
         if inst is None:
             continue
-        for pname, nname in (getattr(inst, "connections", None) or {}).items():
+        for pname, nname in (getattr(inst, "pin_bindings", None) or {}).items():
             if nname in rails:
                 continue
             pt = sym.pins.get(pname)

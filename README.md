@@ -141,7 +141,6 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
 | **Internal Tier 2 & Tier 3 (`sar12`, mixed-signal)** | **`16/16` pass** | `12/12` Tier 2 + `4/4` Tier 3 (`39/39` total internal suite) |
 | **Held-Out Golden Calibration (`n=49`, CC0-1.0)** | **`93.9%` pairwise** | Calibrated against `why250/cktir-golden-schematics` (`Mean Gap +16.85`) |
 | **Hierarchical Semantic Plan (`sar_adc_top`, 7 insts)** | **`hard_gates_passed`** | `0` overlaps, column-directed ports via `semantic-layout-plan-v1` |
-| **15T OpAmp Semantic Plan (`ss2hsg8c7j`)** | **`-30.0%` wire** | `6530 -> 4574 px`, `AR 1.35`, `91.2` internal score, `0` overlaps |
 
 ## License
 

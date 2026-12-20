@@ -1,6 +1,7 @@
 """Export cktir-flow PassSnapshot geometry to standard RNL 0.4 SPICE+RNL (.rnl.sp)."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 
@@ -196,6 +197,16 @@ def _emit_rnl04_cell(
     return lines
 
 
+def _resolve_precompiled_snapshot(
+    compiled_snapshots: Mapping[str, PassSnapshot | tuple[Module, PassSnapshot]] | None,
+    mod_name: str,
+) -> PassSnapshot | None:
+    if not compiled_snapshots or mod_name not in compiled_snapshots:
+        return None
+    entry = compiled_snapshots[mod_name]
+    return entry[1] if isinstance(entry, tuple) else entry
+
+
 def export_snapshot_rnl(
     design: Design,
     *,
@@ -205,6 +216,7 @@ def export_snapshot_rnl(
     dialect: RnlDialect = "rnl04",
     grid_scale: float = GRID_UNIT,
     config: FlowConfig | None = None,
+    compiled_snapshots: Mapping[str, PassSnapshot | tuple[Module, PassSnapshot]] | None = None,
 ) -> str:
     """Compile every module in a CktIR Design with cktir-flow and emit SPICE+RNL."""
     if not design.ok:
@@ -214,16 +226,26 @@ def export_snapshot_rnl(
     if grid_scale <= 0:
         raise ValueError(f"grid_scale must be positive, got {grid_scale!r}.")
 
-    compiler = FlowSchematicCompiler(config=config)
+    compiler: FlowSchematicCompiler | None = None
     spice_text = SpiceBackend().emit_netlist(design)
     ordered_names = [m for m in sorted(design.modules) if m != design.root.name] + [design.root.name]
+
+    def _get_snapshot(mod_name: str, mod: Module) -> PassSnapshot:
+        nonlocal compiler
+        pre = _resolve_precompiled_snapshot(compiled_snapshots, mod_name)
+        if pre is not None:
+            return pre
+        if compiler is None:
+            compiler = FlowSchematicCompiler(config=config)
+        snap, _compiled = compiler.compile_with_snapshot(mod, solver=solver)
+        return snap
 
     if dialect == "legacy":
         header = ['*# @VERSION("0.4")', '*# @GENERATOR("cktir-flow")']
         rnl_blocks: list[str] = []
         for mod_name in ordered_names:
             mod = design.modules[mod_name]
-            snapshot, _compiled = compiler.compile_with_snapshot(mod, solver=solver)
+            snapshot = _get_snapshot(mod_name, mod)
             placements, wires = extract_snapshot_geometry(snapshot, invert_y=invert_y)
             rnl_blocks.append(f'*# @CELL("{mod.name}")')
             for ref, (x, y, orient, role) in placements.items():
@@ -236,7 +258,7 @@ def export_snapshot_rnl(
     rnl_blocks = []
     for mod_name in ordered_names:
         mod = design.modules[mod_name]
-        snapshot, _compiled = compiler.compile_with_snapshot(mod, solver=solver)
+        snapshot = _get_snapshot(mod_name, mod)
         placements, _wires = extract_snapshot_geometry(snapshot, invert_y=invert_y)
         rnl_blocks.extend(
             _emit_rnl04_cell(mod, design, snapshot, placements, include_wires=include_wires, grid_scale=grid_scale)
