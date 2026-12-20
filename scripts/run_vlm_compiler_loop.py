@@ -11,17 +11,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-_SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
-
-from golden_diff_critic import CriticTransport, _normalize_circuit_ids, run_golden_diff_critic  # noqa: E402
-from triage_golden_clusters import triage_golden_clusters  # noqa: E402
+from golden_diff_critic import CriticTransport, _normalize_circuit_ids, run_golden_diff_critic
+from triage_golden_clusters import triage_golden_clusters
 
 BuilderHook = Callable[[dict[str, Any], Path], bool]
 BlindGateHook = Callable[[dict[str, Any], Path], dict[str, Any]]

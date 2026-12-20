@@ -9,6 +9,8 @@ from urllib.parse import parse_qs, urlparse
 
 from cktir.workbench import WorkbenchKernel
 
+from .viewer_js import NET_HIGHLIGHT_JS_CORE, PAN_ZOOM_JS_CORE
+
 
 def build_viewer_html(file_path: str | Path, kernel: WorkbenchKernel | None = None) -> str:
     """Render an interactive self-contained HTML workbench v2 page for a CktIR design."""
@@ -71,8 +73,8 @@ def build_viewer_html(file_path: str | Path, kernel: WorkbenchKernel | None = No
       <div class="sch-grid">
         <div class="card">
           <div class="toolbar">
-            <button onclick="setZoom(zoom + 0.15)">Zoom +</button>
-            <button onclick="setZoom(Math.max(0.5, zoom - 0.15))">Zoom -</button>
+            <button onclick="setZoom(viewState.scale + 0.15)">Zoom +</button>
+            <button onclick="setZoom(Math.max(0.5, viewState.scale - 0.15))">Zoom -</button>
             <button onclick="setZoom(1.0)">Reset</button>
             <label style="font-size:12px;">Solver:
               <select id="solver-sel" onchange="refreshMetrics()">
@@ -127,61 +129,27 @@ def build_viewer_html(file_path: str | Path, kernel: WorkbenchKernel | None = No
     </section>
   </main>
   <script>
-    let zoom = 1.0, tx = 0, ty = 0, dragging = false, sx = 0, sy = 0, activeNet = null;
+{PAN_ZOOM_JS_CORE}
+{NET_HIGHLIGHT_JS_CORE}
+    const viewState = {{ scale: 1.0, tx: 0, ty: 0 }};
     const svgWrap = document.getElementById('svg-container');
     const svgStage = document.getElementById('svg-stage');
     function applyTransform() {{
-      if (svgStage) svgStage.style.transform = `translate(${{tx}}px, ${{ty}}px) scale(${{zoom}})`;
+      if (svgStage) svgStage.style.transform = `translate(${{viewState.tx}}px, ${{viewState.ty}}px) scale(${{viewState.scale}})`;
     }}
+    const pz = cktirCreatePanZoom(svgWrap, {{ state: viewState, apply: applyTransform, minScale: 0.2, maxScale: 8.0 }});
     function setZoom(z) {{
-      zoom = Math.min(8.0, Math.max(0.2, z));
-      if (z === 1.0) {{ tx = 0; ty = 0; }}
+      viewState.scale = Math.min(8.0, Math.max(0.2, z));
+      if (z === 1.0) {{ viewState.tx = 0; viewState.ty = 0; }}
       applyTransform();
     }}
-    function zoomAt(factor, cx, cy) {{
-      const next = Math.min(8.0, Math.max(0.2, zoom * factor));
-      const ratio = next / zoom;
-      tx = cx - (cx - tx) * ratio;
-      ty = cy - (cy - ty) * ratio;
-      zoom = next;
-      applyTransform();
-    }}
-    if (svgWrap) {{
-      svgWrap.addEventListener('wheel', (e) => {{
-        e.preventDefault();
-        const r = svgWrap.getBoundingClientRect();
-        zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
-      }}, {{ passive: false }});
-      svgWrap.addEventListener('pointerdown', (e) => {{
-        dragging = true; sx = e.clientX - tx; sy = e.clientY - ty;
-        svgWrap.classList.add('dragging'); svgWrap.setPointerCapture(e.pointerId);
-      }});
-      svgWrap.addEventListener('pointermove', (e) => {{
-        if (!dragging) return;
-        tx = e.clientX - sx; ty = e.clientY - sy; applyTransform();
-      }});
-      const endDrag = () => {{ dragging = false; svgWrap.classList.remove('dragging'); }};
-      svgWrap.addEventListener('pointerup', endDrag);
-      svgWrap.addEventListener('pointercancel', endDrag);
-    }}
-    document.querySelectorAll('#svg-stage [data-net]').forEach(el => {{
-      el.addEventListener('click', (e) => {{
-        e.stopPropagation();
-        const net = el.getAttribute('data-net');
-        const all = document.querySelectorAll('#svg-stage [data-net]');
-        if (activeNet === net) {{
-          activeNet = null;
-          all.forEach(n => n.classList.remove('net-hl', 'net-dim'));
-          return;
-        }}
-        activeNet = net;
-        all.forEach(n => {{
-          n.classList.toggle('net-hl', n.getAttribute('data-net') === net);
-          n.classList.toggle('net-dim', n.getAttribute('data-net') !== net);
-        }});
-        document.getElementById('sel-detail').innerHTML = `<strong>Net:</strong> ${{net}}`;
-      }});
+    const netHl = cktirCreateNetHighlighter(() => svgStage, {{
+      hlClass: 'net-hl',
+      dimClass: 'net-dim',
+      wasDragged: pz.wasDragged,
+      onSelect: (net) => {{ document.getElementById('sel-detail').innerHTML = `<strong>Net:</strong> ${{net}}`; }},
     }});
+    netHl.bindNetClicks();
     function showTab(name, btn) {{
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));

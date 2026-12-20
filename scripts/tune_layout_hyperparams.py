@@ -4,18 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from dataclasses import replace
 from pathlib import Path
 
-_SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
-
-from calibrate_scorer import _compile_spice_to_svg  # noqa: E402
-
-from cktir_flow import FlowConfig, FlowSchematicCompiler  # noqa: E402
-from cktir_flow.layer_d import (  # noqa: E402
+from calibrate_scorer import _compile_spice_to_svg
+from cktir_flow import FlowConfig, FlowSchematicCompiler
+from cktir_flow.layer_d import (
     DEFAULT_CALIBRATION_WEIGHTS,
     evaluate_calibration_pairs,
     extract_layout_features,

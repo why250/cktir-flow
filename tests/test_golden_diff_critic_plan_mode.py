@@ -136,6 +136,7 @@ def test_plan_aware_critic_embeds_micro_geometry_and_demotes_patch_clusters(tmp_
 def test_critic_circuit_ids_pins_calibration_and_blocks_heldout(tmp_path: Path) -> None:
     """--circuit-ids pins specified calibration circuits first and enforces the held-out blind air-gap."""
     import pytest
+
     from run_vlm_compiler_loop import run_vlm_compiler_loop
 
     entries = []

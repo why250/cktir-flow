@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Any
 
 import pytest
+from cktir import load_design
 from cktir.model import Device, Module, Port
+
+from cktir_flow import FlowSchematicCompiler
 
 
 @pytest.fixture
@@ -33,7 +37,7 @@ def five_t_ota_module() -> Module:
     )
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def cktir_benchmarks_dir() -> Path | None:
     """Optional path to the cktir 23-benchmark directory if available in the environment."""
     env_dir = os.environ.get("CKTIR_BENCHMARKS_DIR")
@@ -43,3 +47,36 @@ def cktir_benchmarks_dir() -> Path | None:
     if sibling.is_dir():
         return sibling
     return None
+
+
+@pytest.fixture(scope="session")
+def compiled_benchmarks_23(cktir_benchmarks_dir: Path | None) -> dict[str, tuple[Any, dict[str, tuple[Module, Any]]]]:
+    """Session-cached fast-solver compilation of all 23 core benchmarks (rel_path -> (design, precompiled_map))."""
+    if cktir_benchmarks_dir is None:
+        return {}
+    files = sorted(
+        [
+            *(cktir_benchmarks_dir / "analog_ip").glob("*.ckt.json"),
+            *(cktir_benchmarks_dir / "sar_adc").glob("*.ckt.json"),
+        ]
+    )
+    compiler = FlowSchematicCompiler()
+    cache: dict[str, tuple[Any, dict[str, tuple[Module, Any]]]] = {}
+    for path in files:
+        rel = path.relative_to(cktir_benchmarks_dir).as_posix()
+        design = load_design(path)
+        assert design.ok, f"{rel}: {design.diagnostics}"
+        precompiled: dict[str, tuple[Module, Any]] = {}
+        for mod_name, mod in design.modules.items():
+            snap, _compiled = compiler.compile_with_snapshot(mod, solver="fast")
+            precompiled[mod_name] = (mod, snap)
+        cache[rel] = (design, precompiled)
+    return cache
+
+
+@pytest.fixture(scope="session")
+def compiled_sar_adc_top(
+    compiled_benchmarks_23: dict[str, tuple[Any, dict[str, tuple[Module, Any]]]],
+) -> tuple[Any, dict[str, tuple[Module, Any]]] | None:
+    """Session-cached compiled ``sar_adc/sar_adc_top.ckt.json`` design and per-module snapshots."""
+    return compiled_benchmarks_23.get("sar_adc/sar_adc_top.ckt.json")

@@ -10,31 +10,17 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
-_SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
-
-from calibrate_scorer import run_calibration  # noqa: E402
+from _common import git_sha
+from calibrate_scorer import run_calibration
 
 _SCHEMA_VERSION = "heldout-gate-result-v1"
 
 
 def _detect_head_commit() -> str:
-    try:
-        out = subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=str(Path(__file__).resolve().parents[1]),
-            stderr=subprocess.DEVNULL,
-            text=True,
-        ).strip()
-        return out or "unknown"
-    except Exception:
-        return "unknown"
+    return git_sha()
 
 
 def evaluate_heldout_gate(

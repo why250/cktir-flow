@@ -26,12 +26,10 @@ def main() -> int:
     args = parser.parse_args()
 
     import json
-    import sys
 
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from golden_diff_critic import _load_root_module
+    from _common import load_root_module
 
-    mod = _load_root_module(args.netlist)
+    mod = load_root_module(args.netlist)
     if mod is None:
         raise SystemExit(f"Failed to load root module from {args.netlist}")
     plan = json.loads(args.plan.read_text(encoding="utf-8")) if args.plan else None

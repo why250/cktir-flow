@@ -12,23 +12,24 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from cktir.import_spice import import_spice_file
 from cktir.motifs import detect_motifs
-from cktir.parser import load_design
 
+from _common import (
+    SPICE_SUFFIXES,
+    extract_json_object,
+    load_target_module,
+    make_text_transport,
+)
 from cktir_flow.layer_b.rulebook import compile_system_prompt, load_semantic_rulebook
 
-SPICE_SUFFIXES = frozenset({".sp", ".spice", ".cir", ".net", ".cdl"})
 _PROMPT_PATH = Path(__file__).resolve().parents[1] / "docs/semantic-layout-plan-prompt.md"
 _DEFAULT_SYSTEM_PROMPT = (
     "You are an analog IC schematic architect. Output ONLY a valid JSON object conforming to "
@@ -69,8 +70,7 @@ def compute_motif_signature(input_path: Path, *, subckt: str | None = None) -> s
     if summary["instances"]:
         tags.add("hierarchical")
     if input_path.suffix.lower() not in SPICE_SUFFIXES:
-        design = load_design(input_path)
-        mod = design.modules.get(subckt, design.root) if subckt else design.root
+        mod = load_target_module(input_path, subckt=subckt)
         for m in detect_motifs(mod):
             tags.add(m.kind.lower())
     return tags
@@ -112,22 +112,7 @@ def retrieve_few_shot_examples(
 
 def summarize_netlist_for_llm(input_path: Path, *, subckt: str | None = None) -> dict[str, Any]:
     """Convert a SPICE or .ckt.json input into a compact coordinate-free topology summary."""
-    if input_path.suffix.lower() in SPICE_SUFFIXES:
-        with tempfile.TemporaryDirectory(prefix="cktir_llm_sum_") as tmp:
-            written = import_spice_file(input_path, Path(tmp))
-            if not written:
-                raise ValueError(f"No modules imported from SPICE file: {input_path}")
-            all_mods = {}
-            root_mod = None
-            for ckt_file in written:
-                d = load_design(ckt_file)
-                all_mods.update(d.modules)
-                root_mod = d.root
-            assert root_mod is not None
-            mod = all_mods.get(subckt, root_mod) if subckt else root_mod
-    else:
-        design = load_design(input_path)
-        mod = design.modules.get(subckt, design.root) if subckt else design.root
+    mod = load_target_module(input_path, subckt=subckt)
 
     return {
         "module": mod.name,
@@ -150,20 +135,6 @@ def summarize_netlist_for_llm(input_path: Path, *, subckt: str | None = None) ->
     }
 
 
-def extract_json_object(raw_text: str) -> dict[str, Any]:
-    """Parse a JSON object from LLM text, stripping optional ```json ... ``` markdown fences."""
-    cleaned = raw_text.strip()
-    fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, flags=re.DOTALL | re.IGNORECASE)
-    if fence:
-        cleaned = fence.group(1).strip()
-    elif "{" in cleaned and "}" in cleaned:
-        cleaned = cleaned[cleaned.index("{") : cleaned.rindex("}") + 1]
-    parsed = json.loads(cleaned)
-    if not isinstance(parsed, dict):
-        raise ValueError(f"Expected JSON object from LLM, got {type(parsed).__name__}")
-    return parsed
-
-
 def _make_default_transport(
     *,
     api_key: str | None = None,
@@ -171,76 +142,13 @@ def _make_default_transport(
     model: str | None = None,
     timeout_s: float = 90.0,
 ) -> LlmTransport:
-    key = api_key or os.environ.get("LLM_API_KEY") or os.environ.get("GEMINI_API_KEY") or ""
-    if not key:
-        raise RuntimeError(
-            "Missing LLM API key. Set LLM_API_KEY (OpenAI-compatible) or GEMINI_API_KEY in the environment."
-        )
-    resolved_base = (base_url or os.environ.get("LLM_BASE_URL") or "").strip().rstrip("/")
-    resolved_model = (model or os.environ.get("LLM_MODEL") or "").strip()
-
-    use_gemini = (not resolved_base and bool(os.environ.get("GEMINI_API_KEY")) and not os.environ.get("LLM_API_KEY")) or (
-        "generativelanguage.googleapis.com" in resolved_base
+    return make_text_transport(
+        api_key=api_key,
+        base_url=base_url,
+        model=model,
+        timeout_s=timeout_s,
+        user_agent=_USER_AGENT,
     )
-
-    if use_gemini:
-        gem_model = resolved_model or "gemini-2.5-pro"
-        gem_base = resolved_base or "https://generativelanguage.googleapis.com/v1beta"
-
-        def _call_gemini(messages: list[dict[str, str]]) -> str:
-            sys_parts = [m["content"] for m in messages if m["role"] == "system"]
-            contents = [
-                {
-                    "role": "model" if m["role"] == "assistant" else "user",
-                    "parts": [{"text": m["content"]}],
-                }
-                for m in messages
-                if m["role"] != "system"
-            ]
-            payload: dict[str, Any] = {
-                "contents": contents,
-                "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"},
-            }
-            if sys_parts:
-                payload["systemInstruction"] = {"parts": [{"text": "\n\n".join(sys_parts)}]}
-            url = f"{gem_base}/models/{gem_model}:generateContent?key={key}"
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json", "User-Agent": _USER_AGENT},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            return str(data["candidates"][0]["content"]["parts"][0]["text"])
-
-        return _call_gemini
-
-    oai_base = resolved_base or "https://api.openai.com/v1"
-    oai_model = resolved_model or "gpt-4o-mini"
-
-    def _call_openai(messages: list[dict[str, str]]) -> str:
-        payload = {
-            "model": oai_model,
-            "temperature": 0.0,
-            "response_format": {"type": "json_object"},
-            "messages": messages,
-        }
-        req = urllib.request.Request(
-            f"{oai_base}/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Authorization": f"Bearer {key}",
-                "Content-Type": "application/json",
-                "User-Agent": _USER_AGENT,
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        return str(data["choices"][0]["message"]["content"])
-
-    return _call_openai
 
 
 def _verify_plan_with_cli(

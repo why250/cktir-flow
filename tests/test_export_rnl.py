@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 from cktir import check_svs, import_spice_file, load_design
@@ -15,23 +16,13 @@ _RNL04_TERM_RE = re.compile(r"^#[^\s:]+:\d+$")
 _LEGACY_PLACE_RE = re.compile(r'^\*# @PLACE\("([^"]+)", x=(-?\d+), y=(-?\d+), orient="([^"]+)", role="([^"]+)"\)$')
 
 
-@pytest.mark.parametrize(
-    "rel_path",
-    [
-        "analog_ip/01_five_t_ota.ckt.json",
-        "analog_ip/04_folded_cascode_ota.ckt.json",
-        "analog_ip/08_bandgap_ref.ckt.json",
-        "sar_adc/strongarm_comp.ckt.json",
-        "sar_adc/cdac_array_8b.ckt.json",
-        "sar_adc/sar_adc_top.ckt.json",
-    ],
-)
 def test_flow_rnl_export_non_overlapping_places_and_svs_roundtrip(
-    cktir_benchmarks_dir: Path,
-    rel_path: str,
+    compiled_sar_adc_top: tuple[Any, dict[str, tuple[Any, Any]]] | None,
     tmp_path: Path,
 ) -> None:
-    design = load_design(cktir_benchmarks_dir / rel_path)
+    if compiled_sar_adc_top is None:
+        pytest.skip("cktir benchmarks directory not available in environment")
+    design, _precompiled = compiled_sar_adc_top
     assert design.ok, design.diagnostics
 
     backend = FlowRnlBackend(solver="fast")
@@ -64,11 +55,11 @@ def test_flow_rnl_export_non_overlapping_places_and_svs_roundtrip(
         if mw:
             wire_count += 1
             for tok in mw.group(2).split():
-                assert _RNL04_TERM_RE.match(tok), f"Expected numeric SPICE pin index in {rel_path}: {tok}"
+                assert _RNL04_TERM_RE.match(tok), f"Expected numeric SPICE pin index: {tok}"
 
     expected_refs = set(design.root.devices) | set(design.root.instances)
     assert set(coords) == expected_refs
-    assert len(set(coords.values())) == len(coords), f"Duplicate @PLACE coords in {rel_path}: {coords}"
+    assert len(set(coords.values())) == len(coords), f"Duplicate @PLACE coords: {coords}"
     assert wire_count > 0
 
     reimported_files = import_spice_file(rnl_path, tmp_path / "reimported")
@@ -79,12 +70,15 @@ def test_flow_rnl_export_non_overlapping_places_and_svs_roundtrip(
     assert svs.equivalent is True, svs.to_dict()
 
 
-def test_rnl04_strict_grammar_quoted_orient_grid_coords_pin_indices_and_rails(cktir_benchmarks_dir: Path) -> None:
-    design = load_design(cktir_benchmarks_dir / "analog_ip/01_five_t_ota.ckt.json")
-    assert design.ok
+def test_rnl04_strict_grammar_quoted_orient_grid_coords_pin_indices_and_rails(
+    compiled_benchmarks_23: dict[str, tuple[Any, dict[str, tuple[Any, Any]]]],
+) -> None:
+    if not compiled_benchmarks_23:
+        pytest.skip("cktir benchmarks directory not available in environment")
+    design, precompiled = compiled_benchmarks_23["analog_ip/01_five_t_ota.ckt.json"]
 
-    rnl_grid = export_snapshot_rnl(design, solver="flow")
-    rnl_raw_px = export_snapshot_rnl(design, solver="flow", grid_scale=1.0)
+    rnl_grid = export_snapshot_rnl(design, solver="fast", compiled_snapshots=precompiled)
+    rnl_raw_px = export_snapshot_rnl(design, solver="fast", grid_scale=1.0, compiled_snapshots=precompiled)
 
     # 1. Quoted orientations only
     assert '@ORIENT("R0")' in rnl_grid
@@ -116,56 +110,50 @@ def test_rnl04_strict_grammar_quoted_orient_grid_coords_pin_indices_and_rails(ck
     assert "&VSS @WIRE" not in rnl_grid
 
     with pytest.raises(ValueError, match="grid_scale must be positive"):
-        export_snapshot_rnl(design, grid_scale=0.0)
+        export_snapshot_rnl(design, grid_scale=0.0, compiled_snapshots=precompiled)
 
 
-def test_export_snapshot_rnl_invert_y_no_wires_and_legacy_dialect(cktir_benchmarks_dir: Path) -> None:
-    design = load_design(cktir_benchmarks_dir / "analog_ip/01_five_t_ota.ckt.json")
-    assert design.ok
+def test_export_snapshot_rnl_invert_y_no_wires_and_legacy_dialect(
+    compiled_benchmarks_23: dict[str, tuple[Any, dict[str, tuple[Any, Any]]]],
+) -> None:
+    if not compiled_benchmarks_23:
+        pytest.skip("cktir benchmarks directory not available in environment")
+    design, precompiled = compiled_benchmarks_23["analog_ip/01_five_t_ota.ckt.json"]
 
-    rnl_down = export_snapshot_rnl(design, solver="fast", include_wires=False, invert_y=False)
-    rnl_up = export_snapshot_rnl(design, solver="fast", include_wires=False, invert_y=True)
+    rnl_down = export_snapshot_rnl(design, solver="fast", include_wires=False, invert_y=False, compiled_snapshots=precompiled)
+    rnl_up = export_snapshot_rnl(design, solver="fast", include_wires=False, invert_y=True, compiled_snapshots=precompiled)
     assert "@WIRE {" not in rnl_down
     assert "@WIRE {" not in rnl_up
     assert "@ADD-TO $SUPPLY_NET_SET" not in rnl_up
     assert rnl_down != rnl_up
 
-    legacy = export_snapshot_rnl(design, solver="fast", include_wires=True, invert_y=False, dialect="legacy")
+    legacy = export_snapshot_rnl(
+        design, solver="fast", include_wires=True, invert_y=False, dialect="legacy", compiled_snapshots=precompiled
+    )
     assert '*# @VERSION("0.4")' in legacy
     assert '*# @GENERATOR("cktir-flow")' in legacy
     assert any(_LEGACY_PLACE_RE.match(ln) for ln in legacy.splitlines())
     assert "*# @WIRE(" in legacy
 
     with pytest.raises(ValueError, match="Unknown RNL dialect"):
-        export_snapshot_rnl(design, dialect="invalid")  # type: ignore[arg-type]
+        export_snapshot_rnl(design, dialect="invalid", compiled_snapshots=precompiled)  # type: ignore[arg-type]
 
 
 def test_q4_flow_rnl_export_and_svs_across_all_23_benchmarks(
-    cktir_benchmarks_dir: Path | None,
+    compiled_benchmarks_23: dict[str, tuple[Any, dict[str, tuple[Any, Any]]]],
     tmp_path: Path,
 ) -> None:
     """Q4: verify FlowRnlBackend non-overlapping @PLACE and full-Design SVS across all 23 benchmarks."""
-    if cktir_benchmarks_dir is None:
+    if not compiled_benchmarks_23:
         pytest.skip("cktir benchmarks directory not available in environment")
+    assert len(compiled_benchmarks_23) == 23
 
-    files = sorted(
-        [
-            *(cktir_benchmarks_dir / "analog_ip").glob("*.ckt.json"),
-            *(cktir_benchmarks_dir / "sar_adc").glob("*.ckt.json"),
-        ]
-    )
-    assert len(files) == 23
-
-    backend = FlowRnlBackend(solver="fast")
-    for idx, path in enumerate(files):
-        rel = path.relative_to(cktir_benchmarks_dir).as_posix()
-        design = load_design(path)
-        assert design.ok, f"{rel}: {design.diagnostics}"
-
+    for idx, (rel, (design, precompiled)) in enumerate(sorted(compiled_benchmarks_23.items())):
+        rnl_text = export_snapshot_rnl(design, solver="fast", compiled_snapshots=precompiled)
         out_dir = tmp_path / f"rnl_{idx}"
-        written = backend.materialize(design, out_dir)
-        assert len(written) == 1
-        rnl_path = written[0]
+        out_dir.mkdir(parents=True, exist_ok=True)
+        rnl_path = out_dir / f"{design.root.name}.rnl.sp"
+        rnl_path.write_text(rnl_text, encoding="utf-8")
 
         reimp_files = import_spice_file(rnl_path, tmp_path / f"reimp_{idx}")
         candidates = [

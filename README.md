@@ -13,7 +13,7 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 - **Upward-Open Control (3-Level Progressive Override):** Smoothly scales from zero-coordinate macro semantics (`Level 1`), to optional fine-grained geometric/routing overrides where `cktir-flow` acts as a Legalizer + Completer (`Level 2`), to VLM-in-the-loop visual critique & incremental refinement (`Level 3`).
 - **Deterministic Guarantees That Models Cannot Replace:** Strict integer-grid snapping (`GRID_UNIT = 20`), zero-overlap legalization, negotiated orthogonal routing, zero-trust Layer D SVS verification (`0` opens / `0` shorts / `0` crossings), and deterministic `ModuleGeometryPlan` handoff into real EDA tools (KiCad, Xschem, LTspice, RNL).
 
-See [v0.27+ Progressive Override & VLM-in-the-Loop Roadmap](docs/v027-progressive-override-and-vlm-loop-plan.md).
+See [Architecture Overview](docs/architecture.md), [CLI & Export Formats](docs/cli-and-exports.md), and the archived [v0.27+ Progressive Override & VLM-in-the-Loop Roadmap](docs/plans/archive/v027-progressive-override-and-vlm-loop-plan.md).
 
 ## Installation
 
@@ -70,7 +70,7 @@ assert result.metrics.hard_gates_passed
 ```
 
 Supported `solver` modes:
-- `"default"` / `"flow"` / `"grid"`: Full deterministic flow pipeline (L-BFGS-B + constrained 2D slot refinement + `highspy` MILP jog elimination + negotiated routing).
+- `"default"` / `"flow"` / `"grid"`: Full deterministic flow pipeline (constrained 2D slot refinement + `highspy` MILP jog elimination + negotiated routing).
 - `"milp"`: Forces `highspy` MILP vertical alignment (fails fast if `highspy` is unavailable).
 - `"fast"`: Skips MILP and runs deterministic slot refinement + negotiated routing.
 
@@ -124,13 +124,13 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
    - Explicit keepout boxes, outward pin normals, RF/subcircuit symbols, and eccentric conducting-channel `axis_anchor` alignment for MOSFET/BJT stacks.
    - Strict separation between geometric orientation group $D_4$ (pin-to-net bindings invariant) and electrical pin-swap group (permitted only on ideal symmetric 2-terminal passives).
 2. **Layer B (`cktir_flow.layer_b`) — 7-Stage Immutable Pipeline (`P1 -> P7`)**
-   - Monotonic `PassSnapshot` evolution: canonical ordering & symmetry-safe Tarjan SCC feedback cuts (`P1`), symmetry axes & `hints.flow` (`P2`), passive quotient boxing & multi-row differential array folding (`P3`), causal DAG / CMOS combinational / `semantic-layout-plan-v1..v3` (with declarative `density` presets & override legalizer) / hierarchical placement (`P4`), local shunts & substrate ties (`P5`), feedback corridor closure, VDD-label-safe routing & port-badge placement (`P6`), and audited SVG assembly (`P7`).
+   - Monotonic `PassSnapshot` evolution: canonical ordering & symmetry-safe Tarjan SCC feedback cuts (`P1`), symmetry axes & `hints.flow` (`P2`), passive quotient boxing & multi-row differential array folding (`P3`), causal DAG / CMOS combinational / `semantic-layout-plan-v1..v3` (with declarative `density` presets & override legalizer) / hierarchical placement (`P4`), local shunts & substrate ties (`P5`), feedback corridor closure, VDD-label-safe routing & port-badge placement (`P6`), and single-pass audited SVG assembly (`P7`).
 3. **Layer C (`cktir_flow.layer_c`) — Discrete Optimization & Negotiated Routing**
    - Topology-driven general flow backbone + motif signal-flow ordering + constrained 2D slot refinement (V1/V2/V3) + VPSC overlap legalization + inter-band cut minimization.
    - Deterministic `highspy` MILP vertical jog elimination bounded by `NODE_LIMIT = 800` (never wall-clock time) with selective MOSFET unlocking.
    - State-aware orthogonal A\* `(gx, gy, incoming_dir)` with Layer D aesthetic cost feedback (parallel double-line proximity & short-jog snap penalties), multi-pass congestion rip-up & reroute, 0/1-bend direct polish, and trunk-and-branch bus corridors.
 4. **Layer D (`cktir_flow.layer_d`) — 8-Dimensional Zero-Defect Scoring, Aesthetic Audits & Golden Calibration**
-   - Non-negative defect rates (`wire`, `align`, `flow`, `power`, `struct`, `space`, `text`, `conv`) where zero defects = 100.0, paired with zero-floor hard gates (opens, shorts, overlaps, label/VDD text crossings, inverted devices above VDD, floating ports, `viewBox` clipping).
+   - Single-parse `ParsedSchematicScene` (`layer_d/scene.py`) powering non-negative defect rates (`wire`, `align`, `flow`, `power`, `struct`, `space`, `text`, `conv`) where zero defects = 100.0, paired with zero-floor hard gates (opens, shorts, overlaps, label/VDD text crossings, inverted devices above VDD, floating ports, `viewBox` clipping).
    - Micro-geometry, orientation, semantic, and routing-aesthetics audits (`short_jog_stubs`, `parallel_double_lines`) calibrated against the 165-circuit CC0-1.0 [Human Golden Schematic Corpus](https://github.com/why250/cktir-golden-schematics).
 
 ## Benchmarks & Golden Calibration (`v0.23.0`)
@@ -146,17 +146,15 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
 
 Apache-2.0
 
-## Architecture Plans & Roadmap
+## Documentation & Archived Plans
 
-- [Four-Layer Architecture Improvement Plan (`v0.32+`)](docs/four-layer-architecture-improvement-plan.md)
-- [v0.27+ 3-Level Progressive Override & VLM-in-the-Loop Roadmap](docs/v027-progressive-override-and-vlm-loop-plan.md)
-- [v0.26 Semantic Layout Plan v2, Structured Rulebook & Golden Prompt Eval Plan](docs/v026-semantic-plan-v2-rulebook-and-golden-eval-plan.md)
-- [Semantic Readability & Plan Integrity (post-v0.25)](docs/semantic-readability-and-plan-integrity-plan.md)
-- [Autonomous Golden-Driven Schematic Improvement Loop (`v0.26+` Architecture Plan)](docs/autonomous-golden-improvement-loop-plan.md)
-- [Algorithm Learning Roadmap: Five Disciplines Behind Publication-Grade Schematic Synthesis](docs/algorithm-learning-roadmap.md)
-- [v0.25 Semantic–MILP Unification, Layer D Circuit Audits & Anti-Patch Plan](docs/v025-semantic-milp-unification-and-anti-patch-plan.md)
-- [v0.23 Sidecar Auto-Discovery, LLM Loop & Hierarchical Semantic Plans (`v0.23.0`)](docs/v023-sidecar-llm-loop-and-hierarchy-plan.md)
-- [v0.22 Coordinate-Free `semantic-layout-plan-v1` Hybrid Compiler (`v0.22.0`)](docs/v022-semantic-layout-plan-and-hybrid-compiler-plan.md)
-- [v0.21 Motif Signal-Flow Ordering, CMOS Combinational Placer & Inter-Band Min-Cut (`v0.21.3`)](docs/v021-motif-order-cmos-comb-and-interband-plan.md)
-- [SAR12 Routing & Host Compatibility Plan](docs/sar12-routing-and-compatibility-plan.md)
-- [Analog Canvas Geometry Bridge (`flow-rnl` & `flow-canvas`)](docs/analog-canvas-bridge-plan.md)
+- [Architecture Overview](docs/architecture.md)
+- [CLI & Export Formats](docs/cli-and-exports.md)
+- [Semantic Layout Plan Prompt Contract](docs/semantic-layout-plan-prompt.md)
+- [Codebase Audit & Refactoring Plan](docs/codebase-audit-and-refactoring-plan.md)
+- [Four-Layer Architecture Improvement Plan (`v0.32+`, archived)](docs/plans/archive/four-layer-architecture-improvement-plan.md)
+- [v0.27+ 3-Level Progressive Override & VLM-in-the-Loop Roadmap (archived)](docs/plans/archive/v027-progressive-override-and-vlm-loop-plan.md)
+- [v0.26 Semantic Layout Plan v2, Structured Rulebook & Golden Prompt Eval Plan (archived)](docs/plans/archive/v026-semantic-plan-v2-rulebook-and-golden-eval-plan.md)
+- [Algorithm Learning Roadmap (archived)](docs/plans/archive/algorithm-learning-roadmap.md)
+- [SAR12 Routing & Host Compatibility Plan (archived)](docs/plans/archive/sar12-routing-and-compatibility-plan.md)
+- [Analog Canvas Geometry Bridge (`flow-rnl` & `flow-canvas`, archived)](docs/plans/archive/analog-canvas-bridge-plan.md)
