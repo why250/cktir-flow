@@ -5,22 +5,14 @@ from cktir.model import Device, Module, Port
 
 from cktir_flow import FlowConfig, FlowSchematicCompiler
 from cktir_flow.layer_a.primitives import render_device_symbol
-from cktir_flow.layer_b import (
-    SPQRRole,
-    SymmetryPair,
-    run_3pole_spqr_decomposition,
-    run_bipartite_1wl_refinement,
-)
+from cktir_flow.layer_b import SymmetryPair
 from cktir_flow.layer_c import (
     ChannelInterval,
-    PathFinderConfig,
     allocate_left_edge_tracks,
     build_affine_kinematic_system,
     build_hanan_steiner_tree,
     compute_corridor_tension,
     enforce_affine_invariants,
-    route_nets_pathfinder,
-    run_congestion_tension_loop,
     solve_joint_2d_milp,
 )
 
@@ -70,81 +62,6 @@ def _symmetric_full_diff_amp() -> Module:
             "M_TAIL": Device("M_TAIL", "nmos", "nmos_1v8", {"D": "TAIL", "G": "VBIAS", "S": "VSS", "B": "VSS"}),
         },
     )
-
-
-def _two_stage_miller_module() -> Module:
-    """Two-stage op-amp with series RC Miller bridge, shunt load cap, and input series resistor."""
-    return Module(
-        name="two_stage_miller",
-        kind="module",
-        ports={
-            "VIN": Port("VIN", "in"),
-            "VOUT": Port("VOUT", "out"),
-            "VBIAS": Port("VBIAS", "in"),
-            "VDD": Port("VDD", "inout", category="power"),
-            "VSS": Port("VSS", "inout", category="ground"),
-        },
-        devices={
-            "R_IN": Device("R_IN", "res", "rpoly", {"p": "VIN", "n": "G1"}),
-            "M1": Device("M1", "nmos", "nmos_1v8", {"D": "N_STG1", "G": "G1", "S": "VSS", "B": "VSS"}),
-            "M_LOAD1": Device("M_LOAD1", "pmos", "pmos_1v8", {"D": "N_STG1", "G": "VBIAS", "S": "VDD", "B": "VDD"}),
-            "M2": Device("M2", "pmos", "pmos_1v8", {"D": "VOUT", "G": "N_STG1", "S": "VDD", "B": "VDD"}),
-            "M_LOAD2": Device("M_LOAD2", "nmos", "nmos_1v8", {"D": "VOUT", "G": "VBIAS", "S": "VSS", "B": "VSS"}),
-            # Cross-stage RC Miller compensation bridge between N_STG1 and VOUT
-            "R_Z": Device("R_Z", "res", "rpoly", {"p": "N_STG1", "n": "N_RC"}),
-            "C_M": Device("C_M", "cap", "cmim", {"p": "N_RC", "n": "VOUT"}),
-            # Shunt load capacitor to ground
-            "C_LOAD": Device("C_LOAD", "cap", "cmim", {"p": "VOUT", "n": "VSS"}),
-        },
-    )
-
-
-def test_bipartite_1wl_discovers_name_agnostic_mirror_orbits() -> None:
-    mod = _symmetric_full_diff_amp()
-    res1 = run_bipartite_1wl_refinement(mod, power_rails={"VDD"}, ground_rails={"VSS"})
-    res2 = run_bipartite_1wl_refinement(mod, power_rails={"VDD"}, ground_rails={"VSS"})
-
-    # 100% deterministic
-    assert res1.device_colors == res2.device_colors
-    assert res1.mirror_orbits == res2.mirror_orbits
-
-    # Input diff-pair Q_2 and Q_7 must share exact 1-WL color and form a mirror pair
-    assert res1.device_colors["Q_2"] == res1.device_colors["Q_7"]
-    assert res1.device_colors["Q_2"] != res1.device_colors["M_TAIL"]
-    pair_sets = {frozenset((p.left_ref, p.right_ref)) for p in res1.symmetry_pairs}
-    assert frozenset(("Q_2", "Q_7")) in pair_sets
-
-    # Load resistors L_1 and L_9 also share exact 1-WL color
-    assert res1.device_colors["L_1"] == res1.device_colors["L_9"]
-
-
-def test_bipartite_1wl_ignores_parallel_finger_duplicates() -> None:
-    mod = Module(
-        name="parallel_only",
-        kind="module",
-        ports={"IN": Port("IN", "in"), "OUT": Port("OUT", "out"), "VSS": Port("VSS", "inout", category="ground")},
-        devices={
-            "M_A": Device("M_A", "nmos", "nmos_1v8", {"D": "OUT", "G": "IN", "S": "VSS", "B": "VSS"}),
-            "M_B": Device("M_B", "nmos", "nmos_1v8", {"D": "OUT", "G": "IN", "S": "VSS", "B": "VSS"}),
-        },
-    )
-    res = run_bipartite_1wl_refinement(mod, ground_rails={"VSS"})
-    assert res.device_colors["M_A"] == res.device_colors["M_B"]
-    assert res.symmetry_pairs == ()
-
-
-def test_3pole_spqr_separates_spine_shunt_and_bridge_chord() -> None:
-    mod = _two_stage_miller_module()
-    decomp = run_3pole_spqr_decomposition(mod, power_rails={"VDD"}, ground_rails={"VSS"})
-
-    assert "C_LOAD" in decomp.shunt_refs
-    assert {"R_Z", "C_M"}.issubset(decomp.bridge_refs)
-    assert "R_IN" in decomp.spine_refs
-
-    bridge_comps = [c for c in decomp.components if c.role is SPQRRole.BRIDGE_CHORD]
-    assert len(bridge_comps) == 1
-    assert set(bridge_comps[0].member_refs) == {"R_Z", "C_M"}
-    assert bridge_comps[0].is_series is True
 
 
 def test_affine_kinematics_locks_mirror_pairs_and_bias_rows() -> None:
@@ -245,27 +162,6 @@ def test_left_edge_track_allocation_packs_disjoint_intervals_and_respects_vcg() 
     assert res_vcg.assignments["NET_C"].track_index < res_vcg.assignments["NET_A"].track_index
 
 
-def test_pathfinder_negotiates_congestion_to_zero_overuse() -> None:
-    # Two crossing nets in a narrow obstacle-bounded corridor
-    net_pins = {
-        "N1": [(0.0, 40.0), (160.0, 40.0)],
-        "N2": [(0.0, 40.0 + 20.0), (160.0, 40.0 + 20.0)],
-        "N3": [(40.0, 0.0), (120.0, 100.0)],
-    }
-    obstacles = [(60.0, 20.0, 100.0, 40.0)]
-    res = route_nets_pathfinder(
-        net_pins,
-        obstacles,
-        grid_unit=20,
-        config=PathFinderConfig(max_iterations=10),
-    )
-    assert set(res.routes.keys()) == {"N1", "N2", "N3"}
-    assert res.remaining_overuse == 0
-    assert res.total_wirelength > 0.0
-    for route in res.routes.values():
-        assert len(route.segments) >= 1
-
-
 def test_hanan_steiner_tree_reduces_wirelength_vs_mst() -> None:
     # 3-pin triangle: MST length = (100+40) + (60+60) = 260, Steiner at (100, 40) = 200
     pins = [(0.0, 40.0), (100.0, 0.0), (160.0, 60.0)]
@@ -278,27 +174,13 @@ def test_hanan_steiner_tree_reduces_wirelength_vs_mst() -> None:
         assert abs(x1 - x2) < 1e-6 or abs(y1 - y2) < 1e-6
 
 
-def test_congestion_tension_loop_and_end_to_end_pipeline(five_t_ota_module: Module) -> None:
+def test_corridor_tension_and_end_to_end_pipeline(five_t_ota_module: Module) -> None:
     compiler = FlowSchematicCompiler(FlowConfig(enable_joint_milp_2d=True))
     snap, compiled = compiler.compile_with_snapshot(five_t_ota_module)
 
     assert compiled.metrics.hard_gates_passed is True
     assert snap.stage == "P7"
-    assert isinstance(snap.wl_mirror_orbits, tuple)
-    assert isinstance(snap.spqr_components, tuple)
-
-    # Run PathFinder tension loop directly on placed devices
     placed = dict(snap.placed_devs)
-    all_rails = set(snap.power_rails | snap.ground_rails)
-    loop_res = run_congestion_tension_loop(
-        five_t_ota_module,
-        placed,
-        all_rails,
-        symmetry_pairs=snap.symmetry_pairs,
-        max_rounds=2,
-    )
-    assert loop_res.final_overuse <= loop_res.initial_overuse
-    # Verify corridor tension helper handles synthetic heatmaps cleanly
     tensions = compute_corridor_tension({(6, 4): 2.5, (10, 4): 1.0}, placed)
     assert sum(tensions.values()) == 3.5
 

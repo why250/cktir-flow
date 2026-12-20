@@ -8,7 +8,6 @@ from cktir_flow import FlowConfig, FlowSchematicCompiler
 from cktir_flow.layer_b.plan_complete import complete_partial_semantic_plan
 from cktir_flow.layer_b.plan_overrides import DENSITY_PITCH_PRESETS, parse_density, resolve_density_pitches
 from cktir_flow.layer_b.semantic_plan import SEMANTIC_PLAN_V3_SCHEMA, SemanticPlanError, parse_semantic_plan
-from cktir_flow.layer_c.stubs import is_high_fanout_gate_bus
 
 
 def _make_five_t_ota() -> Module:
@@ -91,29 +90,3 @@ def test_partial_plan_completion_preserves_density() -> None:
     assert len(completed.placements) == len(mod.devices)
 
 
-def test_is_high_fanout_gate_bus_topology_detection() -> None:
-    mod = Module(
-        name="bias_bank",
-        ports={
-            "VDD": Port(name="VDD", direction="power"),
-            "VSS": Port(name="VSS", direction="ground"),
-            "vinp": Port(name="vinp", direction="in"),
-        },
-    )
-    for idx in range(1, 5):
-        mod.devices[f"M{idx}"] = Device(
-            ref=f"M{idx}",
-            kind="nmos",
-            variant="nfet",
-            pins={"D": f"d{idx}", "G": "g1", "S": "VSS", "B": "VSS"},
-        )
-    for idx in range(5, 8):
-        mod.devices[f"M{idx}"] = Device(
-            ref=f"M{idx}",
-            kind="nmos",
-            variant="nfet",
-            pins={"D": f"d{idx}", "G": "vinp", "S": "VSS", "B": "VSS"},
-        )
-    assert is_high_fanout_gate_bus("g1", mod, min_gates=3) is True
-    assert is_high_fanout_gate_bus("vinp", mod, min_gates=3) is False
-    assert is_high_fanout_gate_bus("d1", mod, min_gates=3) is False

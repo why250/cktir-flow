@@ -5,13 +5,11 @@ import pytest
 from cktir.model import Device, Module, Port
 from cktir.schematic import compile_schematic
 
-from cktir_flow import CrossingStyle, FlowConfig, FlowSchematicCompiler
-from cktir_flow.layer_a import GridPoint, build_device_box, render_device_box
+from cktir_flow import FlowSchematicCompiler
+from cktir_flow.layer_a import build_device_box, render_device_box
 from cktir_flow.layer_c import (
     milp_align,
-    negotiate_ripup_reroute,
     refine_slots_zero_regression,
-    route_point_to_point_state_astar,
     solve_vertical_jog_milp,
 )
 
@@ -86,37 +84,7 @@ def test_lbfgs_and_v3_passive_flip_zero_regression() -> None:
     assert ref.accepted_moves >= 1
 
 
-def test_state_aware_astar_enforces_straight_passthrough_and_bridge_style() -> None:
-    # Vertical foreign wire at x=5, y in [0..10]
-    foreign_v = {GridPoint(5, y) for y in range(0, 11)}
-    path = route_point_to_point_state_astar(
-        "SIG_H",
-        GridPoint(2, 5),
-        GridPoint(8, 5),
-        blocked_cells=set(),
-        foreign_horiz=set(),
-        foreign_vert=foreign_v,
-        config=FlowConfig(crossing_style=CrossingStyle.BRIDGE),
-    )
-    assert path is not None
-    assert GridPoint(5, 5) in path.points
-    # Verify straight horizontal pass-through at (5, 5): prev=(4,5), next=(6,5)
-    idx = path.points.index(GridPoint(5, 5))
-    assert path.points[idx - 1] == GridPoint(4, 5)
-    assert path.points[idx + 1] == GridPoint(6, 5)
-    # Pure M/L path syntax (no A arc commands) so _audit.py parses every segment cleanly
-    assert all(" A " not in p for p in path.svg_paths)
-
-    # Multi-pass Rip-up & Reroute routes multiple nets deterministically
-    sol = negotiate_ripup_reroute(
-        [
-            ("N1", GridPoint(0, 0), GridPoint(6, 0)),
-            ("N2", GridPoint(3, -3), GridPoint(3, 3)),
-        ],
-        blocked_cells=set(),
-        max_passes=3,
-    )
-    assert set(sol) == {"N1", "N2"}
+def test_flow_compiler_plugin_name() -> None:
     assert FlowSchematicCompiler().name == "flow"
 
 

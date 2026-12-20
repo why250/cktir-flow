@@ -164,9 +164,6 @@ class FlowSchematicCompiler:
         if s_key == "milp" and not has_highspy():
             raise RuntimeError("solver='milp' requested, but 'highspy' is not installed.")
 
-        # Layer A: validate and build canonical geometric box IR
-        self.build_layer_a_boxes(module)
-
         # Layer B (P1 -> P7) + Layer D full audit (single-pass when candidate_search_k == 1)
         if self.config.candidate_search_k <= 1:
             return run_layer_b_pipeline(

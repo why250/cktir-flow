@@ -157,28 +157,11 @@ def allocate_left_edge_tracks(
     )
 
 
-def intervals_from_net_pins(
-    net_pins: dict[str, Sequence[tuple[float, float]]],
-    *,
-    horizontal: bool = True,
-) -> list[ChannelInterval]:
-    """Build Left-Edge ``ChannelInterval`` entries from multi-pin net world coordinates."""
-    out: list[ChannelInterval] = []
-    for net_name in sorted(net_pins):
-        pts = net_pins[net_name]
-        if len(pts) < 2:
-            continue
-        coords = [p[0] if horizontal else p[1] for p in pts]
-        out.append(ChannelInterval(net_name=net_name, start=min(coords), end=max(coords)))
-    return out
-
-
 __all__ = [
     "ChannelInterval",
     "LeftEdgeResult",
     "TrackAssignment",
     "allocate_left_edge_tracks",
-    "intervals_from_net_pins",
     "plan_bundle_left_edge_lanes",
 ]
 

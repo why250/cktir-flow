@@ -319,44 +319,6 @@ def compute_full_extrema_viewbox(
     return (min_x, min_y, max_x - min_x, max_y - min_y)
 
 
-_ATTR_RE = re.compile(r'([a-zA-Z0-9_:-]+)="([^"]*)"')
-
-
-def deduplicate_adjacent_stub_pills(svg: str, *, min_dist: float = 48.0) -> str:
-    """Remove duplicate same-net stub pill (<rect>+<text>) pairs within ``min_dist`` px."""
-    lines = svg.splitlines()
-    kept_coords: dict[str, list[tuple[float, float]]] = {}
-    out: list[str] = []
-    i = 0
-    while i < len(lines):
-        ln = lines[i]
-        if (
-            i + 1 < len(lines)
-            and "<rect " in ln
-            and 'fill="#ecfeff"' in ln
-            and "<text " in lines[i + 1]
-            and 'data-net="' in lines[i + 1]
-        ):
-            tln = lines[i + 1]
-            attrs = dict(_ATTR_RE.findall(tln))
-            net = attrs.get("data-net", "")
-            try:
-                tx, ty = float(attrs.get("x", "0")), float(attrs.get("y", "0"))
-            except ValueError:
-                tx, ty = 0.0, 0.0
-            prev = kept_coords.setdefault(net, [])
-            if net and any(((tx - px) ** 2 + (ty - py) ** 2) ** 0.5 <= min_dist for px, py in prev):
-                i += 2
-                continue
-            prev.append((tx, ty))
-            out.append(ln)
-            out.append(tln)
-            i += 2
-            continue
-        out.append(ln)
-        i += 1
-    return "\n".join(out) + ("\n" if svg.endswith("\n") else "")
-
 
 def select_crossing_stub_candidates(
     wires_svg: list[str],
