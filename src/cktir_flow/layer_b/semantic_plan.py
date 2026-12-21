@@ -399,7 +399,9 @@ def parse_semantic_plan(
     density = parse_density(raw_dict.get("density"), SemanticPlanError) if is_ext else "normal"
 
     raw_placements = raw_dict.get("placements")
-    if not isinstance(raw_placements, (list, tuple)) or not raw_placements:
+    if raw_placements is None and partial:
+        raw_placements = ()
+    if not isinstance(raw_placements, (list, tuple)) or (not raw_placements and not partial):
         raise SemanticPlanError("missing_placements", "Semantic plan must contain a non-empty 'placements' list.")
 
     allowed_pl_keys = _ALLOWED_V2_PLACEMENT_KEYS if is_ext else _ALLOWED_PLACEMENT_KEYS
@@ -506,6 +508,23 @@ def parse_semantic_plan(
             raw_dict.get("signal_paths"),
             lambda r: _resolve_ref(r, dev_set, dev_ci, inst_set, inst_ci),
             SemanticPlanError,
+        )
+
+    has_any_constraint = bool(
+        sym_pairs
+        or groups_t
+        or align_t
+        or net_hints_t != SemanticNetHints()
+        or port_sides_t
+        or port_anchors_t
+        or density != "normal"
+        or not rails_t.is_empty
+        or signal_paths_t
+    )
+    if partial and not slots and not has_any_constraint:
+        raise SemanticPlanError(
+            "missing_placements",
+            "Partial semantic plan with empty 'placements' must declare at least one semantic constraint.",
         )
 
     circuit_role = str(raw_dict.get("circuit_role") or "").strip()

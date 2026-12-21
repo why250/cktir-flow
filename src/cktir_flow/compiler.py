@@ -232,14 +232,28 @@ class FlowSchematicCompiler:
         )
         return compiled
 
-    def compile_geometry(self, module: Module, *, solver: str = "default") -> ModuleGeometryPlan:
+    def compile_geometry(
+        self,
+        module: Module,
+        *,
+        solver: str = "default",
+        semantic_plan: Mapping[str, Any] | SemanticLayoutPlan | None = None,
+        strict_semantic_plan: bool = False,
+        use_cktir_semantics: bool = False,
+    ) -> ModuleGeometryPlan:
         """Return complete, deterministic module placement and routed wire-segment geometry.
 
         Placements cover every device and hierarchical instance using the center of each
         symbol's bounding box. Devices report ``MY`` when gate x exceeds drain x (else ``R0``);
         hierarchical instances report ``R0`` unless pin geometry proves a horizontal mirror.
         """
-        snap, _ = self.compile_with_snapshot(module, solver=solver)
+        snap, _ = self.compile_with_snapshot(
+            module,
+            solver=solver,
+            semantic_plan=semantic_plan,
+            strict_semantic_plan=strict_semantic_plan,
+            use_cktir_semantics=use_cktir_semantics,
+        )
         placements: dict[str, PlacedSymbolPlan] = {}
         for ref, sym_r in snap.placed_devs:
             x1, y1, x2, y2 = sym_r.bbox
