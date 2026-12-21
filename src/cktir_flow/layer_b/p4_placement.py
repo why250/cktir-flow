@@ -126,6 +126,37 @@ def run_p4_placement(
                 hierarchical_mode=hierarchical_mode,
                 semantic_plan=None,
             )
+            merged_base_sym = list(base_snap.symmetry_pairs)
+            seen_base_sym = {frozenset((sp.left_ref, sp.right_ref)) for sp in merged_base_sym}
+            for left_ref, right_ref in semantic_plan.symmetry_pairs:
+                key = frozenset((left_ref, right_ref))
+                if key not in seen_base_sym:
+                    seen_base_sym.add(key)
+                    merged_base_sym.append(SymmetryPair(left_ref=left_ref, right_ref=right_ref, kind="semantic"))
+            if not semantic_plan.placements and (
+                bool(base_snap.box_internal_svg)
+                or (
+                    semantic_plan.density == "normal"
+                    and not semantic_plan.groups
+                    and semantic_pitch_step == 0
+                )
+            ):
+                placed_devs = dict(base_snap.placed_devs)
+                placed_insts = dict(base_snap.placed_insts)
+                if semantic_plan.align_x and not base_snap.box_internal_svg:
+                    enforce_plan_align_x(
+                        placed_devs,
+                        placed_insts,
+                        semantic_plan.align_x,
+                        module,
+                        slot_map={},
+                        grid_unit=int(cfg.grid_unit),
+                    )
+                return base_snap.evolve(
+                    "P4",
+                    placed_devs=tuple(sorted(placed_devs.items())),
+                    symmetry_pairs=tuple(merged_base_sym),
+                )
             eff_plan = complete_partial_semantic_plan(
                 module,
                 semantic_plan,

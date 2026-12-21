@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import suppress
 from typing import Any
 
 from cktir.model import Module
@@ -46,7 +47,7 @@ from .snapshot import FoldedArrayBank, FoldedArrayGroup, ParallelFoldGroup, Pass
 
 def canonicalize_module(module: Module) -> Module:
     """Return a shallow canonicalized Module with sorted ports/devices/instances to eliminate JSON key drift."""
-    return Module(
+    canon = Module(
         name=module.name,
         kind=module.kind,
         desc=module.desc,
@@ -60,6 +61,11 @@ def canonicalize_module(module: Module) -> Module:
         sim=module.sim,
         source_path=module.source_path,
     )
+    raw_sem = getattr(module, "semantics", None)
+    if raw_sem is not None:
+        with suppress(AttributeError):
+            canon.semantics = raw_sem
+    return canon
 
 
 def _instance_dc_op(nodes: Mapping[str, float] | None, prefix: str) -> Mapping[str, float] | None:
@@ -135,8 +141,9 @@ def _run_p4_to_p7(
     )
     s4_base = s4
     post_p4_applied = False
+    has_explicit_slots = semantic_plan is not None and bool(semantic_plan.placements)
     if (
-        semantic_plan is None
+        not has_explicit_slots
         and cfg.enable_sugiyama_sweep
         and s4.placed_devs
         and not canon.instances
@@ -155,7 +162,7 @@ def _run_p4_to_p7(
             post_p4_applied = True
 
     if (
-        semantic_plan is None
+        not has_explicit_slots
         and cfg.enable_joint_milp_2d
         and s4.placed_devs
         and not canon.instances
@@ -218,7 +225,7 @@ def _run_p4_to_p7(
 
     # Bounded P6 routing-congestion & 2D VPSC defect repair for flat auto-flow placements
     if (
-        semantic_plan is None
+        not has_explicit_slots
         and cfg.enable_congestion_feedback
         and not canon.instances
         and s4.placed_devs
@@ -356,7 +363,22 @@ def run_layer_b_pipeline(
                     power_rails=(s1_raw.power_rails | p_add) - g_add - m_exc,
                     ground_rails=(s1_raw.ground_rails | g_add) - p_add - m_exc,
                 )
+            if parsed_plan.net_hints.feedback_nets:
+                all_s1_rails = s1_raw.power_rails | s1_raw.ground_rails
+                fb_add = frozenset(n for n in parsed_plan.net_hints.feedback_nets if n not in all_s1_rails)
+                if fb_add:
+                    s1_raw = s1_raw.evolve("P1", feedback_cuts=s1_raw.feedback_cuts | fb_add)
             s2_raw = run_p2_symmetry(canon, s1_raw)
+            if parsed_plan.symmetry_pairs:
+                merged_p2 = list(s2_raw.symmetry_pairs)
+                seen_p2 = {frozenset((sp.left_ref, sp.right_ref)) for sp in merged_p2}
+                for left_ref, right_ref in parsed_plan.symmetry_pairs:
+                    key = frozenset((left_ref, right_ref))
+                    if key not in seen_p2:
+                        seen_p2.add(key)
+                        merged_p2.append(SymmetryPair(left_ref=left_ref, right_ref=right_ref, kind="semantic"))
+                if len(merged_p2) != len(s2_raw.symmetry_pairs):
+                    s2_raw = s2_raw.evolve("P2", symmetry_pairs=tuple(merged_p2))
             s3_raw = run_p3_boxing(canon, s2_raw)
             last_audit: dict[str, int] = {}
             for retry_step in (0, 2):

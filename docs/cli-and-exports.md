@@ -27,7 +27,10 @@ cktir-flow render top.sp --recursive --plan-dir ./plans --html top.html --strict
 | `--theme {classic,paper,dark,xschem}` | SVG color and styling theme. |
 | `--no-header` | Omit the schematic title/score header banner (`minimal_frame=True`). |
 | `--plan PATH` / `--plan-dir DIR` | Explicit `semantic-layout-plan-v1..v3` JSON sidecar or directory of `<module>.plan.json` files (sibling `<stem>.plan.json` is auto-discovered unless `--no-auto-plan` is passed). |
+| `--no-auto-plan` | Disable automatic sibling `<stem>.plan.json` sidecar discovery. |
+| `--use-cktir-semantics` | Opt in to seeding an anchor-free partial `semantic-layout-plan-v3` (`placements: []`) from fresh `Module.semantics` whenever no explicit `--plan` / sidecar applies (propagated across root, `--recursive --html`, `--rnl`, and `--eda-source*` submodule compilations). |
 | `--strict-plan` | Fail with structured JSON diagnostics if the semantic plan violates schema or coverage rules. |
+| `--export-plan PATH` | Export the compiled schematic baseline as a round-trippable `semantic-layout-plan-v3` JSON file. |
 | `--strict` | Exit non-zero if any Layer D hard gate fails. |
 | `--module NAME` | Select a specific subcircuit cell for rendering or `--eda-source` export. |
 | `--eda-source PATH` / `--eda-source-dir DIR` | Export single-cell or batch per-cell `analog-canvas-eda-source-v3` JSON files. |
@@ -42,4 +45,4 @@ cktir-flow render top.sp --recursive --plan-dir ./plans --html top.html --strict
 - **Portable Canvas JSON (`FlowCanvasJsonBackend` / `export_snapshot_canvas_json`)**: Deterministic JSON bundle of cell components, pins, ports, nets, and orthogonal wire routes with configurable `symbol_map` and `invert_y`.
 - **Analog Canvas EDA Source v3 (`export_eda_source_v3`)**: Schema-compliant `analog-canvas-eda-source-v3` exporter supporting `precompiled=` snapshots and `module_name=` cell selection.
 - **RNL 0.4 (`FlowRnlBackend` / `export_snapshot_rnl`)**: Strict RNL 0.4 (`@PLACE`, quoted `@ORIENT`, positional SPICE pin indices, `$SUPPLY`/`$GROUND` attachments) and optional `dialect="legacy"` mode, preserving full SPICE SVS round-trip equivalence.
-- **Geometry Handoff (`FlowSchematicCompiler.compile_geometry`)**: Returns `ModuleGeometryPlan(geometry_plan_version=1)` consumed by external EDA backends such as `cktir-eda` (KiCad, Xschem, LTspice).
+- **Geometry Handoff (`FlowSchematicCompiler.compile_geometry`)**: Returns `ModuleGeometryPlan(geometry_plan_version=1)` (with optional `semantic_plan`, `strict_semantic_plan`, and `use_cktir_semantics` kwargs) consumed by external EDA backends such as `cktir-eda` (KiCad, Xschem, LTspice).

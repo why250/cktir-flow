@@ -2,7 +2,7 @@
 
 - **Target Repository & Baseline:** `why250/cktir-flow` (`main@8c1960a`, `v0.28.0`)
 - **Host Compatibility Baseline:** `why250/cktir` (`cktir>=4.1.0`, `API_VERSION == 2`; pin the exact `why250/cktir@<SHA>` in each Milestone PR per `AGENTS.md`)
-- **Status:** `Proposed (Ready for Multi-PR Execution)`
+- **Status:** `Implemented (PR-0..PR-5 merged in #116..#121; post-refactor src/ at ~27.1k LOC after new scene/catalog/semantics_bridge modules; optional test-folder rename deferred)`
 - **PR Classification (this doc):** `Docs` (does not modify `pyproject.toml`, `src/cktir_flow/data/*.json`, `docs/semantic-layout-plan-prompt.md`, or `.github/workflows/**`)
 - **Scope:** Full repository (`src/cktir_flow/`, `scripts/`, `tests/`, `docs/`, `demo/`)
 

@@ -35,15 +35,8 @@ def _load_fresh_semantics(module: Any) -> dict[str, Any]:
     return dict(raw_sem)
 
 
-def _device_tier(module: Any, ref: str) -> float:
-    dev = getattr(module, "devices", {}).get(ref)
-    if dev is not None and getattr(dev, "kind", "") == "pmos":
-        return 0.0
-    return 1.0
-
-
 def seed_plan_from_semantics(module: Any) -> dict[str, Any] | None:
-    """Translate fresh ``module.semantics`` into a validated partial ``semantic-layout-plan-v3`` seed.
+    """Translate fresh ``module.semantics`` into a validated anchor-free partial ``semantic-layout-plan-v3`` seed.
 
     Returns ``None`` when ``module`` carries no fresh semantics or runs on older ``cktir`` hosts
     without ``Module.semantics``.
@@ -56,6 +49,8 @@ def seed_plan_from_semantics(module: Any) -> dict[str, Any] | None:
     all_refs = dev_refs | inst_refs
     if not all_refs:
         return None
+    ports_map = getattr(module, "ports", {}) or {}
+    known_ports = set(ports_map.keys())
 
     # 1. Rails (disjoint power / ground / mid lists)
     rails_out: dict[str, list[str]] = {}
@@ -109,21 +104,56 @@ def seed_plan_from_semantics(module: Any) -> dict[str, Any] | None:
         if gid and refs:
             groups_out.append({"id": gid, "refs": refs, "order": idx})
 
-    # 4. Left-to-right signal paths (device/instance ref chains with >= 2 refs)
+    # 4. Left-to-right signal paths (ref chains >= 2) plus leading/trailing signal port sides
+    rail_nets = set(used_rails) | {
+        pn
+        for pn, p in ports_map.items()
+        if getattr(p, "direction", "") in ("power", "ground")
+        or getattr(p, "category", "") in ("power", "ground")
+    }
     signal_paths_out: list[list[str]] = []
+    left_ports: list[str] = []
+    right_ports: list[str] = []
     for sp in sem.get("signal_paths") or ():
         if not isinstance(sp, Mapping):
             continue
         raw_path = sp.get("path")
         if not isinstance(raw_path, Sequence) or isinstance(raw_path, (str, bytes)):
             continue
+        tokens = [str(tok).strip() for tok in raw_path if str(tok).strip()]
+        if not tokens:
+            continue
         chain: list[str] = []
-        for tok in raw_path:
-            s = str(tok).strip()
+        for s in tokens:
             if s in all_refs and s not in chain:
                 chain.append(s)
         if len(chain) >= 2:
             signal_paths_out.append(chain)
+        if chain:
+            p0 = tokens[0]
+            if (
+                p0 in known_ports
+                and p0 not in rail_nets
+                and getattr(ports_map.get(p0), "direction", "") != "out"
+                and p0 not in right_ports
+                and p0 not in left_ports
+            ):
+                left_ports.append(p0)
+            p_last = tokens[-1]
+            if (
+                p_last in known_ports
+                and p_last not in rail_nets
+                and p_last != p0
+                and getattr(ports_map.get(p_last), "direction", "") != "in"
+                and p_last not in left_ports
+                and p_last not in right_ports
+            ):
+                right_ports.append(p_last)
+    port_sides_out: dict[str, list[str]] = {}
+    if left_ports:
+        port_sides_out["left"] = left_ports
+    if right_ports:
+        port_sides_out["right"] = right_ports
 
     # 5. Feedback nets
     feedback_nets: list[str] = []
@@ -135,35 +165,14 @@ def seed_plan_from_semantics(module: Any) -> dict[str, Any] | None:
             feedback_nets.append(net)
 
     # If no actionable layout semantics were extracted, return None rather than a no-op plan
-    if not (rails_out or sym_pairs or groups_out or signal_paths_out or feedback_nets):
+    if not (rails_out or sym_pairs or groups_out or signal_paths_out or feedback_nets or port_sides_out):
         return None
 
-    # 6. Minimal collision-free anchor placements for partial=True completion
-    placements: list[dict[str, Any]] = []
-    placed_refs: set[str] = set()
-    if sym_pairs:
-        a, b = sym_pairs[0]
-        tier = _device_tier(module, a)
-        placements.append({"ref": a, "col": 1.0, "tier": tier, "flip_x": False})
-        placements.append({"ref": b, "col": 3.0, "tier": tier, "flip_x": True})
-        placed_refs.update((a, b))
-    elif signal_paths_out:
-        for idx, ref in enumerate(signal_paths_out[0]):
-            placements.append({"ref": ref, "col": float(idx * 2), "tier": _device_tier(module, ref)})
-            placed_refs.add(ref)
-    elif groups_out:
-        ref = groups_out[0]["refs"][0]
-        placements.append({"ref": ref, "col": 0.0, "tier": _device_tier(module, ref)})
-        placed_refs.add(ref)
-    else:
-        ref = sorted(all_refs)[0]
-        placements.append({"ref": ref, "col": 0.0, "tier": _device_tier(module, ref)})
-        placed_refs.add(ref)
-
+    # Emit an anchor-free constraint seed (no synthetic coordinates overriding native placement)
     plan: dict[str, Any] = {
         "schema": SEMANTIC_PLAN_V3_SCHEMA,
         "partial": True,
-        "placements": placements,
+        "placements": [],
     }
     if sym_pairs:
         plan["symmetry_pairs"] = sym_pairs
@@ -173,6 +182,8 @@ def seed_plan_from_semantics(module: Any) -> dict[str, Any] | None:
         plan["rails"] = rails_out
     if signal_paths_out:
         plan["signal_paths"] = signal_paths_out
+    if port_sides_out:
+        plan["port_sides"] = port_sides_out
     if feedback_nets:
         plan["net_hints"] = {"feedback_nets": feedback_nets}
     return plan

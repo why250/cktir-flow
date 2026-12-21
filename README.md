@@ -74,17 +74,20 @@ Supported `solver` modes:
 - `"milp"`: Forces `highspy` MILP vertical alignment (fails fast if `highspy` is unavailable).
 - `"fast"`: Skips MILP and runs deterministic slot refinement + negotiated routing.
 
-### Sidecar Semantic Layout Plans (`semantic-layout-plan-v1`) & LLM Loop
+### Sidecar Semantic Layout Plans (`semantic-layout-plan-v1..v3`) & Optional `Module.semantics` Seeding
 
-`cktir-flow` supports coordinate-free `semantic-layout-plan-v1` JSON plans for flat, hierarchical, and mixed device+instance modules while keeping `.ckt.json` 100% free of layout metadata:
+`cktir-flow` supports coordinate-free `semantic-layout-plan-v1..v3` JSON plans for flat, hierarchical, and mixed device+instance modules while keeping `.ckt.json` 100% free of layout metadata. Precedence is: explicit `--plan` > sibling `<stem>.plan.json` (unless `--no-auto-plan`) > optional `Module.semantics` seed (`--use-cktir-semantics`) > pure topological auto-flow:
 
 ```bash
 # Auto-discovers sibling dut.plan.json when present (use --no-auto-plan to ignore)
 cktir-flow render dut.ckt.json -o dut.svg --strict-plan --strict --json
 
+# Opt in to anchor-free constraint seeding from cktir Module.semantics (propagated across submodules)
+cktir-flow render dut.ckt.json --use-cktir-semantics --strict -o dut.svg
+
 # Explicit plan override, or per-module sidecars for recursive HTML builds
 cktir-flow render sar_adc_top.ckt.json --plan sar_adc_top.plan.json --strict-plan --strict -o sar.svg
-cktir-flow render top.sp --recursive --plan-dir ./plans --html top.html
+cktir-flow render top.sp --recursive --plan-dir ./plans --use-cktir-semantics --html top.html
 
 # Generate, verify, and 1-turn repair a sidecar plan via an OpenAI-compatible or Gemini REST LLM
 python scripts/generate_semantic_plan.py dut.sp -o dut.plan.json --render-svg dut.svg --max-repairs 1
@@ -94,7 +97,7 @@ See [docs/semantic-layout-plan-prompt.md](docs/semantic-layout-plan-prompt.md) f
 
 ### Geometry Handoff (`compile_geometry`)
 
-External EDA backends (such as `cktir-eda` via `cktir materialize --layout-compiler flow`) consume deterministic Flow placement and routing through `FlowSchematicCompiler.compile_geometry`:
+External EDA backends (such as `cktir-eda` via `cktir materialize --layout-compiler flow`) consume deterministic Flow placement and routing through `FlowSchematicCompiler.compile_geometry`, which also accepts optional `semantic_plan`, `strict_semantic_plan`, and `use_cktir_semantics` keyword arguments:
 
 ```python
 from cktir import load_design

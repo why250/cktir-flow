@@ -2,6 +2,16 @@
 
 All notable changes to **cktir-flow** are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Optional `cktir.semantics -> semantic-layout-plan-v3` Bridge (`layer_b/semantics_bridge.py`, `compiler.py`, `cli.py`, #122):** Opt-in `--use-cktir-semantics` / `use_cktir_semantics=True` hook that dynamically imports `cktir.semantics.filter_fresh_semantics` (preserving `cktir>=4.1.0` compatibility) and seeds a partial v3 plan while keeping explicit `--plan` / sidecar plans higher priority.
+
+### Changed
+- **Anchor-Free Constraint Seeding & `signal_paths` Port-Side Extraction (`layer_b/semantic_plan.py`, `layer_b/semantics_bridge.py`, `layer_b/p4_placement.py`, `layer_b/__init__.py`):** Allows `partial=True` `v2`/`v3` plans with empty/omitted `placements` when at least one semantic constraint is declared, merges `feedback_nets` into P1 `feedback_cuts` and `symmetry_pairs` into P2 symmetry axes before native placement, preserves post-P4 refinement/repair when no explicit slots are pinned, removes synthetic anchor coordinate generation from `seed_plan_from_semantics`, and extracts leading/trailing non-rail port tokens in `signal_paths` into `port_sides`.
+- **Multi-Module CLI & `compile_geometry` Propagation (`cli.py`, `compiler.py`):** Forwards `use_cktir_semantics` across `--recursive --html`, `--rnl`, `--eda-source`, and `--eda-source-dir` submodule compilations, and adds optional `semantic_plan`, `strict_semantic_plan`, and `use_cktir_semantics` kwargs to `FlowSchematicCompiler.compile_geometry`.
+- **Codebase Audit & Refactoring (`PR-0..PR-5`, #116..#121):** Completed blind-set compliance fixes, deterministic MILP node cap, single-compile CLI export, dead-code pruning & `scipy` removal, `SymbolRender` pose contract & `device_catalog.py`, shared Layer B/C primitives with acyclic routing, single-parse `ParsedSchematicScene` & single-pass P7 annotation, `scripts/_common/`, shared `viewer_js.py`, session test fixtures, docs archiving, and orphaned `demo/` cleanup.
+
 ## [0.28.0] - 2026-12-17
 
 ### Added

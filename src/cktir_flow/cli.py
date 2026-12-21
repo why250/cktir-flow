@@ -143,6 +143,7 @@ def _compile_recursive_submodules(
     solver: str,
     plan_dir: Path | None = None,
     strict_semantic_plan: bool = False,
+    use_cktir_semantics: bool = False,
     snapshots_out: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     compiled_subs: dict[str, Any] = {}
@@ -164,6 +165,7 @@ def _compile_recursive_submodules(
                 solver=solver,
                 semantic_plan=sub_plan,
                 strict_semantic_plan=strict_semantic_plan,
+                use_cktir_semantics=use_cktir_semantics,
             )
             compiled_subs[sub_name] = sub_page
             if snapshots_out is not None:
@@ -207,6 +209,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
         candidate_search_k=int(getattr(args, "candidates", 1)),
     )
     compiler = FlowSchematicCompiler(config=cfg)
+    use_sem = bool(getattr(args, "use_cktir_semantics", False))
     try:
         snapshot, page = compiler.compile_with_snapshot(
             module,
@@ -215,7 +218,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
             instance_prefix=args.instance or "",
             semantic_plan=semantic_plan_raw,
             strict_semantic_plan=bool(args.strict_plan),
-            use_cktir_semantics=bool(getattr(args, "use_cktir_semantics", False)),
+            use_cktir_semantics=use_sem,
         )
         compiled_snapshots: dict[str, Any] = {module.name: snapshot}
         submodules = (
@@ -226,6 +229,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
                 solver=args.solver,
                 plan_dir=plan_dir,
                 strict_semantic_plan=bool(args.strict_plan),
+                use_cktir_semantics=use_sem,
                 snapshots_out=compiled_snapshots,
             )
             if args.html is not None and args.recursive
@@ -275,6 +279,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
             solver=args.solver,
             semantic_plan=sub_plan,
             strict_semantic_plan=bool(args.strict_plan),
+            use_cktir_semantics=use_sem,
         )
         compiled_snapshots[mod_name] = sub_snap
 
