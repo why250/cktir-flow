@@ -23,16 +23,24 @@ def _known_refs_and_nets(module: Any) -> tuple[set[str], set[str], set[str]]:
 
 def _load_fresh_semantics(module: Any) -> dict[str, Any]:
     raw_sem = getattr(module, "semantics", None)
-    if not isinstance(raw_sem, Mapping) or not raw_sem:
+    has_sem = isinstance(raw_sem, Mapping) and bool(raw_sem)
+    constraints = getattr(module, "constraints", None)
+    has_match = isinstance(constraints, Mapping) and bool(constraints.get("match"))
+    hints = getattr(module, "hints", None)
+    has_flow = isinstance(hints, Mapping) and bool(hints.get("flow"))
+    if not (has_sem or has_match or has_flow):
         return {}
     try:
         sem_mod = importlib.import_module("cktir.semantics")
+        synth_fn = getattr(sem_mod, "synthesize_semantics", None)
         filter_fn = getattr(sem_mod, "filter_fresh_semantics", None)
     except ImportError:
-        filter_fn = None
-    if callable(filter_fn):
+        synth_fn = filter_fn = None
+    if callable(synth_fn):
+        return synth_fn(module)
+    if has_sem and callable(filter_fn):
         return filter_fn(module)
-    return dict(raw_sem)
+    return dict(raw_sem) if has_sem else {}
 
 
 def seed_plan_from_semantics(module: Any) -> dict[str, Any] | None:
