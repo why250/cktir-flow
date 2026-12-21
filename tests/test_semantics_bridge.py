@@ -240,7 +240,7 @@ def test_stale_and_dangling_entries_filtered_before_seeding() -> None:
     assert plan_dict is not None
     assert plan_dict["placements"] == []
     assert plan_dict["rails"] == {"power": ["VDD"], "ground": ["VSS"]}
-    assert "symmetry_pairs" not in plan_dict
+    assert all("M_DELETED" not in pair for pair in plan_dict.get("symmetry_pairs", []))
     assert "net_hints" not in plan_dict
 
 
@@ -422,3 +422,56 @@ def test_cli_real_disk_submodule_semantics_roundtrip(tmp_path: Path) -> None:
     assert html_out.is_file()
     summary = json.loads(res.stdout.strip())
     assert summary["hard_gates_passed"] is True
+
+
+def _has_synthesize_semantics() -> bool:
+    try:
+        import cktir.semantics as _sem
+        return callable(getattr(_sem, "synthesize_semantics", None))
+    except ImportError:
+        return False
+
+
+@pytest.mark.skipif(not _has_synthesize_semantics(), reason="requires cktir synthesize_semantics (v0.2)")
+def test_auto_synthesize_from_constraints_and_hints_without_semantics_block() -> None:
+    raw = _sample_diff_stage_dict()
+    raw["constraints"] = {"match": [["M1", "M2"], ["M3", "M4"]]}
+    raw["hints"] = {"flow": [["INP", "M2", "OUT"]]}
+    design = parse_design_dict(raw)
+    assert design.ok and design.root.semantics == {}
+
+    plan_dict = seed_plan_from_semantics(design.root)
+    assert plan_dict is not None
+    assert plan_dict["schema"] == SEMANTIC_PLAN_V3_SCHEMA
+    assert plan_dict["partial"] is True
+    assert ["M1", "M2"] in plan_dict["symmetry_pairs"]
+    assert ["M3", "M4"] in plan_dict["symmetry_pairs"]
+    assert plan_dict["port_sides"] == {"left": ["INP"], "right": ["OUT"]}
+    assert plan_dict["rails"] == {"power": ["VDD"], "ground": ["VSS"]}
+
+
+@pytest.mark.skipif(not _has_synthesize_semantics(), reason="requires cktir synthesize_semantics (v0.2)")
+def test_compact_v02_zero_hash_semantics_fuses_live_motifs() -> None:
+    raw = _sample_diff_stage_dict()
+    raw["semantics"] = {
+        "blocks": {"input_pair": ["M1", "M2"], "active_load": ["M3", "M4"]},
+        "signal_paths": [["INP", "M2", "OUT"]],
+        "feedback_nets": ["N1"],
+    }
+    design = parse_design_dict(raw)
+    assert design.ok
+
+    plan_dict = seed_plan_from_semantics(design.root)
+    assert plan_dict is not None
+    assert plan_dict["partial"] is True
+    assert ["M1", "M2"] in plan_dict["symmetry_pairs"]
+    assert ["M3", "M4"] in plan_dict["symmetry_pairs"]
+    assert [g["id"] for g in plan_dict["groups"]] == ["input_pair", "active_load"]
+    assert plan_dict["port_sides"] == {"left": ["INP"], "right": ["OUT"]}
+    assert plan_dict["net_hints"]["feedback_nets"] == ["N1"]
+
+    _, compiled = FlowSchematicCompiler().compile_with_snapshot(
+        design.root, use_cktir_semantics=True, strict_semantic_plan=True,
+    )
+    assert compiled.metrics.hard_gates_passed is True
+    assert compiled.metrics.device_overlaps == 0
