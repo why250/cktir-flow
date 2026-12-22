@@ -66,6 +66,10 @@ def render_real_world_semantics_html(
   .milestone-brand a:hover {{ color:var(--accent); }}
   .milestone-sub {{ font-size:11px; font-weight:400; color:var(--muted); }}
   .milestone-kpis {{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; }}
+  .view-switch {{ display:inline-flex; background:#0b1120; border:1px solid var(--border); border-radius:7px; padding:2px; gap:2px; flex-shrink:0; }}
+  .view-switch a {{ padding:3px 9px; border-radius:5px; font-size:11.5px; font-weight:600; color:var(--muted); text-decoration:none; white-space:nowrap; }}
+  .view-switch a:hover {{ color:var(--fg); background:var(--card); }}
+  .view-switch a.active {{ background:#0284c7; color:#f8fafc; }}
   .topbar {{
     display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 14px;
     background:var(--panel); border-bottom:1px solid var(--border); max-height:110px; overflow-y:auto;
@@ -164,6 +168,10 @@ def render_real_world_semantics_html(
     </div>
   </header>
   <div class="topbar">
+    <div class="view-switch" role="navigation" aria-label="Showcase views">
+      <a href="index.html">Golden Calibration</a>
+      <a class="active" href="real_world_semantics.html">20-Module Real-World</a>
+    </div>
     <div class="chips" id="chips"></div>
   </div>
   <div class="toolbar">
@@ -324,6 +332,13 @@ sliderBar.addEventListener("pointermove", e => {{
 }});
 sliderBar.addEventListener("pointerup", () => {{ sliding = false; }});
 
+window.addEventListener("keydown", e => {{
+  if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === "ArrowRight" && filtered.length) {{ selectModule((curIdx + 1) % filtered.length); }}
+  else if (e.key === "ArrowLeft" && filtered.length) {{ selectModule((curIdx - 1 + filtered.length) % filtered.length); }}
+  else if (e.key === " ") {{ e.preventDefault(); setMode(mode === "side" ? "slider" : "side"); }}
+  else if (e.key === "0") {{ fitBoth(); }}
+}});
 window.addEventListener("resize", fitBoth);
 selectModule(0);
 </script>
