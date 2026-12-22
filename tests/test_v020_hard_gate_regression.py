@@ -6,8 +6,10 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from cktir import compile_schematic, import_spice_file, load_design
+from cktir.import_spice import import_spice_file
 from cktir.model import Device, Module, Port
+from cktir.parser import load_design
+from cktir.schematic import compile_schematic
 
 from cktir_flow.layer_d.scorer import audit_svg_connectivity
 

@@ -317,6 +317,7 @@ def test_cli_propagates_use_cktir_semantics_to_submodules(
         seen_calls.append((mod.name, bool(kwargs.get("use_cktir_semantics", False))))
         return orig_compile(self, mod, *args, **kwargs)
 
+    pytest.importorskip("cktir_eda")
     monkeypatch.setattr(FlowSchematicCompiler, "compile_with_snapshot", _spy_compile)
 
     html_out = tmp_path / "top.html"

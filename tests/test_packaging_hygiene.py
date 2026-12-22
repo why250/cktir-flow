@@ -13,7 +13,7 @@ import cktir_flow
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 
-MAX_SRC_RAW_LOC = 27_000
+MAX_SRC_RAW_LOC = 26_250
 
 ALLOWED_P4_MODULES = frozenset({
     "p4_arrays",
@@ -30,9 +30,6 @@ ALLOWED_P4_MODULES = frozenset({
 ALLOWED_EXPORT_MODULES = frozenset({
     "__init__",
     "static_html",
-    "rnl",
-    "canvas_json",
-    "eda_source_v3",
 })
 
 
@@ -181,12 +178,19 @@ def test_anti_patch_guardrails_no_benchmark_special_cases() -> None:
     assert not violations, f"Anti-patch guardrail violations: {violations}"
 
 
-def test_ring3_exporters_consume_geometry_plan_not_pass_snapshot() -> None:
-    """Ring-3 boundary: export/{rnl,canvas_json,eda_source_v3}.py must not import PassSnapshot."""
+def test_ring3_exporters_migrated_to_cktir_eda_with_lazy_shims() -> None:
+    """Ring-3 boundary: external EDA exporters live in cktir-eda; export/ keeps lazy shims only."""
     export_root = REPO_ROOT / "src" / "cktir_flow" / "export"
-    if not export_root.is_dir():
-        pytest.skip("Running outside source checkout")
-    for name in ("rnl.py", "canvas_json.py", "eda_source_v3.py"):
-        text = (export_root / name).read_text(encoding="utf-8")
-        assert "from ..layer_b.snapshot import" not in text, f"{name} directly imports layer_b.snapshot"
-        assert "compile_with_snapshot" not in text, f"{name} calls compile_with_snapshot instead of compile_geometry"
+    if export_root.is_dir():
+        actual = {p.name for p in export_root.glob("*.py")}
+        assert actual == {"__init__.py", "static_html.py"}, f"Unexpected export modules: {actual}"
+
+    pytest.importorskip("cktir_eda")
+    import cktir_flow.export as export_mod
+
+    with pytest.warns(DeprecationWarning, match="cktir-eda"):
+        fn = export_mod.export_snapshot_rnl
+    assert callable(fn)
+    with pytest.warns(DeprecationWarning, match="cktir-eda"):
+        cls = cktir_flow.FlowCanvasJsonBackend
+    assert cls is not None

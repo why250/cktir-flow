@@ -3,9 +3,6 @@ from __future__ import annotations
 
 from cktir.model import Device, Module, Port
 
-from cktir_flow.export.canvas_json import DEFAULT_SYMBOL_MAP
-from cktir_flow.export.eda_source_v3 import _DEVICE_CLASS_MAP
-from cktir_flow.export.rnl import _SPICE_PIN_ORDER
 from cktir_flow.layer_a.box import build_device_box
 from cktir_flow.layer_a.device_catalog import (
     CANVAS_SYMBOL_MAP,
@@ -88,9 +85,8 @@ def test_bug4_cross_coupled_pair_registered_in_p1_and_p2_symmetry() -> None:
 
 def test_device_catalog_single_source_of_truth_and_box_support() -> None:
     """Export/scorer maps share device_catalog and box/symbols support 4-terminal & mutual."""
-    assert DEFAULT_SYMBOL_MAP is CANVAS_SYMBOL_MAP
-    assert _DEVICE_CLASS_MAP is EDA_DEVICE_CLASS_MAP
-    assert _SPICE_PIN_ORDER is SPICE_PIN_ORDER
+    assert CANVAS_SYMBOL_MAP['nmos'] == 'analog.nmos4'
+    assert EDA_DEVICE_CLASS_MAP['nmos'] == 'mos'
     assert _IMPLICIT_BULK_PINS is IMPLICIT_BULK_PINS
     assert SPICE_PIN_ORDER["tcoil"]["CT"] == 3
 

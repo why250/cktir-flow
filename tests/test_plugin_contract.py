@@ -147,7 +147,7 @@ def test_instance_dc_annotations_follow_host_selection(five_t_ota_module: Module
 
 
 def test_f4_package_version_and_host_dependency_floor() -> None:
-    """cktir-flow declares the cktir>=4.1.0 floor, aligns __version__, and exposes all 5 entry points."""
+    """cktir-flow declares the cktir>=4.1.0 floor, aligns __version__, and exposes compiler + solver entry points."""
     import tomllib
     from pathlib import Path
 
@@ -162,7 +162,7 @@ def test_f4_package_version_and_host_dependency_floor() -> None:
     assert API_VERSION == 2
     eps = pyproject["project"]["entry-points"]
     assert "flow" in eps["cktir.schematic_compilers"]
-    assert {"flow-rnl", "flow-canvas"} <= set(eps["cktir.backends"])
+    assert "cktir.backends" not in eps
     assert {"sa", "milp"} <= set(eps["cktir.placement_solvers"])
 
 

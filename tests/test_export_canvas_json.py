@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
+pytest.importorskip("cktir_eda")
 from cktir import load_design
 
 from cktir_flow import (
@@ -320,7 +322,7 @@ def test_export_eda_source_v3_and_cli_handoff(
     ],
 )
 def test_eda_source_v3_orient_to_transform(orient: str, expected: dict[str, object]) -> None:
-    from cktir_flow.export.eda_source_v3 import _orient_to_transform
+    from cktir_eda.backend_eda_source_v3 import _orient_to_transform
 
     assert _orient_to_transform(orient) == expected
 

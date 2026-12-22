@@ -11,7 +11,12 @@ import pytest
 from cktir import load_design
 from cktir.schematic import audit_svg_connectivity
 
-from cktir_flow import FlowConfig, FlowSchematicCompiler, export_eda_source_v3
+from cktir_flow import FlowConfig, FlowSchematicCompiler
+
+try:
+    from cktir_eda import export_eda_source_v3
+except ImportError:
+    export_eda_source_v3 = None  # type: ignore[assignment]
 from cktir_flow.cli import main as cli_main
 from cktir_flow.layer_d import audit_page
 
@@ -60,11 +65,12 @@ def test_tier2_12_multi_domain_benchmarks_pass_all_gates() -> None:
         assert audit["missing_visible_pins"] == 0, f"{path.name}: missing_visible_pins={audit['missing_visible_pins']}"
         assert m.layout_score >= 70.0, f"{path.name}: score {m.layout_score:.1f} < 70.0"
 
-        eda = export_eda_source_v3(design, solver="flow", compiled_snapshots={mod.name: (mod, snap)})
-        assert eda["schema"] == "analog-canvas-eda-source-v3"
-        assert len(eda["circuits"]) == 1
-        if schema is not None and jsonschema is not None:
-            jsonschema.validate(instance=eda, schema=schema)
+        if export_eda_source_v3 is not None:
+            eda = export_eda_source_v3(design, solver="flow", compiled_snapshots={mod.name: (mod, snap)})
+            assert eda["schema"] == "analog-canvas-eda-source-v3"
+            assert len(eda["circuits"]) == 1
+            if schema is not None and jsonschema is not None:
+                jsonschema.validate(instance=eda, schema=schema)
 
     required_kinds = {"nmos", "pmos", "res", "cap", "ind", "npn", "pnp", "diode", "isrc", "vcvs", "vccs", "vswitch"}
     assert required_kinds.issubset(covered_kinds), f"Missing device kinds: {required_kinds - covered_kinds}"
@@ -110,15 +116,17 @@ def test_tier3_pdk_pex_scale_and_parallel_folding_gates(cktir_benchmarks_dir: Pa
         assert m.aspect_ratio <= max_ar, f"{rel}: aspect_ratio {m.aspect_ratio:.2f} > {max_ar:.2f}"
         assert m.distant_net_stubs <= max_stubs, f"{rel}: distant_net_stubs {m.distant_net_stubs} > {max_stubs}"
 
-        eda = export_eda_source_v3(design, solver="flow", compiled_snapshots={mod.name: (mod, snap)})
-        assert len(eda["circuits"]) == 1
         if expected_groups > 0:
             assert "data-folded-refs=" in res.svg, f"{rel}: expected data-folded-refs in folded SVG"
             assert "(×" in res.svg, f"{rel}: expected (×M) multiplicity badge in folded SVG"
-            groups = eda["circuits"][0].get("instanceGroups", [])
-            assert len(groups) == expected_groups, f"{rel}: expected {expected_groups} instanceGroups, got {len(groups)}"
-        if schema is not None and jsonschema is not None:
-            jsonschema.validate(instance=eda, schema=schema)
+        if export_eda_source_v3 is not None:
+            eda = export_eda_source_v3(design, solver="flow", compiled_snapshots={mod.name: (mod, snap)})
+            assert len(eda["circuits"]) == 1
+            if expected_groups > 0:
+                groups = eda["circuits"][0].get("instanceGroups", [])
+                assert len(groups) == expected_groups, f"{rel}: expected {expected_groups} instanceGroups, got {len(groups)}"
+            if schema is not None and jsonschema is not None:
+                jsonschema.validate(instance=eda, schema=schema)
 
 
 def test_parallel_fold_opt_out_renders_all_physical_fingers(cktir_benchmarks_dir: Path | None) -> None:
@@ -140,6 +148,7 @@ def test_parallel_fold_opt_out_renders_all_physical_fingers(cktir_benchmarks_dir
 
 
 def test_cli_module_and_eda_source_dir_batch_export(tmp_path: Path, cktir_benchmarks_dir: Path | None) -> None:
+    pytest.importorskip("cktir_eda")
     if cktir_benchmarks_dir is None:
         pytest.skip("cktir benchmarks directory not available in environment")
     multi_path = cktir_benchmarks_dir / "sar_adc/sar_adc_top.ckt.json"
@@ -184,6 +193,7 @@ def test_cross_repo_analog_canvas_importer_smoke(tmp_path: Path) -> None:
     if not schema_path.exists():
         pytest.skip(f"eda-source-v3 schema not found at {schema_path}")
 
+    pytest.importorskip("cktir_eda")
     jsonschema = pytest.importorskip("jsonschema")
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
 
