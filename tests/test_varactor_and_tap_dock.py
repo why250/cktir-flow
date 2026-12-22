@@ -8,7 +8,7 @@ from cktir.model import Device, Module, Port
 from cktir_flow import FlowConfig, FlowSchematicCompiler
 from cktir_flow.layer_a import D4_FLIP_X, D4_ROT90, build_device_box, render_device_box
 from cktir_flow.layer_a.primitives import render_device_symbol
-from cktir_flow.layer_b.p4_tap_dock import detect_tap_devices
+from cktir_flow.layer_b.p4_side_dock import detect_tap_devices
 from cktir_flow.layer_d import evaluate_compiled_schematic
 
 

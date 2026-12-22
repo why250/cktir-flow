@@ -1,74 +1,58 @@
-"""Export cktir-flow PassSnapshot geometry to standard RNL 0.4 SPICE+RNL (.rnl.sp)."""
+"""Export cktir-flow ModuleGeometryPlan geometry to standard RNL 0.4 SPICE+RNL (.rnl.sp)."""
 from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from cktir.backend import SpiceBackend
 from cktir.model import Design, Module
 
-from ..compiler import FlowSchematicCompiler
+from ..compiler import FlowSchematicCompiler, ModuleGeometryPlan, geometry_plan_from_snapshot
 from ..config import GRID_UNIT, FlowConfig
 from ..layer_a.device_catalog import SPICE_PIN_ORDER as _SPICE_PIN_ORDER
-from ..layer_b.snapshot import PassSnapshot
 
 RnlDialect = Literal["rnl04", "legacy"]
 
 
-
-def extract_snapshot_geometry(
-    snapshot: PassSnapshot,
+def extract_geometry_plan(
+    plan: ModuleGeometryPlan,
     *,
     invert_y: bool = False,
 ) -> tuple[dict[str, tuple[int, int, str, str]], list[tuple[int, int, int, int]]]:
-    """Extract normalized (x, y, orient, role) placements and orthogonal wire segments from a PassSnapshot."""
-    right_refs = {pair.right_ref for pair in snapshot.symmetry_pairs}
-    for group in snapshot.folded_arrays:
-        for bank in group.banks:
-            if bank.mirrored:
-                right_refs.update(bank.member_refs)
-
-    role_map: dict[str, str] = {}
-    for motif in snapshot.motifs:
-        for idx, ref in enumerate(motif.devices):
-            if motif.kind == "diff_pair":
-                role_map[ref] = "diff_pair.left" if idx == 0 else "diff_pair.right"
-            elif motif.kind == "current_mirror":
-                role_map[ref] = "current_mirror.ref" if idx == 0 else f"current_mirror.out_{idx}"
-            else:
-                role_map[ref] = motif.kind
-
-    vb_x, vb_y, _vb_w, vb_h = snapshot.viewbox
+    """Extract normalized (x, y, orient, role) placements and orthogonal wire segments from a ModuleGeometryPlan."""
+    vb_x, vb_y, _vb_w, vb_h = plan.viewbox
     y_max = vb_y + vb_h
 
     def _norm_xy(x: float, y: float) -> tuple[int, int]:
         return round(x - vb_x), round((y_max - y) if invert_y else (y - vb_y))
 
     placements: dict[str, tuple[int, int, str, str]] = {}
-    for ref, sym in sorted(snapshot.placed_devs, key=lambda kv: kv[0]):
-        nx, ny = _norm_xy((sym.bbox[0] + sym.bbox[2]) / 2.0, (sym.bbox[1] + sym.bbox[3]) / 2.0)
-        placements[ref] = (nx, ny, "MY" if ref in right_refs else "R0", role_map.get(ref, "general"))
-
-    for grp in snapshot.parallel_fold_groups:
-        if grp.leader_ref in placements:
-            for mref in grp.member_refs[1:]:
-                placements.setdefault(mref, placements[grp.leader_ref])
-
-    for iname, sym in sorted(snapshot.placed_insts, key=lambda kv: kv[0]):
-        nx, ny = _norm_xy((sym.bbox[0] + sym.bbox[2]) / 2.0, (sym.bbox[1] + sym.bbox[3]) / 2.0)
-        placements[iname] = (nx, ny, "R0", "instance")
+    for ref, sym in sorted(plan.placements.items(), key=lambda kv: kv[0]):
+        nx, ny = _norm_xy(sym.x, sym.y)
+        placements[ref] = (nx, ny, sym.orient, sym.role)
 
     wires: list[tuple[int, int, int, int]] = []
     seen: set[tuple[int, int, int, int]] = set()
-    for x1, y1, x2, y2 in snapshot.wire_segments:
-        nx1, ny1 = _norm_xy(x1, y1)
-        nx2, ny2 = _norm_xy(x2, y2)
-        seg = (nx1, ny1, nx2, ny2)
-        if (nx1, ny1) != (nx2, ny2) and seg not in seen:
-            seen.add(seg)
-            wires.append(seg)
+    for segs in plan.wires.values():
+        for x1, y1, x2, y2 in segs:
+            nx1, ny1 = _norm_xy(x1, y1)
+            nx2, ny2 = _norm_xy(x2, y2)
+            seg = (nx1, ny1, nx2, ny2)
+            if (nx1, ny1) != (nx2, ny2) and seg not in seen:
+                seen.add(seg)
+                wires.append(seg)
     return placements, wires
+
+
+def extract_snapshot_geometry(
+    source: ModuleGeometryPlan | Any,
+    *,
+    invert_y: bool = False,
+) -> tuple[dict[str, tuple[int, int, str, str]], list[tuple[int, int, int, int]]]:
+    """Backward-compatible helper accepting a ModuleGeometryPlan or legacy PassSnapshot."""
+    plan = source if isinstance(source, ModuleGeometryPlan) else geometry_plan_from_snapshot(None, source)
+    return extract_geometry_plan(plan, invert_y=invert_y)
 
 
 def _device_pin_index(kind: str, pin_name: str, sorted_pins: list[str]) -> int:
@@ -126,7 +110,7 @@ def _reserve_grid_near(gx: int, gy: int, occupied: set[tuple[int, int]]) -> tupl
 def _emit_rnl04_cell(
     module: Module,
     design: Design,
-    snapshot: PassSnapshot,
+    plan: ModuleGeometryPlan,
     placements: dict[str, tuple[int, int, str, str]],
     *,
     include_wires: bool,
@@ -142,7 +126,7 @@ def _emit_rnl04_cell(
 
     if include_wires:
         net_terms = _collect_net_terminals(module, design)
-        power_rails, ground_rails = set(snapshot.power_rails), set(snapshot.ground_rails)
+        power_rails, ground_rails = set(plan.power_rails), set(plan.ground_rails)
         supply_idx = 0
         for rail in sorted(power_rails):
             if rail in net_terms:
@@ -178,14 +162,19 @@ def _emit_rnl04_cell(
     return lines
 
 
-def _resolve_precompiled_snapshot(
-    compiled_snapshots: Mapping[str, PassSnapshot | tuple[Module, PassSnapshot]] | None,
+def _resolve_precompiled_plan(
+    compiled_snapshots: Mapping[str, Any] | None,
     mod_name: str,
-) -> PassSnapshot | None:
+    mod: Module,
+    grid_step: float,
+) -> ModuleGeometryPlan | None:
     if not compiled_snapshots or mod_name not in compiled_snapshots:
         return None
     entry = compiled_snapshots[mod_name]
-    return entry[1] if isinstance(entry, tuple) else entry
+    raw = entry[1] if isinstance(entry, tuple) else entry
+    if isinstance(raw, ModuleGeometryPlan):
+        return raw
+    return geometry_plan_from_snapshot(mod, raw, grid_step=grid_step)
 
 
 def export_snapshot_rnl(
@@ -197,7 +186,7 @@ def export_snapshot_rnl(
     dialect: RnlDialect = "rnl04",
     grid_scale: float = GRID_UNIT,
     config: FlowConfig | None = None,
-    compiled_snapshots: Mapping[str, PassSnapshot | tuple[Module, PassSnapshot]] | None = None,
+    compiled_snapshots: Mapping[str, Any] | None = None,
 ) -> str:
     """Compile every module in a CktIR Design with cktir-flow and emit SPICE+RNL."""
     if not design.ok:
@@ -210,24 +199,24 @@ def export_snapshot_rnl(
     compiler: FlowSchematicCompiler | None = None
     spice_text = SpiceBackend().emit_netlist(design)
     ordered_names = [m for m in sorted(design.modules) if m != design.root.name] + [design.root.name]
+    step = float(config.grid_unit) if config is not None else float(GRID_UNIT)
 
-    def _get_snapshot(mod_name: str, mod: Module) -> PassSnapshot:
+    def _get_plan(mod_name: str, mod: Module) -> ModuleGeometryPlan:
         nonlocal compiler
-        pre = _resolve_precompiled_snapshot(compiled_snapshots, mod_name)
+        pre = _resolve_precompiled_plan(compiled_snapshots, mod_name, mod, step)
         if pre is not None:
             return pre
         if compiler is None:
             compiler = FlowSchematicCompiler(config=config)
-        snap, _compiled = compiler.compile_with_snapshot(mod, solver=solver)
-        return snap
+        return compiler.compile_geometry(mod, solver=solver)
 
     if dialect == "legacy":
         header = ['*# @VERSION("0.4")', '*# @GENERATOR("cktir-flow")']
         rnl_blocks: list[str] = []
         for mod_name in ordered_names:
             mod = design.modules[mod_name]
-            snapshot = _get_snapshot(mod_name, mod)
-            placements, wires = extract_snapshot_geometry(snapshot, invert_y=invert_y)
+            plan = _get_plan(mod_name, mod)
+            placements, wires = extract_geometry_plan(plan, invert_y=invert_y)
             rnl_blocks.append(f'*# @CELL("{mod.name}")')
             for ref, (x, y, orient, role) in placements.items():
                 rnl_blocks.append(f'*# @PLACE("{ref}", x={x}, y={y}, orient="{orient}", role="{role}")')
@@ -239,10 +228,10 @@ def export_snapshot_rnl(
     rnl_blocks = []
     for mod_name in ordered_names:
         mod = design.modules[mod_name]
-        snapshot = _get_snapshot(mod_name, mod)
-        placements, _wires = extract_snapshot_geometry(snapshot, invert_y=invert_y)
+        plan = _get_plan(mod_name, mod)
+        placements, _wires = extract_geometry_plan(plan, invert_y=invert_y)
         rnl_blocks.extend(
-            _emit_rnl04_cell(mod, design, snapshot, placements, include_wires=include_wires, grid_scale=grid_scale)
+            _emit_rnl04_cell(mod, design, plan, placements, include_wires=include_wires, grid_scale=grid_scale)
         )
     return "\n".join(header) + "\n" + spice_text + "\n" + "\n".join(rnl_blocks) + "\n"
 

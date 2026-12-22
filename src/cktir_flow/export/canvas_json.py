@@ -1,4 +1,4 @@
-"""Clean-room Portable Canvas JSON exporter (`flow-canvas`) for cktir-flow PassSnapshots."""
+"""Clean-room Portable Canvas JSON exporter (`flow-canvas`) consuming ModuleGeometryPlan."""
 from __future__ import annotations
 
 import json
@@ -8,104 +8,87 @@ from typing import Any
 
 from cktir.model import Design, Module
 
-from ..compiler import FlowSchematicCompiler
+from ..compiler import FlowSchematicCompiler, ModuleGeometryPlan, PlacedSymbolPlan, geometry_plan_from_snapshot
 from ..config import GRID_UNIT, FlowConfig
 from ..layer_a.device_catalog import CANVAS_SYMBOL_MAP
-from ..layer_b.snapshot import PassSnapshot
-from .rnl import extract_snapshot_geometry
+from .rnl import extract_geometry_plan
 
 DEFAULT_SYMBOL_MAP: dict[str, str] = CANVAS_SYMBOL_MAP
 
-def _norm_xy(
-    x: float,
-    y: float,
-    *,
-    vb_x: float,
-    vb_y: float,
-    y_max: float,
-    invert_y: bool,
-) -> list[int]:
-    nx = round(x - vb_x)
-    ny = round((y_max - y) if invert_y else (y - vb_y))
-    return [nx, ny]
+
+def _norm_xy(x: float, y: float, *, vb_x: float, vb_y: float, y_max: float, invert_y: bool) -> list[int]:
+    return [round(x - vb_x), round((y_max - y) if invert_y else (y - vb_y))]
 
 
 def _norm_bbox(
-    bbox: tuple[float, float, float, float],
-    *,
-    vb_x: float,
-    vb_y: float,
-    y_max: float,
-    invert_y: bool,
+    bbox: tuple[float, float, float, float], *, vb_x: float, vb_y: float, y_max: float, invert_y: bool
 ) -> list[int]:
     x1, y1 = _norm_xy(bbox[0], bbox[1], vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y)
     x2, y2 = _norm_xy(bbox[2], bbox[3], vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y)
     return [min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)]
 
 
-def export_snapshot_canvas_json(
+def _build_component_pins(
+    ref: str,
+    pin_bindings: Mapping[str, str],
+    sym: PlacedSymbolPlan | None,
+    fallback_xy: tuple[int, int],
+    nets_map: dict[str, list[dict[str, str]]],
+    *,
+    vb_x: float,
+    vb_y: float,
+    y_max: float,
+    invert_y: bool,
+) -> dict[str, dict[str, Any]]:
+    sym_pins = dict(sym.pins) if sym is not None else {}
+    pins: dict[str, dict[str, Any]] = {}
+    for pin_name in sorted(pin_bindings):
+        net_name = pin_bindings[pin_name]
+        pin_xy = (
+            _norm_xy(*sym_pins[pin_name], vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y)
+            if pin_name in sym_pins
+            else [fallback_xy[0], fallback_xy[1]]
+        )
+        pins[pin_name] = {"net": net_name, "position": pin_xy}
+        nets_map.setdefault(net_name, []).append({"ref": ref, "pin": pin_name})
+    return pins
+
+
+def export_geometry_canvas_json(
     module: Module,
-    snapshot: PassSnapshot,
+    plan: ModuleGeometryPlan,
     *,
     symbol_map: Mapping[str, str] | None = None,
     invert_y: bool = False,
 ) -> dict[str, Any]:
-    """Serialize a solved cktir-flow PassSnapshot into a clean-room Portable Canvas JSON dict.
-
-    Preserves 100% of module devices, hierarchical instances, pin-to-net bindings,
-    module ports, power/ground rail classifications, and orthogonal routed wire segments.
-    """
+    """Serialize a solved cktir-flow ModuleGeometryPlan into a clean-room Portable Canvas JSON dict."""
     resolved_symbols = dict(DEFAULT_SYMBOL_MAP)
     if symbol_map:
         resolved_symbols.update(symbol_map)
 
-    vb_x, vb_y, vb_w, vb_h = snapshot.viewbox
+    vb_x, vb_y, vb_w, vb_h = plan.viewbox
     y_max = vb_y + vb_h
-
-    placements, wires = extract_snapshot_geometry(snapshot, invert_y=invert_y)
-    placed_dev_map = dict(snapshot.placed_devs)
-    for grp in snapshot.parallel_fold_groups:
-        leader_sym = placed_dev_map.get(grp.leader_ref)
-        if leader_sym is not None:
-            for mref in grp.member_refs[1:]:
-                placed_dev_map.setdefault(mref, leader_sym)
-                if grp.leader_ref in placements and mref not in placements:
-                    placements[mref] = placements[grp.leader_ref]
-    placed_inst_map = dict(snapshot.placed_insts)
-
+    placements, wires = extract_geometry_plan(plan, invert_y=invert_y)
     components: list[dict[str, Any]] = []
     nets_map: dict[str, list[dict[str, str]]] = {}
 
     for ref in sorted(module.devices):
         dev = module.devices[ref]
-        sym = placed_dev_map.get(ref)
+        sym = plan.placements.get(ref)
         x, y, orient, role = placements.get(ref, (0, 0, "R0", "general"))
         bbox = (
             _norm_bbox(sym.bbox, vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y)
-            if sym is not None
+            if sym is not None and sym.bbox is not None
             else [x, y, x, y]
         )
-
-        pins: dict[str, dict[str, Any]] = {}
-        for pin_name in sorted(dev.pins):
-            net_name = dev.pins[pin_name]
-            pin_xy = (
-                _norm_xy(*sym.pins[pin_name], vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y)
-                if sym is not None and pin_name in sym.pins
-                else [x, y]
-            )
-            pins[pin_name] = {
-                "net": net_name,
-                "position": pin_xy,
-            }
-            nets_map.setdefault(net_name, []).append({"ref": ref, "pin": pin_name})
-
-        symbol_id = resolved_symbols.get(dev.kind, f"custom.{dev.kind}")
+        pins = _build_component_pins(
+            ref, dev.pins, sym, (x, y), nets_map, vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y
+        )
         comp: dict[str, Any] = {
             "ref": ref,
             "category": "device",
             "kind": dev.kind,
-            "symbol_id": symbol_id,
+            "symbol_id": resolved_symbols.get(dev.kind, f"custom.{dev.kind}"),
             "position": [x, y],
             "bbox": bbox,
             "orient": orient,
@@ -121,28 +104,16 @@ def export_snapshot_canvas_json(
 
     for iname in sorted(module.instances):
         inst = module.instances[iname]
-        sym = placed_inst_map.get(iname)
+        sym = plan.placements.get(iname)
         x, y, orient, role = placements.get(iname, (0, 0, "R0", "instance"))
         bbox = (
             _norm_bbox(sym.bbox, vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y)
-            if sym is not None
+            if sym is not None and sym.bbox is not None
             else [x, y, x, y]
         )
-
-        pins = {}
-        for pin_name in sorted(inst.pin_bindings):
-            net_name = inst.pin_bindings[pin_name]
-            pin_xy = (
-                _norm_xy(*sym.pins[pin_name], vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y)
-                if sym is not None and pin_name in sym.pins
-                else [x, y]
-            )
-            pins[pin_name] = {
-                "net": net_name,
-                "position": pin_xy,
-            }
-            nets_map.setdefault(net_name, []).append({"ref": iname, "pin": pin_name})
-
+        pins = _build_component_pins(
+            iname, inst.pin_bindings, sym, (x, y), nets_map, vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y
+        )
         components.append(
             {
                 "ref": iname,
@@ -159,43 +130,27 @@ def export_snapshot_canvas_json(
             }
         )
 
-    left_port_xy = dict(snapshot.local_left_ports)
-    right_port_xy = dict(snapshot.local_right_ports)
+    left_port_xy, right_port_xy = dict(plan.local_left_ports), dict(plan.local_right_ports)
     ports: list[dict[str, Any]] = []
     for port_name in sorted(module.ports):
         port = module.ports[port_name]
         if port_name in left_port_xy:
-            side = "left"
-            pos = _norm_xy(*left_port_xy[port_name], vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y)
+            side, pos = "left", _norm_xy(*left_port_xy[port_name], vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y)
         elif port_name in right_port_xy:
-            side = "right"
-            pos = _norm_xy(*right_port_xy[port_name], vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y)
+            side, pos = "right", _norm_xy(*right_port_xy[port_name], vb_x=vb_x, vb_y=vb_y, y_max=y_max, invert_y=invert_y)
         else:
-            side = "rail" if (port_name in snapshot.power_rails or port_name in snapshot.ground_rails) else "unplaced"
+            side = "rail" if (port_name in plan.power_rails or port_name in plan.ground_rails) else "unplaced"
             pos = [0, 0]
-        ports.append(
-            {
-                "name": port_name,
-                "direction": port.direction,
-                "category": port.category,
-                "side": side,
-                "position": pos,
-            }
-        )
+        ports.append({"name": port_name, "direction": port.direction, "category": port.category, "side": side, "position": pos})
 
     nets = [
         {
             "name": net_name,
-            "is_power": net_name in snapshot.power_rails,
-            "is_ground": net_name in snapshot.ground_rails,
+            "is_power": net_name in plan.power_rails,
+            "is_ground": net_name in plan.ground_rails,
             "connections": sorted(conns, key=lambda c: (c["ref"], c["pin"])),
         }
         for net_name, conns in sorted(nets_map.items())
-    ]
-
-    wire_objs = [
-        {"x1": x1, "y1": y1, "x2": x2, "y2": y2}
-        for x1, y1, x2, y2 in wires
     ]
 
     return {
@@ -204,21 +159,30 @@ def export_snapshot_canvas_json(
         "generator": "cktir-flow",
         "module": module.name,
         "coordinate_system": {
-            "grid_unit": GRID_UNIT,
+            "grid_unit": round(plan.grid_step) if plan.grid_step else GRID_UNIT,
             "origin": [0, 0],
             "y_axis": "up" if invert_y else "down",
             "width": round(vb_w),
             "height": round(vb_h),
         },
-        "rails": {
-            "power": sorted(snapshot.power_rails),
-            "ground": sorted(snapshot.ground_rails),
-        },
+        "rails": {"power": sorted(plan.power_rails), "ground": sorted(plan.ground_rails)},
         "ports": ports,
         "components": components,
         "nets": nets,
-        "wires": wire_objs,
+        "wires": [{"x1": x1, "y1": y1, "x2": x2, "y2": y2} for x1, y1, x2, y2 in wires],
     }
+
+
+def export_snapshot_canvas_json(
+    module: Module,
+    source: ModuleGeometryPlan | Any,
+    *,
+    symbol_map: Mapping[str, str] | None = None,
+    invert_y: bool = False,
+) -> dict[str, Any]:
+    """Serialize a ModuleGeometryPlan (or legacy PassSnapshot) into Portable Canvas JSON."""
+    plan = source if isinstance(source, ModuleGeometryPlan) else geometry_plan_from_snapshot(module, source)
+    return export_geometry_canvas_json(module, plan, symbol_map=symbol_map, invert_y=invert_y)
 
 
 def export_design_canvas_json(
@@ -232,22 +196,17 @@ def export_design_canvas_json(
     """Compile every module in a CktIR Design with cktir-flow and emit a multi-cell Portable Canvas JSON bundle."""
     if not design.ok:
         raise ValueError("Cannot export Portable Canvas JSON for an invalid CktIR Design.")
-
     compiler = FlowSchematicCompiler(config=config)
-    ordered_names = [m for m in sorted(design.modules) if m != design.root.name]
-    ordered_names.append(design.root.name)
-
-    cells: dict[str, dict[str, Any]] = {}
-    for mod_name in ordered_names:
-        mod = design.modules[mod_name]
-        snapshot, _compiled = compiler.compile_with_snapshot(mod, solver=solver)
-        cells[mod_name] = export_snapshot_canvas_json(
-            mod,
-            snapshot,
+    ordered_names = [m for m in sorted(design.modules) if m != design.root.name] + [design.root.name]
+    cells = {
+        mod_name: export_geometry_canvas_json(
+            design.modules[mod_name],
+            compiler.compile_geometry(design.modules[mod_name], solver=solver),
             symbol_map=symbol_map,
             invert_y=invert_y,
         )
-
+        for mod_name in ordered_names
+    }
     return {
         "format": "cktir-flow.portable-canvas-bundle",
         "version": "1.0",
@@ -277,11 +236,7 @@ class FlowCanvasJsonBackend:
 
     def emit_netlist(self, design: Design) -> str:
         payload = export_design_canvas_json(
-            design,
-            solver=self.solver,
-            symbol_map=self.symbol_map,
-            invert_y=self.invert_y,
-            config=self.config,
+            design, solver=self.solver, symbol_map=self.symbol_map, invert_y=self.invert_y, config=self.config
         )
         return json.dumps(payload, sort_keys=True, indent=2) + "\n"
 

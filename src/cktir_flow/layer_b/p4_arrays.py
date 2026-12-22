@@ -251,7 +251,7 @@ def _place_bit_slice_instance_array(
 
     internally_routed: set[str] = set()
     from ..layer_c.ortho_router import _is_bias_or_control_net
-    from .p4_dummy_dock import _emit_stub_pill
+    from .p4_side_dock import _emit_stub_pill
 
     corridor_lanes_used: dict[int, int] = defaultdict(int)
     for net in sorted(net_col_pins):

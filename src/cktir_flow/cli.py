@@ -390,7 +390,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--rnl", type=Path, default=None, help="Output RNL 0.4 SPICE+RNL (.rnl.sp) file.")
     p_render.add_argument("--eda-source", type=Path, default=None, help="Output analog-canvas-eda-source-v3 JSON handoff file.")
     p_render.add_argument("--eda-source-dir", type=Path, default=None, help="Batch-export every module in design.modules as <DIR>/<cellName>.eda.json (maxItems: 1 each).")
-    p_render.add_argument("--plan", type=Path, default=None, help="Optional semantic-layout-plan-v1 JSON file for hybrid LLM/guided placement.")
+    p_render.add_argument("--plan", type=Path, default=None, help="Optional semantic-layout-plan-v1..v3 JSON file for hybrid LLM/guided placement.")
     p_render.add_argument("--no-auto-plan", action="store_true", help="Disable automatic sibling <stem>.plan.json sidecar discovery.")
     p_render.add_argument("--use-cktir-semantics", action="store_true", help="Seed a partial semantic-layout-plan-v3 from module.semantics when no explicit --plan is given.")
     p_render.add_argument("--plan-dir", type=Path, default=None, help="Optional directory of <module_name>.plan.json sidecars for --recursive --html builds.")

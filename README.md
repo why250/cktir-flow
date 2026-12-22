@@ -4,7 +4,7 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 
 > **Live Interactive Showcase (zero-install):** [Compare Human Golden vs. `cktir-flow` (including 3-Way Semantic Plan view) & explore StrongARM, RRIO OpAmp, and 8-Bit SAR ADC schematics in your browser](https://why250.github.io/cktir-flow/).
 
-`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture — deterministically out of the box, or guided by coordinate-free `semantic-layout-plan-v1` sidecar plans.
+`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture — deterministically out of the box, or guided by coordinate-free `semantic-layout-plan-v1..v3` sidecar plans.
 
 ## Long-Term Vision & Positioning
 

@@ -10,7 +10,7 @@ from cktir.model import Module
 from cktir.motifs import classify_rails
 from cktir.schematic import CompiledSchematic
 
-from .config import FlowConfig
+from .config import GRID_UNIT, FlowConfig
 from .layer_a import GeometricBox, build_device_box, build_instance_box
 from .layer_b import PassSnapshot, SemanticLayoutPlan, run_layer_b_pipeline
 
@@ -29,6 +29,9 @@ class PlacedSymbolPlan:
     x: float
     y: float
     orient: str = "R0"
+    role: str = "general"
+    bbox: tuple[float, float, float, float] | None = None
+    pins: tuple[tuple[str, tuple[float, float]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -40,6 +43,12 @@ class ModuleGeometryPlan:
     placements: dict[str, PlacedSymbolPlan]
     wires: dict[str, tuple[tuple[float, float, float, float], ...]]
     geometry_plan_version: int = 1
+    viewbox: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+    power_rails: frozenset[str] = frozenset()
+    ground_rails: frozenset[str] = frozenset()
+    local_left_ports: tuple[tuple[str, tuple[float, float]], ...] = ()
+    local_right_ports: tuple[tuple[str, tuple[float, float]], ...] = ()
+    parallel_fold_groups: tuple[tuple[str, str, tuple[str, ...]], ...] = ()
 
 
 def has_highspy() -> bool:
@@ -52,24 +61,25 @@ def _pt_key(x: float, y: float) -> tuple[int, int]:
 
 
 def _group_wire_segments_by_net(
-    module: Module, snap: PassSnapshot,
+    module: Module | None, snap: PassSnapshot,
 ) -> dict[str, tuple[tuple[float, float, float, float], ...]]:
     """Group axis-aligned wire and stub segments from PassSnapshot by their connected net name."""
     pin_to_net: dict[tuple[int, int], str] = {}
-    for ref, sym_r in snap.placed_devs:
-        dev = module.devices.get(ref)
-        if dev is None:
-            continue
-        for pname, (px, py) in sym_r.pins.items():
-            if pname in dev.pins:
-                pin_to_net[_pt_key(px, py)] = dev.pins[pname]
-    for iname, sym_r in snap.placed_insts:
-        inst = module.instances.get(iname)
-        if inst is None:
-            continue
-        for pname, (px, py) in sym_r.pins.items():
-            if pname in inst.pin_bindings:
-                pin_to_net[_pt_key(px, py)] = inst.pin_bindings[pname]
+    if module is not None:
+        for ref, sym_r in snap.placed_devs:
+            dev = module.devices.get(ref)
+            if dev is None:
+                continue
+            for pname, (px, py) in sym_r.pins.items():
+                if pname in dev.pins:
+                    pin_to_net[_pt_key(px, py)] = dev.pins[pname]
+        for iname, sym_r in snap.placed_insts:
+            inst = module.instances.get(iname)
+            if inst is None:
+                continue
+            for pname, (px, py) in sym_r.pins.items():
+                if pname in inst.pin_bindings:
+                    pin_to_net[_pt_key(px, py)] = inst.pin_bindings[pname]
 
     ortho: list[tuple[tuple[int, int], tuple[int, int], tuple[float, float, float, float]]] = []
     for raw in snap.wire_segments:
@@ -116,6 +126,96 @@ def _group_wire_segments_by_net(
         net = root_to_net.get(_find(p1), "_unattributed")
         by_net.setdefault(net, []).append(seg)
     return {net: tuple(segs) for net, segs in sorted(by_net.items())}
+
+
+def geometry_plan_from_snapshot(
+    module: Module | None,
+    snap: PassSnapshot,
+    *,
+    grid_step: float = GRID_UNIT,
+) -> ModuleGeometryPlan:
+    """Convert an internal PassSnapshot into a public versioned ModuleGeometryPlan."""
+    right_refs = {pair.right_ref for pair in snap.symmetry_pairs}
+    for group in snap.folded_arrays:
+        for bank in group.banks:
+            if bank.mirrored:
+                right_refs.update(bank.member_refs)
+
+    role_map: dict[str, str] = {}
+    for motif in snap.motifs:
+        for idx, ref in enumerate(motif.devices):
+            if motif.kind == "diff_pair":
+                role_map[ref] = "diff_pair.left" if idx == 0 else "diff_pair.right"
+            elif motif.kind == "current_mirror":
+                role_map[ref] = "current_mirror.ref" if idx == 0 else f"current_mirror.out_{idx}"
+            else:
+                role_map[ref] = motif.kind
+
+    placements: dict[str, PlacedSymbolPlan] = {}
+    for ref, sym_r in sorted(snap.placed_devs, key=lambda kv: kv[0]):
+        x1, y1, x2, y2 = sym_r.bbox
+        cx, cy = round((x1 + x2) * 0.5, 4), round((y1 + y2) * 0.5, 4)
+        is_mirrored = (
+            ("G" in sym_r.pins and "D" in sym_r.pins and sym_r.pins["G"][0] > sym_r.pins["D"][0])
+            or ref in right_refs
+        )
+        placements[ref] = PlacedSymbolPlan(
+            ref=ref,
+            x=cx,
+            y=cy,
+            orient="MY" if is_mirrored else "R0",
+            role=role_map.get(ref, "general"),
+            bbox=sym_r.bbox,
+            pins=tuple(sorted((p, (float(xy[0]), float(xy[1]))) for p, xy in sym_r.pins.items())),
+        )
+
+    for grp in snap.parallel_fold_groups:
+        leader_plan = placements.get(grp.leader_ref)
+        if leader_plan is not None:
+            for mref in grp.member_refs[1:]:
+                placements.setdefault(
+                    mref,
+                    PlacedSymbolPlan(
+                        ref=mref,
+                        x=leader_plan.x,
+                        y=leader_plan.y,
+                        orient=leader_plan.orient,
+                        role=leader_plan.role,
+                        bbox=leader_plan.bbox,
+                        pins=leader_plan.pins,
+                    ),
+                )
+
+    for iname, sym_r in sorted(snap.placed_insts, key=lambda kv: kv[0]):
+        x1, y1, x2, y2 = sym_r.bbox
+        cx, cy = round((x1 + x2) * 0.5, 4), round((y1 + y2) * 0.5, 4)
+        placements[iname] = PlacedSymbolPlan(
+            ref=iname,
+            x=cx,
+            y=cy,
+            orient="R0",
+            role="instance",
+            bbox=sym_r.bbox,
+            pins=tuple(sorted((p, (float(xy[0]), float(xy[1]))) for p, xy in sym_r.pins.items())),
+        )
+
+    wires = _group_wire_segments_by_net(module, snap)
+    fold_groups = tuple(
+        (grp.group_id, grp.leader_ref, tuple(grp.member_refs)) for grp in snap.parallel_fold_groups
+    )
+    return ModuleGeometryPlan(
+        module_name=module.name if module is not None else snap.module_name,
+        grid_step=float(grid_step),
+        placements=placements,
+        wires=wires,
+        geometry_plan_version=1,
+        viewbox=snap.viewbox,
+        power_rails=frozenset(snap.power_rails),
+        ground_rails=frozenset(snap.ground_rails),
+        local_left_ports=tuple(snap.local_left_ports),
+        local_right_ports=tuple(snap.local_right_ports),
+        parallel_fold_groups=fold_groups,
+    )
 
 
 class FlowSchematicCompiler:
@@ -254,21 +354,4 @@ class FlowSchematicCompiler:
             strict_semantic_plan=strict_semantic_plan,
             use_cktir_semantics=use_cktir_semantics,
         )
-        placements: dict[str, PlacedSymbolPlan] = {}
-        for ref, sym_r in snap.placed_devs:
-            x1, y1, x2, y2 = sym_r.bbox
-            cx, cy = round((x1 + x2) * 0.5, 4), round((y1 + y2) * 0.5, 4)
-            orient = "MY" if ("G" in sym_r.pins and "D" in sym_r.pins and sym_r.pins["G"][0] > sym_r.pins["D"][0]) else "R0"
-            placements[ref] = PlacedSymbolPlan(ref=ref, x=cx, y=cy, orient=orient)
-        for iname, sym_r in snap.placed_insts:
-            x1, y1, x2, y2 = sym_r.bbox
-            cx, cy = round((x1 + x2) * 0.5, 4), round((y1 + y2) * 0.5, 4)
-            placements[iname] = PlacedSymbolPlan(ref=iname, x=cx, y=cy, orient="R0")
-        wires = _group_wire_segments_by_net(module, snap)
-        return ModuleGeometryPlan(
-            module_name=module.name,
-            grid_step=float(self.config.grid_unit),
-            placements=placements,
-            wires=wires,
-            geometry_plan_version=1,
-        )
+        return geometry_plan_from_snapshot(module, snap, grid_step=float(self.config.grid_unit))

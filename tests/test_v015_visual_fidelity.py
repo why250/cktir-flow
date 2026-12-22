@@ -8,8 +8,8 @@ from cktir.schematic import audit_svg_connectivity
 
 from cktir_flow import FlowConfig, FlowSchematicCompiler
 from cktir_flow.cli import main as cli_main
-from cktir_flow.layer_b.p4_dummy_dock import detect_dummy_devices
 from cktir_flow.layer_b.p4_parallel_fold import apply_compact_labels
+from cktir_flow.layer_b.p4_side_dock import detect_dummy_devices
 from cktir_flow.layer_b.p6_svg_emit import render_vdd_safe_power_rails
 from cktir_flow.layer_c.ortho_router import _pick_clear_trunk_y
 from cktir_flow.layer_d import (
