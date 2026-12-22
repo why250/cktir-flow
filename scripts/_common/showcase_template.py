@@ -82,6 +82,19 @@ def render_golden_vs_flow_html(
   .milestone-brand a:hover {{ color:var(--accent); }}
   .milestone-sub {{ font-size:11px; font-weight:400; color:var(--muted); }}
   .milestone-kpis {{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; }}
+  .view-switch {{ display:inline-flex; background:#0b1120; border:1px solid var(--border); border-radius:7px; padding:2px; gap:2px; flex-shrink:0; }}
+  .view-switch a {{ padding:3px 9px; border-radius:5px; font-size:11.5px; font-weight:600; color:var(--muted); text-decoration:none; white-space:nowrap; }}
+  .view-switch a:hover {{ color:var(--fg); background:var(--card); }}
+  .view-switch a.active {{ background:#0284c7; color:#f8fafc; }}
+  .metrics-pop {{ position:relative; display:inline-block; }}
+  .metrics-pop summary {{ list-style:none; cursor:pointer; padding:2px 8px; border-radius:999px; font-size:11px; background:var(--card); border:1px solid var(--border); color:var(--accent); white-space:nowrap; }}
+  .metrics-pop summary::-webkit-details-marker {{ display:none; }}
+  .metrics-pop[open] .metrics-menu {{
+    position:absolute; top:calc(100% + 4px); left:0; z-index:20; background:#0f172a; border:1px solid var(--border);
+    border-radius:8px; padding:8px 10px; min-width:220px; box-shadow:0 8px 24px rgba(0,0,0,.45);
+    display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:#e2e8f0;
+  }}
+  .blurb.footer-bar {{ border-bottom:none; border-top:1px solid var(--border); padding:4px 14px; font-size:11px; }}
   .topbar {{
     display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 14px;
     background:var(--panel); border-bottom:1px solid var(--border);
@@ -187,13 +200,17 @@ def render_golden_vs_flow_html(
     </div>
   </header>
   <div class="topbar">
+    <div class="view-switch" role="navigation" aria-label="Showcase views">
+      <a class="active" href="index.html">Golden Calibration</a>
+      <a href="real_world_semantics.html">20-Module Real-World</a>
+    </div>
     <div class="chips" id="chips"></div>
   </div>
   <div class="toolbar">
     <div class="meta" id="meta"></div>
     <div class="controls">
-      <button class="ctrl active" id="mode-side" type="button">Side-by-Side</button>
-      <button class="ctrl" id="mode-slider" type="button">Split Slider</button>
+      <button class="ctrl active" id="mode-side" type="button" title="Shortcut: Space">Side-by-Side</button>
+      <button class="ctrl" id="mode-slider" type="button" title="Shortcut: Space">Split Slider</button>
       <select class="ctrl" id="theme-select" title="cktir-flow render theme">
         <option value="classic">Theme: classic</option>
         <option value="paper">Theme: paper</option>
@@ -203,12 +220,8 @@ def render_golden_vs_flow_html(
       <label class="sync"><input type="checkbox" id="sync-toggle" checked/> Sync Pan/Zoom</label>
       <button class="ctrl" id="zoom-in" type="button">+</button>
       <button class="ctrl" id="zoom-out" type="button">-</button>
-      <button class="ctrl" id="zoom-fit" type="button">Fit</button>
+      <button class="ctrl" id="zoom-fit" type="button" title="Shortcut: 0">Fit</button>
     </div>
-  </div>
-  <div class="blurb">
-    <span id="blurb-text"></span>
-    <span>Golden source: <a id="source-link" href="https://github.com/why250/cktir-golden-schematics" target="_blank" rel="noopener">why250/cktir-golden-schematics (CC0-1.0)</a> · Compiler: <code>cktir-flow v{ver_esc}</code> (Deterministic P1–P7 · Zero-Trust SVS) · <a href="golden_vs_flow.html">Permalink</a></span>
   </div>
   <div class="workspace" id="workspace">
     <div class="pane" id="pane-golden">
@@ -221,6 +234,10 @@ def render_golden_vs_flow_html(
     </div>
     <div class="slider-bar" id="slider-bar"><div class="slider-knob">↔</div></div>
   </div>
+  <footer class="blurb footer-bar">
+    <span id="blurb-text"></span>
+    <span>Keys: <code>←/→</code> circuit · <code>Space</code> mode · <code>0</code> fit · Golden: <a id="source-link" href="https://github.com/why250/cktir-golden-schematics" target="_blank" rel="noopener">why250/cktir-golden-schematics (CC0-1.0)</a> · <a href="golden_vs_flow.html">Permalink</a></span>
+  </footer>
 
 <script>
 {PAN_ZOOM_JS_CORE}
@@ -326,12 +343,15 @@ function selectCircuit(idx) {{
       : (r.placementStrategy === "semantic_plan_v1" ? "Semantic Plan · Strict Verified" : ""));
   const stratPill = stratLabel ? `<span class="pill pass">${{stratLabel}}</span>` : "";
   metaEl.innerHTML = `
-    <span class="pill pass">${{r.hardGatesPassed ? "HARD GATES PASS · 0 overlaps" : "AUDIT CHECK"}}</span>
+    <span class="pill pass">${{r.hardGatesPassed ? "HARD GATES PASS" : "AUDIT CHECK"}}</span>
     ${{stratPill}}
-    <span class="pill gold">Golden: ${{r.goldenScore}}</span>
-    <span class="pill">Flow Cal: ${{r.flowScore}} (Internal: ${{r.flowInternalScore}})</span>
-    <span class="pill">${{r.deviceCount}} devices</span>
-    <span class="pill">Wire: ${{r.wireLength}} px · ${{r.wireBends}} bends · AR ${{r.aspectRatio}}</span>
+    <span class="pill gold">Golden ${{r.goldenScore}}</span>
+    <span class="pill">Flow ${{r.flowScore}} (Int ${{r.flowInternalScore}})</span>
+    <details class="metrics-pop"><summary>Metrics ▾</summary><div class="metrics-menu">
+      <span>Devices: <strong>${{r.deviceCount}}</strong></span>
+      <span>Wire length: <strong>${{r.wireLength}} px</strong></span>
+      <span>Bends: <strong>${{r.wireBends}}</strong> · AR: <strong>${{r.aspectRatio}}</strong></span>
+    </div></details>
   `;
   requestAnimationFrame(fitBoth);
 }}
@@ -369,6 +389,13 @@ sliderBar.addEventListener("pointermove", (e) => {{
 }});
 sliderBar.addEventListener("pointerup", () => {{ sliding = false; }});
 
+window.addEventListener("keydown", (e) => {{
+  if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === "ArrowRight" && RECORDS.length) {{ selectCircuit((curIdx + 1) % RECORDS.length); }}
+  else if (e.key === "ArrowLeft" && RECORDS.length) {{ selectCircuit((curIdx - 1 + RECORDS.length) % RECORDS.length); }}
+  else if (e.key === " ") {{ e.preventDefault(); setMode(mode === "side" ? "slider" : "side"); }}
+  else if (e.key === "0") {{ fitBoth(); }}
+}});
 window.addEventListener("resize", () => requestAnimationFrame(fitBoth));
 if (RECORDS.length > 0) selectCircuit(0);
 </script>
