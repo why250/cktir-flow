@@ -61,6 +61,18 @@ def render_golden_vs_flow_html(
   }}
   * {{ box-sizing:border-box; }}
   html, body {{ margin:0; height:100%; background:var(--bg); color:var(--fg); font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; display:flex; flex-direction:column; overflow:hidden; }}
+  .eco-bar {{
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
+    padding:4px 14px; background:#060a14; border-bottom:1px solid var(--border); font-size:11.5px;
+  }}
+  .eco-brand {{ font-weight:700; color:#e2e8f0; }}
+  .eco-links {{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; }}
+  .eco-links a {{ padding:2px 8px; border-radius:6px; color:var(--muted); text-decoration:none; font-weight:500; }}
+  .eco-links a:hover {{ color:var(--fg); background:var(--card); }}
+  .eco-links a.active {{ color:#06101f; background:var(--accent); font-weight:700; }}
+  .eco-ext {{ display:flex; align-items:center; gap:10px; }}
+  .eco-ext a {{ color:var(--muted); text-decoration:none; }}
+  .eco-ext a:hover {{ color:var(--accent); }}
   .milestone-bar {{
     display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
     padding:9px 14px; background:#090f1d; border-bottom:1px solid var(--border);
@@ -150,17 +162,28 @@ def render_golden_vs_flow_html(
 </style>
 </head>
 <body>
+  <nav class="eco-bar" aria-label="CktIR Ecosystem">
+    <span class="eco-brand">CktIR Ecosystem</span>
+    <div class="eco-links">
+      <a href="https://why250.github.io/cktir/">Portal &amp; IR</a>
+      <a class="active" href="https://why250.github.io/cktir-flow/">Schematic Compiler (flow)</a>
+      <a href="https://why250.github.io/cktir-eda/">EDA Bridges (eda)</a>
+    </div>
+    <div class="eco-ext">
+      <a href="https://github.com/why250/cktir/blob/main/docs/papers/gauge-invariant-analog-schematic-textualization.md" target="_blank" rel="noopener">Charter Paper &#8599;</a>
+      <a href="https://github.com/why250/cktir-flow" target="_blank" rel="noopener">GitHub &#8599;</a>
+    </div>
+  </nav>
   <header class="milestone-bar">
     <div class="milestone-brand">
       <a href="https://github.com/why250/cktir-flow" target="_blank" rel="noopener">cktir-flow</a>
       <span class="pill pass">Milestone v{ver_esc}</span>
-      <span class="milestone-sub">Human Golden (CC0-1.0, Calibration Split) vs Live Compiled Schematics{sha_badge}{built_badge}</span>
+      <span class="milestone-sub">Human Golden vs. Compiled Schematics{sha_badge}{built_badge}</span>
     </div>
     <div class="milestone-kpis">
-      <span class="pill">Curated Calibration: {cal_pass}/{cal_total} SVS · Mean {cal_mean:.1f}</span>
+      <span class="pill">Calibration: {cal_pass}/{cal_total} SVS · Mean {cal_mean:.1f}</span>
       {held_pill}
       {rw_pill}
-      <a class="pill" href="golden_vs_flow.html" style="text-decoration:none;color:#38bdf8;">Permalink</a>
     </div>
   </header>
   <div class="topbar">
@@ -185,7 +208,7 @@ def render_golden_vs_flow_html(
   </div>
   <div class="blurb">
     <span id="blurb-text"></span>
-    <span>Golden source: <a id="source-link" href="https://github.com/why250/cktir-golden-schematics" target="_blank" rel="noopener">why250/cktir-golden-schematics (CC0-1.0)</a> · Compiler: <code>cktir-flow v{ver_esc}</code> (Deterministic P1–P7 · Zero-Trust SVS)</span>
+    <span>Golden source: <a id="source-link" href="https://github.com/why250/cktir-golden-schematics" target="_blank" rel="noopener">why250/cktir-golden-schematics (CC0-1.0)</a> · Compiler: <code>cktir-flow v{ver_esc}</code> (Deterministic P1–P7 · Zero-Trust SVS) · <a href="golden_vs_flow.html">Permalink</a></span>
   </div>
   <div class="workspace" id="workspace">
     <div class="pane" id="pane-golden">

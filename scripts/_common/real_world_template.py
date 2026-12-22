@@ -45,6 +45,18 @@ def render_real_world_semantics_html(
   }}
   * {{ box-sizing:border-box; }}
   html, body {{ margin:0; height:100%; background:var(--bg); color:var(--fg); font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; display:flex; flex-direction:column; overflow:hidden; }}
+  .eco-bar {{
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
+    padding:4px 14px; background:#060a14; border-bottom:1px solid var(--border); font-size:11.5px;
+  }}
+  .eco-brand {{ font-weight:700; color:#e2e8f0; }}
+  .eco-links {{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; }}
+  .eco-links a {{ padding:2px 8px; border-radius:6px; color:var(--muted); text-decoration:none; font-weight:500; }}
+  .eco-links a:hover {{ color:var(--fg); background:var(--card); }}
+  .eco-links a.active {{ color:#06101f; background:var(--accent); font-weight:700; }}
+  .eco-ext {{ display:flex; align-items:center; gap:10px; }}
+  .eco-ext a {{ color:var(--muted); text-decoration:none; }}
+  .eco-ext a:hover {{ color:var(--accent); }}
   .milestone-bar {{
     display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
     padding:9px 14px; background:#090f1d; border-bottom:1px solid var(--border);
@@ -123,6 +135,18 @@ def render_real_world_semantics_html(
 </style>
 </head>
 <body>
+  <nav class="eco-bar" aria-label="CktIR Ecosystem">
+    <span class="eco-brand">CktIR Ecosystem</span>
+    <div class="eco-links">
+      <a href="https://why250.github.io/cktir/">Portal &amp; IR</a>
+      <a class="active" href="https://why250.github.io/cktir-flow/">Schematic Compiler (flow)</a>
+      <a href="https://why250.github.io/cktir-eda/">EDA Bridges (eda)</a>
+    </div>
+    <div class="eco-ext">
+      <a href="https://github.com/why250/cktir/blob/main/docs/papers/gauge-invariant-analog-schematic-textualization.md" target="_blank" rel="noopener">Charter Paper &#8599;</a>
+      <a href="https://github.com/why250/cktir-flow" target="_blank" rel="noopener">GitHub &#8599;</a>
+    </div>
+  </nav>
   <header class="milestone-bar">
     <div class="milestone-brand">
       <a href="index.html">cktir-flow</a>
@@ -135,6 +159,7 @@ def render_real_world_semantics_html(
       <span class="pill {delta_cls}">Avg: {avg_a:.1f} → {avg_s:.1f} ({avg_d:+.2f})</span>
       <span class="pill">SerDes Δ {sd_d:+.2f} · SG13G2 Δ {sg_d:+.2f}</span>
       <a class="pill" href="real_world_semantics_summary.json" style="color:#38bdf8;">Summary JSON</a>
+      <a class="pill" href="https://why250.github.io/cktir-eda/#gallery" target="_blank" rel="noopener" style="color:#38bdf8;">Xschem Projects (cktir-eda) &#8599;</a>
       <a class="pill" href="index.html" style="color:#38bdf8;">← Golden vs Flow</a>
     </div>
   </header>

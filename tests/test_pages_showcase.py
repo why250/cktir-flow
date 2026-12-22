@@ -77,6 +77,9 @@ def test_build_pages_showcase_generates_milestone_comparison_homepage(tmp_path: 
     index_html = (out_dir / "index.html").read_text(encoding="utf-8")
     assert index_html == out_html.read_text(encoding="utf-8")
     assert "Milestone v" in index_html
+    assert 'class="eco-bar"' in index_html
+    assert "https://why250.github.io/cktir/" in index_html
+    assert "https://why250.github.io/cktir-eda/" in index_html
     assert "5T OTA (Current-Mirror Bias)" in index_html
     assert "Blind Held-Out Aggregate: 1/1 SVS" in index_html
     # Strict blind-set isolation: never expose held-out circuit IDs or names in public HTML
