@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
   schedule:
     - cron: "0 4 * * 1"
   workflow_dispatch:
@@ -19,11 +20,14 @@ jobs:
     timeout-minutes: 5
     outputs:
       code_changed: ${{ steps.final.outputs.code_changed }}
+      full_matrix: ${{ steps.final.outputs.full_matrix }}
     steps:
       - name: Detect whether non-doc files changed
         id: detect
         if: github.event_name != 'pull_request'
-        run: echo "code_changed=true" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "code_changed=true" >> "$GITHUB_OUTPUT"
+          echo "full_matrix=true" >> "$GITHUB_OUTPUT"
 
       - name: Checkout PR diff base
         if: github.event_name == 'pull_request'
@@ -31,12 +35,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Classify changed files on PR
+      - name: Classify changed files and CI tier on PR
         id: detect_pr
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HAS_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
           changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
           echo "Changed files:"
@@ -46,46 +51,35 @@ jobs:
           else
             echo "code_changed=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ "$HAS_FULL_LABEL" = "true" ]; then
+            echo "full_matrix=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "full_matrix=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Finalize code_changed output
+      - name: Finalize outputs
         id: final
         if: always()
         run: |
-          val="${{ steps.detect.outputs.code_changed || steps.detect_pr.outputs.code_changed || 'true' }}"
-          echo "code_changed=$val" >> "$GITHUB_OUTPUT"
-    # Note: job output reads from `final` below — keep output wired cleanly.
+          code_val="${{ steps.detect.outputs.code_changed || steps.detect_pr.outputs.code_changed || 'true' }}"
+          full_val="${{ steps.detect.outputs.full_matrix || steps.detect_pr.outputs.full_matrix || 'false' }}"
+          echo "code_changed=$code_val" >> "$GITHUB_OUTPUT"
+          echo "full_matrix=$full_val" >> "$GITHUB_OUTPUT"
 
   test:
+    name: test (3.12)
     needs: changes
     if: needs.changes.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.11", "3.12", "3.13"]
-        include:
-          - python-version: "3.11"
-            host_ref: "main"
-            expected_api: "2"
-            install_mode: "source"
-          - python-version: "3.12"
-            host_ref: "main"
-            expected_api: "2"
-            install_mode: "source"
-          - python-version: "3.13"
-            host_ref: "main"
-            expected_api: "2"
-            install_mode: "source"
-
     steps:
       - uses: actions/checkout@v4
 
-      - name: Checkout cktir host (${{ matrix.host_ref }})
+      - name: Checkout cktir host (main)
         uses: actions/checkout@v4
         with:
           repository: why250/cktir
-          ref: ${{ matrix.host_ref }}
+          ref: main
           path: _cktir_host
 
       # Release checklist: bump pinned cktir-eda SHA when cutting a new paired release.
@@ -96,20 +90,23 @@ jobs:
           ref: fc62a1d304aeb5be35ddc41fc72e2da866809e26
           path: _cktir_eda
 
-      - name: Set up Python ${{ matrix.python-version }}
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: "pip"
-          cache-dependency-path: pyproject.toml
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
 
       - name: Install cktir (host), cktir-eda, and cktir-flow[dev]
         run: |
-          pip install -e ./_cktir_host -e ./_cktir_eda -e ".[dev]" "pytest-xdist>=3.5"
+          uv pip install --system -e ./_cktir_host -e ./_cktir_eda -e ".[dev]" "pytest-xdist>=3.5"
 
-      - name: Record pair metadata & verify API + 5 entry points
+      - name: Record pair metadata & verify API + entry points
         env:
-          EXPECTED_API: ${{ matrix.expected_api }}
+          EXPECTED_API: "2"
         run: |
           echo "flow_sha=$(git rev-parse HEAD)"
           echo "host_sha=$(git -C _cktir_host rev-parse HEAD)"
@@ -123,16 +120,14 @@ jobs:
           print("python:", sys.version.split()[0], "cktir:", cktir.__version__, "flow:", cktir_flow.__version__, "api:", API_VERSION)
           assert API_VERSION == int(os.environ["EXPECTED_API"]), (API_VERSION, os.environ["EXPECTED_API"])
           assert "flow" in discover_schematic_compilers(force=True)
-          if os.environ.get("IS_CURRENT_PAIR", "true") == "true":
-              backs = discover_backends(force=True)
-              assert "flow-rnl" in backs and "flow-canvas" in backs, backs
+          backs = discover_backends(force=True)
+          assert "flow-rnl" in backs and "flow-canvas" in backs, backs
           solvers = {ep.name for ep in md.entry_points(group="cktir.placement_solvers")}
           assert {"sa", "milp"} <= solvers, solvers
           '
           cktir info | grep -q "flow"
 
       - name: Lint with ruff
-        if: matrix.python-version == '3.12'
         run: ruff check src tests scripts
 
       - name: Run full plugin suite and bridges (parallel)
@@ -141,11 +136,10 @@ jobs:
         run: |
           test -d "$CKTIR_BENCHMARKS_DIR/analog_ip"
           test -d "$CKTIR_BENCHMARKS_DIR/sar_adc"
-          pytest -n 2 -q -rs
+          pytest -n auto -q -rs
           CKTIR_REQUIRE_FLOW_BRIDGES=1 pytest -q -rs ./_cktir_host/tests/test_flow_bridge_integration.py
 
-      - name: Run 37-benchmark CLI sweep and SAR12 strict audit (primary Python 3.12)
-        if: matrix.python-version == '3.12'
+      - name: Run 37-benchmark CLI sweep and SAR12 strict audit
         env:
           CKTIR_BENCHMARKS_DIR: ${{ github.workspace }}/_cktir_host/benchmarks
         run: |
@@ -156,9 +150,124 @@ jobs:
           fi
           python ./_cktir_host/benchmarks/external_pdk/audit_sar12_top.py --compiler flow --strict --out "$(mktemp -d)"
 
+  test-compat:
+    name: test (${{ matrix.python-version }})
+    needs: changes
+    if: needs.changes.outputs.code_changed == 'true' && needs.changes.outputs.full_matrix == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout cktir host (main)
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir
+          ref: main
+          path: _cktir_host
+
+      - name: Checkout pinned cktir-eda plugin (v0.3.0)
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir-eda
+          ref: fc62a1d304aeb5be35ddc41fc72e2da866809e26
+          path: _cktir_eda
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install cktir (host), cktir-eda, and cktir-flow[dev]
+        run: |
+          uv pip install --system -e ./_cktir_host -e ./_cktir_eda -e ".[dev]" "pytest-xdist>=3.5"
+
+      - name: Run full plugin suite and bridges (parallel)
+        env:
+          CKTIR_BENCHMARKS_DIR: ${{ github.workspace }}/_cktir_host/benchmarks
+        run: |
+          pytest -n auto -q -rs
+          CKTIR_REQUIRE_FLOW_BRIDGES=1 pytest -q -rs ./_cktir_host/tests/test_flow_bridge_integration.py
+
+  wheel-smoke:
+    name: wheel-smoke (host-5.3.0)
+    needs: changes
+    if: needs.changes.outputs.code_changed == 'true' && needs.changes.outputs.full_matrix != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout pinned cktir host (5.3.0)
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir
+          ref: 4d06bf9e8656a68717aac53656211cb147c0b3c2
+          path: _cktir_host
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Build isolated wheels and run fast compatibility smoke check
+        run: |
+          set -e
+          root="$PWD"
+          host_root="$root/_cktir_host"
+          export CKTIR_BENCHMARKS_DIR="$host_root/benchmarks"
+          tmp="$(mktemp -d)"
+          uv build --wheel "$host_root" --out-dir "$tmp/wheels"
+          uv build --wheel "$root" --out-dir "$tmp/wheels"
+          uv venv "$tmp/env"
+          uv pip install --python "$tmp/env/bin/python" --find-links "$tmp/wheels" "$tmp/wheels"/*.whl "pytest>=8.0"
+          (
+            set -e
+            cd "$tmp"
+            unset PYTHONPATH
+            "$tmp/env/bin/python" -c '
+          import importlib.metadata as md, os
+          import cktir, cktir_flow
+          from cktir import load_design
+          from cktir.schematic import discover_schematic_compilers
+          from cktir.schematic.api import API_VERSION
+          from cktir_flow import FlowSchematicCompiler
+          assert API_VERSION == 2, API_VERSION
+          assert cktir.__version__ == md.version("cktir")
+          assert cktir_flow.__version__ == md.version("cktir-flow")
+          assert "site-packages" in cktir.__file__ and "site-packages" in cktir_flow.__file__
+          assert "flow" in discover_schematic_compilers(force=True)
+          solvers = {ep.name for ep in md.entry_points(group="cktir.placement_solvers")}
+          assert {"sa", "milp"} <= solvers, solvers
+          sar = load_design(os.path.join(os.environ["CKTIR_BENCHMARKS_DIR"], "sar_adc", "sar_adc_top.ckt.json"))
+          plan = FlowSchematicCompiler().compile_geometry(sar.root)
+          assert len(plan.placements) == 7 and len(plan.wires) > 0
+          print("wheel-smoke ok:", cktir.__version__, cktir_flow.__version__, "placements=", len(plan.placements))
+          '
+            "$tmp/env/bin/pytest" -q -rs \
+              "$root/tests/test_packaging_hygiene.py" \
+              "$root/tests/test_semantics_bridge.py" \
+              "$root/tests/test_p3_semantics_generic_fixes.py" \
+              "$root/tests/test_real_world_semantics_eval.py"
+          )
+
   wheel-install-check:
     needs: changes
-    if: needs.changes.outputs.code_changed == 'true'
+    if: needs.changes.outputs.code_changed == 'true' && needs.changes.outputs.full_matrix == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -201,10 +310,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: pyproject.toml
 
-      - name: Build and verify isolated wheels, API ${{ matrix.expected_api }}, 5 entry points, geometry probe, suite & audits
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Build and verify isolated wheels, API ${{ matrix.expected_api }}, entry points, geometry probe, suite & audits
         env:
           EXPECTED_API: ${{ matrix.expected_api }}
           IS_CURRENT_PAIR: ${{ matrix.is_current_pair }}
@@ -221,18 +333,17 @@ jobs:
           test -d "$CKTIR_BENCHMARKS_DIR/analog_ip"
           test -d "$CKTIR_BENCHMARKS_DIR/sar_adc"
           tmp="$(mktemp -d)"
-          python -m pip wheel --no-deps "$host_root" -w "$tmp/wheels"
-          python -m pip wheel --no-deps "$root" -w "$tmp/wheels"
+          uv build --wheel "$host_root" --out-dir "$tmp/wheels"
+          uv build --wheel "$root" --out-dir "$tmp/wheels"
           if [ "$IS_CURRENT_PAIR" = "true" ]; then
-            python -m pip wheel --no-deps "$root/_cktir_eda" -w "$tmp/wheels"
+            uv build --wheel "$root/_cktir_eda" --out-dir "$tmp/wheels"
           fi
-          python -m venv "$tmp/env"
-          "$tmp/env/bin/python" -m pip install --find-links "$tmp/wheels" "$tmp/wheels"/*.whl "pytest>=8.0" "pytest-xdist>=3.5"
+          uv venv "$tmp/env"
+          uv pip install --python "$tmp/env/bin/python" --find-links "$tmp/wheels" "$tmp/wheels"/*.whl "pytest>=8.0" "pytest-xdist>=3.5"
           (
             set -e
             cd "$tmp"
             unset PYTHONPATH
-            "$tmp/env/bin/python" -m pip check
             "$tmp/env/bin/python" -c '
           import importlib.metadata as md, os, sys
           import cktir, cktir_flow
@@ -262,12 +373,8 @@ jobs:
           print("sar_geometry_probe: placements=", len(plan.placements), "wire_nets=", len(plan.wires))
           '
             "$tmp/env/bin/cktir" info
-            "$tmp/env/bin/pytest" -n 2 -q -rs "$root/tests"
-            if [ "$IS_CURRENT_PAIR" = "true" ]; then
-              CKTIR_REQUIRE_FLOW_BRIDGES=1 "$tmp/env/bin/pytest" -q -rs "$host_root/tests/test_flow_bridge_integration.py"
-            else
-              "$tmp/env/bin/pytest" -q -rs "$host_root/tests/test_flow_bridge_integration.py"
-            fi
+            "$tmp/env/bin/pytest" -n auto -q -rs "$root/tests"
+            CKTIR_REQUIRE_FLOW_BRIDGES=1 "$tmp/env/bin/pytest" -q -rs "$host_root/tests/test_flow_bridge_integration.py"
             if [ "$IS_CURRENT_PAIR" = "true" ]; then
               "$tmp/env/bin/cktir" bench --suite all --compiler flow --benchmarks-root "$CKTIR_BENCHMARKS_DIR"
               "$tmp/env/bin/python" "$host_root/benchmarks/external_pdk/audit_sar12_top.py" --compiler flow --strict --out "$tmp/top"
@@ -281,8 +388,8 @@ jobs:
           FLOW_VER="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
           echo "Testing unsupported host cktir==4.0.0 against cktir-flow==$FLOW_VER"
           tmp="$(mktemp -d)"
-          python -m pip wheel --no-deps . -w "$tmp/wheels"
-          python -m venv "$tmp/env_bad"
+          uv build --wheel . --out-dir "$tmp/wheels"
+          uv venv "$tmp/env_bad"
           mkdir -p "$tmp/fake_old_host/cktir"
           cat > "$tmp/fake_old_host/pyproject.toml" <<'TOML'
           [build-system]
@@ -293,9 +400,9 @@ jobs:
           version = "4.0.0"
           TOML
           touch "$tmp/fake_old_host/cktir/__init__.py"
-          python -m pip wheel --no-deps "$tmp/fake_old_host" -w "$tmp/old_wheels"
+          uv build --wheel "$tmp/fake_old_host" --out-dir "$tmp/old_wheels"
           set +e
-          "$tmp/env_bad/bin/python" -m pip install --no-index \
+          uv pip install --python "$tmp/env_bad/bin/python" --no-index \
             --find-links "$tmp/old_wheels" \
             --find-links "$tmp/wheels" \
             "cktir==4.0.0" "cktir-flow==$FLOW_VER" > "$tmp/pip.log" 2>&1
