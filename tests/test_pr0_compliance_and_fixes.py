@@ -252,6 +252,7 @@ def test_cli_render_compiles_once_and_preserves_semantic_plan_across_rnl_and_eda
         compiled_calls.append(module.name)
         return orig_compile(self, module, *args, **kwargs)
 
+    pytest.importorskip("cktir_eda")
     monkeypatch.setattr(FlowSchematicCompiler, "compile_with_snapshot", spy_compile)
 
     out_svg = tmp_path / "out_a.svg"

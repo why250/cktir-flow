@@ -46,10 +46,6 @@ cktir-flow = "cktir_flow.cli:main"
 [project.entry-points."cktir.schematic_compilers"]
 flow = "cktir_flow:FlowSchematicCompiler"
 
-[project.entry-points."cktir.backends"]
-flow-rnl = "cktir_flow.export.rnl:FlowRnlBackend"
-flow-canvas = "cktir_flow.export.canvas_json:FlowCanvasJsonBackend"
-
 [project.entry-points."cktir.placement_solvers"]
 sa = "cktir_flow.solvers:SimulatedAnnealingPlacementSolver"
 milp = "cktir_flow.solvers:HighsMilpPlacementSolver"

@@ -45,12 +45,10 @@ jobs:
 
           eps = importlib.metadata.entry_points()
           compilers = {ep.name for ep in eps.select(group="cktir.schematic_compilers")}
-          backends = {ep.name for ep in eps.select(group="cktir.backends")}
           solvers = {ep.name for ep in eps.select(group="cktir.placement_solvers")}
           assert "flow" in compilers, f"Missing flow compiler entry point: {compilers}"
-          assert {"flow-rnl", "flow-canvas"} <= backends, f"Missing backend entry points: {backends}"
           assert {"sa", "milp"} <= solvers, f"Missing solver entry points: {solvers}"
-          print(f"Verified wheel cktir-flow=={cktir_flow.__version__} and all 5 entry points")
+          print(f"Verified wheel cktir-flow=={cktir_flow.__version__} and all 3 entry points")
           EOF
           /tmp/flow_wheel_smoke/bin/python - << 'PY'
           from pathlib import Path

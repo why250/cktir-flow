@@ -15,8 +15,6 @@ from cktir.parser import load_design
 
 from .compiler import FlowSchematicCompiler
 from .config import FlowConfig
-from .export.canvas_json import export_eda_source_v3
-from .export.rnl import export_snapshot_rnl
 from .export.static_html import build_static_html
 from .layer_a.theme import VALID_THEMES
 from .layer_b.plan_export import export_semantic_plan
@@ -285,6 +283,8 @@ def _cmd_render(args: argparse.Namespace) -> int:
 
     try:
         if rnl_out is not None:
+            from .export import export_snapshot_rnl
+
             for mod_name in sorted(design.modules.keys()):
                 _ensure_compiled(mod_name)
             rnl_out.parent.mkdir(parents=True, exist_ok=True)
@@ -299,6 +299,8 @@ def _cmd_render(args: argparse.Namespace) -> int:
             )
 
         if eda_out is not None:
+            from .export import export_eda_source_v3
+
             target_eda_name = eda_module_name or design.root.name
             _ensure_compiled(target_eda_name)
             eda_out.parent.mkdir(parents=True, exist_ok=True)
@@ -313,6 +315,8 @@ def _cmd_render(args: argparse.Namespace) -> int:
 
         eda_dir_files: list[str] = []
         if eda_dir is not None:
+            from .export import export_eda_source_v3
+
             eda_dir.mkdir(parents=True, exist_ok=True)
             for mod_name in sorted(all_modules.keys()):
                 _ensure_compiled(mod_name)

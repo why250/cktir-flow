@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
+pytest.importorskip("cktir_eda")
 from cktir import check_svs, import_spice_file, load_design
 
 from cktir_flow import FlowRnlBackend, export_snapshot_rnl

@@ -10,7 +10,12 @@ import pytest
 from cktir.import_spice import import_spice_file
 from cktir.parser import load_design
 
-from cktir_flow import FlowSchematicCompiler, export_eda_source_v3
+from cktir_flow import FlowSchematicCompiler
+
+try:
+    from cktir_eda import export_eda_source_v3
+except ImportError:
+    export_eda_source_v3 = None  # type: ignore[assignment]
 from cktir_flow.layer_d import audit_svg_text_clipping
 
 
@@ -62,7 +67,7 @@ def test_tier4_external_spice_netlists_clean_compile() -> None:
                 res = compiler.compile(mod, solver="flow")
                 assert res.metrics.hard_gates_passed, f"{sp_file.name}/{mod.name}: hard gates failed ({res.metrics})"
                 assert audit_svg_text_clipping(res.svg) == 0, f"{sp_file.name}/{mod.name}: text viewBox clipping > 0"
-                if design.ok:
+                if design.ok and export_eda_source_v3 is not None:
                     eda = export_eda_source_v3(design, solver="flow")
                     assert eda["schema"] == "analog-canvas-eda-source-v3"
                     if schema is not None and jsonschema is not None:
