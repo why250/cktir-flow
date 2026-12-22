@@ -179,3 +179,14 @@ def test_anti_patch_guardrails_no_benchmark_special_cases() -> None:
         for m in corpus_id_cmp_re.finditer(text):
             violations.append(f"{rel}: hardcoded corpus ID branch {m.group(0)!r}")
     assert not violations, f"Anti-patch guardrail violations: {violations}"
+
+
+def test_ring3_exporters_consume_geometry_plan_not_pass_snapshot() -> None:
+    """Ring-3 boundary: export/{rnl,canvas_json,eda_source_v3}.py must not import PassSnapshot."""
+    export_root = REPO_ROOT / "src" / "cktir_flow" / "export"
+    if not export_root.is_dir():
+        pytest.skip("Running outside source checkout")
+    for name in ("rnl.py", "canvas_json.py", "eda_source_v3.py"):
+        text = (export_root / name).read_text(encoding="utf-8")
+        assert "from ..layer_b.snapshot import" not in text, f"{name} directly imports layer_b.snapshot"
+        assert "compile_with_snapshot" not in text, f"{name} calls compile_with_snapshot instead of compile_geometry"

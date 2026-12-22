@@ -1,21 +1,16 @@
 """Clean-room Apache-2.0 serializer emitting ``analog-canvas-eda-source-v3`` payloads."""
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
-from html import unescape
 from typing import Any
 
 from cktir.model import Design, Module
 
-from ..compiler import FlowSchematicCompiler
-from ..config import FlowConfig
+from ..compiler import FlowSchematicCompiler, ModuleGeometryPlan, geometry_plan_from_snapshot
+from ..config import GRID_UNIT, FlowConfig
 from ..layer_a.device_catalog import EDA_DEVICE_CLASS_MAP as _DEVICE_CLASS_MAP
-from ..layer_b.snapshot import PassSnapshot
-from .canvas_json import export_snapshot_canvas_json
+from .canvas_json import export_geometry_canvas_json
 
-_WIRE_PATH_RE = re.compile(r'<path\b[^>]*\bd="([^"]+)"[^>]*\bdata-net="([^"]+)"')
-_COORD_TOKEN_RE = re.compile(r"[ML]\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)")
 _COORDINATE_SYSTEM = "Analog Canvas source coordinates (x right, y down)"
 
 
@@ -62,13 +57,13 @@ def _extract_source_parameters(mod: Module, ref: str, is_subckt: bool) -> dict[s
 
 
 def _extract_routes_and_junctions(
-    snapshot: PassSnapshot,
+    plan: ModuleGeometryPlan,
     net_id_map: dict[str, str],
     terminal_lookup: dict[tuple[str, int, int], tuple[str, str]],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Extract schema-compliant ``routes`` and route-anchor ``junctions`` (y-down coords)."""
-    vb_x, vb_y, _vb_w, _vb_h = snapshot.viewbox
-    rail_nets = set(snapshot.power_rails) | set(snapshot.ground_rails)
+    """Extract schema-compliant ``routes`` and route-anchor ``junctions`` from ModuleGeometryPlan.wires."""
+    vb_x, vb_y, _vb_w, _vb_h = plan.viewbox
+    rail_nets = set(plan.power_rails) | set(plan.ground_rails)
 
     junctions: list[dict[str, Any]] = []
     junction_ids: dict[tuple[str, int, int], str] = {}
@@ -104,55 +99,37 @@ def _extract_routes_and_junctions(
             "sourcePoint": point_obj,
         }
 
-    for line in snapshot.wires_svg:
-        match = _WIRE_PATH_RE.search(line)
-        if not match:
-            continue
-        d_attr, raw_net = match.group(1), unescape(match.group(2))
+    for raw_net, segs in sorted(plan.wires.items()):
         net_id = net_id_map.get(raw_net)
         if net_id is None:
             continue
-        pts: list[tuple[int, int]] = []
-        for m_pt in _COORD_TOKEN_RE.finditer(d_attr):
-            nx = round(float(m_pt.group(1)) - vb_x)
-            ny = round(float(m_pt.group(2)) - vb_y)
-            pt = (nx, ny)
-            if not pts or pts[-1] != pt:
-                pts.append(pt)
-        if len(pts) < 2:
-            continue
-        sig = (net_id, tuple(pts))
-        if sig in seen_paths:
-            continue
-        seen_paths.add(sig)
-
-        route_idx = len(routes)
-        start_ep = _endpoint_for(net_id, pts[0])
-        steps: list[dict[str, Any]] = [
-            {
-                "kind": "bend",
-                "bendId": f"bend:{route_idx}:{b_idx}",
-                "position": {"x": bx, "y": by},
-            }
-            for b_idx, (bx, by) in enumerate(pts[1:-1])
-        ]
-        steps.append(_endpoint_for(net_id, pts[-1]))
-
-        routes.append(
-            {
-                "id": f"route:{route_idx}",
-                "presentation": "power-rail" if raw_net in rail_nets else "wire",
-                "start": start_ep,
-                "steps": steps,
-                "netId": net_id,
-            }
-        )
+        presentation = "power-rail" if raw_net in rail_nets else "wire"
+        for x1, y1, x2, y2 in segs:
+            p1 = (round(x1 - vb_x), round(y1 - vb_y))
+            p2 = (round(x2 - vb_x), round(y2 - vb_y))
+            if p1 == p2:
+                continue
+            pts = (p1, p2)
+            sig = (net_id, pts)
+            if sig in seen_paths:
+                continue
+            seen_paths.add(sig)
+            route_idx = len(routes)
+            routes.append(
+                {
+                    "id": f"route:{route_idx}",
+                    "presentation": presentation,
+                    "start": _endpoint_for(net_id, p1),
+                    "steps": [_endpoint_for(net_id, p2)],
+                    "netId": net_id,
+                }
+            )
 
     return routes, junctions
 
 
-def _build_circuit_v3(mod: Module, snapshot: PassSnapshot) -> dict[str, Any]:
-    cell_doc = export_snapshot_canvas_json(mod, snapshot, invert_y=False)
+def _build_circuit_v3(mod: Module, plan: ModuleGeometryPlan) -> dict[str, Any]:
+    cell_doc = export_geometry_canvas_json(mod, plan, invert_y=False)
 
     net_meta: dict[str, tuple[bool, bool]] = {}
     for net in cell_doc["nets"]:
@@ -160,8 +137,8 @@ def _build_circuit_v3(mod: Module, snapshot: PassSnapshot) -> dict[str, Any]:
     for port_name in mod.ports:
         if port_name not in net_meta:
             net_meta[port_name] = (
-                port_name in snapshot.power_rails,
-                port_name in snapshot.ground_rails,
+                port_name in plan.power_rails,
+                port_name in plan.ground_rails,
             )
 
     net_id_map: dict[str, str] = {}
@@ -238,8 +215,8 @@ def _build_circuit_v3(mod: Module, snapshot: PassSnapshot) -> dict[str, Any]:
             inst_entry["kind"] = kind
         instances_v3.append(inst_entry)
 
-    routes_v3, junctions_v3 = _extract_routes_and_junctions(snapshot, net_id_map, terminal_lookup)
-    _vb_x, _vb_y, vb_w, vb_h = snapshot.viewbox
+    routes_v3, junctions_v3 = _extract_routes_and_junctions(plan, net_id_map, terminal_lookup)
+    _vb_x, _vb_y, vb_w, vb_h = plan.viewbox
 
     return {
         "cellName": mod.name,
@@ -249,12 +226,12 @@ def _build_circuit_v3(mod: Module, snapshot: PassSnapshot) -> dict[str, Any]:
         "instances": instances_v3,
         "instanceGroups": [
             {
-                "id": grp.group_id,
-                "leaderId": f"inst:{grp.leader_ref}",
-                "memberIds": [f"inst:{m}" for m in grp.member_refs],
+                "id": group_id,
+                "leaderId": f"inst:{leader_ref}",
+                "memberIds": [f"inst:{m}" for m in member_refs],
                 "collapsed": True,
             }
-            for grp in snapshot.parallel_fold_groups
+            for group_id, leader_ref, member_refs in plan.parallel_fold_groups
         ],
         "sourceGeometry": {
             "coordinateSystem": _COORDINATE_SYSTEM,
@@ -282,7 +259,7 @@ def export_eda_source_v3(
     module_name: str | None = None,
     solver: str = "flow",
     config: FlowConfig | None = None,
-    compiled_snapshots: Mapping[str, PassSnapshot | tuple[Module, PassSnapshot]] | None = None,
+    compiled_snapshots: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Clean-room Apache-2.0 serializer emitting the ``analog-canvas-eda-source-v3`` handoff schema.
 
@@ -300,15 +277,17 @@ def export_eda_source_v3(
     else:
         raise KeyError(f"Module {module_name!r} not found in design (available: {sorted(design.modules)}).")
 
-    snapshot: PassSnapshot | None = None
+    plan: ModuleGeometryPlan | None = None
+    step = float(config.grid_unit) if config is not None else float(GRID_UNIT)
     if compiled_snapshots and target_mod.name in compiled_snapshots:
         entry = compiled_snapshots[target_mod.name]
-        snapshot = entry[1] if isinstance(entry, tuple) else entry
-    if snapshot is None:
+        raw = entry[1] if isinstance(entry, tuple) else entry
+        plan = raw if isinstance(raw, ModuleGeometryPlan) else geometry_plan_from_snapshot(target_mod, raw, grid_step=step)
+    if plan is None:
         compiler = FlowSchematicCompiler(config=config)
-        snapshot, _compiled = compiler.compile_with_snapshot(target_mod, solver=solver)
+        plan = compiler.compile_geometry(target_mod, solver=solver)
 
     return {
         "schema": "analog-canvas-eda-source-v3",
-        "circuits": [_build_circuit_v3(target_mod, snapshot)],
+        "circuits": [_build_circuit_v3(target_mod, plan)],
     }
