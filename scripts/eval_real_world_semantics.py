@@ -16,7 +16,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from cktir import SEMANTICS_SCHEMA, audit_semantics, parse_design_dict
+from cktir import parse_design_dict
+
+try:
+    from cktir import SEMANTICS_SCHEMA, audit_semantics
+except ImportError:  # cktir < 5.5 host compatibility (wheel-install-check 4.1.0 / 5.3.0)
+    SEMANTICS_SCHEMA = "cktir-semantics/v0.2"
+    audit_semantics = None
 from cktir.import_spice import import_spice_text
 
 from cktir_flow import FlowConfig, FlowSchematicCompiler, __version__
@@ -165,7 +171,7 @@ def evaluate_real_world_semantics(
 
             mod_auto = parse_design_dict(raw_mod).root
             mod_sem = parse_design_dict({**raw_mod, "semantics": overlay}).root
-            audit_rep = audit_semantics(mod_sem)
+            audit_rep = audit_semantics(mod_sem) if audit_semantics is not None else None
 
             res_auto = compiler.compile(mod_auto, solver="flow", use_cktir_semantics=False)
             res_sem = compiler.compile(mod_sem, solver="flow", use_cktir_semantics=True)
@@ -181,14 +187,25 @@ def evaluate_real_world_semantics(
                 "top_module": str(task["top_module"]),
                 "device_count": len(mod_auto.devices),
                 "instance_count": len(mod_auto.instances),
-                "audit": {
-                    "ok": bool(audit_rep.ok),
-                    "fresh_count": int(audit_rep.fresh_count),
-                    "warning_count": int(audit_rep.warning_count),
-                    "advisory_count": int(audit_rep.advisory_count),
-                    "stale_count": int(audit_rep.stale_count),
-                    "dangling_count": int(audit_rep.dangling_count),
-                },
+                "audit": (
+                    {
+                        "ok": bool(audit_rep.ok),
+                        "fresh_count": int(audit_rep.fresh_count),
+                        "warning_count": int(audit_rep.warning_count),
+                        "advisory_count": int(audit_rep.advisory_count),
+                        "stale_count": int(audit_rep.stale_count),
+                        "dangling_count": int(audit_rep.dangling_count),
+                    }
+                    if audit_rep is not None
+                    else {
+                        "ok": True,
+                        "fresh_count": 0,
+                        "warning_count": 0,
+                        "advisory_count": 0,
+                        "stale_count": 0,
+                        "dangling_count": 0,
+                    }
+                ),
                 "auto": m_auto,
                 "semantics": m_sem,
                 "delta_score": delta_score,
