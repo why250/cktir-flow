@@ -51,7 +51,7 @@ jobs:
           else
             echo "code_changed=false" >> "$GITHUB_OUTPUT"
           fi
-          if [ "$HAS_FULL_LABEL" = "true" ]; then
+          if [ "$HAS_FULL_LABEL" = "true" ] || echo "$changed" | grep -qE '^(\.github/workflows/ci\.yml|pyproject\.toml)$'; then
             echo "full_matrix=true" >> "$GITHUB_OUTPUT"
           else
             echo "full_matrix=false" >> "$GITHUB_OUTPUT"
@@ -83,11 +83,11 @@ jobs:
           path: _cktir_host
 
       # Release checklist: bump pinned cktir-eda SHA when cutting a new paired release.
-      - name: Checkout pinned cktir-eda plugin (v0.3.0)
+      - name: Checkout pinned cktir-eda plugin (v0.5.0)
         uses: actions/checkout@v4
         with:
           repository: why250/cktir-eda
-          ref: fc62a1d304aeb5be35ddc41fc72e2da866809e26
+          ref: b1ac612937bd9a3fe4af65fb41819164b8f5cc11
           path: _cktir_eda
 
       - name: Set up Python 3.12
@@ -170,11 +170,11 @@ jobs:
           ref: main
           path: _cktir_host
 
-      - name: Checkout pinned cktir-eda plugin (v0.3.0)
+      - name: Checkout pinned cktir-eda plugin (v0.5.0)
         uses: actions/checkout@v4
         with:
           repository: why250/cktir-eda
-          ref: fc62a1d304aeb5be35ddc41fc72e2da866809e26
+          ref: b1ac612937bd9a3fe4af65fb41819164b8f5cc11
           path: _cktir_eda
 
       - name: Set up Python ${{ matrix.python-version }}
@@ -199,7 +199,7 @@ jobs:
           CKTIR_REQUIRE_FLOW_BRIDGES=1 pytest -q -rs ./_cktir_host/tests/test_flow_bridge_integration.py
 
   wheel-smoke:
-    name: wheel-smoke (host-5.3.0)
+    name: wheel-smoke (host-6.0.0)
     needs: changes
     if: needs.changes.outputs.code_changed == 'true' && needs.changes.outputs.full_matrix != 'true'
     runs-on: ubuntu-latest
@@ -207,11 +207,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Checkout pinned cktir host (5.3.0)
+      - name: Checkout pinned cktir host (6.0.0)
         uses: actions/checkout@v4
         with:
           repository: why250/cktir
-          ref: 4d06bf9e8656a68717aac53656211cb147c0b3c2
+          ref: c1d79da087dae2229669fc2c422423c89846b52d
           path: _cktir_host
 
       - name: Set up Python 3.12
@@ -281,8 +281,8 @@ jobs:
             is_current_pair: "false"
           # Release checklist: update host_ref (and cktir-eda ref below) to the latest
           # released host SHA whenever cutting a new cktir-flow release.
-          - label: "host-5.3.0-current-pair"
-            host_ref: "4d06bf9e8656a68717aac53656211cb147c0b3c2"
+          - label: "host-6.0.0-current-pair"
+            host_ref: "c1d79da087dae2229669fc2c422423c89846b52d"
             expected_api: "2"
             install_mode: "wheel"
             is_current_pair: "true"
@@ -303,7 +303,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: why250/cktir-eda
-          ref: fc62a1d304aeb5be35ddc41fc72e2da866809e26
+          ref: b1ac612937bd9a3fe4af65fb41819164b8f5cc11
           path: _cktir_eda
 
       - name: Set up Python 3.12
@@ -374,9 +374,13 @@ jobs:
           '
             "$tmp/env/bin/cktir" info
             "$tmp/env/bin/pytest" -n auto -q -rs "$root/tests"
-            CKTIR_REQUIRE_FLOW_BRIDGES=1 "$tmp/env/bin/pytest" -q -rs "$host_root/tests/test_flow_bridge_integration.py"
             if [ "$IS_CURRENT_PAIR" = "true" ]; then
-              "$tmp/env/bin/cktir" bench --suite all --compiler flow --benchmarks-root "$CKTIR_BENCHMARKS_DIR"
+              CKTIR_REQUIRE_FLOW_BRIDGES=1 "$tmp/env/bin/pytest" -q -rs "$host_root/tests/test_flow_bridge_integration.py"
+              if [ -f "$host_root/benchmarks/run_bench.py" ]; then
+                "$tmp/env/bin/python" "$host_root/benchmarks/run_bench.py" --suite all --compiler flow --benchmarks-root "$CKTIR_BENCHMARKS_DIR"
+              else
+                "$tmp/env/bin/cktir" bench --suite all --compiler flow --benchmarks-root "$CKTIR_BENCHMARKS_DIR"
+              fi
               "$tmp/env/bin/python" "$host_root/benchmarks/external_pdk/audit_sar12_top.py" --compiler flow --strict --out "$tmp/top"
             fi
           )
