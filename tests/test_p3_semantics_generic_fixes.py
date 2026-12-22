@@ -35,11 +35,11 @@ def test_g3_auxiliary_rail_tie_block_omitted_and_core_projection_filters_refs() 
     sem = {
         "schema": "cktir-semantics/v0.2",
         "rails": {"power": ["VDD"], "ground": ["VSS"]},
-        "blocks": {
-            "active_core": ["M1", "M2"],
-            "well_ties": ["RTIE1", "RTIE2"],
-        },
-        "matching": [["M1", "M2"]],
+        "blocks": [
+            {"id": "active_core", "devices": ["M1", "M2"]},
+            {"id": "well_ties", "devices": ["RTIE1", "RTIE2"]},
+        ],
+        "matching": [{"devices": ["M1", "M2"]}],
     }
     mod = _with_semantics(parse_design_dict(raw).root, sem)
     seed = seed_plan_from_semantics(mod)
@@ -86,9 +86,12 @@ def test_g4_purely_passive_module_omits_groups_and_non_active_matching_not_mirro
     passive_sem = {
         "schema": "cktir-semantics/v0.2",
         "rails": {"ground": ["VSS"]},
-        "blocks": {"coil": ["L1", "L2"], "shunt": ["C1", "R1"]},
-        "matching": [["L1", "L2"]],
-        "signal_paths": [["IN", "L1", "MID", "L2", "OUT"]],
+        "blocks": [
+            {"id": "coil", "devices": ["L1", "L2"]},
+            {"id": "shunt", "devices": ["C1", "R1"]},
+        ],
+        "matching": [{"devices": ["L1", "L2"]}],
+        "signal_paths": [{"id": "main", "path": ["IN", "L1", "MID", "L2", "OUT"]}],
     }
     mod = _with_semantics(parse_design_dict(passive_raw).root, passive_sem)
     seed = seed_plan_from_semantics(mod)
@@ -114,7 +117,7 @@ def test_g4_purely_passive_module_omits_groups_and_non_active_matching_not_mirro
     inst_sem = {
         "schema": "cktir-semantics/v0.2",
         "rails": {"power": ["VDD"], "ground": ["VSS"]},
-        "matching": [["XUP", "XDN"]],
+        "matching": [{"devices": ["XUP", "XDN"]}],
     }
     inst_mod = _with_semantics(parse_design_dict(inst_raw).root, inst_sem)
     inst_seed = seed_plan_from_semantics(inst_mod)
