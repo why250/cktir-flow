@@ -14,6 +14,7 @@ def render_golden_vs_flow_html(
     git_sha: str = "",
     built_at: str = "",
     heldout_summary: dict[str, object] | None = None,
+    real_world_summary: dict[str, object] | None = None,
 ) -> str:
     """Render a self-contained, zero-CDN Milestone Human Golden vs cktir-flow comparison page."""
     data_json = json.dumps(records, ensure_ascii=False).replace("</script>", "<\\/script>")
@@ -32,6 +33,20 @@ def render_golden_vs_flow_html(
         held_pill = (
             '<span class="pill pass" title="Aggregate-only blind evaluation; no held-out circuits are shown">'
             f"Blind Held-Out Aggregate: {h_pass}/{h_tot} SVS · {h_ov}/{h_tot} 0-Overlap · Mean {h_mean:.1f}</span>"
+        )
+    rw_pill = ""
+    if real_world_summary:
+        rw_tot = int(real_world_summary.get("total_modules", 0))
+        rw_hg = int(real_world_summary.get("hard_gates_passed", 0))
+        rw_auto = float(real_world_summary.get("avg_auto_score", 0.0))
+        rw_sem = float(real_world_summary.get("avg_semantics_score", 0.0))
+        rw_delta = float(real_world_summary.get("avg_delta_sem_vs_auto", 0.0))
+        rw_pill = (
+            '<a class="pill pass" href="real_world_semantics.html" '
+            'style="text-decoration:none;" '
+            'title="Open interactive 20-module real-world Auto vs cktir.semantics comparison">'
+            f"Real-World {rw_tot}-Module Semantics: {rw_hg}/{rw_tot} SVS · "
+            f"Auto {rw_auto:.1f} → Sem {rw_sem:.1f} ({rw_delta:+.2f}) ↗</a>"
         )
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -144,6 +159,7 @@ def render_golden_vs_flow_html(
     <div class="milestone-kpis">
       <span class="pill">Curated Calibration: {cal_pass}/{cal_total} SVS · Mean {cal_mean:.1f}</span>
       {held_pill}
+      {rw_pill}
       <a class="pill" href="golden_vs_flow.html" style="text-decoration:none;color:#38bdf8;">Permalink</a>
     </div>
   </header>
