@@ -23,7 +23,6 @@ from .candidates import choose_candidate
 from .p1_topology import run_p1_topology
 from .p2_symmetry import run_p2_symmetry
 from .p3_boxing import run_p3_boxing
-from .p4_dummy_dock import attach_dummy_dock, build_active_core_module, detect_dummy_devices
 from .p4_orient import _align_vertical_channel_pins
 from .p4_parallel_fold import (
     apply_parallel_fold_postprocess,
@@ -31,7 +30,14 @@ from .p4_parallel_fold import (
     detect_parallel_fold_groups,
 )
 from .p4_placement import run_p4_placement
-from .p4_tap_dock import attach_tap_dock, build_core_without_taps, detect_tap_devices
+from .p4_side_dock import (
+    attach_dummy_dock,
+    attach_tap_dock,
+    build_active_core_module,
+    build_core_without_taps,
+    detect_dummy_devices,
+    detect_tap_devices,
+)
 from .p6_closure import run_p6_closure
 from .p7_annotate import run_p7_annotate
 from .semantic_plan import (

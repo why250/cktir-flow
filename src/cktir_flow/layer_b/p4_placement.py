@@ -6,7 +6,7 @@ from collections import defaultdict, deque
 from cktir.model import Module
 
 from ..config import FlowConfig
-from ..layer_a.primitives import count_overlaps
+from ..layer_a.primitives import SymbolRender, count_overlaps
 from ..layer_c import refine_slots_zero_regression, solve_vertical_jog_milp
 from ..layer_c.bridge_place import align_passive_bridge_chords
 from ..layer_c.corridor_expand import compact_wide_grid_placement
@@ -23,10 +23,13 @@ from .p4_arrays import (
 )
 from .p4_cmos_comb import is_pure_cmos_combinational, place_cmos_combinational_cell
 from .p4_digital import _place_cmos_digital_cell
-from .p4_hierarchical import place_connectivity_hierarchical
+from .p4_hierarchical import (
+    _place_hierarchical_top_chip,
+    _place_single_dut_testbench,
+    place_connectivity_hierarchical,
+)
 from .p4_orient import _align_horizontal_passives_to_corridors, _align_vertical_channel_pins
 from .p4_semantic import place_from_semantic_plan
-from .p4_testbench import _place_hierarchical_top_chip, _place_single_dut_testbench
 from .plan_complete import complete_partial_semantic_plan
 from .plan_overrides import enforce_plan_align_x
 from .semantic_plan import SemanticLayoutPlan
@@ -51,9 +54,7 @@ def _compute_dag_longest_path_columns(module: Module, snap: PassSnapshot) -> dic
     for u in sorted(nodes):
         for v in sorted(adj_full.get(u, ())):
             nets = edge_nets.get((u, v), set()) - cut_nets
-            if not nets:
-                continue
-            if u in adj_full.get(v, ()) and u > v:
+            if not nets or (u in adj_full.get(v, ()) and u > v):
                 continue
             dag_adj[u].add(v)
             indeg[v] = indeg.get(v, 0) + 1
@@ -94,6 +95,183 @@ def _compute_dag_longest_path_columns(module: Module, snap: PassSnapshot) -> dic
     return col
 
 
+def _evolve_p4(
+    snap: PassSnapshot,
+    col_map: dict[str, int],
+    *,
+    placed_devs: dict[str, SymbolRender] | None = None,
+    placed_insts: dict[str, SymbolRender] | None = None,
+    local_left: dict[str, tuple[float, float]] | None = None,
+    local_right: dict[str, tuple[float, float]] | None = None,
+    box_svg: tuple[str, ...] = (),
+    box_pairs: frozenset[tuple[str, str, str]] = frozenset(),
+    internal_nets: frozenset[str] = frozenset(),
+    strategy: str | None = None,
+    symmetry_pairs: tuple[SymmetryPair, ...] | None = None,
+) -> PassSnapshot:
+    extra: dict[str, object] = {}
+    if strategy is not None:
+        extra["placement_strategy"] = strategy
+    if symmetry_pairs is not None:
+        extra["symmetry_pairs"] = symmetry_pairs
+    return snap.evolve(
+        "P4",
+        column_map=tuple(sorted(col_map.items())),
+        placed_devs=tuple(sorted((placed_devs or {}).items())),
+        placed_insts=tuple(sorted((placed_insts or {}).items())),
+        local_left_ports=tuple(sorted((local_left or {}).items())),
+        local_right_ports=tuple(sorted((local_right or {}).items())),
+        box_internal_svg=box_svg,
+        box_routed_pairs=box_pairs,
+        internally_routed_nets=internal_nets,
+        **extra,
+    )
+
+
+def _merge_symmetry_pairs(
+    base_pairs: tuple[SymmetryPair, ...],
+    plan_pairs: tuple[tuple[str, str], ...],
+) -> tuple[SymmetryPair, ...]:
+    merged = list(base_pairs)
+    seen = {frozenset((sp.left_ref, sp.right_ref)) for sp in merged}
+    for left_ref, right_ref in plan_pairs:
+        key = frozenset((left_ref, right_ref))
+        if key not in seen:
+            seen.add(key)
+            merged.append(SymmetryPair(left_ref=left_ref, right_ref=right_ref, kind="semantic"))
+    return tuple(merged)
+
+
+def _dispatch_specialized_placement(
+    module: Module,
+    snap: PassSnapshot,
+    col_map: dict[str, int],
+    power_rails: set[str],
+    ground_rails: set[str],
+    cfg: FlowConfig,
+    hierarchical_mode: str | None,
+) -> PassSnapshot | None:
+    """Dispatch Ring-1 hierarchical/testbench and Ring-2 frozen zero-hint topology auto-placers."""
+    # 1. Differential / multi-row folded passive array (e.g., CDAC_ARRAY_8B)
+    folded_refs = {ref for grp in snap.folded_arrays for bank in grp.banks for ref in bank.member_refs}
+    if (
+        snap.folded_arrays
+        and not module.instances
+        and len(folded_refs) == len(module.devices)
+        and len(snap.folded_arrays) == 1
+    ):
+        placed_devs, local_left, local_right, box_svg, box_pairs = _place_folded_passive_array_module(
+            module, snap.folded_arrays[0], cfg
+        )
+        return _evolve_p4(
+            snap,
+            col_map,
+            placed_devs=placed_devs,
+            local_left=local_left,
+            local_right=local_right,
+            box_svg=tuple(box_svg),
+            box_pairs=frozenset(box_pairs),
+            internal_nets=frozenset(b.common_net for b in snap.folded_arrays[0].banks),
+            strategy="folded_array",
+        )
+
+    # 2. Structured multi-stage bit-slice hierarchical array (e.g., SAR_LOGIC_8B)
+    bit_slice = _detect_bit_slice_instance_matrix(module, col_map)
+    if bit_slice is not None:
+        prefixes, bits, cell_map = bit_slice
+        placed_insts, local_left, local_right, bus_svg, internal_nets = _place_bit_slice_instance_array(
+            module, prefixes, bits, cell_map, power_rails, ground_rails, cfg
+        )
+        return _evolve_p4(
+            snap,
+            col_map,
+            placed_insts=placed_insts,
+            local_left=local_left,
+            local_right=local_right,
+            box_svg=tuple(bus_svg),
+            internal_nets=internal_nets,
+            strategy="bit_slice_matrix",
+        )
+
+    # 3. Single-DUT testbench (e.g., SAR_ADC_8B_TB, OTA_CMFB_TB)
+    is_testbench_like = (not module.ports) or any(d.kind in ("vsrc", "isrc") for d in module.devices.values())
+    if len(module.instances) == 1 and len(module.devices) >= 6 and is_testbench_like:
+        placed_devs, placed_insts = _place_single_dut_testbench(module, power_rails, ground_rails, cfg)
+        return _evolve_p4(
+            snap,
+            col_map,
+            placed_devs=placed_devs,
+            placed_insts=placed_insts,
+            strategy="single_dut_tb",
+        )
+
+    # 4. Small hierarchical top-level chip (2..12 instances, e.g., SAR_ADC_8B_TOP)
+    if not module.devices and (
+        hierarchical_mode == "hierarchical_top"
+        or (hierarchical_mode is None and 2 <= len(module.instances) <= 12)
+    ):
+        placed_insts, local_left, local_right = _place_hierarchical_top_chip(module, power_rails, ground_rails, cfg)
+        return _evolve_p4(
+            snap,
+            col_map,
+            placed_insts=placed_insts,
+            local_left=local_left,
+            local_right=local_right,
+            strategy="hierarchical_top",
+        )
+
+    # 4a. Medium pure-hierarchical module (13..24 instances) via connectivity columns
+    if not module.devices and (
+        hierarchical_mode == "connectivity_hierarchical"
+        or (hierarchical_mode is None and 13 <= len(module.instances) <= 24)
+    ):
+        placed_insts, local_left, local_right = place_connectivity_hierarchical(
+            module, power_rails, ground_rails, cfg, _classify_instance_ports
+        )
+        return _evolve_p4(
+            snap,
+            col_map,
+            placed_insts=placed_insts,
+            local_left=local_left,
+            local_right=local_right,
+            strategy="connectivity_hierarchical",
+        )
+
+    # 4b. Multi-latch CMOS digital cell (e.g., SAR_SEQ_STAGE)
+    cc_count = sum(1 for mt in snap.motifs if mt.kind == "cross_coupled_pair")
+    if (
+        not module.instances
+        and len(module.devices) >= 24
+        and cc_count >= 2
+        and all(d.kind.lower() in {"nmos", "pmos"} for d in module.devices.values())
+    ):
+        placed_devs, box_svg, box_pairs = _place_cmos_digital_cell(module, snap, power_rails, ground_rails, cfg)
+        return _evolve_p4(
+            snap,
+            col_map,
+            placed_devs=placed_devs,
+            box_svg=tuple(box_svg),
+            box_pairs=frozenset(box_pairs),
+            strategy="cmos_digital",
+        )
+
+    # 4c. Pure CMOS combinational gate cell (e.g., 26T Full Adder, Approx Sum)
+    if cfg.enable_cmos_combinational_placer and is_pure_cmos_combinational(module, snap.motifs):
+        placed_devs, box_svg, box_pairs = place_cmos_combinational_cell(
+            module, snap, power_rails, ground_rails, cfg, col_map=col_map
+        )
+        return _evolve_p4(
+            snap,
+            col_map,
+            placed_devs=placed_devs,
+            box_svg=tuple(box_svg),
+            box_pairs=frozenset(box_pairs),
+            strategy="cmos_combinational",
+        )
+
+    return None
+
+
 def run_p4_placement(
     module: Module,
     snap: PassSnapshot,
@@ -111,11 +289,7 @@ def run_p4_placement(
     ground_rails = set(snap.ground_rails)
 
     # 0. Explicit coordinate-free semantic layout plan (flat, hierarchical, or mixed placement)
-    if (
-        cfg.enable_semantic_plan
-        and semantic_plan is not None
-        and (module.devices or module.instances)
-    ):
+    if cfg.enable_semantic_plan and semantic_plan is not None and (module.devices or module.instances):
         eff_plan = semantic_plan
         if semantic_plan.partial:
             base_snap = run_p4_placement(
@@ -126,20 +300,10 @@ def run_p4_placement(
                 hierarchical_mode=hierarchical_mode,
                 semantic_plan=None,
             )
-            merged_base_sym = list(base_snap.symmetry_pairs)
-            seen_base_sym = {frozenset((sp.left_ref, sp.right_ref)) for sp in merged_base_sym}
-            for left_ref, right_ref in semantic_plan.symmetry_pairs:
-                key = frozenset((left_ref, right_ref))
-                if key not in seen_base_sym:
-                    seen_base_sym.add(key)
-                    merged_base_sym.append(SymmetryPair(left_ref=left_ref, right_ref=right_ref, kind="semantic"))
+            merged_base_sym = _merge_symmetry_pairs(base_snap.symmetry_pairs, semantic_plan.symmetry_pairs)
             if not semantic_plan.placements and (
                 bool(base_snap.box_internal_svg)
-                or (
-                    semantic_plan.density == "normal"
-                    and not semantic_plan.groups
-                    and semantic_pitch_step == 0
-                )
+                or (semantic_plan.density == "normal" and not semantic_plan.groups and semantic_pitch_step == 0)
             ):
                 placed_devs = dict(base_snap.placed_devs)
                 placed_insts = dict(base_snap.placed_insts)
@@ -155,7 +319,7 @@ def run_p4_placement(
                 return base_snap.evolve(
                     "P4",
                     placed_devs=tuple(sorted(placed_devs.items())),
-                    symmetry_pairs=tuple(merged_base_sym),
+                    symmetry_pairs=merged_base_sym,
                 )
             eff_plan = complete_partial_semantic_plan(
                 module,
@@ -174,13 +338,7 @@ def run_p4_placement(
             power_rails=power_rails,
             ground_rails=ground_rails,
         )
-        merged_sym = list(snap.symmetry_pairs)
-        seen_sym = {frozenset((sp.left_ref, sp.right_ref)) for sp in merged_sym}
-        for left_ref, right_ref in semantic_plan.symmetry_pairs:
-            key = frozenset((left_ref, right_ref))
-            if key not in seen_sym:
-                seen_sym.add(key)
-                merged_sym.append(SymmetryPair(left_ref=left_ref, right_ref=right_ref, kind="semantic"))
+        merged_sym = _merge_symmetry_pairs(snap.symmetry_pairs, semantic_plan.symmetry_pairs)
         sem_devs = dict(sem_res.placed_devs)
         if cfg.enable_semantic_plan_milp and sem_devs and not module.instances:
             all_rails = power_rails | ground_rails
@@ -201,220 +359,37 @@ def run_p4_placement(
             )
             pre_read = audit_semantic_readability(module, sem_devs, power_rails, ground_rails)
             milp_sem = solve_vertical_jog_milp(
-                module,
-                sem_devs,
-                all_rails,
-                solver_mode=solver,
-                config=cfg,
-                bias_locked_refs=sym_locked,
+                module, sem_devs, all_rails, solver_mode=solver, config=cfg, bias_locked_refs=sym_locked
             )
             if count_overlaps([sr.bbox for sr in milp_sem.placed_devs.values()]) == 0:
-                post_read = audit_semantic_readability(
-                    module, milp_sem.placed_devs, power_rails, ground_rails
-                )
+                post_read = audit_semantic_readability(module, milp_sem.placed_devs, power_rails, ground_rails)
                 if post_read.passed or not pre_read.passed:
                     sem_devs = dict(milp_sem.placed_devs)
-            _align_vertical_channel_pins(
-                module,
-                sem_devs,
-                dict(sem_res.placed_insts),
-                slot_lookup,
-                power_rails,
-                ground_rails,
-            )
-            _align_horizontal_passives_to_corridors(
-                module,
-                sem_devs,
-                dict(sem_res.placed_insts),
-                slot_lookup,
-                power_rails,
-                ground_rails,
-            )
+            sem_insts = dict(sem_res.placed_insts)
+            _align_vertical_channel_pins(module, sem_devs, sem_insts, slot_lookup, power_rails, ground_rails)
+            _align_horizontal_passives_to_corridors(module, sem_devs, sem_insts, slot_lookup, power_rails, ground_rails)
             for ref, locked_sym in locked_snap.items():
                 sem_devs[ref] = locked_sym
             if eff_plan.align_x:
                 enforce_plan_align_x(
-                    sem_devs,
-                    dict(sem_res.placed_insts),
-                    eff_plan.align_x,
-                    module,
-                    slot_map=slot_lookup,
-                    grid_unit=int(cfg.grid_unit),
+                    sem_devs, sem_insts, eff_plan.align_x, module, slot_map=slot_lookup, grid_unit=int(cfg.grid_unit)
                 )
-        return snap.evolve(
-            "P4",
-            column_map=tuple(sorted(sem_res.col_map.items())),
-            placed_devs=tuple(sorted(sem_devs.items())),
-            placed_insts=tuple(sorted(sem_res.placed_insts.items())),
-            symmetry_pairs=tuple(merged_sym),
-            local_left_ports=(),
-            local_right_ports=(),
-            placement_strategy="semantic_plan_v1",
-            box_internal_svg=(),
-            box_routed_pairs=frozenset(),
-            internally_routed_nets=frozenset(),
+        return _evolve_p4(
+            snap,
+            sem_res.col_map,
+            placed_devs=sem_devs,
+            placed_insts=dict(sem_res.placed_insts),
+            strategy="semantic_plan_v1",
+            symmetry_pairs=merged_sym,
         )
 
-    # 1. Differential / multi-row folded passive array (e.g., CDAC_ARRAY_8B)
-    folded_refs = {
-        ref for grp in snap.folded_arrays for bank in grp.banks for ref in bank.member_refs
-    }
-    if (
-        snap.folded_arrays
-        and not module.instances
-        and len(folded_refs) == len(module.devices)
-        and len(snap.folded_arrays) == 1
-    ):
-        placed_devs, local_left, local_right, box_svg, box_pairs = _place_folded_passive_array_module(
-            module, snap.folded_arrays[0], cfg
-        )
-        return snap.evolve(
-            "P4",
-            column_map=tuple(sorted(col_map.items())),
-            placed_devs=tuple(sorted(placed_devs.items())),
-            placed_insts=(),
-            placement_strategy="folded_array",
-            local_left_ports=tuple(sorted(local_left.items())),
-            local_right_ports=tuple(sorted(local_right.items())),
-            box_internal_svg=tuple(box_svg),
-            box_routed_pairs=frozenset(box_pairs),
-            internally_routed_nets=frozenset(b.common_net for b in snap.folded_arrays[0].banks),
-        )
-
-    # 2. Structured multi-stage bit-slice hierarchical array (e.g., SAR_LOGIC_8B)
-    bit_slice = _detect_bit_slice_instance_matrix(module, col_map)
-    if bit_slice is not None:
-        prefixes, bits, cell_map = bit_slice
-        placed_insts, local_left, local_right, bus_svg, internal_nets = _place_bit_slice_instance_array(
-            module,
-            prefixes,
-            bits,
-            cell_map,
-            power_rails,
-            ground_rails,
-            cfg,
-        )
-        return snap.evolve(
-            "P4",
-            column_map=tuple(sorted(col_map.items())),
-            placed_devs=(),
-            placed_insts=tuple(sorted(placed_insts.items())),
-            local_left_ports=tuple(sorted(local_left.items())),
-            local_right_ports=tuple(sorted(local_right.items())),
-            box_internal_svg=tuple(bus_svg),
-            placement_strategy="bit_slice_matrix",
-            box_routed_pairs=frozenset(),
-            internally_routed_nets=internal_nets,
-        )
-
-    # 3. Single-DUT testbench (e.g., SAR_ADC_8B_TB, OTA_CMFB_TB)
-    is_testbench_like = (not module.ports) or any(
-        d.kind in ("vsrc", "isrc") for d in module.devices.values()
+    specialized = _dispatch_specialized_placement(
+        module, snap, col_map, power_rails, ground_rails, cfg, hierarchical_mode
     )
-    if len(module.instances) == 1 and len(module.devices) >= 6 and is_testbench_like:
-        placed_devs, placed_insts = _place_single_dut_testbench(module, power_rails, ground_rails, cfg)
-        return snap.evolve(
-            "P4",
-            column_map=tuple(sorted(col_map.items())),
-            placed_devs=tuple(sorted(placed_devs.items())),
-            placed_insts=tuple(sorted(placed_insts.items())),
-            local_left_ports=(),
-            placement_strategy="single_dut_tb",
-            local_right_ports=(),
-            box_internal_svg=(),
-            box_routed_pairs=frozenset(),
-            internally_routed_nets=frozenset(),
-        )
+    if specialized is not None:
+        return specialized
 
-    # 4. Small hierarchical top-level chip (2..12 instances, e.g., SAR_ADC_8B_TOP)
-    if (
-        not module.devices
-        and (
-            hierarchical_mode == "hierarchical_top"
-            or (hierarchical_mode is None and 2 <= len(module.instances) <= 12)
-        )
-    ):
-        placed_insts, local_left, local_right = _place_hierarchical_top_chip(
-            module, power_rails, ground_rails, cfg
-        )
-        return snap.evolve(
-            "P4",
-            placement_strategy="hierarchical_top",
-            column_map=tuple(sorted(col_map.items())),
-            placed_devs=(),
-            placed_insts=tuple(sorted(placed_insts.items())),
-            local_left_ports=tuple(sorted(local_left.items())),
-            local_right_ports=tuple(sorted(local_right.items())),
-            box_internal_svg=(),
-            box_routed_pairs=frozenset(),
-            internally_routed_nets=frozenset(),
-        )
-
-    # 4a. Medium pure-hierarchical module (13..24 instances) via connectivity columns
-    if (
-        not module.devices
-        and (
-            hierarchical_mode == "connectivity_hierarchical"
-            or (hierarchical_mode is None and 13 <= len(module.instances) <= 24)
-        )
-    ):
-        placed_insts, local_left, local_right = place_connectivity_hierarchical(
-            module, power_rails, ground_rails, cfg, _classify_instance_ports
-        )
-        return snap.evolve(
-            "P4",
-            placement_strategy="connectivity_hierarchical",
-            column_map=tuple(sorted(col_map.items())),
-            placed_devs=(),
-            placed_insts=tuple(sorted(placed_insts.items())),
-            local_left_ports=tuple(sorted(local_left.items())),
-            local_right_ports=tuple(sorted(local_right.items())),
-            box_internal_svg=(),
-            box_routed_pairs=frozenset(),
-            internally_routed_nets=frozenset(),
-        )
-
-    # 4b. Multi-latch CMOS digital cell (e.g., SAR_SEQ_STAGE)
-    cc_count = sum(1 for mt in snap.motifs if mt.kind == "cross_coupled_pair")
-    if (
-        not module.instances
-        and len(module.devices) >= 24
-        and cc_count >= 2
-        and all(d.kind.lower() in {"nmos", "pmos"} for d in module.devices.values())
-    ):
-        placed_devs, box_svg, box_pairs = _place_cmos_digital_cell(module, snap, power_rails, ground_rails, cfg)
-        return snap.evolve(
-            "P4",
-            column_map=tuple(sorted(col_map.items())),
-            placed_devs=tuple(sorted(placed_devs.items())),
-            placed_insts=(),
-            local_left_ports=(),
-            local_right_ports=(),
-            box_internal_svg=tuple(box_svg),
-            placement_strategy="cmos_digital",
-            box_routed_pairs=frozenset(box_pairs),
-            internally_routed_nets=frozenset(),
-        )
-
-    # 4c. Pure CMOS combinational gate cell (e.g., 26T Full Adder, Approx Sum)
-    if cfg.enable_cmos_combinational_placer and is_pure_cmos_combinational(module, snap.motifs):
-        placed_devs, box_svg, box_pairs = place_cmos_combinational_cell(
-            module, snap, power_rails, ground_rails, cfg, col_map=col_map
-        )
-        return snap.evolve(
-            "P4",
-            column_map=tuple(sorted(col_map.items())),
-            placed_devs=tuple(sorted(placed_devs.items())),
-            placed_insts=(),
-            local_left_ports=(),
-            local_right_ports=(),
-            box_internal_svg=tuple(box_svg),
-            placement_strategy="cmos_combinational",
-            box_routed_pairs=frozenset(box_pairs),
-            internally_routed_nets=frozenset(),
-        )
-
-    # 5. General analog & hierarchical placement + Layer C (L-BFGS-B slot refinement + deterministic MILP)
+    # 5. General analog & hierarchical placement + Layer C (slot refinement + deterministic MILP)
     all_rails = power_rails | ground_rails
     active_solver = HighsMilpPlacementSolver() if solver == "milp" else GridSlotPlacementSolver()
     placement = active_solver.solve(
@@ -436,29 +411,15 @@ def run_p4_placement(
     locked_refs = frozenset(motif_locked)
 
     refined = refine_slots_zero_regression(
-        module,
-        placement.placed_devs,
-        placement.placed_insts,
-        all_rails,
-        config=cfg,
-        locked_refs=locked_refs,
+        module, placement.placed_devs, placement.placed_insts, all_rails, config=cfg, locked_refs=locked_refs
     )
     pre_milp_devs = refined.placed_devs
     if cfg.enable_bridge_chord_placement and pre_milp_devs and not module.instances:
         pre_milp_devs, _ = align_passive_bridge_chords(
-            module,
-            pre_milp_devs,
-            power_rails,
-            ground_rails,
-            grid_unit=cfg.grid_unit,
+            module, pre_milp_devs, power_rails, ground_rails, grid_unit=cfg.grid_unit
         )
     milp_res = solve_vertical_jog_milp(
-        module,
-        pre_milp_devs,
-        all_rails,
-        solver_mode=solver,
-        config=cfg,
-        bias_locked_refs=locked_refs,
+        module, pre_milp_devs, all_rails, solver_mode=solver, config=cfg, bias_locked_refs=locked_refs
     )
     final_devs, final_insts, compacted = compact_wide_grid_placement(
         module,
@@ -479,20 +440,10 @@ def run_p4_placement(
             | {sp.right_ref for sp in snap.symmetry_pairs}
         )
         oriented_devs = optimize_device_orientations(
-            module,
-            final_devs,
-            final_insts,
-            locked_refs=locked,
-            rails=all_rails,
-            grid_unit=cfg.grid_unit,
+            module, final_devs, final_insts, locked_refs=locked, rails=all_rails, grid_unit=cfg.grid_unit
         )
         swapped_devs = refine_band_x_order(
-            module,
-            oriented_devs,
-            final_insts,
-            locked_refs=locked,
-            rails=all_rails,
-            grid_unit=cfg.grid_unit,
+            module, oriented_devs, final_insts, locked_refs=locked, rails=all_rails, grid_unit=cfg.grid_unit
         )
         if any(
             swapped_devs[k].bbox != final_devs[k].bbox or swapped_devs[k].pins != final_devs[k].pins
@@ -502,52 +453,28 @@ def run_p4_placement(
             oriented_changed = True
     if cfg.enable_post_wrap_milp and (compacted or oriented_changed):
         post_milp = solve_vertical_jog_milp(
-            module,
-            final_devs,
-            all_rails,
-            solver_mode=solver,
-            config=cfg,
-            bias_locked_refs=locked_refs,
+            module, final_devs, all_rails, solver_mode=solver, config=cfg, bias_locked_refs=locked_refs
         )
         final_devs = post_milp.placed_devs
     box_svg = () if compacted else tuple(placement.box_internal_svg)
     box_pairs = frozenset() if compacted else frozenset(placement.box_routed_pairs)
     final_devs = dict(final_devs)
     box_locked = (
-        frozenset(
-            ref.split(":", 1)[0]
-            for _net, a, b in box_pairs
-            for ref in (a, b)
-        )
+        frozenset(ref.split(":", 1)[0] for _net, a, b in box_pairs for ref in (a, b))
         if box_svg
         else frozenset()
     )
-    _align_vertical_channel_pins(
-        module,
-        final_devs,
-        final_insts,
-        {},
-        power_rails,
-        ground_rails,
-        locked_refs=box_locked,
-    )
+    _align_vertical_channel_pins(module, final_devs, final_insts, {}, power_rails, ground_rails, locked_refs=box_locked)
     _align_horizontal_passives_to_corridors(
-        module,
-        final_devs,
-        final_insts,
-        {},
-        power_rails,
-        ground_rails,
-        locked_refs=box_locked,
+        module, final_devs, final_insts, {}, power_rails, ground_rails, locked_refs=box_locked
     )
-    return snap.evolve(
-        "P4",
-        column_map=tuple(sorted(col_map.items())),
-        placed_devs=tuple(sorted(final_devs.items())),
-        placed_insts=tuple(sorted(final_insts.items())),
-        local_left_ports=tuple(sorted(placement.local_left_ports.items())),
-        local_right_ports=tuple(sorted(placement.local_right_ports.items())),
-        box_internal_svg=box_svg,
-        box_routed_pairs=box_pairs,
-        internally_routed_nets=frozenset(),
+    return _evolve_p4(
+        snap,
+        col_map,
+        placed_devs=final_devs,
+        placed_insts=final_insts,
+        local_left=placement.local_left_ports,
+        local_right=placement.local_right_ports,
+        box_svg=box_svg,
+        box_pairs=box_pairs,
     )

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from cktir.model import Device, Module, Port
 
 from cktir_flow.layer_a.primitives import render_device_symbol
-from cktir_flow.layer_b.p4_dummy_dock import _pick_safe_anchor_stub
+from cktir_flow.layer_b.p4_side_dock import _pick_safe_anchor_stub
 from cktir_flow.layer_c.visibility_compact import compact_excess_canyons_2d
 from cktir_flow.layer_d.semantic_audit import audit_intercolumn_bus_excess_bends
 

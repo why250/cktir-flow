@@ -13,20 +13,18 @@ import cktir_flow
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 
-MAX_SRC_RAW_LOC = 27_500
+MAX_SRC_RAW_LOC = 27_000
 
 ALLOWED_P4_MODULES = frozenset({
     "p4_arrays",
     "p4_cmos_comb",
     "p4_digital",
-    "p4_dummy_dock",
     "p4_hierarchical",
     "p4_orient",
     "p4_parallel_fold",
     "p4_placement",
     "p4_semantic",
-    "p4_tap_dock",
-    "p4_testbench",
+    "p4_side_dock",
 })
 
 ALLOWED_EXPORT_MODULES = frozenset({
