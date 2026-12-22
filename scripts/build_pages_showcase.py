@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from _common import git_sha, load_manifest_entries, load_root_module
+from _common.real_world_template import render_real_world_semantics_html
 from _common.showcase_data import (
     CURATED_CALIBRATION,
     CURATED_CALIBRATION_PLANS,
@@ -31,6 +32,7 @@ from cktir_flow.layer_d import (
     evaluate_calibration_pairs,
     extract_layout_features,
 )
+from eval_real_world_semantics import evaluate_real_world_semantics
 
 __all__ = [
     "CURATED_CALIBRATION",
@@ -233,6 +235,10 @@ def build_showcase(
     copy_demo_dir: Path | None = None,
     benchmarks_dir: Path | None = None,
     include_heldout_aggregate: bool = True,
+    cktir_repo: Path | None = None,
+    serdes_repo: Path | None = None,
+    sg13g2_repo: Path | None = None,
+    overlays_dir: Path | None = None,
 ) -> Path:
     """Build the Milestone Golden-vs-Flow comparison site directly at index.html (and golden_vs_flow.html)."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -251,12 +257,43 @@ def build_showcase(
         raise RuntimeError(f"No golden circuits could be compiled from manifest: {manifest_path}")
 
     heldout_summary = _compute_heldout_aggregate(manifest_path) if include_heldout_aggregate else None
+    sha_val = git_sha(default="", use_env=True)
+    built_val = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+    real_world_agg: dict[str, object] | None = None
+    if cktir_repo is not None and serdes_repo is not None and sg13g2_repo is not None:
+        resolved_ov_dir = overlays_dir or (cktir_repo / "benchmarks" / "external_rf" / "semantics_overlays")
+        sources_json = cktir_repo / "benchmarks" / "external_rf" / "sources.json"
+        if sources_json.is_file() and resolved_ov_dir.is_dir() and any(resolved_ov_dir.glob("*.semantics.json")):
+            rw_summary, rw_visuals = evaluate_real_world_semantics(
+                cktir_repo=cktir_repo,
+                serdes_repo=serdes_repo,
+                sg13g2_repo=sg13g2_repo,
+                overlays_dir=resolved_ov_dir,
+                include_svgs=True,
+            )
+            if rw_summary["aggregates"]["total_modules"] > 0:
+                real_world_agg = rw_summary["aggregates"]
+                (out_dir / "real_world_semantics_summary.json").write_text(
+                    json.dumps(rw_summary, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                rw_html = render_real_world_semantics_html(
+                    rw_summary,
+                    rw_visuals,
+                    version=__version__,
+                    git_sha=sha_val,
+                    built_at=built_val,
+                )
+                (out_dir / "real_world_semantics.html").write_text(rw_html, encoding="utf-8")
+
     rendered = render_golden_vs_flow_html(
         records,
         version=__version__,
-        git_sha=git_sha(default="", use_env=True),
-        built_at=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+        git_sha=sha_val,
+        built_at=built_val,
         heldout_summary=heldout_summary,
+        real_world_summary=real_world_agg,
     )
 
     (out_dir / "index.html").write_text(rendered, encoding="utf-8")
@@ -276,10 +313,21 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional cktir benchmarks/ directory to re-render demo schematics live",
     )
+    parser.add_argument("--cktir-repo", type=Path, default=None, help="Optional why250/cktir checkout for real-world semantics dashboard")
+    parser.add_argument("--serdes-repo", type=Path, default=None, help="Optional why250/serdes_sky130 checkout")
+    parser.add_argument("--sg13g2-repo", type=Path, default=None, help="Optional why250/SG13G2_2.4GHz_LC_VCO_FPLL checkout")
+    parser.add_argument("--overlays-dir", type=Path, default=None, help="Optional override directory for *.semantics.json overlays")
     args = parser.parse_args(argv)
 
     out_html = build_showcase(
-        args.manifest, args.out_dir, copy_demo_dir=args.copy_demo_dir, benchmarks_dir=args.benchmarks_dir
+        args.manifest,
+        args.out_dir,
+        copy_demo_dir=args.copy_demo_dir,
+        benchmarks_dir=args.benchmarks_dir,
+        cktir_repo=args.cktir_repo,
+        serdes_repo=args.serdes_repo,
+        sg13g2_repo=args.sg13g2_repo,
+        overlays_dir=args.overlays_dir,
     )
     print(f"Built {out_html} ({out_html.stat().st_size:,} bytes) using cktir-flow v{__version__}")
     return 0

@@ -149,7 +149,9 @@ jobs:
         env:
           CKTIR_BENCHMARKS_DIR: ${{ github.workspace }}/_cktir_host/benchmarks
         run: |
-          if cktir bench --help >/dev/null 2>&1; then
+          if [ -f ./_cktir_host/benchmarks/run_bench.py ]; then
+            python ./_cktir_host/benchmarks/run_bench.py --suite all --compiler flow --benchmarks-root "$CKTIR_BENCHMARKS_DIR"
+          else
             cktir bench --suite all --compiler flow --benchmarks-root "$CKTIR_BENCHMARKS_DIR"
           fi
           python ./_cktir_host/benchmarks/external_pdk/audit_sar12_top.py --compiler flow --strict --out "$(mktemp -d)"
