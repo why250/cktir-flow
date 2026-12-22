@@ -4,14 +4,25 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 
 > **Live Interactive Showcase (zero-install):** [Compare Human Golden vs. `cktir-flow` (including 3-Way Semantic Plan view) & explore StrongARM, RRIO OpAmp, and 8-Bit SAR ADC schematics in your browser](https://why250.github.io/cktir-flow/).
 
-`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture — deterministically out of the box, or guided by coordinate-free `semantic-layout-plan-v1..v3` sidecar plans.
+> **Foundational Charter:** Read the position paper on **gauge-invariant analog schematic textualization** (`I(S) = E (+) M (+) T (+) G_gauge`, analog visual grammar axioms, and PR semantic/visual diff contracts) in [`why250/cktir`](https://github.com/why250/cktir/blob/main/docs/papers/gauge-invariant-analog-schematic-textualization.md).
+
+`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture — deterministically out of the box, or guided by coordinate-free `semantic-layout-plan-v1..v3` sidecar plans and `cktir.semantics` overlays.
+
+## Three-Repository Ecosystem
+
+| Repository | Subspace / Role | Core Responsibility | Install |
+|---|---|---|---|
+| **[`why250/cktir`](https://github.com/why250/cktir)** | $\mathcal{E} \oplus \mathcal{M}$ · Language Kernel & Contracts | Coordinate-free Circuit IR (`cktir/v0.2`), zero-hash `semantics` & `G_sig` verification, `1-WL SVS`, `ngspice`/`Xyce` `@spec` signoff kernel, MCP server (`11` core / `21` full), and `API_VERSION = 2` plugin protocols (zero runtime deps; built-in `spice`, `sky130`, `rnl`) | `pip install cktir` |
+| **[`why250/cktir-flow`](https://github.com/why250/cktir-flow)** *(this repo)* | $\mathcal{T} \to \mathcal{G}_{\text{gauge}}$ · Schematic Compiler | Deterministic analog/mixed-signal schematic placement (`P1–P7` + MILP), negotiated orthogonal routing, zero-trust Layer D auditing, `ModuleGeometryPlan` handoff, and interactive Web Viewer | `pip install "cktir[schematic]"` |
+| **[`why250/cktir-eda`](https://github.com/why250/cktir-eda)** | Ring-3 · Native EDA & Interchange Bridges | Bidirectional `Xschem`, `KiCad`, and `LTspice` frontends/backends, `VLSIR` & physical `layout_constraints`, plus `flow-rnl` / `flow-canvas` / `eda_source_v3` geometry exporters | `pip install "cktir[eda]"` |
 
 ## Long-Term Vision & Positioning
 
 `cktir-flow` is designed to be **the LaTeX / browser layout engine for analog & mixed-signal schematics**—a deterministic typesetting kernel, SVS referee, and multi-EDA geometry compiler that gets **more valuable as frontier LLMs/VLMs grow stronger**, rather than competing with them on raw aesthetic intuition:
 
 - **Upward-Open Control (3-Level Progressive Override):** Smoothly scales from zero-coordinate macro semantics (`Level 1`), to optional fine-grained geometric/routing overrides where `cktir-flow` acts as a Legalizer + Completer (`Level 2`), to VLM-in-the-loop visual critique & incremental refinement (`Level 3`).
-- **Deterministic Guarantees That Models Cannot Replace:** Strict integer-grid snapping (`GRID_UNIT = 20`), zero-overlap legalization, negotiated orthogonal routing, zero-trust Layer D SVS verification (`0` opens / `0` shorts / `0` crossings), and deterministic `ModuleGeometryPlan` handoff into real EDA tools (KiCad, Xschem, LTspice, RNL).
+- **Deterministic Guarantees That Models Cannot Replace:** Strict integer-grid snapping (`GRID_UNIT = 20`), zero-overlap legalization, negotiated orthogonal routing, zero-trust Layer D SVS verification (`0` opens / `0` shorts / `0` crossings), and deterministic `ModuleGeometryPlan` handoff into real EDA tools (`Xschem`, `KiCad`, `LTspice`, `RNL`, `Canvas JSON`).
+- **Scope & Ring-3 Boundary (`v0.28.0`):** `cktir-flow` owns deterministic layout/routing (`ModuleGeometryPlan` + audited SVG/HTML) under a strict Three-Ring raw LOC budget (`<= 26,250` raw LOC across `96` files). External EDA interchange exporters (`flow-rnl`, `flow-canvas`, and `eda_source_v3`) live in [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`), with lazy forwarding shims kept in `cktir_flow.export` for backward compatibility.
 
 See [Architecture Overview](docs/architecture.md), [CLI & Export Formats](docs/cli-and-exports.md), and the archived [v0.27+ Progressive Override & VLM-in-the-Loop Roadmap](docs/plans/archive/v027-progressive-override-and-vlm-loop-plan.md).
 
@@ -42,9 +53,9 @@ cktir info
 
 ## Host Compatibility Policy
 
-- **Declared floor (`pyproject.toml`):** `cktir>=4.1.0`, covering CktIR schematic API v2 (`4.x`, `5.x`). API v1 (`3.8.x`) support was dropped in `0.20.3` after the pinned host-3.8.0 wheel job failed design validation in `export_eda_source_v3`.
-- **Upper-bound decision:** `pyproject.toml` deliberately omits a hard upper bound on `cktir` so patch and minor host releases install cleanly without artificial resolver conflicts. Instead, `cktir-flow` relies on the explicit runtime `API_VERSION` contract check (`API_VERSION == 2`) and CI matrix gating so any future incompatible `API_VERSION` bump (e.g., API v3) fails fast and visibly.
-- **CI verification:** Paired wheel CI tests pinned host wheels for the API v2 floor (`4.1.0`) and the current released host pair (`5.3.0`), plus moving host `main` and a negative resolver test verifying that `cktir<4.1.0` is rejected because of `cktir>=4.1.0`.
+- **Declared floor (`pyproject.toml`):** `cktir>=4.1.0`, covering CktIR schematic API v2 (`4.x`, `5.x`, `6.x`). API v1 (`3.8.x`) support was dropped in `0.20.3` after the pinned host-3.8.0 wheel job failed design validation in `export_eda_source_v3`.
+- **Upper-bound decision:** `pyproject.toml` deliberately omits a hard upper bound on `cktir` so patch, minor, and API-v2-compatible major host releases (`6.0.0+`) install cleanly without artificial resolver conflicts. Instead, `cktir-flow` relies on the explicit runtime `API_VERSION` contract check (`API_VERSION == 2`) and CI matrix gating so any future incompatible `API_VERSION` bump (e.g., API v3) fails fast and visibly.
+- **CI verification:** Paired wheel CI tests pinned host wheels for the API v2 floor (`4.1.0`) and the current released host pair (`6.0.0`), plus moving host `main` and a negative resolver test verifying that `cktir<4.1.0` is rejected because of `cktir>=4.1.0`.
 - **When the floor moves:** The `cktir>=4.1.0` floor is raised only when `cktir-flow` drops support for the oldest verified host or adopts a required host API introduced in a newer `cktir` release; `pyproject.toml`, this policy section, and the unsupported-host CI check are updated together (enforced by `tests/test_packaging_hygiene.py`).
 
 ## Usage
@@ -136,12 +147,13 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
    - Single-parse `ParsedSchematicScene` (`layer_d/scene.py`) powering non-negative defect rates (`wire`, `align`, `flow`, `power`, `struct`, `space`, `text`, `conv`) where zero defects = 100.0, paired with zero-floor hard gates (opens, shorts, overlaps, label/VDD text crossings, inverted devices above VDD, floating ports, `viewBox` clipping).
    - Micro-geometry, orientation, semantic, and routing-aesthetics audits (`short_jog_stubs`, `parallel_double_lines`) calibrated against the 165-circuit CC0-1.0 [Human Golden Schematic Corpus](https://github.com/why250/cktir-golden-schematics).
 
-## Benchmarks & Golden Calibration (`v0.23.0`)
+## Benchmarks & Golden Calibration (`v0.28.0`)
 
 | Evaluation Suite | Result | Key Metrics |
 | :--- | :--- | :--- |
 | **Internal Core (`analog_ip` + `sar_adc`)** | **`23/23` pass** | 100% hard gates, 0 overlaps, 0 clipping, 0 VDD crossings |
 | **Internal Tier 2 & Tier 3 (`sar12`, mixed-signal)** | **`16/16` pass** | `12/12` Tier 2 + `4/4` Tier 3 (`39/39` total internal suite) |
+| **Real-World Semantics Closed Loop (`external_rf`)** | **`20` modules** | `12` SKY130 SerDes 5G + `8` SG13G2 FPLL driven by SSOT `cktir.semantics` overlays (`cktir#138`, `cktir-flow#128–#129`) |
 | **Held-Out Golden Calibration (`n=49`, CC0-1.0)** | **`93.9%` pairwise** | Calibrated against `why250/cktir-golden-schematics` (`Mean Gap +16.85`) |
 | **Hierarchical Semantic Plan (`sar_adc_top`, 7 insts)** | **`hard_gates_passed`** | `0` overlaps, column-directed ports via `semantic-layout-plan-v1` |
 
