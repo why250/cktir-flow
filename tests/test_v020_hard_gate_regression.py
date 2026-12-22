@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from cktir.bench import compile_schematic, import_spice_file, load_design
+from cktir import compile_schematic, import_spice_file, load_design
 from cktir.model import Device, Module, Port
 
 from cktir_flow.layer_d.scorer import audit_svg_connectivity

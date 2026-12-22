@@ -85,7 +85,8 @@ def _compute_group_col_offsets(
     for _, _, band_grps, band_orders in bands:
         if prev_orders is not None and not (len(prev_orders) == 1 and prev_orders == band_orders):
             rank += 1
-        off = rank * 0.6
+        band_step = 0.25 if len(slot_map) >= 25 else 0.6
+        off = rank * band_step
         for grp in band_grps:
             for ref in grp.refs:  # type: ignore[attr-defined]
                 offsets[ref] = off
