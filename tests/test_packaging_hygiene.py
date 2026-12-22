@@ -13,6 +13,30 @@ import cktir_flow
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 
+MAX_SRC_RAW_LOC = 27_500
+
+ALLOWED_P4_MODULES = frozenset({
+    "p4_arrays",
+    "p4_cmos_comb",
+    "p4_digital",
+    "p4_dummy_dock",
+    "p4_hierarchical",
+    "p4_orient",
+    "p4_parallel_fold",
+    "p4_placement",
+    "p4_semantic",
+    "p4_tap_dock",
+    "p4_testbench",
+})
+
+ALLOWED_EXPORT_MODULES = frozenset({
+    "__init__",
+    "static_html",
+    "rnl",
+    "canvas_json",
+    "eda_source_v3",
+})
+
 
 def test_package_version_matches_metadata_and_pyproject() -> None:
     try:
@@ -86,6 +110,40 @@ def test_src_modules_raw_line_ceiling() -> None:
         if len(p.read_text(encoding="utf-8").splitlines()) > 600
     ]
     assert not offenders, f"Modules exceeding 600 raw lines: {offenders}"
+
+
+def test_src_total_raw_loc_budget() -> None:
+    """Enforce aggregate src/cktir_flow/ raw LOC ratchet (Three-Ring boundary freeze)."""
+    src_root = REPO_ROOT / "src" / "cktir_flow"
+    if not src_root.is_dir():
+        pytest.skip("Running outside source checkout")
+    total_loc = sum(
+        len(p.read_text(encoding="utf-8").splitlines())
+        for p in sorted(src_root.rglob("*.py"))
+    )
+    assert total_loc <= MAX_SRC_RAW_LOC, (
+        f"Aggregate src/cktir_flow/ raw LOC {total_loc} exceeds budget {MAX_SRC_RAW_LOC}"
+    )
+
+
+def test_layer_b_p4_module_allowlist() -> None:
+    """Ring-2 vertical expansion freeze: no new topology-specific layer_b/p4_*.py modules."""
+    src_root = REPO_ROOT / "src" / "cktir_flow"
+    if not src_root.is_dir():
+        pytest.skip("Running outside source checkout")
+    actual = {p.stem for p in (src_root / "layer_b").glob("p4_*.py")}
+    extra = sorted(actual - ALLOWED_P4_MODULES)
+    assert not extra, f"Disallowed layer_b/p4_*.py modules outside Ring-2 allowlist: {extra}"
+
+
+def test_export_module_allowlist() -> None:
+    """Ring-3 format expansion freeze: no new external editor exporters in src/cktir_flow/export/."""
+    src_root = REPO_ROOT / "src" / "cktir_flow"
+    if not src_root.is_dir():
+        pytest.skip("Running outside source checkout")
+    actual = {p.stem for p in (src_root / "export").glob("*.py")}
+    extra = sorted(actual - ALLOWED_EXPORT_MODULES)
+    assert not extra, f"Disallowed export/*.py modules outside Ring-3 allowlist: {extra}"
 
 
 def test_anti_patch_guardrails_no_benchmark_special_cases() -> None:

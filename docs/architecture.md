@@ -2,30 +2,42 @@
 
 `cktir-flow` compiles coordinate-free `cktir.model.Module` graphs and SPICE netlists into deterministic, zero-trust-audited SVG schematics and multi-EDA geometry plans through four strictly decoupled layers.
 
+## 1.4 Three-Ring In-Repo Architecture Boundary
+
+Aligned with `why250/cktir/docs/architecture.md` Section 1.4, `src/cktir_flow/` remains a single Apache-2.0 package within the three-repository ecosystem (`why250/cktir`, `why250/cktir-flow`, `why250/cktir-eda`), while internal modules are governed in three concentric rings:
+
+- **Ring 1 — Core Layout Engine, Semantic Protocol & Zero-Trust Verification (Active Core):** Deterministic Box IR (`layer_a/*`), compiler facade and solver plugins (`compiler.py`, `config.py`, `solvers.py`), offline SVG/HTML preview (`viewer.py`, `viewer_js.py`, `export/static_html.py`), core immutable pipeline (`layer_b/{__init__,snapshot,netlist_query,p1_topology,p2_symmetry,p3_boxing,p4_placement,p4_semantic,p4_orient,p4_hierarchical,p4_parallel_fold,p6_*,p7_annotate,semantic_plan*,semantics_bridge,plan_*,rulebook,legalizer,candidates}`), core discrete optimization and routing (`layer_c/*`), and single-parse scene/defect verification (`layer_d/{__init__,scene,scorer*,defects,visual_audit,routing_aesthetics,micro_geometry_audit,semantic_audit,orientation_audit}`). Primary investment zone: strengthen the `cktir.semantics` / `semantic-layout-plan-v1..v3` -> deterministic legalization & routing -> `SVG` / `ModuleGeometryPlan` backbone rather than adding ad-hoc topology recognizers.
+- **Ring 2 — Zero-Hint Topology Auto-Placer Stdlib (Scope-Frozen):** `layer_b/p4_cmos_comb.py`, `layer_b/p4_digital.py`, `layer_b/p4_arrays.py`, and side-docking (`layer_b/p4_dummy_dock.py`, `layer_b/p4_tap_dock.py`, consolidated into `layer_b/p4_side_dock.py`). Vertical domain-expansion freeze: `src/cktir_flow/layer_b/` accepts **zero** new topology-specific `p4_*.py` files; Ring-2 modules are maintained strictly for hard-gate correctness (`0` opens / `0` shorts / `0` overlaps / SVS parity). Complex or non-standard layout intents must be expressed declaratively via `cktir.semantics` or `semantic-layout-plan-v3`.
+- **Ring 3 — External Editor Format Bridges & Corpus Calibration Tooling (Format-Frozen & Staged Migration):** `export/rnl.py`, `export/canvas_json.py`, `export/eda_source_v3.py`, `layer_d/golden_calibration.py`, `layer_d/golden_metrics.py`, and `scripts/*`. Format-expansion freeze: `src/cktir_flow/export/` accepts **zero** new external editor or third-party EDA exporters. `rnl.py`, `canvas_json.py`, and `eda_source_v3.py` consume `ModuleGeometryPlan` exclusively and are staged for migration into `why250/cktir-eda` with zero-breakage lazy forwarding shims during transition.
+
+### Automated Guardrails & Weekly Loop Stopping Rule
+
+- **Automated Hygiene Ratchets (`tests/test_packaging_hygiene.py`):** Enforces per-module raw LOC `<= 600` (`<= 560` soft cap), aggregate `src/cktir_flow/` raw LOC budget (`MAX_SRC_RAW_LOC`), and strict allowlists on `layer_b/p4_*.py` (`ALLOWED_P4_MODULES`) and `export/*.py` (`ALLOWED_EXPORT_MODULES`).
+- **Autonomous Micro-Geometry Loop Stopping Rule:** Scheduled weekly micro-geometry runs may open a compiler PR **only** when triggered by a hard-gate failure (`hard_gates_passed == False`), an SVS defect, or a cross-circuit readability regression (`min_support >= 3` calibration circuits) surfaced by real end-to-end designs or `cktir.semantics` workflows. Runs finding zero qualifying regressions exit cleanly as a no-op report rather than tuning heuristic weights for fractional score gains.
+
 ## Layer A — Geometric Box IR & Device Catalog (`src/cktir_flow/layer_a/`)
 
 - **Integer Grid**: All coordinates snap to $\Lambda = 20 \cdot \mathbb{Z}^2$ (`GRID_UNIT = 20`).
 - **Device Catalog (`device_catalog.py`)**: Single source of truth for active/passive device classification, conducting pins, eccentric `axis_anchor` offsets for MOSFET/BJT stacks, default symbol IDs, and SPICE pin ordering across renderers and exporters.
 - **Symbol Rendering & Pose Contract (`primitives.py`, `symbols.py`, `box.py`)**: `SymbolRender` carries explicit pose metadata (`cx`, `cy`, `flip_x`, `horizontal`, `swap_pn`) and is updated exclusively through `rerender_symbol()`, keeping geometric orientation ($D_4$) strictly separated from electrical pin swaps (allowed only on ideal symmetric 2-terminal passives).
-- **Themes & Subcircuit Blocks (`themes.py`, `subckt.py`)**: Supports `classic`, `paper`, `dark`, and `xschem` themes, plus deterministic hierarchical block geometry (`compute_subckt_geometry`).
+- **Themes & Subcircuit Blocks (`theme.py`, `subckt_symbol.py`)**: Supports `classic`, `paper`, `dark`, and `xschem` themes, plus deterministic hierarchical block geometry (`compute_subckt_geometry`).
 
-## Layer B — 7-Stage Immutable Pipeline (`src/cktir_flow/layer_b/`)
+## Layer B — Immutable Flow Pipeline (`src/cktir_flow/layer_b/`)
 
 The pipeline evolves an immutable `PassSnapshot` (`snapshot.py`) monotonically from `P1` to `P7`:
 
 1. **P1 (`p1_topology.py`)**: Canonical ordering, rail classification, and symmetry-safe Tarjan SCC feedback edge cuts.
 2. **P2 (`p2_symmetry.py`)**: Differential-pair / mirror symmetry axes and `hints.flow` propagation.
 3. **P3 (`p3_boxing.py`)**: Passive quotient boxing, parallel-finger folding, and multi-row differential array folding.
-4. **P4 (`p4_placement.py`, `p4_semantic.py`, `p4_hierarchy.py`, `p4_cmos_comb.py`, `p4_orient.py`)**: Causal DAG / CMOS combinational / hierarchical / `semantic-layout-plan-v1..v3` placement with declarative `density` presets, progressive override legalizer, and orientation optimization.
-5. **P5 (`p5_shunts.py`)**: Local shunts and substrate ties.
-6. **P6 (`p6_closure.py`, `p6_svg_emit.py`)**: Feedback corridor closure, VDD-label-safe routing, port-badge placement, and SVG wire emission.
-7. **P7 (`p7_annotate.py`)**: Single-pass SVG assembly (`_build_svg`), label collision reflow, and in-place header score patching (`_patch_header_score`).
+4. **P4 (`p4_placement.py`, `p4_semantic.py`, `p4_hierarchical.py`, `p4_cmos_comb.py`, `p4_orient.py`)**: Causal DAG / CMOS combinational / hierarchical / `semantic-layout-plan-v1..v3` placement with declarative `density` presets, progressive override legalizer, side-docking for dummy/tap devices, and orientation optimization.
+5. **P6 (`p6_closure.py`, `p6_ports.py`, `p6_tension.py`, `p6_svg_emit.py`)**: Feedback corridor closure, VDD-label-safe routing, port-badge placement, and SVG wire emission.
+6. **P7 (`p7_annotate.py`)**: Single-pass SVG assembly (`_build_svg`), label collision reflow, and in-place header score patching (`_patch_header_score`).
 
-Shared netlist/geometry queries live in `layer_b/netlist_query.py`, and coordinate-free semantic plan parsing/serialization/rulebooks live in `semantic_plan.py`, `semantic_plan_io.py`, and `rulebook.py`.
+Shared netlist/geometry queries live in `layer_b/netlist_query.py`, coordinate-free semantic plan parsing/serialization/rulebooks live in `semantic_plan.py`, `semantic_plan_io.py`, and `rulebook.py`, and optional `cktir.semantics` seeding lives in `semantics_bridge.py`.
 
 ## Layer C — Discrete Optimization & Negotiated Routing (`src/cktir_flow/layer_c/`)
 
-- **Placement Refinement (`grid_placer.py`, `slot_actions.py`, `milp_align.py`, `vpsc.py`)**: Constrained 2D slot refinement, VPSC overlap legalization, and deterministic `highspy` MILP vertical jog elimination bounded by `mip_max_nodes` (never wall-clock time).
+- **Placement Refinement (`grid_placer.py`, `slot_actions.py`, `milp_align.py`, `vpsc_legalize.py`)**: Constrained 2D slot refinement, VPSC overlap legalization, and deterministic `highspy` MILP vertical jog elimination bounded by `mip_max_nodes` (never wall-clock time).
 - **Acyclic Orthogonal Routing (`ortho_geom.py`, `ortho_router.py`, `astar.py`, `stubs.py`, `bus_corridor.py`, `port_bundles.py`, `route_polish.py`, `router.py`)**: Unified segment-clearance geometry engine (`ortho_geom.py`), state-aware orthogonal A\* with congestion rip-up & reroute, 0/1-bend direct polish, and trunk-and-branch bus corridors.
 
 ## Layer D — Single-Parse Scene, Scoring & Audits (`src/cktir_flow/layer_d/`)
@@ -35,4 +47,4 @@ Shared netlist/geometry queries live in `layer_b/netlist_query.py`, and coordina
 
 ## Historical Plans
 
-Milestone design plans from `v0.8` through `v0.32+` are archived under [`docs/plans/archive/`](plans/archive/). The canonical LLM semantic-plan prompt contract lives at [`docs/semantic-layout-plan-prompt.md`](semantic-layout-plan-prompt.md).
+Milestone design plans from `v0.8` through `v0.32+` are archived under [`docs/plans/archive/`](plans/archive/). Active architecture plans live under [`docs/plans/`](plans/). The canonical LLM semantic-plan prompt contract lives at [`docs/semantic-layout-plan-prompt.md`](semantic-layout-plan-prompt.md).
