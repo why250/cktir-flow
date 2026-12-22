@@ -1,12 +1,22 @@
 """Regression tests for P3 generic semantics_bridge & Ring-1 fixes (G3, G4, G5)."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 from cktir import parse_design_dict
 
 from cktir_flow import FlowSchematicCompiler
 from cktir_flow.layer_b.p4_semantic import _compute_group_col_offsets
 from cktir_flow.layer_b.semantic_plan import SemanticDeviceSlot, SemanticGroup, SemanticLayoutPlan
 from cktir_flow.layer_b.semantics_bridge import project_plan_to_core_module, seed_plan_from_semantics
+
+
+def _with_semantics(mod: object, sem: dict) -> object:
+    """Attach a semantics dict across both cktir>=6.0 (Module.semantics) and legacy cktir 4.x/5.x."""
+    if hasattr(mod, "semantics"):
+        return replace(mod, semantics=sem)  # type: ignore[arg-type]
+    object.__setattr__(mod, "semantics", sem)
+    return mod
 
 
 def test_g3_auxiliary_rail_tie_block_omitted_and_core_projection_filters_refs() -> None:
@@ -21,17 +31,17 @@ def test_g3_auxiliary_rail_tie_block_omitted_and_core_projection_filters_refs() 
             "RTIE1": "res (VDD VSS) 10k",
             "RTIE2": "res (VSS VSS) 1k",
         },
-        "semantics": {
-            "schema": "cktir-semantics/v0.2",
-            "rails": {"power": ["VDD"], "ground": ["VSS"]},
-            "blocks": {
-                "active_core": ["M1", "M2"],
-                "well_ties": ["RTIE1", "RTIE2"],
-            },
-            "matching": [["M1", "M2"]],
-        },
     }
-    mod = parse_design_dict(raw).root
+    sem = {
+        "schema": "cktir-semantics/v0.2",
+        "rails": {"power": ["VDD"], "ground": ["VSS"]},
+        "blocks": {
+            "active_core": ["M1", "M2"],
+            "well_ties": ["RTIE1", "RTIE2"],
+        },
+        "matching": [["M1", "M2"]],
+    }
+    mod = _with_semantics(parse_design_dict(raw).root, sem)
     seed = seed_plan_from_semantics(mod)
     assert seed is not None
     assert [g["id"] for g in seed.get("groups", [])] == ["active_core"]
@@ -72,15 +82,15 @@ def test_g4_purely_passive_module_omits_groups_and_non_active_matching_not_mirro
             "C1": "cap (MID VSS) 100f",
             "R1": "res (OUT VSS) 50",
         },
-        "semantics": {
-            "schema": "cktir-semantics/v0.2",
-            "rails": {"ground": ["VSS"]},
-            "blocks": {"coil": ["L1", "L2"], "shunt": ["C1", "R1"]},
-            "matching": [["L1", "L2"]],
-            "signal_paths": [["IN", "L1", "MID", "L2", "OUT"]],
-        },
     }
-    mod = parse_design_dict(passive_raw).root
+    passive_sem = {
+        "schema": "cktir-semantics/v0.2",
+        "rails": {"ground": ["VSS"]},
+        "blocks": {"coil": ["L1", "L2"], "shunt": ["C1", "R1"]},
+        "matching": [["L1", "L2"]],
+        "signal_paths": [["IN", "L1", "MID", "L2", "OUT"]],
+    }
+    mod = _with_semantics(parse_design_dict(passive_raw).root, passive_sem)
     seed = seed_plan_from_semantics(mod)
     assert seed is not None
     assert "groups" not in seed
@@ -100,13 +110,13 @@ def test_g4_purely_passive_module_omits_groups_and_non_active_matching_not_mirro
             "XUP": "DFF (D=VDD CLK=CLK Q=UP VDD=VDD VSS=VSS)",
             "XDN": "DFF (D=VDD CLK=CLK Q=DN VDD=VDD VSS=VSS)",
         },
-        "semantics": {
-            "schema": "cktir-semantics/v0.2",
-            "rails": {"power": ["VDD"], "ground": ["VSS"]},
-            "matching": [["XUP", "XDN"]],
-        },
     }
-    inst_mod = parse_design_dict(inst_raw).root
+    inst_sem = {
+        "schema": "cktir-semantics/v0.2",
+        "rails": {"power": ["VDD"], "ground": ["VSS"]},
+        "matching": [["XUP", "XDN"]],
+    }
+    inst_mod = _with_semantics(parse_design_dict(inst_raw).root, inst_sem)
     inst_seed = seed_plan_from_semantics(inst_mod)
     assert inst_seed is not None
     assert "symmetry_pairs" not in inst_seed
