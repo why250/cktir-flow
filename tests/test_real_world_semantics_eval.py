@@ -215,3 +215,6 @@ def test_pages_workflow_wires_external_rf_repos_without_vendoring() -> None:
     assert "--cktir-repo cktir-host" in wf
     assert "--serdes-repo serdes-sky130" in wf
     assert "--sg13g2-repo sg13g2-pll" in wf
+    assert "https://api.github.com/repos/why250/cktir-eda/dispatches" in wf
+    assert "cktir-flow-updated" in wf
+    assert "PAGES_DISPATCH_TOKEN" in wf
