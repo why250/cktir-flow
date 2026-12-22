@@ -91,11 +91,14 @@ jobs:
         uses: actions/deploy-pages@v4
 
       - name: Notify cktir-eda Pages rebuild (optional cross-repo dispatch)
-        if: ${{ secrets.PAGES_DISPATCH_TOKEN != '' }}
         continue-on-error: true
         env:
           DISPATCH_TOKEN: ${{ secrets.PAGES_DISPATCH_TOKEN }}
         run: |
+          if [ -z "${DISPATCH_TOKEN:-}" ]; then
+            echo "PAGES_DISPATCH_TOKEN not set; skipping cross-repo Pages dispatch."
+            exit 0
+          fi
           curl -fsSL -X POST \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer ${DISPATCH_TOKEN}" \

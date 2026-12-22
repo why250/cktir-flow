@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -209,7 +210,8 @@ def test_build_showcase_emits_real_world_semantics_page_and_pill(tmp_path: Path)
 
 def test_pages_workflow_wires_external_rf_repos_without_vendoring() -> None:
     repo_root = Path(__file__).resolve().parents[1]
-    wf = (repo_root / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    wf_dir = repo_root / ".github/workflows"
+    wf = (wf_dir / "pages.yml").read_text(encoding="utf-8")
     assert "why250/serdes_sky130" in wf
     assert "why250/SG13G2_2.4GHz_LC_VCO_FPLL" in wf
     assert "--cktir-repo cktir-host" in wf
@@ -218,3 +220,8 @@ def test_pages_workflow_wires_external_rf_repos_without_vendoring() -> None:
     assert "https://api.github.com/repos/why250/cktir-eda/dispatches" in wf
     assert "cktir-flow-updated" in wf
     assert "PAGES_DISPATCH_TOKEN" in wf
+    for yml in sorted(wf_dir.glob("*.yml")):
+        txt = yml.read_text(encoding="utf-8")
+        assert not re.search(r"^\s*if:.*\bsecrets\.", txt, re.MULTILINE), (
+            f"{yml.name} must not reference secrets.* inside a step/job if: expression"
+        )
