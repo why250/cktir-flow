@@ -421,9 +421,20 @@ def render_device_symbol(
         if swap_pn is not None
         else (bool(flip_x) and horizontal and dev.kind in ("res", "cap", "ind"))
     )
-    return draw_two_terminal(
+    sym = draw_two_terminal(
         cx, cy, kind=dev.kind, ref=dev.ref, title=title, subtitle=sub, horizontal=horizontal, swap_pn=eff_swap
     )
+    from .bus import is_vector_bus_name
+
+    if is_vector_bus_name(dev.ref):
+        bx0, by0, bx1, by1 = sym.bbox
+        halo = (
+            f'    <rect x="{bx0 + 4.0:.1f}" y="{by0 + 4.0:.1f}" width="{max(8.0, bx1 - bx0 - 8.0):.1f}" '
+            f'height="{max(8.0, by1 - by0 - 8.0):.1f}" rx="4" class="device-array-stack" '
+            f'fill="none" stroke="#1d4ed8" stroke-width="1" stroke-dasharray="3,2"/>\n'
+        )
+        sym = SymbolRender(svg=sym.svg.replace("</g>", halo + "  </g>", 1), pins=sym.pins, bbox=sym.bbox, flip_x=sym.flip_x, horizontal=sym.horizontal, swap_pn=sym.swap_pn)
+    return sym
 
 
 def rerender_symbol(

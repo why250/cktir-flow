@@ -373,9 +373,16 @@ def render_subckt_symbol(
     title_x, title_anchor = ((x1 + 2.0), "start") if layout.top_power else (cx, "middle")
     title_y = (y1 - 15.0) if geom.name_above_rails else (y1 - 7.0)
 
+    from .bus import is_vector_bus_name
+
+    stack_rect = (
+        [f'    <rect x="{x1 + 4:.1f}" y="{y1 - 4:.1f}" width="{w:.1f}" height="{h:.1f}" rx="6" class="subckt-array-stack" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.2"/>']
+        if is_vector_bus_name(name) else []
+    )
     lines = [
         f'  <g class="instance subckt" data-ref="{escape(name)}">',
         f"    <title>{escape(name)} [{escape(module_name)}]</title>",
+        *stack_rect,
         f'    <rect x="{x1:.1f}" y="{y1:.1f}" width="{w:.1f}" height="{h:.1f}" rx="6" class="subckt-body" fill="#f8fafc" stroke="#1d4ed8" stroke-width="1.8"/>',
         f'    <rect x="{x1 + 1:.1f}" y="{y1 + 1:.1f}" width="{w - 2:.1f}" class="subckt-header" height="22.0" rx="5" fill="#dbeafe"/>',
         f'    <line x1="{x1:.1f}" y1="{y1 + 23:.1f}" x2="{x2:.1f}" y2="{y1 + 23:.1f}" class="subckt-divider" stroke="#93c5fd" stroke-width="1"/>',
