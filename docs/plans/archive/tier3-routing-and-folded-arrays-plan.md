@@ -1,6 +1,6 @@
 # LOC Headroom Slimming, 3-Tier CMOS Routing & Folded Array Symbols (Touchstone 2) Plan
 
-- **Status:** `Draft` (Milestone Plan Gate — runs in parallel with `why250/cktir` and `why250/cktir-eda` Wave 1)
+- **Status:** `Completed & Archived` (Merged: PR `#136` `@471a9da`, PR `#137` `@d8e45f3`, PR `#138` `@daa2210`)
 - **Baseline:** `why250/cktir-flow` `origin/main@6322a87` (`96` modules in `src/cktir_flow/`, `26,179 / 26,250` raw LOC [`71` LOC headroom], host `why250/cktir@409b83b` with PR `#145` `PortBus`/`DeviceArray`/`InstanceArray` + `classify_visual_nets` + `LayoutMetrics.tier1_distant_stubs` already merged, `0` open PRs).
 - **Objective:** Free `>= 500` raw LOC headroom in `src/cktir_flow/`, adopt `cktir`'s deterministic 3-tier CMOS visual net stratification (`classify_visual_nets` + `tier1_distant_stubs`), and render folded `DeviceArray`/`InstanceArray`/`PortBus` symbols to close **Touchstone 2 (`SAR_ADC_12bit` folded `0/0/0`)**.
 - **Companion Parallel Plans:** `why250/cktir` (`docs/plans/pr-semantic-diff-and-serdes-level1-plan.md`), `why250/cktir-eda` (`docs/plans/xschem-visual-degauging-and-folded-export-plan.md`).
