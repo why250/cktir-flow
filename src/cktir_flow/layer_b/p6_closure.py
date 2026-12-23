@@ -45,9 +45,9 @@ from .snapshot import PassSnapshot
 
 def _classify_visual_net_tiers(module: Module) -> tuple[frozenset[str], tuple[tuple[str, str, str], ...], frozenset[str]] | None:
     """Safely invoke cktir.schematic.classify_visual_nets when available on the host cktir version."""
-    import cktir.schematic as cktir_sch
+    import importlib
 
-    fn = getattr(cktir_sch, "classify_visual_nets", None)
+    fn = getattr(importlib.import_module("cktir.schematic"), "classify_visual_nets", None)
     if fn is None:
         return None
     tiers = fn(module)
