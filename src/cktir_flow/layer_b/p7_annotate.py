@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import fields
 from html import escape
 
 from cktir.model import Module
@@ -16,6 +17,7 @@ from ..layer_d import apply_score_to_metrics, evaluate_compiled_schematic
 from .p4_parallel_fold import apply_compact_labels, expand_viewbox_for_texts, reflow_collided_device_labels
 from .snapshot import PassSnapshot
 
+_HAS_TIER1_STUB_METRIC = "tier1_distant_stubs" in {f.name for f in fields(LayoutMetrics)}
 _HEADER_SCORE_RE = re.compile(
     r'(<text\b[^>]*class="schematic-header-meta"[^>]*>[^<]*?score:\s*)-?\d+(?:\.\d+)?(</text>)'
 )
@@ -326,6 +328,17 @@ def run_p7_annotate(
     )
     subtitle = module.desc or f"CktIR Flow Schematic ({motif_summary})"
 
+    tier1_kwargs = (
+        {
+            "tier1_distant_stubs": (
+                sum(1 for n in snap.stubbed_nets if n in snap.tier1_signal_nets)
+                if snap.tier1_signal_nets
+                else len(snap.stubbed_nets)
+            )
+        }
+        if _HAS_TIER1_STUB_METRIC
+        else {}
+    )
     prelim_metrics = LayoutMetrics(
         device_count=len(placed_devs),
         instance_count=len(placed_insts),
@@ -339,6 +352,7 @@ def run_p7_annotate(
         distant_net_stubs=len(snap.stubbed_nets),
         wire_device_crossings=crossings,
         label_collisions=label_collisions,
+        **tier1_kwargs,
     )
     assembled_svg = _build_svg(
         module,
