@@ -9,6 +9,7 @@ from cktir.model import Module
 from cktir.schematic.api import parse_svg_path_segments as _parse_svg_path_segments
 
 from ..config import CrossingStyle, FlowConfig
+from ..layer_a.bus import is_vector_bus_name
 from ..layer_c import (
     extract_congestion_hotspots,
     route_multi_instance_bus_corridors,
@@ -63,6 +64,9 @@ def _select_tier3_auto_stubs(
     net_points: Mapping[str, list[tuple[float, float]]],
     tier3_nets: frozenset[str],
     all_rails: set[str],
+    *,
+    protected_nets: frozenset[str] = frozenset(),
+    protect_vector_buses: bool = False,
 ) -> frozenset[str]:
     """Select non-rail Tier-3 nets (substrate/well, wide clock/digital, high-fanout) for local stub emission."""
     if not tier3_nets:
@@ -73,7 +77,9 @@ def _select_tier3_auto_stubs(
         if net and pn.upper() not in sub_pins
     } | {net for inst in module.instances.values() for net in inst.pin_bindings.values() if net}
     selected: set[str] = set()
-    for net in tier3_nets - all_rails:
+    for net in tier3_nets - all_rails - protected_nets:
+        if protect_vector_buses and is_vector_bus_name(net):
+            continue
         pts = net_points.get(net)
         if not pts or len(pts) < 2:
             continue
@@ -81,6 +87,83 @@ def _select_tier3_auto_stubs(
         if net not in non_sub_nets or len(pts) >= 6 or (len(pts) >= 3 and (max(xs) - min(xs)) >= 240.0):
             selected.add(net)
     return frozenset(selected)
+
+
+def _route_tier2_micro_ties(
+    module: Module,
+    tier2_ties: tuple[tuple[str, str, str], ...],
+    placed_devs: Mapping[str, Any],
+    net_points: dict[str, list[tuple[float, float]]],
+    all_bboxes: list[tuple[float, float, float, float]],
+    aux_obstacles: list[tuple[float, float, float, float]],
+    all_pin_pts: list[tuple[float, float]],
+    prior_segs: list[tuple[float, float, float, float]],
+    internal_box_pins: set[tuple[str, str, str]],
+    all_rails: set[str],
+    folded_common_nets: set[str],
+    power_rails: set[str],
+    ground_rails: set[str],
+    bus_nets: set[str],
+) -> tuple[list[str], list[tuple[float, float, float, float]], dict[str, list[tuple[float, float, float, float]]], float, int]:
+    """Route same-device Tier-2 micro-ties (e.g. D==G) as compact local L-hooks."""
+    svg_out: list[str] = []
+    segs_out: list[tuple[float, float, float, float]] = []
+    segs_by_net: dict[str, list[tuple[float, float, float, float]]] = {}
+    tot_len, tot_bends = 0.0, 0
+    for ref, p1, p2 in tier2_ties:
+        sym = placed_devs.get(ref)
+        dev = module.devices.get(ref)
+        if sym is None or dev is None or p1 not in sym.pins or p2 not in sym.pins:
+            continue
+        net = dev.pins.get(p1)
+        if not net or net != dev.pins.get(p2) or net in all_rails or net in folded_common_nets or net not in net_points:
+            continue
+        if (net, ref, p1) in internal_box_pins or (net, ref, p2) in internal_box_pins:
+            continue
+        (x1, y1), (x2, y2) = sym.pins[p1], sym.pins[p2]
+        if abs(x1 - x2) < 1.0 and abs(y1 - y2) < 1.0:
+            continue
+        other_pins = [pt for pt in all_pin_pts if not ((abs(pt[0] - x1) < 1.0 and abs(pt[1] - y1) < 1.0) or (abs(pt[0] - x2) < 1.0 and abs(pt[1] - y2) < 1.0))]
+        chosen: tuple[float, float] | None = None
+        for cx, cy in ((x2, y1), (x1, y2)):
+            cand = [(x1, y1, cx, cy), (cx, cy, x2, y2)]
+            if _count_wire_crossings(cand, all_bboxes, aux_obstacles=aux_obstacles) > 0:
+                continue
+            if any(
+                (abs(s[0] - s[2]) < 1e-3 and abs(pt[0] - s[0]) < 1.5 and min(s[1], s[3]) - 1.0 <= pt[1] <= max(s[1], s[3]) + 1.0)
+                or (abs(s[1] - s[3]) < 1e-3 and abs(pt[1] - s[1]) < 1.5 and min(s[0], s[2]) - 1.0 <= pt[0] <= max(s[0], s[2]) + 1.0)
+                for s in cand for pt in other_pins
+            ):
+                continue
+            if any(
+                (abs(s[0] - s[2]) < 1e-3 and abs(ps[1] - ps[3]) < 1e-3 and min(ps[0], ps[2]) <= s[0] <= max(ps[0], ps[2]) and min(s[1], s[3]) <= ps[1] <= max(s[1], s[3]))
+                or (abs(s[1] - s[3]) < 1e-3 and abs(ps[0] - ps[2]) < 1e-3 and min(s[0], s[2]) <= ps[0] <= max(s[0], s[2]) and min(ps[1], ps[3]) <= s[1] <= max(ps[1], ps[3]))
+                for s in cand for ps in (*prior_segs, *segs_out)
+            ):
+                continue
+            chosen = (cx, cy)
+            break
+        if chosen is None:
+            continue
+        cx, cy = chosen
+        net_cls = classify_net_role(net, power_rails=power_rails, ground_rails=ground_rails, bus_nets=bus_nets)
+        path_line = f'    <path d="M {x1:.1f} {y1:.1f} L {cx:.1f} {cy:.1f} L {x2:.1f} {y2:.1f}" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter"/>'
+        svg_out.extend(tag_wire_svg_lines([path_line], net, net_cls))
+        pair_segs = [(x1, y1, cx, cy), (cx, cy, x2, y2)]
+        segs_out.extend(pair_segs)
+        segs_by_net.setdefault(net, []).extend(pair_segs)
+        tot_len += abs(cx - x1) + abs(cy - y1) + abs(x2 - cx) + abs(y2 - cy)
+        tot_bends += 1
+        pts = net_points[net]
+        others = [pt for pt in pts if not ((abs(pt[0] - x1) < 1.0 and abs(pt[1] - y1) < 1.0) or (abs(pt[0] - x2) < 1.0 and abs(pt[1] - y2) < 1.0))]
+        drop_pt = (x2, y2)
+        if others:
+            mx = sum(pt[0] for pt in others) / len(others)
+            my = sum(pt[1] for pt in others) / len(others)
+            if abs(x1 - mx) + abs(y1 - my) > abs(x2 - mx) + abs(y2 - my):
+                drop_pt = (x1, y1)
+        net_points[net] = [pt for pt in pts if not (abs(pt[0] - drop_pt[0]) < 1.0 and abs(pt[1] - drop_pt[1]) < 1.0)]
+    return svg_out, segs_out, segs_by_net, tot_len, tot_bends
 
 
 def _stub_budget(module: Module, snap: PassSnapshot, cfg: FlowConfig) -> int:
@@ -275,7 +358,7 @@ def run_p6_closure(
         net_order: list[str], hist_cost: Mapping[tuple[int, int], float] | None = None, force_stubs: frozenset[str] = frozenset(),
     ) -> tuple[list[str], float, int, list[str], list[tuple[float, float, float, float]], dict[tuple[int, int], int], list[tuple[float, float, float, float]]]:
         p_wires: list[str] = ['  <g class="wires">', *snap.box_internal_svg, *extra_direct_wires]
-        p_len, p_bends = extra_wire_len, 0
+        p_len, p_bends = extra_wire_len, extra_wire_bends
         p_stubbed: list[str] = []
         p_segs: list[tuple[float, float, float, float]] = list(extra_wire_segs)
         p_occ: dict[tuple[int, int], int] = {}
@@ -285,6 +368,8 @@ def run_p6_closure(
         routed_records: list[tuple[str, list[str], float, int, bool, list[tuple[float, float, float, float]]]] = []
         for net in net_order:
             dc_val, net_pts_cur = dc_map.get(net.lower()), net_points[net]
+            own_mt = set(mt_segs_by_net.get(net, ()))
+            cur_prior = [s for s in p_prior if s not in own_mt] if own_mt else p_prior
             other_pin_pts = [pt for pt in all_pin_pts if not any(abs(pt[0] - p[0]) < 1.0 and abs(pt[1] - p[1]) < 1.0 for p in net_pts_cur)]
             pref_cells = compute_net_hint_bonus(
                 net, waypoint_bonuses=waypoint_bonuses, corridor_sides=corridor_sides, diff_partner_prev=diff_partner_prev,
@@ -292,13 +377,13 @@ def run_p6_closure(
             )
             is_declared_fb = bool(net_hints is not None and net in net_hints.feedback_nets)
             direct = (
-                try_direct_orthogonal_route(net_pts_cur, obstacles=all_bboxes, aux_obstacles=aux_obstacles, other_pins=other_pin_pts, prior_segs=p_prior)
+                try_direct_orthogonal_route(net_pts_cur, obstacles=all_bboxes, aux_obstacles=aux_obstacles, other_pins=other_pin_pts, prior_segs=cur_prior)
                 if dc_val is None and net not in force_stubs and not pref_cells and not is_declared_fb else None
             )
             if direct is None and cfg.enable_hanan_steiner and dc_val is None and net not in force_stubs and net_hints is None and 3 <= len(net_pts_cur) <= 18:
                 direct = try_hanan_steiner_route(
-                    net_pts_cur, all_bboxes, _index_prior_hv(p_prior), other_pin_pts,
-                    crossing_penalty=cfg.crossing_penalty_weight, aux_obstacles=aux_obstacles, prior_segs=p_prior,
+                    net_pts_cur, all_bboxes, _index_prior_hv(cur_prior), other_pin_pts,
+                    crossing_penalty=cfg.crossing_penalty_weight, aux_obstacles=aux_obstacles, prior_segs=cur_prior,
                 )
             if direct is not None:
                 w_lines, w_len, w_bends, segs = direct
@@ -307,7 +392,7 @@ def run_p6_closure(
                 w_lines, w_len, w_bends, is_stub, segs = _route_net_orthogonal(
                     net, net_pts_cur, dc_val=dc_val, obstacles=all_bboxes, occupancy=p_occ, used_labels=p_labels,
                     prefer_outer_lane=((net in snap.feedback_cuts and len(net_pts_cur) >= 3) or is_declared_fb),
-                    other_pins=other_pin_pts, prior_segs=p_prior, aux_obstacles=aux_obstacles,
+                    other_pins=other_pin_pts, prior_segs=cur_prior, aux_obstacles=aux_obstacles,
                     allow_distant_stubs=(allow_stubs and net not in must_route_set), min_stub_span_x=eff_stub_span,
                     history_cost=hist_cost, crossing_penalty_weight=cfg.crossing_penalty_weight,
                     signal_stub_span_threshold=(cfg.signal_stub_span_threshold if len(p_stubbed) < stub_budget and net not in must_route_set else 0.0),
@@ -315,7 +400,7 @@ def run_p6_closure(
                     max_expansions=(3000 if len(module.instances) > 10 else (10000 if len(module.instances) >= 2 else _ASTAR_MAX_EXPANSIONS)),
                 )
                 if not is_stub and w_bends >= 2:
-                    simplified = straighten_u_detours_in_path(w_lines, obstacles=all_bboxes, aux_obstacles=aux_obstacles, other_pins=other_pin_pts, prior_segs=p_prior)
+                    simplified = straighten_u_detours_in_path(w_lines, obstacles=all_bboxes, aux_obstacles=aux_obstacles, other_pins=other_pin_pts, prior_segs=cur_prior)
                     if simplified is not None and simplified[2] < w_bends:
                         w_lines, w_len, w_bends, segs = simplified
             p_prior.extend(segs)
@@ -338,7 +423,24 @@ def run_p6_closure(
 
     visual_tiers = _classify_visual_net_tiers(module)
     tier1_nets, tier2_ties, tier3_nets = visual_tiers if visual_tiers is not None else (frozenset(), (), frozenset())
-    tier3_auto_stubs = frozenset() if (snap.folded_arrays or snap.placement_strategy in ("cmos_digital", "single_dut_tb")) else _select_tier3_auto_stubs(module, net_points, tier3_nets, all_rails)
+    mt_svg, mt_segs, mt_segs_by_net, mt_len, extra_wire_bends = _route_tier2_micro_ties(
+        module, tier2_ties, placed_devs, net_points, all_bboxes, aux_obstacles, all_pin_pts, base_prior_segs,
+        internal_box_pins, all_rails, folded_common_nets, power_rails, ground_rails, bus_nets,
+    )
+    if mt_svg:
+        extra_direct_wires.extend(mt_svg)
+        extra_wire_segs.extend(mt_segs)
+        extra_wire_len += mt_len
+        base_prior_segs.extend(mt_segs)
+        ordered_nets = [n for n in ordered_nets if len(net_points.get(n, ())) >= 2]
+    tier3_auto_stubs = (
+        frozenset()
+        if snap.placement_strategy in ("cmos_digital", "single_dut_tb")
+        else _select_tier3_auto_stubs(
+            module, net_points, tier3_nets, all_rails,
+            protected_nets=tier1_nets | bus_nets, protect_vector_buses=bool(snap.folded_arrays),
+        )
+    )
     forced_stub_set = frozenset(n for n in (*forced_stub_nets, *tier3_auto_stubs) if n in net_points)
     if is_single_page_analog and tier1_nets:
         must_route_set = must_route_set | (tier1_nets - forced_stub_set)

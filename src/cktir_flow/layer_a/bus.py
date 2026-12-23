@@ -43,7 +43,7 @@ def fold_module_arrays(module: Module) -> Module:
     dev_arrays = tuple(getattr(module, "device_arrays", ()) or ())
     inst_arrays = tuple(getattr(module, "instance_arrays", ()) or ())
     port_buses = tuple(getattr(module, "port_buses", ()) or ())
-    if not dev_arrays and not inst_arrays:
+    if not dev_arrays and not inst_arrays and not port_buses:
         return module
 
     folded_dev_members = {m for arr in dev_arrays for m in arr.members}
@@ -85,6 +85,8 @@ def fold_module_arrays(module: Module) -> Module:
                     new_ports.pop(member, None)
             new_ports[bus.raw_name] = Port(name=bus.raw_name, direction=bus.direction, category=bus.category)
 
+    if not dev_arrays and not inst_arrays and new_ports == module.ports:
+        return module
     folded = replace(module, ports=new_ports, devices=new_devices, instances=new_instances)
     for attr, val in (("port_buses", port_buses), ("device_arrays", dev_arrays), ("instance_arrays", inst_arrays)):
         with suppress(AttributeError):

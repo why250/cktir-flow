@@ -77,3 +77,19 @@ def test_backward_compat_when_host_lacks_classify_visual_nets(monkeypatch) -> No
     assert snap.tier1_signal_nets == frozenset()
     assert snap.tier3_stub_nets == frozenset()
     assert compiled.metrics.hard_gates_passed is True
+
+
+def test_tier2_micro_tie_diode_hook_routed_locally_with_zero_defects() -> None:
+    from cktir.schematic import audit_svg_connectivity
+
+    mod = _build_5t_ota_module()
+    snap, compiled = run_layer_b_pipeline(mod)
+    assert ("M3", "D", "G") in snap.tier2_micro_ties
+    assert compiled.metrics.device_overlaps == 0
+    assert compiled.metrics.wire_device_crossings == 0
+    assert compiled.metrics.hard_gates_passed is True
+    audit = audit_svg_connectivity(compiled, mod)
+    assert audit.passed is True, f"5T OTA audit failed: {audit}"
+    assert 'data-net="N_MIR"' in compiled.svg
+    # Bulk ties (B==S on rails/missing B pin) never cause spurious defects
+    assert ("M3", "B", "S") in snap.tier2_micro_ties
