@@ -45,29 +45,45 @@ _SCHEMA_VERSION = "golden-diff-cluster-v1"
 
 CriticTransport = Callable[[list[dict[str, Any]]], str]
 
+STRUCTURAL_DEFECT_CODES = frozenset(
+    {
+        "A1_RAIL_ORDER",
+        "A2_COLUMN_BREAK",
+        "A3_SIGNAL_FLOW",
+        "A4_SYMMETRY_LOSS",
+        "R1_WIRE_CLUTTER",
+    }
+)
+_LEGACY_DEFECT_CATEGORY_ALIASES = {
+    "routing_channel_congestion": "R1_WIRE_CLUTTER",
+    "micro_geometry_stack": "A2_COLUMN_BREAK",
+    "placement_compactness": "A3_SIGNAL_FLOW",
+}
+
 CRITIC_SYSTEM_PROMPT = (
     "You are an analog IC schematic compiler architect auditing `cktir-flow` against human-drawn "
-    "Golden schematics strictly on the calibration split.\n"
+    "Reference schematics strictly on the calibration split.\n"
+    "STRICT DIVISION OF LABOR:\n"
+    "- Deterministic detectors (`routing_aesthetics.py` + `tier1_distant_stubs`) own ALL micro-geometry checks "
+    "(exit bends, 16-32px jogs, shunt spans, distant stubs). Do NOT report micro-geometry defects.\n"
+    "- Focus strictly on the 5 structural defect codes (Four Axioms + Tier-3 Routing): "
+    "`A1_RAIL_ORDER` (supply/ground potential monotonicity violated), "
+    "`A2_COLUMN_BREAK` (bias/current mirror column alignment broken), "
+    "`A3_SIGNAL_FLOW` (left-to-right input-to-output signal flow reversed/tangled), "
+    "`A4_SYMMETRY_LOSS` (differential pair / matched stage mirror symmetry lost), "
+    "`R1_WIRE_CLUTTER` (Tier-3 long cross-block routing clutter / unnecessary crossings).\n"
     "MANDATORY INVARIANT — Coordinate-Free Invariant Comparison:\n"
-    "- NEVER compare raw (x, y) pixel coordinates or pixel overlap against Golden SVGs.\n"
-    "- State every defect strictly in circuit-engineering and topological invariants: "
-    "signal-flow monotonicity, symmetry axis alignment, common-gate bias co-linearity, "
-    "bridge-chord span, inter-column bus track order, wire crossings, bend counts, and "
-    "router congestion hotspots.\n"
+    "- NEVER compare raw (x, y) pixel coordinates or pixel overlap against Reference SVGs.\n"
     "- Only cite circuit_ids present in the provided calibration diff payload.\n"
-    "- Group recurring defects across circuits into clusters. Mark a cluster as "
-    "`recommended_track: \"algorithm\"` only when it reflects a general placement/routing flaw "
-    "recurring across >= 3 calibration circuits; mark single-circuit macro intent preferences "
-    "as `recommended_track: \"sidecar_plan\"`.\n"
-    "- Always cross-check the 4 deterministic micro-geometry readability invariants: "
-    "(1) edge port immediate exit bends, (2) facing collinear mirror gates lacking a direct 0-bend spine, "
-    "(3) vertically stacked channel/2-terminal series pairs with 16-32px x-jogs, and "
-    "(4) vertical shunt passives off-span from their connected horizontal net.\n"
+    "- Group recurring defects across circuits into clusters (2-Circuit Rule): mark a cluster as "
+    "`recommended_track: \"algorithm\"` only when it recurs across >= 2 calibration circuits; "
+    "mark single-circuit macro intent preferences as `recommended_track: \"sidecar_plan\"`.\n"
     "- For every cluster, include a device-name-free, coordinate-free `generic_invariant_rule` "
     "stating the general compiler rule (NEVER cite concrete device refs like XM1/R1/C2 or raw pixel coords).\n"
     "Output ONLY a valid JSON object with key `clusters` (a list of objects containing "
-    "`cluster_id`, `defect_category`, `cal_circuit_ids`, `invariant_violated`, "
-    "`generic_invariant_rule`, `recommended_track`, and `target_modules`). Do NOT output markdown prose."
+    "`cluster_id`, `defect_category` (strictly one of the 5 codes above), `cal_circuit_ids`, "
+    "`invariant_violated`, `generic_invariant_rule`, `recommended_track`, and `target_modules`). "
+    "Do NOT output markdown prose."
 )
 
 
@@ -92,6 +108,14 @@ def validate_generic_invariant_rule(rule: str) -> tuple[bool, str]:
     if px_hit:
         return False, f"raw_pixel_coord:{px_hit.group(0)}"
     return True, ""
+
+
+def validate_defect_category(category: str) -> tuple[bool, str]:
+    """Validate that a cluster defect_category belongs to the strict 5-code structural taxonomy."""
+    norm = category.strip()
+    if norm in STRUCTURAL_DEFECT_CODES:
+        return True, ""
+    return False, f"invalid_defect_category:{norm or 'empty'}"
 
 
 def _load_plan_for_circuit(
@@ -230,10 +254,16 @@ def _verify_and_quantify_clusters(
         if not rule_ok and rec_track == "algorithm":
             rec_track = "sidecar_plan"
 
+        raw_cat = str(raw.get("defect_category") or "").strip()
+        norm_cat = _LEGACY_DEFECT_CATEGORY_ALIASES.get(raw_cat, raw_cat)
+        cat_ok, cat_reject_reason = validate_defect_category(norm_cat)
+        if not cat_ok and rec_track == "algorithm":
+            rec_track = "sidecar_plan"
+
         target_modules = [str(m) for m in (raw.get("target_modules") or []) if isinstance(m, str) and m.strip()]
         verified: dict[str, Any] = {
             "cluster_id": str(raw.get("cluster_id") or f"cluster-{idx:03d}"),
-            "defect_category": str(raw.get("defect_category") or "routing_channel_congestion"),
+            "defect_category": norm_cat or "R1_WIRE_CLUTTER",
             "support_count": n,
             "cal_circuit_ids": valid_ids,
             "invariant_violated": str(raw.get("invariant_violated") or "Unspecified structural invariant violation"),
@@ -248,6 +278,8 @@ def _verify_and_quantify_clusters(
         }
         if reject_reason:
             verified["anti_patch_rejected_reason"] = reject_reason
+        if cat_reject_reason:
+            verified["taxonomy_rejected_reason"] = cat_reject_reason
         if n >= min_support and rec_track == "algorithm":
             recurring.append(verified)
         else:
@@ -280,7 +312,7 @@ def run_golden_diff_critic(
     *,
     split: str = "calibration",
     top_k: int = 10,
-    min_support: int = 3,
+    min_support: int = 2,
     render_png: bool = True,
     transport: CriticTransport | None = None,
     provider: str = "auto",
@@ -544,8 +576,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--min-support",
         type=int,
-        default=3,
-        help="Minimum distinct calibration circuits required to form a recurring cluster (default: 3)",
+        default=2,
+        help="Minimum distinct calibration circuits required to form a recurring cluster (default: 2)",
     )
     ap.add_argument("--out", type=Path, required=True, help="Output directory for clusters.json and diffs")
     ap.add_argument(

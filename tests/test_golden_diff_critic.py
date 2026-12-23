@@ -320,3 +320,73 @@ def test_run_autonomous_gate_aggregate_only_no_id_leakage(tmp_path: Path) -> Non
     for sid in secret_ids:
         assert sid not in json_text
         assert sid not in md_text
+
+
+# --- Track F2: Deterministic vs. VLM Four-Axiom Critic Split ---
+
+
+def test_four_axiom_taxonomy_and_prompt_split() -> None:
+    import golden_diff_critic as critic
+
+    expected = {"A1_RAIL_ORDER", "A2_COLUMN_BREAK", "A3_SIGNAL_FLOW", "A4_SYMMETRY_LOSS", "R1_WIRE_CLUTTER"}
+    assert set(critic.STRUCTURAL_DEFECT_CODES) == expected
+    for code in expected:
+        assert critic.validate_defect_category(code) == (True, "")
+        assert code in critic.CRITIC_SYSTEM_PROMPT
+    assert "routing_aesthetics.py" in critic.CRITIC_SYSTEM_PROMPT
+    assert "tier1_distant_stubs" in critic.CRITIC_SYSTEM_PROMPT
+    ok, reason = critic.validate_defect_category("micro_exit_bend")
+    assert not ok and "invalid_defect_category" in reason
+
+
+def test_two_circuit_rule_and_taxonomy_rejection(tmp_path: Path) -> None:
+    import golden_diff_critic as critic
+
+    manifest = _write_synthetic_manifest(tmp_path, ["cal_1", "cal_2", "cal_3"], ["held_1"])
+
+    def mock_transport(_messages: list[dict]) -> str:
+        return json.dumps(
+            {
+                "clusters": [
+                    {
+                        "cluster_id": "valid-2-circuit",
+                        "defect_category": "A4_SYMMETRY_LOSS",
+                        "cal_circuit_ids": ["cal_1", "cal_2"],
+                        "invariant_violated": "Differential pair mirror symmetry lost",
+                        "generic_invariant_rule": "Mirror differential pair gates symmetrically across vertical axis.",
+                        "recommended_track": "algorithm",
+                        "target_modules": ["src/cktir_flow/layer_b/p4_placement.py"],
+                    },
+                    {
+                        "cluster_id": "single-circuit-demoted",
+                        "defect_category": "A1_RAIL_ORDER",
+                        "cal_circuit_ids": ["cal_3"],
+                        "invariant_violated": "Single rail inversion",
+                        "generic_invariant_rule": "Keep VDD above VSS.",
+                        "recommended_track": "algorithm",
+                        "target_modules": ["src/cktir_flow/layer_b/p4_placement.py"],
+                    },
+                    {
+                        "cluster_id": "bad-taxonomy-demoted",
+                        "defect_category": "UNKNOWN_MICRO_DEFECT",
+                        "cal_circuit_ids": ["cal_1", "cal_2"],
+                        "invariant_violated": "Micro jog",
+                        "generic_invariant_rule": "Avoid short jogs.",
+                        "recommended_track": "algorithm",
+                        "target_modules": ["src/cktir_flow/layer_c/router.py"],
+                    },
+                ]
+            }
+        )
+
+    # Default min_support is now 2 (2-Circuit Rule)
+    payload = critic.run_golden_diff_critic(
+        manifest, tmp_path / "out", render_png=False, transport=mock_transport
+    )
+    assert payload["min_support"] == 2
+    assert [c["cluster_id"] for c in payload["clusters"]] == ["valid-2-circuit"]
+    assert payload["clusters"][0]["defect_category"] == "A4_SYMMETRY_LOSS"
+    demoted = {c["cluster_id"]: c for c in payload["single_circuit_findings"]}
+    assert demoted["single-circuit-demoted"]["recommended_track"] == "sidecar_plan"
+    assert demoted["bad-taxonomy-demoted"]["recommended_track"] == "sidecar_plan"
+    assert "taxonomy_rejected_reason" in demoted["bad-taxonomy-demoted"]
