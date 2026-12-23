@@ -106,9 +106,9 @@ def test_tier3_pdk_pex_scale_and_parallel_folding_gates(cktir_benchmarks_dir: Pa
         audit = audit_page(res, mod)
         conn = audit_svg_connectivity(res, mod)
 
-        # 3.0s ceiling: preamplifier compiles in ~2.2-2.4s on shared CI/local
-        # runners, so a 2.0s gate flakes on runner speed rather than regressions.
-        assert elapsed < 3.0, f"{rel}: compile time {elapsed:.2f}s >= 3.0s"
+        # 5.0s ceiling: preamplifier compiles in ~1.0-2.4s standalone but spikes to
+        # ~3.4-3.9s under pytest-xdist contention on shared GitHub CI runners.
+        assert elapsed < 5.0, f"{rel}: compile time {elapsed:.2f}s >= 5.0s"
         assert m.hard_gates_passed, f"{rel}: failed hard gates ({audit})"
         assert conn.passed, f"{rel}: connectivity audit failed (opens={len(conn.opens)}, shorts={len(conn.shorts)})"
         assert audit["missing_visible_pins"] == 0, f"{rel}: missing_visible_pins={audit['missing_visible_pins']}"

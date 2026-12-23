@@ -110,3 +110,64 @@ def test_sar_adc_12bit_folded_compilation_passes_strict_zero_defects_and_geometr
     plan = FlowSchematicCompiler().compile_geometry(sar12)
     assert validate_geometry_plan(plan, sar12) == []
     assert {"C_P<0:11>", "C_N<0:11>", "XSW_P<0:11>", "XSW_N<0:11>", "XCOMP", "XSAR_LOGIC"} <= set(plan.placements)
+
+
+def test_fold_module_arrays_pure_port_bus_wrapper_and_scalar_noop() -> None:
+    bus_members = tuple(f"DATA<{i}>" for i in range(8))
+    ports = {"VDD": Port("VDD", "inout", "power"), "VSS": Port("VSS", "inout", "ground")}
+    for bm in bus_members:
+        ports[bm] = Port(bm, "out", "digital")
+    wrapper = Module(
+        name="PURE_BUS_WRAPPER",
+        kind="mixed",
+        ports=ports,
+        devices={},
+        instances={"XCORE": Instance("XCORE", "CORE_8B", {"DATA": "DATA<0:7>", "VDD": "VDD", "VSS": "VSS"})},
+        port_buses=(PortBus("DATA<0:7>", bus_members, "out", "digital"),),
+    )
+    folded = fold_module_arrays(wrapper)
+    assert "DATA<0:7>" in folded.ports
+    assert "DATA<0>" not in folded.ports
+
+    # Unreferenced port bus or scalar-only module returns unchanged
+    unref = Module(
+        name="UNREF_BUS",
+        kind="mixed",
+        ports=ports,
+        devices={"R1": Device("R1", "res", "", {"P": "VDD", "N": "VSS"}, value="1k")},
+        instances={},
+        port_buses=(PortBus("DATA<0:7>", bus_members, "out", "digital"),),
+    )
+    assert fold_module_arrays(unref) is unref
+
+    scalar_only = Module(
+        name="SCALAR_ONLY",
+        kind="analog",
+        ports={"VDD": Port("VDD", "inout", "power"), "VSS": Port("VSS", "inout", "ground")},
+        devices={"R1": Device("R1", "res", "", {"P": "VDD", "N": "VSS"}, value="1k")},
+        instances={},
+    )
+    assert fold_module_arrays(scalar_only) is scalar_only
+
+
+def test_folded_array_allows_tier3_stubs_while_protecting_bus_signals() -> None:
+    from cktir_flow.layer_b.p6_closure import _select_tier3_auto_stubs
+
+    sar12 = _build_sar_adc_12bit_module()
+    folded = fold_module_arrays(sar12)
+    net_points = {
+        "CLK": [(0.0, 0.0), (160.0, 0.0), (320.0, 0.0)],
+        "B_P<0:11>": [(0.0, 40.0), (160.0, 40.0), (320.0, 40.0)],
+        "DOUT<0:11>": [(0.0, 80.0), (160.0, 80.0), (320.0, 80.0)],
+    }
+    selected = _select_tier3_auto_stubs(
+        folded,
+        net_points,
+        frozenset({"CLK", "B_P<0:11>", "DOUT<0:11>"}),
+        {"VDD", "VSS"},
+        protected_nets=frozenset({"B_P<0:11>"}),
+        protect_vector_buses=True,
+    )
+    assert "CLK" in selected
+    assert "B_P<0:11>" not in selected
+    assert "DOUT<0:11>" not in selected
