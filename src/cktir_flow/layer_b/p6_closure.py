@@ -158,9 +158,9 @@ def _route_tier2_micro_ties(
         others = [pt for pt in pts if not ((abs(pt[0] - x1) < 1.0 and abs(pt[1] - y1) < 1.0) or (abs(pt[0] - x2) < 1.0 and abs(pt[1] - y2) < 1.0))]
         drop_pt = (x2, y2)
         if others:
-            mx = sum(pt[0] for pt in others) / len(others)
-            my = sum(pt[1] for pt in others) / len(others)
-            if abs(x1 - mx) + abs(y1 - my) > abs(x2 - mx) + abs(y2 - my):
+            d1 = min(abs(x1 - ox) + abs(y1 - oy) for ox, oy in others)
+            d2 = min(abs(x2 - ox) + abs(y2 - oy) for ox, oy in others)
+            if d1 > d2:
                 drop_pt = (x1, y1)
         net_points[net] = [pt for pt in pts if not (abs(pt[0] - drop_pt[0]) < 1.0 and abs(pt[1] - drop_pt[1]) < 1.0)]
     return svg_out, segs_out, segs_by_net, tot_len, tot_bends
