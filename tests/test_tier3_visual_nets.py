@@ -5,6 +5,10 @@ import dataclasses
 
 import cktir.schematic as cktir_sch
 import pytest
+from cktir.model import Device, Module, Port
+from cktir.schematic import audit_svg_connectivity
+
+from cktir_flow.layer_b import run_layer_b_pipeline
 
 _LM = getattr(cktir_sch, "LayoutMetrics", None)
 _HAS_TIER1_STUBS = _LM is not None and any(
@@ -15,10 +19,6 @@ if not _HAS_TIER1_STUBS:
         "requires host cktir with LayoutMetrics.tier1_distant_stubs CMOS contract",
         allow_module_level=True,
     )
-from cktir.model import Device, Module, Port
-from cktir.schematic import audit_svg_connectivity
-
-from cktir_flow.layer_b import run_layer_b_pipeline
 
 
 def _build_5t_ota_module() -> Module:
