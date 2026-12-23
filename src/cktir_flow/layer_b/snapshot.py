@@ -110,6 +110,9 @@ class PassSnapshot:
     wire_bends: int = 0
     stubbed_nets: tuple[str, ...] = ()
     declared_stub_nets: tuple[str, ...] = ()
+    tier1_signal_nets: frozenset[str] = field(default_factory=frozenset)
+    tier2_micro_ties: tuple[tuple[str, str, str], ...] = ()
+    tier3_stub_nets: frozenset[str] = field(default_factory=frozenset)
     routing_strategy: str = "default"
     used_labels: tuple[tuple[float, float, float, float], ...] = ()
     aux_obstacles: tuple[tuple[float, float, float, float], ...] = ()

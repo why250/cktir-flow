@@ -43,6 +43,46 @@ from .semantic_plan import SemanticNetHints
 from .snapshot import PassSnapshot
 
 
+def _classify_visual_net_tiers(module: Module) -> tuple[frozenset[str], tuple[tuple[str, str, str], ...], frozenset[str]] | None:
+    """Safely invoke cktir.schematic.classify_visual_nets when available on the host cktir version."""
+    import importlib
+
+    fn = getattr(importlib.import_module("cktir.schematic"), "classify_visual_nets", None)
+    if fn is None:
+        return None
+    tiers = fn(module)
+    return (
+        frozenset(getattr(tiers, "tier1_signal_nets", ())),
+        tuple(getattr(tiers, "tier2_micro_ties", ())),
+        frozenset(getattr(tiers, "tier3_stub_nets", ())),
+    )
+
+
+def _select_tier3_auto_stubs(
+    module: Module,
+    net_points: Mapping[str, list[tuple[float, float]]],
+    tier3_nets: frozenset[str],
+    all_rails: set[str],
+) -> frozenset[str]:
+    """Select non-rail Tier-3 nets (substrate/well, wide clock/digital, high-fanout) for local stub emission."""
+    if not tier3_nets:
+        return frozenset()
+    sub_pins = {"B", "SUB", "DNW", "ISO"}
+    non_sub_nets = {
+        net for dev in module.devices.values() for pn, net in dev.pins.items()
+        if net and pn.upper() not in sub_pins
+    } | {net for inst in module.instances.values() for net in inst.pin_bindings.values() if net}
+    selected: set[str] = set()
+    for net in tier3_nets - all_rails:
+        pts = net_points.get(net)
+        if not pts or len(pts) < 2:
+            continue
+        xs = [p[0] for p in pts]
+        if net not in non_sub_nets or len(pts) >= 6 or (len(pts) >= 3 and (max(xs) - min(xs)) >= 240.0):
+            selected.add(net)
+    return frozenset(selected)
+
+
 def _stub_budget(module: Module, snap: PassSnapshot, cfg: FlowConfig) -> int:
     total_elems = len(module.devices) + len(module.instances)
     if snap.folded_arrays or snap.placement_strategy in ("cmos_digital", "single_dut_tb") or cfg.signal_stub_span_threshold <= 0.0 or (total_elems < 14 and len(module.instances) <= 2):
@@ -296,7 +336,12 @@ def run_p6_closure(
         p_wires.append("  </g>")
         return p_wires, p_len, p_bends, p_stubbed, p_segs, p_occ, p_labels
 
-    forced_stub_set = frozenset(n for n in forced_stub_nets if n in net_points)
+    visual_tiers = _classify_visual_net_tiers(module)
+    tier1_nets, tier2_ties, tier3_nets = visual_tiers if visual_tiers is not None else (frozenset(), (), frozenset())
+    tier3_auto_stubs = frozenset() if (snap.folded_arrays or snap.placement_strategy in ("cmos_digital", "single_dut_tb")) else _select_tier3_auto_stubs(module, net_points, tier3_nets, all_rails)
+    forced_stub_set = frozenset(n for n in (*forced_stub_nets, *tier3_auto_stubs) if n in net_points)
+    if is_single_page_analog and tier1_nets:
+        must_route_set = must_route_set | (tier1_nets - forced_stub_set)
     init_res = _run_routing_pass(ordered_nets, force_stubs=forced_stub_set)
     max_rr_passes = max(1, cfg.max_reroute_passes) if (len(module.devices) + len(module.instances)) >= 25 else 1
     (wires_svg, total_wire_len, total_bends, stubbed_nets, all_segments, occupancy, used_labels), routing_strategy, history_cost = (
@@ -336,6 +381,7 @@ def run_p6_closure(
         "P6", wires_svg=tuple(wires_svg), rail_flags_svg=tuple(rail_flags_svg), port_badges_svg=tuple(port_badges_svg),
         wire_segments=tuple(all_segments), total_wire_length=round(total_wire_len, 1), wire_bends=total_bends,
         stubbed_nets=tuple(stubbed_nets), declared_stub_nets=tuple(sorted(forced_stub_set)),
+        tier1_signal_nets=tier1_nets, tier2_micro_ties=tier2_ties, tier3_stub_nets=tier3_nets,
         routing_strategy=routing_strategy, used_labels=tuple(used_labels), aux_obstacles=tuple(aux_obstacles),
         congestion_hotspots=tuple((h.grid_x, h.grid_y, h.cost, h.occupancy) for h in hotspots), viewbox=viewbox,
     )
