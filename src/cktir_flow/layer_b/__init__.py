@@ -67,10 +67,11 @@ def canonicalize_module(module: Module) -> Module:
         sim=module.sim,
         source_path=module.source_path,
     )
-    raw_sem = getattr(module, "semantics", None)
-    if raw_sem is not None:
-        with suppress(AttributeError):
-            canon.semantics = raw_sem
+    for attr in ("semantics", "port_buses", "device_arrays", "instance_arrays"):
+        val = getattr(module, attr, None)
+        if val is not None:
+            with suppress(AttributeError):
+                setattr(canon, attr, val)
     return canon
 
 
@@ -340,7 +341,9 @@ def run_layer_b_pipeline(
 ) -> tuple[PassSnapshot, CompiledSchematic]:
     """Execute the full immutable P1 -> P7 Layer B compilation pipeline."""
     cfg = config or FlowConfig()
-    canon = canonicalize_module(module)
+    from ..layer_a.bus import fold_module_arrays
+
+    canon = fold_module_arrays(canonicalize_module(module))
     resolved_dc = _instance_dc_op(dc_op, instance_prefix)
 
     raw_plan = semantic_plan if semantic_plan is not None else canon.hints.get("semantic_plan")
