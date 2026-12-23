@@ -1,17 +1,18 @@
 """Unit tests for PR triptych visual diff and changed-only batch mode (Track F1)."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 from pathlib import Path
-
-from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import visual_diff_check as vdc  # noqa: E402
+
+_HAS_RENDER_DEPS = bool(importlib.util.find_spec("PIL") and importlib.util.find_spec("cairosvg"))
 
 
 def _svg(x2: int = 160) -> str:
@@ -26,9 +27,15 @@ def test_svg_normalization_and_triptych_panels(tmp_path: Path) -> None:
     assert vdc.svg_content_sha256("<!-- a -->\n" + _svg(160)) == vdc.svg_content_sha256(_svg(160).replace(" ", "  "))
     assert vdc.svg_content_sha256(_svg(160)) != vdc.svg_content_sha256(_svg(180))
     p2, p3 = tmp_path / "two.png", tmp_path / "three.png"
-    assert vdc.render_triptych_png(_svg(140), _svg(160), p2, title="C2", panel_width=200)
-    assert vdc.render_triptych_png(_svg(140), _svg(160), p3, ref_svg=_svg(120), title="C3", panel_width=200)
-    assert Image.open(p3).size[0] > Image.open(p2).size[0]
+    ok2 = vdc.render_triptych_png(_svg(140), _svg(160), p2, title="C2", panel_width=200)
+    ok3 = vdc.render_triptych_png(_svg(140), _svg(160), p3, ref_svg=_svg(120), title="C3", panel_width=200)
+    if _HAS_RENDER_DEPS:
+        from PIL import Image
+
+        assert ok2 and ok3
+        assert Image.open(p3).size[0] > Image.open(p2).size[0]
+    else:
+        assert not ok2 and not ok3
 
 
 def test_batch_only_changed_skips_identical_and_emits_html_and_summary(tmp_path: Path) -> None:
@@ -53,6 +60,8 @@ def test_batch_only_changed_skips_identical_and_emits_html_and_summary(tmp_path:
     summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
     assert summary["total_circuits"] == 2 and summary["changed_count"] == 1 and summary["skipped_unchanged_count"] == 1
     assert [c["circuit_id"] for c in summary["circuits"]] == ["c_changed"]
-    assert (out_dir / "triptychs" / "c_changed.png").is_file() and not (out_dir / "triptychs" / "c_same.png").exists()
+    assert not (out_dir / "triptychs" / "c_same.png").exists()
+    if _HAS_RENDER_DEPS:
+        assert (out_dir / "triptychs" / "c_changed.png").is_file()
     html_text = (out_dir / "pr_visual_diff.html").read_text(encoding="utf-8")
     assert "c_changed" in html_text and "c_same" not in html_text
