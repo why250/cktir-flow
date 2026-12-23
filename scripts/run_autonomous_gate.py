@@ -141,6 +141,60 @@ def evaluate_heldout_gate(
     }
 
 
+
+def evaluate_tier_b_safety_net(tier_b_report: dict[str, Any]) -> dict[str, Any]:
+    """Evaluate Tier-B CC0 safety net strictly on hard gates (overlaps/opens/shorts/failed_compile == 0)."""
+    overlaps = int(tier_b_report.get("overlaps", 0))
+    opens = int(tier_b_report.get("opens", 0))
+    shorts = int(tier_b_report.get("shorts", 0))
+    failed_compile_count = len(tier_b_report.get("failed_compile") or [])
+    hard_flag = bool(tier_b_report.get("hard_gates_passed", True))
+    reasons: list[str] = []
+    if not hard_flag:
+        reasons.append("tier_b hard_gates_passed is False")
+    if overlaps > 0:
+        reasons.append(f"tier_b overlaps={overlaps} > 0")
+    if opens > 0:
+        reasons.append(f"tier_b opens={opens} > 0")
+    if shorts > 0:
+        reasons.append(f"tier_b shorts={shorts} > 0")
+    if failed_compile_count > 0:
+        reasons.append(f"tier_b failed_compile_count={failed_compile_count} > 0")
+    passed = not reasons
+    return {
+        "tier": "B",
+        "role": "cc0_hard_gate_safety_net",
+        "heldout_count": int(tier_b_report.get("pair_count", 0)),
+        "overlaps": overlaps,
+        "opens": opens,
+        "shorts": shorts,
+        "failed_compile_count": failed_compile_count,
+        "hard_gates_passed": passed,
+        "verdict": "PASS" if passed else "FAIL",
+        "reasons": reasons or ["tier_b hard gates passed (0 overlaps/opens/shorts/failed_compile)"],
+    }
+
+
+def evaluate_dual_tier_gate(
+    base_report: dict[str, Any],
+    head_report: dict[str, Any],
+    *,
+    tier_b_head: dict[str, Any] | None = None,
+    **kwargs: Any,
+) -> dict[str, Any]:
+    """Combine Tier-A CMOS PDK aesthetic/structural gate with optional Tier-B CC0 hard-gate safety net."""
+    result = evaluate_heldout_gate(base_report, head_report, **kwargs)
+    if tier_b_head is not None:
+        tb = evaluate_tier_b_safety_net(tier_b_head)
+        result["tier_b_safety_net"] = tb
+        if tb["verdict"] != "PASS":
+            result["verdict"] = "FAIL"
+            result["hard_gates_passed"] = False
+            result["regression_alert"] = True
+            result["reasons"] = list(result.get("reasons", [])) + list(tb["reasons"])
+    return result
+
+
 def render_aggregate_verdict_markdown(result: dict[str, Any]) -> str:
     """Render strictly aggregate-only Markdown summary (zero held-out circuit IDs)."""
     m = result["metrics"]
@@ -159,6 +213,21 @@ def render_aggregate_verdict_markdown(result: dict[str, Any]) -> str:
         f"| Inversion Rate | {m['inversion_rate_base']:.1%} | {m['inversion_rate_head']:.1%} | {(m['inversion_rate_head'] - m['inversion_rate_base']):+.1%} |",
         f"| Mean Gap (`G - F`) | {m['mean_gap_base']:+.2f} | {m['mean_gap_head']:+.2f} | {(m['mean_gap_head'] - m['mean_gap_base']):+.2f} |",
         "",
+        *(
+            [
+                "## Tier-B CC0 Safety Net (Hard-Gate Only)",
+                "",
+                f"- **Verdict**: **{result['tier_b_safety_net']['verdict']}** "
+                f"(`sample_size={result['tier_b_safety_net']['heldout_count']}`, "
+                f"`overlaps={result['tier_b_safety_net']['overlaps']}`, "
+                f"`opens={result['tier_b_safety_net']['opens']}`, "
+                f"`shorts={result['tier_b_safety_net']['shorts']}`, "
+                f"`failed_compile={result['tier_b_safety_net']['failed_compile_count']}`)",
+                "",
+            ]
+            if result.get("tier_b_safety_net")
+            else []
+        ),
         "## Decision Reasons",
         "",
         *(f"- {r}" for r in result.get("reasons", [])),
@@ -173,6 +242,7 @@ def run_autonomous_gate(
     head_out_dir: Path,
     verdict_json_path: Path,
     *,
+    tier_b_manifest_path: Path | None = None,
     min_wire_improvement_pct: float = 5.0,
     hard_gates_passed: bool = True,
     base_commit: str = "base",
@@ -180,18 +250,19 @@ def run_autonomous_gate(
 ) -> dict[str, Any]:
     """Run held-out evaluation on candidate branch and emit aggregate-only verdict JSON + Markdown."""
     base_report = json.loads(base_report_path.read_text(encoding="utf-8"))
-    run_calibration(
-        manifest_path,
-        head_out_dir,
-        split="heldout",
-        fit_weights=False,
-        render_png=False,
-    )
+    run_calibration(manifest_path, head_out_dir, split="heldout", fit_weights=False, render_png=False)
     head_report = json.loads((head_out_dir / "calibration_report.json").read_text(encoding="utf-8"))
 
-    verdict = evaluate_heldout_gate(
+    tier_b_head: dict[str, Any] | None = None
+    if tier_b_manifest_path is not None:
+        tb_out = head_out_dir / "tier_b_safety_net"
+        run_calibration(tier_b_manifest_path, tb_out, split="heldout", fit_weights=False, render_png=False)
+        tier_b_head = json.loads((tb_out / "calibration_report.json").read_text(encoding="utf-8"))
+
+    verdict = evaluate_dual_tier_gate(
         base_report,
         head_report,
+        tier_b_head=tier_b_head,
         min_wire_improvement_pct=min_wire_improvement_pct,
         hard_gates_passed=hard_gates_passed,
         base_commit=base_commit,
@@ -209,7 +280,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Stage 4 Blind Held-Out Gatekeeper (outputs aggregate-only heldout-gate-result-v1)."
     )
-    ap.add_argument("--manifest", type=Path, required=True, help="Path to golden-corpus/manifest.json")
+    ap.add_argument("--manifest", type=Path, default=None, help="Legacy path to golden-corpus/manifest.json")
+    ap.add_argument("--tier-a-manifest", type=Path, default=None, help="Tier-A CMOS PDK manifest.json")
+    ap.add_argument("--tier-b-manifest", type=Path, default=None, help="Tier-B CC0 safety-net manifest.json")
     ap.add_argument("--base-report", type=Path, required=True, help="Path to base heldout calibration_report.json")
     ap.add_argument("--head-out", type=Path, required=True, help="Directory for candidate heldout evaluation")
     ap.add_argument(
@@ -228,11 +301,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
 
+    primary_manifest = args.tier_a_manifest or args.manifest
+    if primary_manifest is None:
+        ap.error("Provide --tier-a-manifest or --manifest")
+
     verdict = run_autonomous_gate(
-        args.manifest,
+        primary_manifest,
         args.base_report,
         args.head_out,
         args.verdict_json,
+        tier_b_manifest_path=args.tier_b_manifest,
         min_wire_improvement_pct=args.min_wire_improvement_pct,
         hard_gates_passed=not args.hard_gates_failed,
         base_commit=args.base_commit,
