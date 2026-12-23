@@ -1,6 +1,6 @@
 # T2 Tier-3 + Folded Array Synergy, Tier-2 Micro-Ties & Visual Verification Plan
 
-- **Status:** `Draft` (Lightweight Hardening Plan Gate — runs in parallel with `why250/cktir` and `why250/cktir-eda` hardening PRs)
+- **Status:** `Completed` (Lightweight Hardening Plan Gate — runs in parallel with `why250/cktir` and `why250/cktir-eda` hardening PRs)
 - **Baseline:** `why250/cktir-flow` `origin/main@01887de` (`PR #136`, `#137`, `#138` merged; `25,798 / 26,250` raw LOC [`452` LOC headroom]; `0` open PRs).
 - **Objective:** Close the 3 code-level gaps found in the T2 health check (`p6_closure.py:55`, `p6_closure.py:66`, `layer_a/bus.py:52`) so 3-tier CMOS net stratification and folded array symbols work together on `SAR_ADC_12bit` and pure bus-interface modules, then refresh the visual showcase.
 - **Companion Parallel Plans:** `why250/cktir` (`docs/plans/t4-pr-review-hardening-and-dogfooding-plan.md`), `why250/cktir-eda` (`docs/plans/t1-xschem-degauge-hardening-and-roundtrip-plan.md`).
