@@ -1,6 +1,15 @@
 """Tests for PR-F3 (Wave 2A / Touchstone 2): Folded DeviceArray/InstanceArray/PortBus symbols on SAR_ADC_12bit."""
 from __future__ import annotations
 
+import cktir.model as _cktir_model
+import pytest
+
+if not hasattr(_cktir_model, "DeviceArray"):
+    pytest.skip(
+        "requires host cktir with CMOS DeviceArray/InstanceArray/PortBus contracts",
+        allow_module_level=True,
+    )
+
 from cktir.model import Device, DeviceArray, Instance, InstanceArray, Module, Port, PortBus
 from cktir.schematic import audit_svg_connectivity
 from cktir.schematic.api import validate_geometry_plan

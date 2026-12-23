@@ -1,11 +1,24 @@
 """Tests for PR-F2 (Wave 1B-1): 3-tier CMOS visual net stratification & tier1_distant_stubs."""
 from __future__ import annotations
 
+import dataclasses
+
 import cktir.schematic as cktir_sch
+import pytest
 from cktir.model import Device, Module, Port
 from cktir.schematic import audit_svg_connectivity
 
 from cktir_flow.layer_b import run_layer_b_pipeline
+
+_LM = getattr(cktir_sch, "LayoutMetrics", None)
+_HAS_TIER1_STUBS = _LM is not None and any(
+    f.name == "tier1_distant_stubs" for f in dataclasses.fields(_LM)
+)
+if not _HAS_TIER1_STUBS:
+    pytest.skip(
+        "requires host cktir with LayoutMetrics.tier1_distant_stubs CMOS contract",
+        allow_module_level=True,
+    )
 
 
 def _build_5t_ota_module() -> Module:
