@@ -1,0 +1,115 @@
+name: PR Triptych Visual Diff
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["src/cktir_flow/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-visual-diff-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  triptych-visual-diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout head commit (with base history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Shallow-clone Tier-A golden corpus
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir-golden-schematics
+          path: .golden-corpus
+          fetch-depth: 1
+
+      - name: Set up Python 3.12 & visual diff deps
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python3 -m pip install --upgrade pip
+          pip install -e . pillow cairosvg
+
+      - name: Compile Tier-A calibration circuits on head and base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+        run: |
+          git worktree add --detach /tmp/base-wt "$BASE_SHA"
+          python3 - << 'EOF'
+          import json, subprocess, sys
+          from pathlib import Path
+          mp = Path(".golden-corpus/cmos_pdk_manifest.json")
+          if not mp.is_file():
+              mp = Path(".golden-corpus/manifest.json")
+          cal = [e for e in json.loads(mp.read_text(encoding="utf-8")).get("entries", []) if e.get("split", "calibration") == "calibration"]
+          items = []
+          for e in cal:
+              cid, sp = str(e.get("id") or e.get("circuit_id") or ""), e.get("spice_path") or e.get("netlist_path")
+              if cid and sp:
+                  p = Path(sp) if Path(sp).is_absolute() else (mp.parent / sp)
+                  if p.is_file():
+                      items.append((cid, str(p.resolve())))
+          code = (
+              "import json, sys; from pathlib import Path; sys.path.insert(0, str(Path('scripts').resolve())); "
+              "from _common import load_root_module; from cktir_flow import FlowSchematicCompiler; "
+              "c, out = FlowSchematicCompiler(), Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True); "
+              "[(out / f'{cid}.svg').write_text(c.compile(m, solver='flow').svg, encoding='utf-8') "
+              "for cid, sp in json.loads(sys.argv[1]) if (m := load_root_module(Path(sp))) is not None]"
+          )
+          subprocess.run([sys.executable, "-c", code, json.dumps(items), "/tmp/head-svgs"], cwd=".", check=True)
+          subprocess.run([sys.executable, "-c", code, json.dumps(items), "/tmp/base-svgs"], cwd="/tmp/base-wt", check=True)
+          Path("/tmp/active_manifest.txt").write_text(str(mp), encoding="utf-8")
+          EOF
+
+      - name: Generate changed-only PR triptychs & HTML report
+        run: |
+          python3 scripts/visual_diff_check.py \
+            --batch-manifest "$(cat /tmp/active_manifest.txt)" \
+            --base-svg-dir /tmp/base-svgs --head-svg-dir /tmp/head-svgs \
+            --out-dir /tmp/pr-visual-diff --only-changed
+
+      - name: Upload PR Visual Diff artifact (14-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-visual-diff-${{ github.event.pull_request.number || github.run_number }}
+          path: /tmp/pr-visual-diff
+          retention-days: 14
+
+      - name: Post or update sticky PR visual diff comment
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const summary = JSON.parse(fs.readFileSync('/tmp/pr-visual-diff/summary.json', 'utf8'));
+            const circuits = summary.circuits || [];
+            const sumDelta = (k) => circuits.reduce((a, c) => a + Number((c.deltas || {})[k] || 0), 0);
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const marker = '<!-- cktir-flow-pr-visual-diff -->';
+            const body = [
+              marker,
+              `### PR Triptych Visual Diff: **${summary.changed_count} / ${summary.total_circuits}** circuits changed`,
+              '', '| Aggregate Metric Delta | Value |', '| :--- | ---: |',
+              `| \`tier1_distant_stubs\` | ${sumDelta('tier1_distant_stubs')} |`,
+              `| \`crossings\` | ${sumDelta('crossings').toFixed(3)} |`,
+              `| \`bends\` | ${sumDelta('bends').toFixed(3)} |`, '',
+              `Inspect \`pr_visual_diff.html\` and triptych PNGs in the [Actions Artifact Run](${runUrl}).`,
+            ].join('\n');
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, per_page: 50,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body });
+            }
