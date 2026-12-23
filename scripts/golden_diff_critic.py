@@ -57,6 +57,7 @@ STRUCTURAL_DEFECT_CODES = frozenset(
 _LEGACY_DEFECT_CATEGORY_ALIASES = {
     "routing_channel_congestion": "R1_WIRE_CLUTTER",
     "micro_geometry_stack": "A2_COLUMN_BREAK",
+    "bias_colinearity": "A2_COLUMN_BREAK",
     "placement_compactness": "A3_SIGNAL_FLOW",
 }
 
