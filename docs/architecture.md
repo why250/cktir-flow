@@ -20,7 +20,7 @@ Aligned with `why250/cktir/docs/architecture.md` Section 1.4, `src/cktir_flow/` 
 - **Integer Grid**: All coordinates snap to $\Lambda = 20 \cdot \mathbb{Z}^2$ (`GRID_UNIT = 20`).
 - **Device Catalog (`device_catalog.py`)**: Single source of truth for active/passive device classification, conducting pins, eccentric `axis_anchor` offsets for MOSFET/BJT stacks, default symbol IDs, and SPICE pin ordering across renderers and exporters.
 - **Symbol Rendering & Pose Contract (`primitives.py`, `symbols.py`, `box.py`)**: `SymbolRender` carries explicit pose metadata (`cx`, `cy`, `flip_x`, `horizontal`, `swap_pn`) and is updated exclusively through `rerender_symbol()`, keeping geometric orientation ($D_4$) strictly separated from electrical pin swaps (allowed only on ideal symmetric 2-terminal passives).
-- **Themes & Subcircuit Blocks (`theme.py`, `subckt_symbol.py`)**: Supports `classic`, `paper`, `dark`, and `xschem` themes, plus deterministic hierarchical block geometry (`compute_subckt_geometry`).
+- **Themes, Subcircuit Blocks & Folded Bus Arrays (`theme.py`, `subckt_symbol.py`, `bus.py`)**: Supports `classic`, `paper`, `dark`, and `xschem` themes, deterministic hierarchical block geometry (`compute_subckt_geometry`), and folded `DeviceArray` / `InstanceArray` / pure `PortBus` vector symbols (`fold_module_arrays`).
 
 ## Layer B — Immutable Flow Pipeline (`src/cktir_flow/layer_b/`)
 
@@ -30,7 +30,7 @@ The pipeline evolves an immutable `PassSnapshot` (`snapshot.py`) monotonically f
 2. **P2 (`p2_symmetry.py`)**: Differential-pair / mirror symmetry axes and `hints.flow` propagation.
 3. **P3 (`p3_boxing.py`)**: Passive quotient boxing, parallel-finger folding, and multi-row differential array folding.
 4. **P4 (`p4_placement.py`, `p4_semantic.py`, `p4_hierarchical.py`, `p4_cmos_comb.py`, `p4_orient.py`)**: Causal DAG / CMOS combinational / hierarchical / `semantic-layout-plan-v1..v3` placement with declarative `density` presets, progressive override legalizer, side-docking for dummy/tap devices, and orientation optimization.
-5. **P6 (`p6_closure.py`, `p6_ports.py`, `p6_tension.py`, `p6_svg_emit.py`)**: Feedback corridor closure, VDD-label-safe routing, port-badge placement, and SVG wire emission.
+5. **P6 (`p6_closure.py`, `p6_ports.py`, `p6_tension.py`, `p6_svg_emit.py`)**: 3-tier CMOS visual net stratification (Tier-1 signal wires, Tier-2 local pin micro-tie L-hooks retaining nearest-neighbor endpoints, and Tier-3 substrate/well/clock stubs compatible with folded arrays while protecting vector bus signals), feedback corridor closure, VDD-label-safe routing, port-badge placement, and SVG wire emission.
 6. **P7 (`p7_annotate.py`)**: Single-pass SVG assembly (`_build_svg`), label collision reflow, and in-place header score patching (`_patch_header_score`).
 
 Shared netlist/geometry queries live in `layer_b/netlist_query.py`, coordinate-free semantic plan parsing/serialization/rulebooks live in `semantic_plan.py`, `semantic_plan_io.py`, and `rulebook.py`, and optional `cktir.semantics` seeding lives in `semantics_bridge.py`.

@@ -155,6 +155,9 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
                 "wireLength": round(classic_res.metrics.total_wire_length, 0),
                 "wireBends": int(classic_res.metrics.wire_bends),
                 "aspectRatio": round(classic_res.metrics.aspect_ratio, 2),
+                "tier2MicroTies": len(classic_snap.tier2_micro_ties),
+                "tier3StubNets": len(classic_snap.tier3_stub_nets),
+                "foldedArrays": len(classic_snap.folded_arrays),
                 "goldenSvg": golden_svg,
                 "flowSvgs": theme_svgs,
                 "sourceUrl": f"https://github.com/why250/cktir-golden-schematics/tree/main/{Path(str(entry['svg_path'])).parent.as_posix()}",
@@ -201,6 +204,53 @@ def _compute_heldout_aggregate(manifest_path: Path) -> dict[str, object] | None:
     }
 
 
+T2_SHOWCASE_CIRCUITS: tuple[tuple[str, str, str], ...] = (
+    ("sar_adc_12bit", "SAR_ADC_12bit (Folded Arrays + Tier-3 Synergy)", "sar_adc/sar_adc_top.ckt.json"),
+    ("opamp_cascode", "Cascode OpAmp (Tier-2 Micro-Tie Hooks)", "external_pdk/testbenches/opamp_cascode.ckt.json"),
+)
+
+
+def _build_t2_showcase_summary(benchmarks_dir: Path, out_dir: Path) -> list[dict[str, object]]:
+    """Render T2 folded-array & Tier-2/Tier-3 synergy showcase SVGs and summary JSON."""
+    comp = FlowSchematicCompiler(FlowConfig(theme="classic"))
+    items: list[dict[str, object]] = []
+    for cid, title, rel_ckt in T2_SHOWCASE_CIRCUITS:
+        src_path = benchmarks_dir / rel_ckt
+        if not src_path.is_file():
+            continue
+        mod = load_root_module(src_path)
+        if mod is None:
+            continue
+        snap, res = comp.compile_with_snapshot(mod, solver="flow")
+        svg_name = f"t2_{cid}.svg"
+        (out_dir / svg_name).write_text(res.svg, encoding="utf-8")
+        m = res.metrics
+        items.append(
+            {
+                "id": cid,
+                "title": title,
+                "source": rel_ckt,
+                "svg": svg_name,
+                "score": round(float(m.layout_score), 1),
+                "hardGatesPassed": bool(m.hard_gates_passed),
+                "overlaps": int(m.device_overlaps),
+                "opens": int(m.connectivity_opens),
+                "shorts": int(m.connectivity_shorts),
+                "wireLength": round(float(m.total_wire_length), 1),
+                "wireBends": int(m.wire_bends),
+                "foldedArrays": len(snap.folded_arrays),
+                "tier2MicroTies": len(snap.tier2_micro_ties),
+                "tier3StubNets": len(snap.tier3_stub_nets),
+            }
+        )
+    if items:
+        (out_dir / "t2_showcase_summary.json").write_text(
+            json.dumps({"circuits": items}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    return items
+
+
 def _rebuild_demo_benchmarks(benchmarks_dir: Path, out_dir: Path) -> dict[str, float]:
     """Re-render interactive benchmark HTML pages with the current cktir-flow compiler."""
     scores: dict[str, float] = {}
@@ -242,6 +292,10 @@ def build_showcase(
 ) -> Path:
     """Build the Milestone Golden-vs-Flow comparison site directly at index.html (and golden_vs_flow.html)."""
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    t2_bench_dir = benchmarks_dir or (cktir_repo / "benchmarks" if cktir_repo is not None else None)
+    if t2_bench_dir is not None and t2_bench_dir.is_dir():
+        _build_t2_showcase_summary(t2_bench_dir, out_dir)
 
     if copy_demo_dir is not None and copy_demo_dir.is_dir():
         archive_dir = out_dir / "archive"
