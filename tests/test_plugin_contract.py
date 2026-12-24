@@ -208,6 +208,7 @@ def test_ast_import_boundary_against_cktir_api_v2() -> None:
             "LayoutMetrics",
             "SchematicCompilerPlugin",
             "audit_svg_connectivity",
+            "classify_visual_nets",
             "compile_schematic",
             "parse_svg_path_segments",
         },
