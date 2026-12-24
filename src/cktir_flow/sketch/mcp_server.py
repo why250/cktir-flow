@@ -10,8 +10,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
-from cktir import audit_svg_connectivity, load_design
 from cktir.model import Module
+from cktir.parser import load_design
+from cktir.schematic import audit_svg_connectivity
 
 from .compiler import compile_sketch
 from .guard import audit_sketch_lock
