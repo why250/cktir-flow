@@ -51,7 +51,7 @@
 | :--- | :---: | :---: | :---: | :---: |
 | `why250/cktir` Ring-1 (non-blank LOC) | `9,207` | `9,240` | `<= +22` (`PR-0A`) | `>= 11` (`33.3%` of `33` available) |
 | `why250/cktir-flow` Legacy Bucket (`src/cktir_flow/` excl. `sketch/`) | `25,902` | `26,250` (`MAX_LEGACY_SRC_RAW_LOC`) | `+0` (strictly frozen across all waves) | `348` (`100%` preserved) |
-| `why250/cktir-flow` Sketch Bucket (`src/cktir_flow/sketch/**/*.py`) | `0` | `2,000` (`MAX_SKETCH_RAW_LOC`, `<= 400`/module) | `180 + 520 + 440 + 220 + 240 = 1,600` | `400` (`20.0%` buffer) |
+| `why250/cktir-flow` Sketch Bucket (`src/cktir_flow/sketch/**/*.py`) | `0` | `2,000` (`MAX_SKETCH_RAW_LOC`, `<= 400`/module) | `230 + 470 + 440 + 220 + 240 = 1,600` | `400` (`20.0%` buffer) |
 
 > **Transitional Ratchet Exit Condition:** Dual-bucket enforcement in `tests/test_packaging_hygiene.py` stays strictly bounded to `MAX_LEGACY_SRC_RAW_LOC = 26_250` + `MAX_SKETCH_RAW_LOC = 2_000`. Once a follow-up parity & retirement Milestone removes the `1,623`-LOC `semantic_plan` stack (`semantic_plan.py`, `semantic_plan_io.py`, `p4_semantic.py`, `plan_overrides.py`, `plan_flows.py`, `rulebook.py`), `test_packaging_hygiene.py` collapses back to the single unified `MAX_SRC_RAW_LOC <= 26_250` ceiling.
 
@@ -62,7 +62,7 @@
 ```mermaid
 flowchart TD
     P0A["Wave 0A: PR-0A (why250/cktir)<br/>_audit.py tspan & theme-neutral"]
-    P0B["Wave 0B: PR-0B (why250/cktir-flow)<br/>sketch/types.py & dual-bucket LOC ratchet"]
+    P0B["Wave 0B: PR-0B (why250/cktir-flow)<br/>sketch/types.py + geom_table.py & dual-bucket LOC ratchet"]
     P1A["Wave 1A: PR-1A (why250/cktir-flow)<br/>symbols + labels + monochrome SVG"]
     P1B["Wave 1B: PR-1B (why250/cktir-flow)<br/>algebra compiler + bounded corridor"]
     P1C["Wave 1C: PR-1C (why250/cktir-flow)<br/>constructive guard + SVS diff"]
@@ -81,8 +81,8 @@ flowchart TD
 | Wave | PR | Repo & Branch | Fixes | Depends On | Parallel With | Allowed Write-Set (Disjoint Within Wave) | +LOC Quota | Risk | CI Impact |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
 | **Wave 0A** | **PR-0A** | `cktir` `feat/svg-audit-tspan-theme-neutral` | `G1` | `origin/main@e74e2d008fbc` | `PR-0B` | `src/cktir/schematic/_audit.py`, `tests/test_svg_audit_theme_neutral.py` | `<= +22` nb src | Low | `+5s` |
-| **Wave 0B** | **PR-0B** | `cktir-flow` `feat/sketch-wave0-contracts-and-ratchet` | `G2`, `G4`–`G5` contracts | `origin/main@440697ae5c1f` | `PR-0A` | `src/cktir_flow/sketch/__init__.py`, `src/cktir_flow/sketch/types.py`, `tests/test_packaging_hygiene.py`, `tests/test_sketch_types.py` | `<= +180` sketch (`0` legacy) | Low | `+5s` |
-| **Wave 1A** | **PR-1A** | `cktir-flow` `feat/sketch-symbols-and-razavi-svg` | `G3`, `G5` | `PR-0A`, `PR-0B` | `PR-1B`, `PR-1C` | `src/cktir_flow/sketch/symbols.py`, `src/cktir_flow/sketch/labels.py`, `src/cktir_flow/sketch/render_svg.py`, `tests/test_sketch_symbols_and_svg.py` | `<= +520` sketch (`0` legacy) | Medium | `+10s` |
+| **Wave 0B** | **PR-0B** | `cktir-flow` `feat/sketch-wave0-contracts-and-ratchet` | `G2`, `G3`–`G5` contracts | `origin/main@440697ae5c1f` | `PR-0A` | `src/cktir_flow/sketch/__init__.py`, `src/cktir_flow/sketch/types.py`, `src/cktir_flow/sketch/geom_table.py`, `tests/test_packaging_hygiene.py`, `tests/test_sketch_types.py` | `<= +230` sketch (`0` legacy) | Low | `+5s` |
+| **Wave 1A** | **PR-1A** | `cktir-flow` `feat/sketch-symbols-and-razavi-svg` | `G3`, `G5` | `PR-0A`, `PR-0B` | `PR-1B`, `PR-1C` | `src/cktir_flow/sketch/symbols.py`, `src/cktir_flow/sketch/labels.py`, `src/cktir_flow/sketch/render_svg.py`, `tests/test_sketch_symbols_and_svg.py` | `<= +470` sketch (`0` legacy) | Medium | `+10s` |
 | **Wave 1B** | **PR-1B** | `cktir-flow` `feat/sketch-algebra-and-corridor-router` | `G4` | `PR-0B` | `PR-1A`, `PR-1C` | `src/cktir_flow/sketch/compiler.py`, `src/cktir_flow/sketch/corridor.py`, `tests/test_sketch_compiler_and_corridor.py` | `<= +440` sketch (`0` legacy) | Medium | `+10s` |
 | **Wave 1C** | **PR-1C** | `cktir-flow` `feat/sketch-constructive-guard` | `G6` | `PR-0B` | `PR-1A`, `PR-1B` | `src/cktir_flow/sketch/guard.py`, `tests/test_sketch_guard.py` | `<= +220` sketch (`0` legacy) | Low | `+8s` |
 | **Wave 2** | **PR-2** | `cktir-flow` `feat/sketch-headless-synthesis-and-eval` | Integration | `PR-0A`, `PR-1A`, `PR-1B`, `PR-1C` | None | `src/cktir_flow/sketch/priors.py`, `src/cktir_flow/sketch/pipeline.py`, `src/cktir_flow/sketch/__init__.py`, `scripts/eval_sketch_touchstones.py`, `tests/test_sketch_end_to_end.py` | `<= +240` sketch (`0` legacy) | Medium | `+15s` |
@@ -113,19 +113,21 @@ flowchart TD
   PYTHONPATH=src pytest -q tests/test_svg_audit_theme_neutral.py tests/test_visual_net_tiers_and_array_audit.py tests/test_v32_architecture_guardrails.py
   ```
   - `Ring-1 <= 9,240` non-blank LOC, `test_svg_audit_theme_neutral.py` passes all positive and negative spoofing cases, existing audit tests pass unchanged.
+  - **Cross-Repo CI Sync:** After `PR-0A` merges into `why250/cktir@main`, confirm `why250/cktir-flow` CI installs `cktir@main` (or cut a `cktir` patch release, e.g., `v6.0.1`) before opening `PR-1A` so `<tspan>` and theme-neutral `audit_svg_connectivity` checks run identically locally and in CI.
 
-### PR-0B (`Wave 0B`, `why250/cktir-flow`): Dual-Bucket LOC Ratchet & `sketch/` Type Contracts
-- **Fixes Gap:** `G2` + defines shared Wave 1 contracts
+### PR-0B (`Wave 0B`, `why250/cktir-flow`): Dual-Bucket LOC Ratchet, `sketch/` Types & Shared Geometry Table
+- **Fixes Gap:** `G2` + defines shared Wave 1 type and exact-lattice geometry contracts (unblocking true zero-coupling parallelism across `PR-1A`, `PR-1B`, and `PR-1C`)
 - **Branch & Base:** `feat/sketch-wave0-contracts-and-ratchet` from `origin/main@440697ae5c1f`
-- **Allowed Write-Set:** `src/cktir_flow/sketch/__init__.py`, `src/cktir_flow/sketch/types.py`, `tests/test_packaging_hygiene.py`, `tests/test_sketch_types.py`
+- **Allowed Write-Set:** `src/cktir_flow/sketch/__init__.py`, `src/cktir_flow/sketch/types.py`, `src/cktir_flow/sketch/geom_table.py`, `tests/test_packaging_hygiene.py`, `tests/test_sketch_types.py`
 - **Forbidden Shared Files:** All `src/cktir_flow/{layer_a,layer_b,layer_c,layer_d,export}/**`, `cli.py`, `compiler.py`, `pyproject.toml`.
-- **`+LOC` Quota:** `<= +180` raw LOC in `src/cktir_flow/sketch/`; `0` raw LOC in legacy bucket.
-- **Interface & Schema Contracts (`src/cktir_flow/sketch/types.py`):**
+- **`+LOC` Quota:** `<= +230` raw LOC in `src/cktir_flow/sketch/`; `0` raw LOC in legacy bucket.
+- **Interface & Schema Contracts (`src/cktir_flow/sketch/types.py` & `geom_table.py`):**
   - `GRID_STEP: int = 10`
   - `Orient = Literal["R0", "MY", "R90", "R180", "R270", "MX"]`
   - Frozen dataclasses: `PlacedSketchElement`, `BranchSpec`, `MirrorSpec`, `PlaceSpec`, `RailSpec`, `RouteSpec`, `StubSpec`, `SketchSpec`, `GuardViolation`, `LabelPlacement`, `SketchGeometryLock`.
   - `RouteSpec` supports `kind: Literal["direct", "ortho", "trunk", "diode", "corridor"]`, `side: Literal["auto", "top", "bottom", "left", "right"] = "auto"`, `pad_grids: int = 4`, `max_bends: int = 4`, plus optional `via`, `taps`, and `diode_side`.
   - `SketchGeometryLock` implements `.to_dict() -> dict[str, Any]`, `.from_dict(data: Mapping[str, Any]) -> SketchGeometryLock`, and `.to_v1_geometry_plan() -> ModuleGeometryPlan` (preserving compatibility with `cktir-eda`).
+  - `src/cktir_flow/sketch/geom_table.py` exports pure-data `SymbolGeometry` plus `resolve_symbol_geometry(kind: str, orient: Orient = "R0", *, explicit_bulk: bool = False) -> SymbolGeometry` (exact pin offsets on $10\mathbb{Z}^2$ and body keepout boxes across all `D4` orientations: `NMOS`/`PMOS`/`BJT` channel eccentricity `+10` in `R0` / `-10` in `MY`, height `40`; 2-terminal passives span `40` centered at `(0, 0)`). Placing this pure-data lookup table in `PR-0B` lets `PR-1A` (`symbols.py` SVG paths), `PR-1B` (`compiler.py`/`corridor.py`), and `PR-1C` (`guard.py`) run in strict parallel with a single source of truth.
   - `tests/test_packaging_hygiene.py` defines `MAX_LEGACY_SRC_RAW_LOC = 26_250`, `MAX_SKETCH_RAW_LOC = 2_000`, `MAX_SKETCH_MODULE_RAW_LOC = 400`, replacing `test_src_total_raw_loc_budget` with `test_src_legacy_raw_loc_budget` and `test_sketch_subpackage_loc_and_module_budget`.
 - **Verification Commands & DoD:**
   ```bash
@@ -138,11 +140,11 @@ flowchart TD
 - **Fixes Gap:** `G3`, `G5` (render half)
 - **Branch & Base:** `feat/sketch-symbols-and-razavi-svg` from post-`PR-0B` `origin/main` (requires `PR-0A` in `cktir` for full `<tspan>` audit pass)
 - **Allowed Write-Set:** `src/cktir_flow/sketch/symbols.py`, `src/cktir_flow/sketch/labels.py`, `src/cktir_flow/sketch/render_svg.py`, `tests/test_sketch_symbols_and_svg.py`
-- **Forbidden Shared Files:** `sketch/types.py`, `sketch/compiler.py`, `sketch/corridor.py`, `sketch/guard.py`, `sketch/__init__.py`, all legacy `src/cktir_flow/*`.
-- **`+LOC` Quota:** `<= +520` raw LOC (`<= 400` per module).
+- **Forbidden Shared Files:** `sketch/types.py`, `sketch/geom_table.py`, `sketch/compiler.py`, `sketch/corridor.py`, `sketch/guard.py`, `sketch/__init__.py`, all legacy `src/cktir_flow/*`.
+- **`+LOC` Quota:** `<= +470` raw LOC (`<= 400` per module).
 - **Interface Contracts:**
-  - `resolve_symbol_geometry(kind: str, orient: Orient = "R0", *, explicit_bulk: bool = False) -> SymbolGeometry` — strictly enforces every pin coordinate in $10\mathbb{Z}^2$ across all `Orient` values (`NMOS`/`PMOS`/`BJT` channel eccentricity `+10` in `R0`, `-10` in `MY`; height `40`; 2-terminal passives span `40` centered at `(0, 0)`).
-  - `split_math_identifier(raw: str, role: Literal["device", "net", "power", "port"]) -> tuple[str, str]` — strips leading SPICE `X` prefix in display text for `device` role only; returns `(stem, subscript)` for italic stem + upright `0.75em` `<tspan>` subscript.
+  - `sketch/symbols.py` consumes `resolve_symbol_geometry` from `sketch/geom_table.py` and emits pure monochrome SVG path/glyph primitives aligned strictly to those $10\mathbb{Z}^2$ terminals.
+  - `split_math_identifier(raw: str, role: Literal["device", "net", "power", "port"]) -> tuple[str, str]` — strips leading SPICE `X` prefix in display text for `device` role only; returns `(stem, subscript)` for italic stem + upright `0.75em` `<tspan>` subscript. **Character-Preservation Invariant (`net`/`port`/`power`):** for non-device roles, ONLY split stem vs. subscript (stripping `_` if needed) and NEVER rewrite or substitute characters (e.g., never rewrite `vinp` to `v_in+`), guaranteeing `raw.replace("_", "") == vis.replace("_", "")` under `PR-0A`'s `_vis_label` anti-spoofing check.
   - `solve_cohort_labels(lock: SketchGeometryLock) -> tuple[LabelPlacement, ...]` — freezes all placed elements and wire segments; chooses symmetric inner/outer clear pockets for mirrored cohorts minimizing `<tspan>` bbox collisions with wires, dots, and other labels.
   - `render_sketch_svg(module: Module, lock: SketchGeometryLock, *, dc_op: Mapping[str, float] | None = None, show_values: bool = False) -> CompiledSchematic` — emits monochrome SVG with merged colinear net `<path>` subpaths, branch-contact dots strictly for degree `>= 3`, implicit default bulk suppression, `class="net-stub"` / `class="power-rail"` / `class="port"` semantic groups, and SVG `<title>` parameter tooltips.
 - **Verification Commands & DoD:**
@@ -156,7 +158,7 @@ flowchart TD
 - **Fixes Gap:** `G4`
 - **Branch & Base:** `feat/sketch-algebra-and-corridor-router` from post-`PR-0B` `origin/main`
 - **Allowed Write-Set:** `src/cktir_flow/sketch/compiler.py`, `src/cktir_flow/sketch/corridor.py`, `tests/test_sketch_compiler_and_corridor.py`
-- **Forbidden Shared Files:** `sketch/types.py`, `sketch/symbols.py`, `sketch/labels.py`, `sketch/render_svg.py`, `sketch/guard.py`, `sketch/__init__.py`, all legacy `src/cktir_flow/*`.
+- **Forbidden Shared Files:** `sketch/types.py`, `sketch/geom_table.py`, `sketch/symbols.py`, `sketch/labels.py`, `sketch/render_svg.py`, `sketch/guard.py`, `sketch/__init__.py`, all legacy `src/cktir_flow/*`.
 - **`+LOC` Quota:** `<= +440` raw LOC (`<= 400` per module).
 - **Interface Contracts:**
   - `compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLock, tuple[GuardViolation, ...]]` — compiles `branch` (with automatic MOS `±10` eccentric axis alignment), `mirror` (exact reflection across `symmetry_x`, toggling `R0 <-> MY`), `place` (lattice point or relative `align_pin`), `rail` (horizontal bus with auto-taps), `route` (`direct` / `ortho` / `trunk` / `diode` / `corridor`), and `stub`.
@@ -173,7 +175,7 @@ flowchart TD
 - **Fixes Gap:** `G6`
 - **Branch & Base:** `feat/sketch-constructive-guard` from post-`PR-0B` `origin/main`
 - **Allowed Write-Set:** `src/cktir_flow/sketch/guard.py`, `tests/test_sketch_guard.py`
-- **Forbidden Shared Files:** `sketch/types.py`, `sketch/symbols.py`, `sketch/labels.py`, `sketch/render_svg.py`, `sketch/compiler.py`, `sketch/corridor.py`, `sketch/__init__.py`, all legacy `src/cktir_flow/*`.
+- **Forbidden Shared Files:** `sketch/types.py`, `sketch/geom_table.py`, `sketch/symbols.py`, `sketch/labels.py`, `sketch/render_svg.py`, `sketch/compiler.py`, `sketch/corridor.py`, `sketch/__init__.py`, all legacy `src/cktir_flow/*`.
 - **`+LOC` Quota:** `<= +220` raw LOC.
 - **Interface Contracts:**
   - `audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardViolation, ...]` — checks:
@@ -250,9 +252,9 @@ Verification commands: ruff check src tests && PYTHONPATH=src pytest -q tests/te
 Track / Wave: PR-0B (Wave 0B — parallel with PR-0A)
 Repository & branch: why250/cktir-flow, feat/sketch-wave0-contracts-and-ratchet, base origin/main@440697ae5c1f
 Plan path & approved SHA: docs/plans/relational-sketch-microkernel-plan.md, <approved_sha>
-Allowed write-set: src/cktir_flow/sketch/__init__.py, src/cktir_flow/sketch/types.py, tests/test_packaging_hygiene.py, tests/test_sketch_types.py
+Allowed write-set: src/cktir_flow/sketch/__init__.py, src/cktir_flow/sketch/types.py, src/cktir_flow/sketch/geom_table.py, tests/test_packaging_hygiene.py, tests/test_sketch_types.py
 Forbidden shared files: src/cktir_flow/{layer_a,layer_b,layer_c,layer_d,export}/**, cli.py, compiler.py, pyproject.toml
-+LOC quota & stop conditions: <= +180 raw LOC in sketch/, 0 legacy src LOC; stop if any module > 400 raw LOC
++LOC quota & stop conditions: <= +230 raw LOC in sketch/, 0 legacy src LOC; stop if any module > 400 raw LOC
 Verification commands: ruff check src tests scripts && pytest -q tests/test_packaging_hygiene.py tests/test_sketch_types.py
 ```
 
@@ -261,8 +263,8 @@ Track / Wave: PR-1A (Wave 1A — parallel with PR-1B, PR-1C; after PR-0A & PR-0B
 Repository & branch: why250/cktir-flow, feat/sketch-symbols-and-razavi-svg, base origin/main@<post_wave0_sha>
 Plan path & approved SHA: docs/plans/relational-sketch-microkernel-plan.md, <approved_sha>
 Allowed write-set: src/cktir_flow/sketch/symbols.py, src/cktir_flow/sketch/labels.py, src/cktir_flow/sketch/render_svg.py, tests/test_sketch_symbols_and_svg.py
-Forbidden shared files: sketch/types.py, sketch/compiler.py, sketch/corridor.py, sketch/guard.py, sketch/__init__.py, all legacy src/cktir_flow/*
-+LOC quota & stop conditions: <= +520 raw LOC in sketch/ (<= 400/module); stop if any pin lands off 10*Z^2 or audit_svg_connectivity fails
+Forbidden shared files: sketch/types.py, sketch/geom_table.py, sketch/compiler.py, sketch/corridor.py, sketch/guard.py, sketch/__init__.py, all legacy src/cktir_flow/*
++LOC quota & stop conditions: <= +470 raw LOC in sketch/ (<= 400/module); stop if any pin lands off 10*Z^2, net/port typography mutates characters, or audit_svg_connectivity fails
 Verification commands: ruff check src tests scripts && pytest -q tests/test_sketch_symbols_and_svg.py tests/test_packaging_hygiene.py
 ```
 
@@ -271,7 +273,7 @@ Track / Wave: PR-1B (Wave 1B — parallel with PR-1A, PR-1C; after PR-0B)
 Repository & branch: why250/cktir-flow, feat/sketch-algebra-and-corridor-router, base origin/main@<post_wave0b_sha>
 Plan path & approved SHA: docs/plans/relational-sketch-microkernel-plan.md, <approved_sha>
 Allowed write-set: src/cktir_flow/sketch/compiler.py, src/cktir_flow/sketch/corridor.py, tests/test_sketch_compiler_and_corridor.py
-Forbidden shared files: sketch/types.py, sketch/symbols.py, sketch/labels.py, sketch/render_svg.py, sketch/guard.py, sketch/__init__.py, all legacy src/cktir_flow/*
+Forbidden shared files: sketch/types.py, sketch/geom_table.py, sketch/symbols.py, sketch/labels.py, sketch/render_svg.py, sketch/guard.py, sketch/__init__.py, all legacy src/cktir_flow/*
 +LOC quota & stop conditions: <= +440 raw LOC in sketch/ (<= 400/module); stop if corridor routing mutates any existing device or wire
 Verification commands: ruff check src tests scripts && pytest -q tests/test_sketch_compiler_and_corridor.py tests/test_packaging_hygiene.py
 ```
@@ -281,7 +283,7 @@ Track / Wave: PR-1C (Wave 1C — parallel with PR-1A, PR-1B; after PR-0B)
 Repository & branch: why250/cktir-flow, feat/sketch-constructive-guard, base origin/main@<post_wave0b_sha>
 Plan path & approved SHA: docs/plans/relational-sketch-microkernel-plan.md, <approved_sha>
 Allowed write-set: src/cktir_flow/sketch/guard.py, tests/test_sketch_guard.py
-Forbidden shared files: sketch/types.py, sketch/symbols.py, sketch/labels.py, sketch/render_svg.py, sketch/compiler.py, sketch/corridor.py, sketch/__init__.py, all legacy src/cktir_flow/*
+Forbidden shared files: sketch/types.py, sketch/geom_table.py, sketch/symbols.py, sketch/labels.py, sketch/render_svg.py, sketch/compiler.py, sketch/corridor.py, sketch/__init__.py, all legacy src/cktir_flow/*
 +LOC quota & stop conditions: <= +220 raw LOC in sketch/; stop if guard mutates geometry instead of returning GuardViolation tuples
 Verification commands: ruff check src tests scripts && pytest -q tests/test_sketch_guard.py tests/test_packaging_hygiene.py
 ```
