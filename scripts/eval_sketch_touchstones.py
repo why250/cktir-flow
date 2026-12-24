@@ -15,6 +15,7 @@ from cktir.model import Module
 
 from cktir_flow.sketch import (
     BranchSpec,
+    MarkerSpec,
     MirrorSpec,
     PlaceSpec,
     RailSpec,
@@ -69,7 +70,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
             "current_mirror",
             branches=(BranchSpec("left", ("R1", "M1"), axis_x=100, top_y=60, gap=20, orients=("R0", "MY")),),
             mirrors=(MirrorSpec("right", "left", symmetry_x=160, ref_map=(("R1", "R2"), ("M1", "M2"))),),
-            rails=(RailSpec("VDD", "power", 40, (80, 240), 160), RailSpec("VSS", "ground", 200, (80, 240), 160)),
+            rails=(RailSpec("VDD", "power", 40, (80, 240), 160),),
+            markers=(MarkerSpec("M1", "S", "VSS", "ground", "down", 10), MarkerSpec("M2", "S", "VSS", "ground", "down", 10)),
             routes=(
                 RouteSpec("iref", "diode", diode_ref="M1"),
                 RouteSpec("iref", "trunk", axis="h", coord=140, taps=(("M1", "G"), ("M2", "G"))),
@@ -96,7 +98,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
             branches=(BranchSpec("left", ("M3", "M1"), axis_x=100, top_y=60, gap=20, orients=("MY", "R0")),),
             mirrors=(MirrorSpec("right", "left", symmetry_x=160, ref_map=(("M3", "M4"), ("M1", "M2"))),),
             places=(PlaceSpec("M5", "R0", at=(150, 220)),),
-            rails=(RailSpec("VDD", "power", 40, (80, 240), 160), RailSpec("VSS", "ground", 260, (120, 200), 160)),
+            rails=(RailSpec("VDD", "power", 40, (80, 240), 160),),
+            markers=(MarkerSpec("M5", "S", "VSS", "ground", "down", 10),),
             routes=(
                 RouteSpec("n_l", "diode", diode_ref="M3"),
                 RouteSpec("n_l", "trunk", axis="h", coord=80, taps=(("M3", "G"), ("M4", "G"))),
@@ -129,7 +132,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
             "folded_cascode_ota",
             branches=(BranchSpec("left", ("M1", "M3", "M5"), axis_x=100, top_y=60, gap=20),),
             mirrors=(MirrorSpec("right", "left", symmetry_x=160, ref_map=(("M1", "M2"), ("M3", "M4"), ("M5", "M6"))),),
-            rails=(RailSpec("VDD", "power", 40, (80, 240), 160), RailSpec("VSS", "ground", 260, (80, 240), 160)),
+            rails=(RailSpec("VDD", "power", 40, (80, 240), 160),),
+            markers=(MarkerSpec("M5", "S", "VSS", "ground", "down", 10), MarkerSpec("M6", "S", "VSS", "ground", "down", 10)),
             routes=(
                 RouteSpec("nf_l", "direct", a=("M1", "D"), b=("M3", "S")),
                 RouteSpec("nf_r", "direct", a=("M2", "D"), b=("M4", "S")),
@@ -164,7 +168,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 BranchSpec("s2", ("M4", "M5"), axis_x=240, top_y=60, gap=80),
             ),
             places=(PlaceSpec("Cc", "R90", align_pin=("P", "M1", "D", 40, 0)),),
-            rails=(RailSpec("VDD", "power", 40, (80, 260), 170), RailSpec("VSS", "ground", 260, (80, 260), 170)),
+            rails=(RailSpec("VDD", "power", 40, (80, 260), 170),),
+            markers=(MarkerSpec("M3", "S", "VSS", "ground", "down", 10), MarkerSpec("M5", "S", "VSS", "ground", "down", 10)),
             routes=(
                 RouteSpec("n_g1", "corridor", a=("M2", "D"), b=("M4", "G"), side="auto", pad_grids=4, max_bends=4),
                 RouteSpec("n_cas", "direct", a=("M1", "D"), b=("M2", "S")),
@@ -203,7 +208,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 PlaceSpec("Rz", "R90", align_pin=("P", "M1", "D", 40, 20)),
                 PlaceSpec("Cc", "R90", align_pin=("P", "Rz", "N", 20, 0)),
             ),
-            rails=(RailSpec("VDD", "power", 40, (80, 300), 190), RailSpec("VSS", "ground", 200, (80, 300), 190)),
+            rails=(RailSpec("VDD", "power", 40, (80, 300), 190),),
+            markers=(MarkerSpec("M2", "S", "VSS", "ground", "down", 10), MarkerSpec("M4", "S", "VSS", "ground", "down", 10)),
             routes=(
                 RouteSpec("n1", "direct", a=("M1", "D"), b=("M3", "G")),
                 RouteSpec("n1", "corridor", a=("M1", "D"), b=("Rz", "P"), pad_grids=4, max_bends=4),
@@ -235,7 +241,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
             branches=(BranchSpec("left", ("MP1", "MN1", "MI1"), axis_x=100, top_y=60, gap=20),),
             mirrors=(MirrorSpec("right", "left", symmetry_x=160, ref_map=(("MP1", "MP2"), ("MN1", "MN2"), ("MI1", "MI2"))),),
             places=(PlaceSpec("MT", "R0", at=(150, 280)),),
-            rails=(RailSpec("VDD", "power", 40, (80, 240), 160), RailSpec("VSS", "ground", 320, (120, 200), 160)),
+            rails=(RailSpec("VDD", "power", 40, (80, 240), 160),),
+            markers=(MarkerSpec("MT", "S", "VSS", "ground", "down", 10),),
             routes=(
                 RouteSpec("vop", "direct", a=("MP1", "D"), b=("MN1", "D")),
                 RouteSpec("von", "direct", a=("MP2", "D"), b=("MN2", "D")),
@@ -271,8 +278,11 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 BranchSpec("b1", ("MP1", "Q1"), axis_x=100, top_y=60, gap=40, orients=("MY", "R0")),
                 BranchSpec("b2", ("MP2", "R1", "Q2"), axis_x=220, top_y=60, gap=20, orients=("R0", "R0", "MY")),
             ),
-            rails=(RailSpec("VDD", "power", 40, (60, 260), 160), RailSpec("VSS", "ground", 260, (60, 260), 160)),
+            rails=(RailSpec("VDD", "power", 40, (60, 260), 160),),
+            markers=(MarkerSpec("Q1", "C", "VSS", "ground", "down", 10), MarkerSpec("Q2", "C", "VSS", "ground", "down", 10)),
             routes=(
+                RouteSpec("VSS", "ortho", a=("Q1", "B"), b=("Q1", "C"), via=((70, 180),)),
+                RouteSpec("VSS", "ortho", a=("Q2", "B"), b=("Q2", "C"), via=((250, 220),)),
                 RouteSpec("vbg", "diode", diode_ref="MP2"),
                 RouteSpec("vbg", "trunk", axis="h", coord=80, taps=(("MP1", "G"), ("MP2", "G"))),
                 RouteSpec("VSS", "direct", a=("Q1", "B"), b=(70, 260)),
@@ -304,7 +314,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 PlaceSpec("C1", "R90", at=(180, 120)),
                 PlaceSpec("MT", "R0", at=(170, 240)),
             ),
-            rails=(RailSpec("VDD", "power", 40, (80, 280), 180), RailSpec("VSS", "ground", 280, (140, 220), 180)),
+            rails=(RailSpec("VDD", "power", 40, (80, 280), 180),),
+            markers=(MarkerSpec("MT", "S", "VSS", "ground", "down", 10),),
             routes=(
                 RouteSpec("vop", "direct", a=("L1", "N"), b=("C1", "P")),
                 RouteSpec("von", "direct", a=("L2", "N"), b=("C1", "N")),
@@ -340,7 +351,11 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 BranchSpec("b3", ("C3",), axis_x=260, top_y=120, gap=20),
             ),
             places=(PlaceSpec("R2", "R90", at=(210, 60)),),
-            rails=(RailSpec("VSS", "ground", 200, (60, 280), 160),),
+            markers=(
+                MarkerSpec("C1", "N", "VSS", "ground", "down", 10),
+                MarkerSpec("C2", "N", "VSS", "ground", "down", 10),
+                MarkerSpec("C3", "N", "VSS", "ground", "down", 10),
+            ),
             routes=(
                 RouteSpec("icp", "trunk", axis="h", coord=60, taps=(("C1", "P"), ("R1", "P"), ("R2", "P"))),
                 RouteSpec("vctrl", "direct", a=("R2", "N"), b=("C3", "P")),
@@ -373,7 +388,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 PlaceSpec("RS", "R90", at=(180, 160)),
                 PlaceSpec("CS", "R90", at=(180, 190)),
             ),
-            rails=(RailSpec("VDD", "power", 40, (80, 280), 180), RailSpec("VSS", "ground", 260, (80, 280), 180)),
+            rails=(RailSpec("VDD", "power", 40, (80, 280), 180),),
+            markers=(MarkerSpec("MB1", "S", "VSS", "ground", "down", 10), MarkerSpec("MB2", "S", "VSS", "ground", "down", 10)),
             routes=(
                 RouteSpec("vs1", "direct", a=("M1", "S"), b=("RS", "P")),
                 RouteSpec("vs2", "direct", a=("M2", "S"), b=("RS", "N")),
@@ -406,7 +422,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 BranchSpec("pass", ("MPASS", "RF1", "RF2"), axis_x=100, top_y=60, gap=20),
                 BranchSpec("load", ("CL",), axis_x=180, top_y=120, gap=20),
             ),
-            rails=(RailSpec("VDD", "power", 40, (80, 200), 140), RailSpec("VSS", "ground", 260, (80, 200), 140)),
+            rails=(RailSpec("VDD", "power", 40, (80, 200), 140),),
+            markers=(MarkerSpec("RF2", "N", "VSS", "ground", "down", 10), MarkerSpec("CL", "N", "VSS", "ground", "down", 10)),
             routes=(RouteSpec("vout", "direct", a=("MPASS", "D"), b=("CL", "P")),),
             stubs=(StubSpec("MPASS", "G", "vgate", "left", 20),),
         ),
@@ -431,7 +448,6 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 BranchSpec("bd", ("CD",), axis_x=220, top_y=100, gap=20),
             ),
             places=(PlaceSpec("MSW", "R270", at=(80, 90)),),
-            rails=(RailSpec("VSS", "ground", 180, (60, 240), 150),),
             routes=(
                 RouteSpec("vtop", "trunk", axis="h", coord=100, taps=(("MSW", "D"), ("C0", "P"), ("CD", "P"))),
             ),

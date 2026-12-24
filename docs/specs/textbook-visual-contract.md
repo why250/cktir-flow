@@ -49,7 +49,9 @@ Clean-room visual, typographic, interface, and zero-trust audit parity contract 
 | Route Midpoint Label | — (in `<g class="labels">`) | Bold italic net label anchored along a continuous wired route (`RouteSpec.label=True`) | Human readability annotation on an already-connected wire; eliminates unnecessary stub antennas |
 | Named Net Stub | `net-stub` | Short orthogonal stub + `<text data-net>` | Distant net tie verified by visible label equality |
 
-### 4.2 Local Power/Ground Marker Label Policy (Option B: Single-Ground Unmarked)
+### 4.2 Supply Bus vs. Local Ground Default & Label Policy (Option B)
+
+- **Default Rail vs. Marker Convention**: Top supply rails (`VDD`) default to a shared full-width bold horizontal bus (`RailSpec(..., role="power")`), reserving local `power-flag` markers for isolated interior taps. Ground (`VSS`/`GND`) defaults to per-pin local 3-bar markers (`MarkerSpec(..., role="ground")`) directly beneath grounded terminals rather than drawing an unnecessary full-width bottom bus bar.
 
 - **Single-Ground Designs**: When a module has strictly one ground rail (verified by `cktir.motifs.classify_rails(module)`), local `<g class="ground-flag">` markers emit only the crisp 3-bar ground symbol anchored at `(ax, ay)` with **zero** repeated text labels. `cktir.schematic.audit_svg_connectivity` binds unmarked `<g class="ground-flag">` groups to the module's sole ground rail unambiguously.
 - **Multi-Ground Designs & Power Flags**: When a module has two or more ground rails (e.g., `AGND` + `DGND`), or for any `<g class="power-flag">`, every marker carries a visible `<text data-net="<net>">` placed by the unified label collision solver (`labels.py`). Hidden or transparent `<text>` (`opacity="0"`, `display="none"`, white fill) is strictly forbidden.
