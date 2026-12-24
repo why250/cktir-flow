@@ -65,6 +65,7 @@ def test_docs_archival_living_docs_and_no_orphaned_demo_html() -> None:
         "cli-and-exports.md",
         "codebase-audit-and-refactoring-plan.md",
         "semantic-layout-plan-prompt.md",
+        "sketch-synthesis-prompt.md",
     }
     demo_dir = REPO_ROOT / "demo"
     assert not demo_dir.exists() or not list(demo_dir.glob("*.html"))
