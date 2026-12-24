@@ -143,7 +143,8 @@ def render_sketch_svg(
         if dev is not None and (v := _passive_value_text(dev)):
             passive_vals[e.ref] = v
 
-    solved = solve_cohort_labels(lock, device_values=passive_vals)
+    port_nets = frozenset(module.ports)
+    solved = solve_cohort_labels(lock, device_values=passive_vals, port_nets=port_nets)
     by_owner: dict[str, LabelPlacement] = {lp.owner: lp for lp in solved}
     if lock.labels:
         for lp in lock.labels:
@@ -180,11 +181,17 @@ def render_sketch_svg(
     )
 
     stub_svg_parts: list[str] = []
-    for idx, (_net, (ax, ay), (tx, ty)) in enumerate(lock.stubs):
+    for idx, (net, (ax, ay), (tx, ty)) in enumerate(lock.stubs):
         lp = by_owner[f"stub:{idx}"]
         lbl_svg = format_math_text_svg(lp.text, "net", x=lp.x, y=lp.y, anchor=lp.anchor, data_attr="data-net")
+        p_dot = (
+            f'<circle class="port-terminal" cx="{tx}" cy="{ty}" r="{_S.port_radius:g}" '
+            f'{stroke_attrs(_S.stroke_passive, fill=_S.bg)}/>'
+            if net in port_nets
+            else ""
+        )
         stub_svg_parts.append(
-            f'<g class="net-stub"><line x1="{ax}" y1="{ay}" x2="{tx}" y2="{ty}" {w_stroke}/>{lbl_svg}</g>'
+            f'<g class="net-stub"><line x1="{ax}" y1="{ay}" x2="{tx}" y2="{ty}" {w_stroke}/>{p_dot}{lbl_svg}</g>'
         )
 
     rail_svg_parts: list[str] = []

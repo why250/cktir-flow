@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Literal
 
 from .style import TEXTBOOK_STYLE, measure_math_label, measure_text_width
@@ -104,14 +104,15 @@ def _port_candidates(el: PlacedSketchElement) -> list[tuple[int, int, Anchor]]:
     return [(el.x + 7, el.y + 4, "start"), (el.x, el.y - 9, "middle"), (el.x, el.y + 16, "middle"), (el.x - 7, el.y + 4, "end")]
 
 
-def _stub_candidates(ax: int, ay: int, tx: int, ty: int) -> list[tuple[int, int, Anchor]]:
+def _stub_candidates(ax: int, ay: int, tx: int, ty: int, *, is_port: bool = False) -> list[tuple[int, int, Anchor]]:
+    hp, up, dn = (8, 9, 17) if is_port else (5, 6, 14)
     if tx < ax:
-        return [(tx - 5, ty + 4, "end"), (tx, ty - 6, "middle"), (tx, ty + 14, "middle"), (tx - 5, ty - 6, "end")]
+        return [(tx - hp, ty + 4, "end"), (tx, ty - up, "middle"), (tx, ty + dn, "middle"), (tx - hp, ty - up, "end")]
     if tx > ax:
-        return [(tx + 5, ty + 4, "start"), (tx, ty - 6, "middle"), (tx, ty + 14, "middle"), (tx + 5, ty - 6, "start")]
+        return [(tx + hp, ty + 4, "start"), (tx, ty - up, "middle"), (tx, ty + dn, "middle"), (tx + hp, ty - up, "start")]
     if ty < ay:
-        return [(tx, ty - 6, "middle"), (tx + 5, ty + 4, "start"), (tx - 5, ty + 4, "end")]
-    return [(tx, ty + 14, "middle"), (tx + 5, ty + 4, "start"), (tx - 5, ty + 4, "end")]
+        return [(tx, ty - up, "middle"), (tx + hp, ty + 4, "start"), (tx - hp, ty + 4, "end")]
+    return [(tx, ty + dn, "middle"), (tx + hp, ty + 4, "start"), (tx - hp, ty + 4, "end")]
 
 
 def _marker_candidates(role: Literal["power", "ground"], tx: int, ty: int) -> list[tuple[int, int, Anchor]]:
@@ -128,9 +129,11 @@ def solve_cohort_labels(
     lock: SketchGeometryLock,
     *,
     device_values: Mapping[str, str] | None = None,
+    port_nets: Collection[str] | None = None,
 ) -> tuple[LabelPlacement, ...]:
     """Place device, port, stub, route, rail, and marker labels without mutating lock geometry."""
     vals = device_values or {}
+    pnets = frozenset(port_nets) if port_nets else frozenset()
     all_segs: list[Segment] = [s for _, segs in lock.wires for s in segs]
     for _, a, b in lock.stubs:
         all_segs.append((a[0], a[1], b[0], b[1]))
@@ -145,9 +148,12 @@ def solve_cohort_labels(
     for m in lock.markers:
         tx, ty = m.tip
         keepouts.append((tx - 9, ty - 2, tx + 9, ty + (12 if m.role == "ground" else 2)))
+    for net, _, (tx, ty) in lock.stubs:
+        if net in pnets:
+            keepouts.append((tx - 4, ty - 4, tx + 4, ty + 4))
     junc_boxes = [(px - 4, py - 4, px + 4, py + 4) for _, (px, py) in lock.junctions]
     stub_tip_boxes = [
-        _est_bbox(net, "net", *(_stub_candidates(ax, ay, tx, ty)[0]))
+        _est_bbox(net, "net", *(_stub_candidates(ax, ay, tx, ty, is_port=(net in pnets))[0]))
         for net, (ax, ay), (tx, ty) in lock.stubs
     ]
 
@@ -205,7 +211,7 @@ def solve_cohort_labels(
             _pick(f"port:{el.ref}", el.ref, "port", _port_candidates(el))
 
     for idx, (net, (ax, ay), (tx, ty)) in enumerate(lock.stubs):
-        _pick(f"stub:{idx}", net, "net", _stub_candidates(ax, ay, tx, ty))
+        _pick(f"stub:{idx}", net, "net", _stub_candidates(ax, ay, tx, ty, is_port=(net in pnets)))
 
     for idx, (net, (mx, my)) in enumerate(lock.route_labels):
         _pick(f"route:{idx}", net, "net", _route_candidates(mx, my))

@@ -280,3 +280,35 @@ def test_route_midpoint_label_and_passive_value_sublabel() -> None:
     assert "10kΩ" in compiled.svg
     assert "2pF" in compiled.svg
     assert 'font-weight="700"' in compiled.svg
+
+
+def test_port_stub_emits_hollow_circle_while_internal_stub_omits_it() -> None:
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "PORT_STUB_CHECK",
+        "ports": {"vin": "in signal", "vout": "out signal", "VSS": "inout power"},
+        "devices": {
+            "R1": "res (vin n_mid) value=1k",
+            "R2": "res (n_mid vout) value=1k",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    spec = SketchSpec(
+        "PORT_STUB_CHECK",
+        places=(PlaceSpec("R1", "R90", at=(100, 100)), PlaceSpec("R2", "R90", at=(220, 100))),
+        stubs=(
+            StubSpec("R1", "P", "vin", "left", 20),
+            StubSpec("R1", "N", "n_mid", "right", 20),
+            StubSpec("R2", "P", "n_mid", "left", 20),
+            StubSpec("R2", "N", "vout", "right", 20),
+        ),
+    )
+    lock, comp_viols = compile_sketch(mod, spec)
+    assert comp_viols == ()
+    assert audit_sketch_lock(mod, lock) == ()
+    compiled = render_sketch_svg(mod, lock)
+    _assert_textbook_svg_contract(compiled.svg)
+    # Exactly 2 external port stubs (vin, vout) get hollow port-terminal circles; internal n_mid stubs do not.
+    assert compiled.svg.count('class="port-terminal"') == 2
+    rep = audit_svg_connectivity(compiled, mod)
+    assert rep.passed is True, (rep.opens, rep.shorts, rep.floating_ports)

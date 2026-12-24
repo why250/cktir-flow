@@ -47,7 +47,7 @@ Clean-room visual, typographic, interface, and zero-trust audit parity contract 
 | Full-Width Bus Rail | `power-rail` / `rail ground` | Bold horizontal bus (`stroke_power_bar`) + tap drops (`stroke_wire`) + `<text data-net>` | Shared horizontal supply/ground rail (`RailSpec`) |
 | Local Pin Marker | `power-flag` / `ground-flag` | Short pin lead + `VDD` bar or 3-bar `GND` symbol (see §4.2 for label rule) | Per-pin local supply/ground tie (`MarkerSpec`), eliminating long cross-schematic vertical drop wires |
 | Route Midpoint Label | — (in `<g class="labels">`) | Bold italic net label anchored along a continuous wired route (`RouteSpec.label=True`) | Human readability annotation on an already-connected wire; eliminates unnecessary stub antennas |
-| Named Net Stub | `net-stub` | Short orthogonal stub + `<text data-net>` | Distant net tie verified by visible label equality |
+| Named Net Stub / Port Stub | `net-stub` | Short orthogonal stub + `<text data-net>`; if `net in module.ports`, adds hollow circle (`class="port-terminal"`, `r=port_radius`, white fill, `stroke_passive`) at tip `(tx, ty)` | Visually distinguishes external module I/O ports from internal named net ties while preserving `data-net` audit parity |
 
 ### 4.2 Supply Bus vs. Local Ground Default & Label Policy (Option B)
 
