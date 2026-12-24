@@ -6,7 +6,7 @@ from .corridor import FrozenObstacles, route_bounded_corridor
 from .geom_table import SymbolGeometry, resolve_symbol_geometry
 from .guard import audit_sketch_lock
 from .labels import solve_cohort_labels, split_math_identifier
-from .pipeline import render_from_lockfile, sketch_spec_from_dict, synthesize_sketch_loop
+from .pipeline import apply_label_overrides, render_from_lockfile, sketch_spec_from_dict, synthesize_sketch_loop
 from .priors import extract_synthesis_priors
 from .render_svg import render_sketch_svg
 from .style import TEXTBOOK_STYLE, StyleProfile
@@ -36,7 +36,7 @@ __all__ = [
     "GRID_STEP", "TEXTBOOK_STYLE", "BBox", "BranchSpec", "FrozenObstacles", "GuardViolation",
     "LabelPlacement", "MarkerSpec", "MirrorSpec", "Orient", "PlaceSpec", "PlacedMarker",
     "PlacedSketchElement", "Point", "RailSpec", "RouteSpec", "Segment", "SketchGeometryLock",
-    "SketchSpec", "StubSpec", "StyleProfile", "SymbolGeometry", "audit_sketch_lock",
+    "SketchSpec", "StubSpec", "StyleProfile", "SymbolGeometry", "apply_label_overrides", "audit_sketch_lock",
     "compile_sketch", "extract_synthesis_priors", "render_from_lockfile", "render_sketch_svg",
     "render_symbol_svg", "resolve_symbol_geometry", "route_bounded_corridor",
     "sketch_spec_from_dict", "solve_cohort_labels", "split_math_identifier",

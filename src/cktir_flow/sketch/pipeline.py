@@ -12,7 +12,7 @@ from cktir.schematic import CompiledSchematic
 
 from .compiler import compile_sketch
 from .guard import audit_sketch_lock
-from .labels import solve_cohort_labels
+from .labels import _est_bbox, solve_cohort_labels
 from .priors import extract_synthesis_priors
 from .render_svg import render_sketch_svg
 from .types import (
@@ -79,7 +79,7 @@ def sketch_spec_from_dict(data: Mapping[str, Any]) -> SketchSpec:
                 rt.get("axis", "h"), int(rt.get("coord", 0)),
                 tuple(_ep(t) for t in rt.get("taps", ())),
                 str(rt.get("diode_ref", "")), rt.get("diode_side", "inner"),
-                rt.get("side", "auto"), int(rt.get("pad_grids", 4)), int(rt.get("max_bends", 4)),
+                rt.get("side", "auto"), int(rt.get("pad_grids", 4)), int(rt.get("max_bends", 4)), bool(rt.get("label", False)),
             )
             for rt in data.get("routes", ())
         ),
@@ -114,7 +114,20 @@ def synthesize_sketch_loop(
             "violations": [asdict(v) for v in violations],
         }
         raw_spec = transport(payload)
-        spec = raw_spec if isinstance(raw_spec, SketchSpec) else sketch_spec_from_dict(raw_spec)
+        if isinstance(raw_spec, SketchSpec):
+            spec = raw_spec
+        else:
+            try:
+                spec = sketch_spec_from_dict(raw_spec)
+            except (KeyError, TypeError, ValueError) as exc:
+                violations = (
+                    GuardViolation(
+                        "SCHEMA_ERROR",
+                        str(exc),
+                        hint="Return valid SketchSpec JSON matching docs/sketch-synthesis-prompt.md",
+                    ),
+                )
+                continue
         lock, comp_viols = compile_sketch(module, spec)
         guard_viols = audit_sketch_lock(module, lock)
         violations = comp_viols + guard_viols
@@ -142,3 +155,28 @@ def render_from_lockfile(
         summary = "; ".join(f"{v.code}: {v.message}" for v in viols[:3])
         raise ValueError(f"Lockfile {lock_path} failed sketch guard audit: {summary}")
     return render_sketch_svg(module, lock, dc_op=dc_op, show_values=show_values)
+
+
+def apply_label_overrides(
+    lock: SketchGeometryLock,
+    overrides: Mapping[str, Any],
+) -> SketchGeometryLock:
+    """Update only matching LabelPlacement entries while keeping all non-label geometry bit-identical."""
+    if not overrides:
+        return lock
+    updated = []
+    for lb in lock.labels:
+        ov = overrides.get(lb.owner)
+        if ov is None:
+            updated.append(lb)
+            continue
+        if isinstance(ov, Mapping):
+            nx = int(ov.get("x", lb.x))
+            ny = int(ov.get("y", lb.y))
+            nanc = ov.get("anchor", lb.anchor)
+        elif isinstance(ov, (list, tuple)) and len(ov) == 2:
+            nx, ny, nanc = int(ov[0]), int(ov[1]), lb.anchor
+        else:
+            raise ValueError(f"Invalid label override for {lb.owner!r}: {ov!r}")
+        updated.append(replace(lb, x=nx, y=ny, anchor=nanc, bbox=_est_bbox(lb.text, lb.role, nx, ny, nanc)))
+    return replace(lock, labels=tuple(updated))

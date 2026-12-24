@@ -8,6 +8,9 @@ from cktir.model import Module
 from cktir.motifs import classify_rails, detect_motifs
 
 _BIAS_TOKENS = ("bias", "vb", "ib", "vref", "vcm", "clk", "rst", "en")
+_PASSIVE_KINDS = frozenset({"res", "r", "cap", "c", "ind", "l"})
+_PASSIVE_VALUE_KEYS = ("value", "r", "c", "l")
+_SEMANTIC_KEYS = ("rails", "blocks", "signal_paths", "feedback_nets", "matching", "intent_notes")
 
 
 def _classify_port_role(
@@ -23,6 +26,15 @@ def _classify_port_role(
     return "signal_in"
 
 
+def _device_primary_value(kind: str, params: dict[str, Any]) -> str:
+    if kind.lower() not in _PASSIVE_KINDS:
+        return ""
+    for key in _PASSIVE_VALUE_KEYS:
+        if key in params and str(params[key]).strip():
+            return str(params[key]).strip()
+    return ""
+
+
 def extract_synthesis_priors(module: Module, *, high_fanout_threshold: int = 8) -> dict[str, Any]:
     """Build a compact, coordinate-free structural prior dict for sketch synthesis."""
     power_rails, ground_rails = classify_rails(module)
@@ -30,8 +42,14 @@ def extract_synthesis_priors(module: Module, *, high_fanout_threshold: int = 8) 
     motifs = detect_motifs(module)
 
     net_refs: dict[str, set[str]] = defaultdict(set)
-    tier2_ties: list[list[str]] = []
+    fallback_tier2: list[list[str]] = []
+    devices_map: dict[str, dict[str, Any]] = {}
     for ref, dev in sorted(module.devices.items()):
+        devices_map[ref] = {
+            "kind": str(dev.kind),
+            "pins": dict(dev.pins),
+            "value": _device_primary_value(str(dev.kind), dev.params or {}),
+        }
         pin_by_net: dict[str, list[str]] = defaultdict(list)
         for pin_name, net in dev.pins.items():
             if not net or net in rails:
@@ -40,13 +58,22 @@ def extract_synthesis_priors(module: Module, *, high_fanout_threshold: int = 8) 
             pin_by_net[net].append(pin_name)
         for net, pnames in sorted(pin_by_net.items()):
             if len(pnames) >= 2:
-                tier2_ties.append([ref, net, *sorted(pnames)])
+                fallback_tier2.append([ref, net, *sorted(pnames)])
 
-    tier3_stubs = {
-        net for net, refs in net_refs.items()
-        if len(refs) >= high_fanout_threshold or any(tok in net.lower() for tok in _BIAS_TOKENS)
-    }
-    tier1_signal = {net for net in net_refs if net not in tier3_stubs}
+    try:
+        from cktir.schematic.api import classify_visual_nets
+
+        vt = classify_visual_nets(module, high_fanout_threshold=high_fanout_threshold)
+        tier1_signal = set(vt.tier1_signal_nets)
+        tier2_ties = [list(t) for t in vt.tier2_micro_ties]
+        tier3_stubs = set(vt.tier3_stub_nets)
+    except ImportError:
+        tier3_stubs = {
+            net for net, refs in net_refs.items()
+            if len(refs) >= high_fanout_threshold or any(tok in net.lower() for tok in _BIAS_TOKENS)
+        }
+        tier1_signal = {net for net in net_refs if net not in tier3_stubs}
+        tier2_ties = fallback_tier2
 
     port_roles = {
         pname: _classify_port_role(pname, str(getattr(pdef, "direction", pdef)), power_rails, ground_rails, tier3_stubs)
@@ -59,9 +86,12 @@ def extract_synthesis_priors(module: Module, *, high_fanout_threshold: int = 8) 
         }
         for m in motifs
     ]
+    raw_sem = getattr(module, "semantics", None) or {}
+    semantics = {k: raw_sem[k] for k in _SEMANTIC_KEYS if isinstance(raw_sem, dict) and raw_sem.get(k)}
     return {
         "module_name": module.name,
         "device_count": len(module.devices),
+        "devices": devices_map,
         "rails": {"power": sorted(power_rails), "ground": sorted(ground_rails)},
         "motifs": motif_rows,
         "visual_tiers": {
@@ -71,4 +101,5 @@ def extract_synthesis_priors(module: Module, *, high_fanout_threshold: int = 8) 
         },
         "ports": port_roles,
         "signal_adjacency": {net: sorted(refs) for net, refs in sorted(net_refs.items())},
+        "semantics": semantics,
     }
