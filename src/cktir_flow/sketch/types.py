@@ -31,6 +31,9 @@ class PlacedSketchElement:
     keepout: BBox = (0, 0, 0, 0)
     cohort: str = ""
     explicit_bulk: bool = False
+    is_instance: bool = False
+    module_name: str = ""
+    pin_sides: tuple[tuple[str, str], ...] = ()
 @dataclass(frozen=True)
 class BranchSpec:
     id: str
@@ -147,7 +150,7 @@ class SketchGeometryLock:
         return cls(
             module_name=str(d["module_name"]), grid_step=int(d.get("grid_step", GRID_STEP)),
             geometry_plan_version=int(d.get("geometry_plan_version", 2)), viewbox=_box(d.get("viewbox", (0, 0, 0, 0))),
-            elements=tuple(PlacedSketchElement(str(e["ref"]), str(e["kind"]), int(e["x"]), int(e["y"]), e.get("orient", "R0"), tuple((str(p), _pt(pt)) for p, pt in e.get("pins", ())), _box(e.get("keepout", (0, 0, 0, 0))), str(e.get("cohort", "")), bool(e.get("explicit_bulk", False))) for e in d.get("elements", ())),
+            elements=tuple(PlacedSketchElement(str(e["ref"]), str(e["kind"]), int(e["x"]), int(e["y"]), e.get("orient", "R0"), tuple((str(p), _pt(pt)) for p, pt in e.get("pins", ())), _box(e.get("keepout", (0, 0, 0, 0))), str(e.get("cohort", "")), bool(e.get("explicit_bulk", False)), bool(e.get("is_instance", False)), str(e.get("module_name", "")), tuple((str(ps[0]), str(ps[1])) for ps in e.get("pin_sides", ()))) for e in d.get("elements", ())),
             wires=tuple((str(n), tuple(_box(s) for s in segs)) for n, segs in d.get("wires", ())),
             junctions=tuple((str(n), _pt(p)) for n, p in d.get("junctions", ())),
             stubs=tuple((str(n), _pt(a), _pt(b)) for n, a, b in d.get("stubs", ())),

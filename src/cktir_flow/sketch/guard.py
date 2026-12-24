@@ -5,6 +5,7 @@ from collections import defaultdict
 
 from cktir.model import Module
 
+from ..layer_a.bus import fold_module_arrays
 from .types import GRID_STEP, BBox, GuardViolation, Point, Segment, SketchGeometryLock
 
 
@@ -53,6 +54,7 @@ def _touch_endpoint_on_seg(s1: Segment, s2: Segment) -> Point | None:
 
 def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardViolation, ...]:
     """Audit ``lock`` strictly read-only against lattice, keepout, crossing, short, and SVS invariants."""
+    module = fold_module_arrays(module)
     violations: list[GuardViolation] = []
 
     # 1. OFF_LATTICE_COORD
@@ -94,9 +96,13 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
     pin_entries: list[tuple[str, str, str, Point]] = []
     elem_net_pts: dict[tuple[str, str], set[Point]] = defaultdict(set)
     for e in elems:
-        dev = module.devices.get(e.ref)
+        inst = module.instances.get(e.ref) if e.is_instance else None
+        dev = module.devices.get(e.ref) if inst is None else None
         for pname, pt in e.pins:
-            net = dev.pins.get(pname, "") if dev is not None else (e.ref if e.kind.lower() == "port" else "")
+            net = (
+                inst.pin_bindings.get(pname, "") if inst is not None
+                else (dev.pins.get(pname, "") if dev is not None else (e.ref if e.kind.lower() == "port" else ""))
+            )
             if net:
                 pin_entries.append((e.ref, pname, net, pt))
                 elem_net_pts[(e.ref, net)].add(pt)

@@ -46,3 +46,41 @@ def resolve_symbol_geometry(kind: str, orient: Orient = "R0", *, explicit_bulk: 
     pins = tuple((name, op(px, py)) for name, (px, py) in pins_r0)
     x1, y1, x2, y2 = (*op(bx1, by1), *op(bx2, by2))
     return SymbolGeometry(kind.lower(), orient, pins, (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)))
+
+
+def _snap_up_10(v: int) -> int:
+    return ((v + 9) // 10) * 10
+
+
+def _spread_axis(n: int, step: int = 20) -> list[int]:
+    if n <= 0:
+        return []
+    start = -((n - 1) * step) // 2
+    return [_snap_up_10(start + i * step) for i in range(n)]
+
+
+def resolve_subckt_geometry(pin_layout: object, orient: Orient = "R0") -> SymbolGeometry:
+    """Return exact 10*Z^2 pin offsets and body keepout for a hierarchical subcircuit."""
+    op = _ORIENT_OPS.get(orient)
+    if op is None:
+        raise ValueError(f"Unsupported orientation: {orient!r}")
+    left = (*getattr(pin_layout, "left_inputs", ()), *getattr(pin_layout, "left_controls", ()))
+    right = tuple(getattr(pin_layout, "right_outputs", ()))
+    top = tuple(getattr(pin_layout, "top_power", ()))
+    bot = tuple(getattr(pin_layout, "bottom_ground_neg", ()))
+    max_v = max(len(left), len(right), 1)
+    max_h = max(len(top), len(bot), 1)
+    half_h = max(30, _snap_up_10(((max_v + 1) * 20) // 2))
+    half_w = max(40, _snap_up_10(((max_h + 1) * 20) // 2))
+    pins_r0: list[tuple[str, Point]] = []
+    for pname, py in zip(left, _spread_axis(len(left)), strict=False):
+        pins_r0.append((pname, (-half_w, py)))
+    for pname, py in zip(right, _spread_axis(len(right)), strict=False):
+        pins_r0.append((pname, (half_w, py)))
+    for pname, px in zip(top, _spread_axis(len(top)), strict=False):
+        pins_r0.append((pname, (px, -half_h)))
+    for pname, px in zip(bot, _spread_axis(len(bot)), strict=False):
+        pins_r0.append((pname, (px, half_h)))
+    pins = tuple((name, op(px, py)) for name, (px, py) in pins_r0)
+    x1, y1, x2, y2 = (*op(-half_w, -half_h), *op(half_w, half_h))
+    return SymbolGeometry("subckt", orient, pins, (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)))
