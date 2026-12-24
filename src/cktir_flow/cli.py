@@ -362,6 +362,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--strict", action="store_true", help="Exit with code 1 if any schematic hard gate fails.")
     p_render.add_argument("--json", action="store_true", help="Emit machine-readable single-line JSON summary.")
     p_render.set_defaults(func=_cmd_render)
+    p_mcp = sub.add_parser("mcp", help="Run zero-dependency JSON-RPC 2.0 Stdio MCP server for sketch synthesis.")
+    p_mcp.set_defaults(func=lambda _args: __import__("cktir_flow.sketch.mcp_server", fromlist=["serve_stdio"]).serve_stdio())
     return parser
 
 
