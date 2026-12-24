@@ -4,6 +4,7 @@ from __future__ import annotations
 from xml.sax.saxutils import escape
 
 from .geom_table import resolve_symbol_geometry
+from .style import TEXTBOOK_STYLE, stroke_attrs
 from .types import Orient, PlacedSketchElement
 
 _ORIENT_TRANSFORM: dict[Orient, str] = {
@@ -15,59 +16,69 @@ _ORIENT_TRANSFORM: dict[Orient, str] = {
     "R270": " rotate(90)",
 }
 
-_STROKE = 'fill="none" stroke="#000000" stroke-linecap="round" stroke-linejoin="miter"'
+_S = TEXTBOOK_STYLE
+_WIRE_STROKE = stroke_attrs(_S.stroke_wire)
+_BODY_STROKE = stroke_attrs(_S.stroke_body)
+_PASSIVE_STROKE = stroke_attrs(_S.stroke_passive)
+_BULK_STROKE = stroke_attrs(_S.stroke_bulk)
 
 
 def _mos_glyph(is_pmos: bool, explicit_bulk: bool) -> str:
-    gate_x = -14 if is_pmos else -8
+    """Emit analog textbook MOSFET glyph (source arrow only, no digital PMOS gate bubble)."""
     parts = [
-        f'<path d="M -20 0 L {gate_x} 0" {_STROKE} stroke-width="1.2"/>',
-        f'<path d="M -8 -10 L -8 10 M -4 -12 L -4 12" {_STROKE} stroke-width="1.45"/>',
-        f'<path d="M -4 -10 L 10 -10 L 10 -20 M -4 10 L 10 10 L 10 20" {_STROKE} stroke-width="1.2"/>',
+        f'<path d="M -20 0 L -8 0" {_WIRE_STROKE}/>',
+        f'<path d="M -8 -10 L -8 10 M -4 -12 L -4 12" {_BODY_STROKE}/>',
+        f'<path d="M -4 -10 L 10 -10 L 10 -20 M -4 10 L 10 10 L 10 20" {_WIRE_STROKE}/>',
     ]
     if is_pmos:
-        parts.append('<circle cx="-11" cy="0" r="3" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>')
-        parts.append('<polygon points="2,-10 7,-13 7,-7" fill="#000000"/>')
+        parts.append(f'<polygon points="-1,-10 5,-13.5 5,-6.5" fill="{_S.fg}"/>')
     else:
-        parts.append('<polygon points="7,10 2,7 2,13" fill="#000000"/>')
+        parts.append(f'<polygon points="8,10 2,6.5 2,13.5" fill="{_S.fg}"/>')
     if explicit_bulk:
-        parts.append(f'<path d="M -4 0 L 20 0" {_STROKE} stroke-width="1.1"/>')
+        parts.append(f'<path d="M -4 0 L 20 0" {_BULK_STROKE}/>')
     return "".join(parts)
 
 
 def _bjt_glyph(is_pnp: bool) -> str:
-    arrow = '<polygon points="1,-8 6,-11 4,-5" fill="#000000"/>' if is_pnp else '<polygon points="6,11 1,8 4,5" fill="#000000"/>'
+    arrow = f'<polygon points="0,-8 6,-11.5 4,-5" fill="{_S.fg}"/>' if is_pnp else f'<polygon points="7,11.5 1,8 4,4.5" fill="{_S.fg}"/>'
     return (
-        f'<path d="M -20 0 L -6 0 M -6 -11 L -6 11" {_STROKE} stroke-width="1.45"/>'
-        f'<path d="M -6 -5 L 10 -13 L 10 -20 M -6 5 L 10 13 L 10 20" {_STROKE} stroke-width="1.2"/>'
+        f'<path d="M -20 0 L -6 0" {_WIRE_STROKE}/>'
+        f'<path d="M -6 -11 L -6 11" {_BODY_STROKE}/>'
+        f'<path d="M -6 -5 L 10 -13 L 10 -20 M -6 5 L 10 13 L 10 20" {_WIRE_STROKE}/>'
         + arrow
     )
 
 
 def _passive_glyph(kind: str) -> str:
     if kind in ("res", "r"):
-        return f'<path d="M 0 -20 L 0 -12 L -5 -10 L 5 -6 L -5 -2 L 5 2 L -5 6 L 5 10 L 0 12 L 0 20" {_STROKE} stroke-width="1.35"/>'
+        return f'<path d="M 0 -20 L 0 -12 L -5 -10 L 5 -6 L -5 -2 L 5 2 L -5 6 L 5 10 L 0 12 L 0 20" {_PASSIVE_STROKE}/>'
     if kind in ("cap", "c"):
-        return f'<path d="M 0 -20 L 0 -3 M -9 -3 L 9 -3 M -9 3 L 9 3 M 0 3 L 0 20" {_STROKE} stroke-width="1.35"/>'
+        return (
+            f'<path d="M 0 -20 L 0 -3 M 0 3 L 0 20" {_WIRE_STROKE}/>'
+            f'<path d="M -10 -3 L 10 -3 M -10 3 L 10 3" {_BODY_STROKE}/>'
+        )
     if kind in ("ind", "l"):
         return (
-            f'<path d="M 0 -20 L 0 -12 A 4 4 0 0 1 0 -4 A 4 4 0 0 1 0 4 A 4 4 0 0 1 0 12 L 0 20" '
-            f'{_STROKE} stroke-width="1.35"/>'
+            f'<path d="M 0 -20 L 0 -14 '
+            f'C 7.5 -14 7.5 -6.5 0 -6.5 C -3 -6.5 -3 -8.5 0 -8.5 '
+            f'C 7.5 -8.5 7.5 -0.5 0 -0.5 C -3 -0.5 -3 -2.5 0 -2.5 '
+            f'C 7.5 -2.5 7.5 5.5 0 5.5 C -3 5.5 -3 3.5 0 3.5 '
+            f'C 7.5 3.5 7.5 14 0 14 L 0 20" {_PASSIVE_STROKE}/>'
         )
     if kind in ("diode", "d"):
         return (
             f'<path d="M 0 -20 L 0 -6 M -6 -6 L 6 -6 L 0 6 Z M -6 6 L 6 6 M 0 6 L 0 20" '
-            f'{_STROKE} stroke-width="1.35"/>'
+            f'{_PASSIVE_STROKE}/>'
         )
     if kind in ("vsrc", "v"):
         return (
-            f'<path d="M 0 -20 L 0 -11 M 0 11 L 0 20 M -3 -5 L 3 -5 M 0 -8 L 0 -2 M -3 5 L 3 5" {_STROKE} stroke-width="1.25"/>'
-            '<circle cx="0" cy="0" r="11" fill="#ffffff" stroke="#000000" stroke-width="1.35"/>'
+            f'<path d="M 0 -20 L 0 -11 M 0 11 L 0 20 M -3 -5 L 3 -5 M 0 -8 L 0 -2 M -3 5 L 3 5" {_WIRE_STROKE}/>'
+            f'<circle cx="0" cy="0" r="11" {stroke_attrs(_S.stroke_passive, fill=_S.bg)}/>'
         )
     return (
-        f'<path d="M 0 -20 L 0 -11 M 0 11 L 0 20 M 0 6 L 0 -5" {_STROKE} stroke-width="1.25"/>'
-        '<circle cx="0" cy="0" r="11" fill="#ffffff" stroke="#000000" stroke-width="1.35"/>'
-        '<polygon points="0,-7 -3,-2 3,-2" fill="#000000"/>'
+        f'<path d="M 0 -20 L 0 -11 M 0 11 L 0 20 M 0 6 L 0 -5" {_WIRE_STROKE}/>'
+        f'<circle cx="0" cy="0" r="11" {stroke_attrs(_S.stroke_passive, fill=_S.bg)}/>'
+        f'<polygon points="0,-7 -3,-2 3,-2" fill="{_S.fg}"/>'
     )
 
 
@@ -82,11 +93,11 @@ def render_symbol_svg(el: PlacedSketchElement, *, tooltip: str = "") -> str:
     elif k in ("npn", "pnp"):
         body = _bjt_glyph(is_pnp=(k == "pnp"))
     elif k == "port":
-        body = '<circle cx="0" cy="0" r="3" fill="#ffffff" stroke="#000000" stroke-width="1.35"/>'
+        body = f'<circle cx="0" cy="0" r="{_S.port_radius:g}" {stroke_attrs(_S.stroke_passive, fill=_S.bg)}/>'
     elif k in ("power", "vdd"):
-        body = f'<path d="M -8 0 L 8 0" {_STROKE} stroke-width="2.2"/>'
+        body = f'<path d="M -8 0 L 8 0" {stroke_attrs(_S.stroke_power_bar)}/>'
     elif k in ("ground", "vss", "gnd"):
-        body = f'<path d="M 0 0 L 0 5 M -8 5 L 8 5 M -5 9 L 5 9 M -2 13 L 2 13" {_STROKE} stroke-width="1.5"/>'
+        body = f'<path d="M 0 0 L 0 5 M -8 5 L 8 5 M -5 9 L 5 9 M -2 13 L 2 13" {stroke_attrs(_S.stroke_ground)}/>'
     else:
         body = _passive_glyph(k)
 

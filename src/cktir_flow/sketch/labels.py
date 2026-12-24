@@ -1,14 +1,20 @@
-"""Mathematical <tspan> identifier typesetting and frozen-topology cohort label solver."""
+"""Mathematical <tspan> identifier typesetting and unified obstacle-aware label solver."""
 from __future__ import annotations
 
+import math
 import re
+from collections.abc import Mapping
 from typing import Literal
-from xml.sax.saxutils import escape
 
+from .style import TEXTBOOK_STYLE, measure_math_label, measure_text_width
+from .style import format_math_text_svg as _style_format_math_text_svg
 from .types import BBox, LabelPlacement, PlacedSketchElement, Segment, SketchGeometryLock
 
 LabelRole = Literal["device", "net", "power", "port"]
+Anchor = Literal["start", "middle", "end"]
 _DEV_SPLIT_RE = re.compile(r"^([A-Za-z]+)([0-9].*)$")
+_DEV_CLASS_PREFIXES = frozenset("MQRCLDVI")
+_SIG_QTY_PREFIXES = frozenset("vViI")
 
 
 def split_math_identifier(raw: str, role: LabelRole) -> tuple[str, str]:
@@ -23,19 +29,24 @@ def split_math_identifier(raw: str, role: LabelRole) -> tuple[str, str]:
     if role == "device":
         if len(text) >= 2 and text[0] in ("X", "x") and text[1].isalpha():
             text = text[1:]
-        m = _DEV_SPLIT_RE.match(text)
-        if m:
-            return (m.group(1), m.group(2))
         if "_" in text:
             stem, sub = text.split("_", 1)
             return (stem, sub.replace("_", ""))
+        if len(text) >= 2 and text[0].upper() in _DEV_CLASS_PREFIXES:
+            return (text[0], text[1:])
+        m = _DEV_SPLIT_RE.match(text)
+        if m:
+            return (m.group(1), m.group(2))
         return (text, "")
 
     if "_" in text:
         stem, sub = text.split("_", 1)
         return (stem, sub.replace("_", ""))
-    if len(text) >= 2 and text[0].isalpha():
+    if len(text) >= 2 and text[0] in _SIG_QTY_PREFIXES:
         return (text[0], text[1:])
+    m = _DEV_SPLIT_RE.match(text)
+    if m:
+        return (m.group(1), m.group(2))
     return (text, "")
 
 
@@ -45,27 +56,24 @@ def format_math_text_svg(
     *,
     x: int,
     y: int,
-    anchor: Literal["start", "middle", "end"] = "start",
+    anchor: Anchor = "start",
     data_attr: str = "",
 ) -> str:
-    """Render ``raw`` as italic stem + upright 0.75em <tspan> subscript SVG <text>."""
+    """Render ``raw`` as renderer-invariant bold italic stem + bold upright subscript SVG ``<text>``."""
     stem, sub = split_math_identifier(raw, role)
-    attr_s = f' {data_attr}="{escape(raw)}"' if data_attr else ""
-    body = f'<tspan font-style="italic">{escape(stem)}</tspan>'
-    if sub:
-        body += f'<tspan dy="2.5" font-size="0.75em" font-style="normal">{escape(sub)}</tspan>'
-    return (
-        f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="serif" '
-        f'font-size="11" fill="#000000"{attr_s}>{body}</text>'
-    )
+    return _style_format_math_text_svg(raw, stem, sub, x=x, y=y, anchor=anchor, data_attr=data_attr, style=TEXTBOOK_STYLE)
 
 
-def _est_bbox(raw: str, role: LabelRole, x: int, y: int, anchor: str) -> BBox:
+def _est_bbox(raw: str, role: LabelRole, x: int, y: int, anchor: Anchor, *, value_text: str = "") -> BBox:
     stem, sub = split_math_identifier(raw, role)
-    w = max(12, int(len(stem) * 7 + len(sub) * 5))
-    h = 13
+    _, _, total_w = measure_math_label(stem, sub, style=TEXTBOOK_STYLE)
+    if value_text:
+        total_w = max(total_w, measure_text_width(value_text, TEXTBOOK_STYLE.value_font_size))
+    w = max(8, int(math.ceil(total_w)))
+    ascent = int(math.ceil(TEXTBOOK_STYLE.font_size * 0.9))
+    descent = int(math.ceil(TEXTBOOK_STYLE.font_size * 0.38)) + (14 if value_text else 0)
     x1 = x if anchor == "start" else (x - w // 2 if anchor == "middle" else x - w)
-    return (x1, y - h + 2, x1 + w, y + 3)
+    return (x1, y - ascent, x1 + w, y + descent)
 
 
 def _boxes_overlap(a: BBox, b: BBox) -> bool:
@@ -77,64 +85,145 @@ def _seg_hits_box(seg: Segment, box: BBox) -> bool:
     return sx1 <= box[2] and box[0] <= sx2 and sy1 <= box[3] and box[1] <= sy2
 
 
-def _candidate_slots(el: PlacedSketchElement) -> list[tuple[str, int, int, Literal["start", "middle", "end"]]]:
+def _device_slots(el: PlacedSketchElement, *, has_value: bool = False) -> list[tuple[str, int, int, Anchor]]:
     kx1, ky1, kx2, ky2 = el.keepout
-    cy = (ky1 + ky2) // 2 + 4
+    cy = (ky1 + ky2) // 2 + (0 if has_value else 4)
     cx = (kx1 + kx2) // 2
+    top_y = ky1 - (20 if has_value else 6)
+    bot_y = ky2 + 14
+    if el.orient in ("R90", "R270"):
+        return [("bottom", cx, bot_y, "middle"), ("top", cx, top_y, "middle"), ("outer", kx2 + 5, cy, "start"), ("inner", kx1 - 5, cy, "end")]
     if el.orient == "MY":
-        return [
-            ("outer", kx1 - 4, cy, "end"),
-            ("inner", kx2 + 4, cy, "start"),
-            ("top", cx, ky1 - 5, "middle"),
-            ("bottom", cx, ky2 + 13, "middle"),
-        ]
-    return [
-        ("outer", kx2 + 4, cy, "start"),
-        ("inner", kx1 - 4, cy, "end"),
-        ("top", cx, ky1 - 5, "middle"),
-        ("bottom", cx, ky2 + 13, "middle"),
-    ]
+        return [("outer", kx1 - 5, cy, "end"), ("inner", kx2 + 5, cy, "start"), ("top", cx, top_y, "middle"), ("bottom", cx, bot_y, "middle")]
+    return [("outer", kx2 + 5, cy, "start"), ("inner", kx1 - 5, cy, "end"), ("top", cx, top_y, "middle"), ("bottom", cx, bot_y, "middle")]
 
 
-def solve_cohort_labels(lock: SketchGeometryLock) -> tuple[LabelPlacement, ...]:
-    """Place device labels symmetrically across cohorts without mutating lock geometry."""
+def _port_candidates(el: PlacedSketchElement) -> list[tuple[int, int, Anchor]]:
+    if el.orient == "R0":
+        return [(el.x - 7, el.y + 4, "end"), (el.x, el.y - 9, "middle"), (el.x, el.y + 16, "middle"), (el.x + 7, el.y + 4, "start")]
+    return [(el.x + 7, el.y + 4, "start"), (el.x, el.y - 9, "middle"), (el.x, el.y + 16, "middle"), (el.x - 7, el.y + 4, "end")]
+
+
+def _stub_candidates(ax: int, ay: int, tx: int, ty: int) -> list[tuple[int, int, Anchor]]:
+    if tx < ax:
+        return [(tx - 5, ty + 4, "end"), (tx, ty - 6, "middle"), (tx, ty + 14, "middle"), (tx - 5, ty - 6, "end")]
+    if tx > ax:
+        return [(tx + 5, ty + 4, "start"), (tx, ty - 6, "middle"), (tx, ty + 14, "middle"), (tx + 5, ty - 6, "start")]
+    if ty < ay:
+        return [(tx, ty - 6, "middle"), (tx + 5, ty + 4, "start"), (tx - 5, ty + 4, "end")]
+    return [(tx, ty + 14, "middle"), (tx + 5, ty + 4, "start"), (tx - 5, ty + 4, "end")]
+
+
+def _marker_candidates(role: Literal["power", "ground"], tx: int, ty: int) -> list[tuple[int, int, Anchor]]:
+    if role == "power":
+        return [(tx, ty - 6, "middle"), (tx + 10, ty + 4, "start"), (tx - 10, ty + 4, "end"), (tx, ty - 14, "middle")]
+    return [(tx + 10, ty + 8, "start"), (tx - 10, ty + 8, "end"), (tx, ty + 21, "middle"), (tx + 10, ty + 16, "start")]
+
+
+def _route_candidates(mx: int, my: int) -> list[tuple[int, int, Anchor]]:
+    return [(mx, my - 6, "middle"), (mx, my + 14, "middle"), (mx + 5, my + 4, "start"), (mx - 5, my + 4, "end"), (mx, my - 14, "middle")]
+
+
+def solve_cohort_labels(
+    lock: SketchGeometryLock,
+    *,
+    device_values: Mapping[str, str] | None = None,
+) -> tuple[LabelPlacement, ...]:
+    """Place device, port, stub, route, rail, and marker labels without mutating lock geometry."""
+    vals = device_values or {}
     all_segs: list[Segment] = [s for _, segs in lock.wires for s in segs]
     for _, a, b in lock.stubs:
         all_segs.append((a[0], a[1], b[0], b[1]))
-    keepouts = [e.keepout for e in lock.elements]
+    for m in lock.markers:
+        all_segs.append((m.anchor[0], m.anchor[1], m.tip[0], m.tip[1]))
+    for r in lock.rails:
+        all_segs.append((r.x_span[0], r.y, r.x_span[1], r.y))
+
+    keepouts: list[BBox] = [e.keepout for e in lock.elements]
+    for r in lock.rails:
+        keepouts.append((r.marker_x - 9, r.y - 2, r.marker_x + 9, r.y + 14 if r.role == "ground" else r.y + 2))
+    for m in lock.markers:
+        tx, ty = m.tip
+        keepouts.append((tx - 9, ty - 2, tx + 9, ty + (12 if m.role == "ground" else 2)))
     junc_boxes = [(px - 4, py - 4, px + 4, py + 4) for _, (px, py) in lock.junctions]
+    stub_tip_boxes = [
+        _est_bbox(net, "net", *(_stub_candidates(ax, ay, tx, ty)[0]))
+        for net, (ax, ay), (tx, ty) in lock.stubs
+    ]
+
+    placed_boxes: list[BBox] = []
+    out: list[LabelPlacement] = []
+
+    def _score(box: BBox, bias: int = 0, *, avoid_stub_tips: bool = False) -> int:
+        cost = bias + sum(10 for s in all_segs if _seg_hits_box(s, box))
+        cost += sum(15 for jb in junc_boxes if _boxes_overlap(jb, box))
+        cost += sum(22 for pb in placed_boxes if _boxes_overlap(pb, box))
+        cost += sum(14 for kb in keepouts if _boxes_overlap(kb, box))
+        if avoid_stub_tips:
+            cost += sum(16 for sb in stub_tip_boxes if _boxes_overlap(sb, box))
+        return cost
+
+    def _pick(owner: str, text: str, role: LabelRole, cands: list[tuple[int, int, Anchor]]) -> None:
+        best_lp: LabelPlacement | None = None
+        best_cost = 10**9
+        for idx, (lx, ly, anc) in enumerate(cands):
+            box = _est_bbox(text, role, lx, ly, anc)
+            cost = _score(box, bias=idx)
+            if cost < best_cost:
+                best_cost = cost
+                best_lp = LabelPlacement(owner, text, role, lx, ly, anc, box)
+        if best_lp is not None:
+            out.append(best_lp)
+            placed_boxes.append(best_lp.bbox)
 
     devices = [e for e in lock.elements if e.kind.lower() not in ("port", "power", "ground", "vdd", "vss", "gnd")]
     cohorts: dict[str, list[PlacedSketchElement]] = {}
     for el in devices:
         cohorts.setdefault(el.cohort or f"solo:{el.ref}", []).append(el)
 
-    placed_boxes: list[BBox] = []
-    out: list[LabelPlacement] = []
-
-    def _score(box: BBox, owner_box: BBox) -> int:
-        cost = sum(10 for s in all_segs if _seg_hits_box(s, box))
-        cost += sum(15 for jb in junc_boxes if _boxes_overlap(jb, box))
-        cost += sum(20 for pb in placed_boxes if _boxes_overlap(pb, box))
-        cost += sum(12 for kb in keepouts if kb != owner_box and _boxes_overlap(kb, box))
-        return cost
-
     for members in cohorts.values():
-        slot_names = ("outer", "inner", "top", "bottom")
+        slot_order = tuple(s[0] for s in _device_slots(members[0], has_value=members[0].ref in vals))
         best_choice: list[LabelPlacement] = []
         best_cost = 10**9
-        for sname in slot_names:
+        for idx, sname in enumerate(slot_order):
             trial: list[LabelPlacement] = []
-            cost = 0
+            cost = idx
             for el in members:
-                slot = next(s for s in _candidate_slots(el) if s[0] == sname)
-                _, lx, ly, anc = slot
-                box = _est_bbox(el.ref, "device", lx, ly, anc)
-                cost += _score(box, el.keepout)
+                vtxt = vals.get(el.ref, "")
+                _, lx, ly, anc = next(s for s in _device_slots(el, has_value=bool(vtxt)) if s[0] == sname)
+                box = _est_bbox(el.ref, "device", lx, ly, anc, value_text=vtxt)
+                cost += _score(box, avoid_stub_tips=True)
                 trial.append(LabelPlacement(el.ref, el.ref, "device", lx, ly, anc, box))
             if cost < best_cost:
                 best_cost = cost
                 best_choice = trial
         out.extend(best_choice)
         placed_boxes.extend(lp.bbox for lp in best_choice)
+
+    for el in lock.elements:
+        if el.kind.lower() == "port":
+            _pick(f"port:{el.ref}", el.ref, "port", _port_candidates(el))
+
+    for idx, (net, (ax, ay), (tx, ty)) in enumerate(lock.stubs):
+        _pick(f"stub:{idx}", net, "net", _stub_candidates(ax, ay, tx, ty))
+
+    for idx, (net, (mx, my)) in enumerate(lock.route_labels):
+        _pick(f"route:{idx}", net, "net", _route_candidates(mx, my))
+
+    ground_nets = {r.net for r in lock.rails if r.role == "ground"} | {m.net for m in lock.markers if m.role == "ground"}
+    for idx, r in enumerate(lock.rails):
+        if r.role == "ground" and len(ground_nets) == 1:
+            continue
+        cands = (
+            [(r.x_span[1] + 8, r.y + 4, "start"), (r.marker_x, r.y - 8, "middle"), (r.marker_x + 12, r.y - 6, "start"), (r.marker_x - 12, r.y - 6, "end")]
+            if r.role == "power"
+            else [(r.marker_x, r.y + 24, "middle"), (r.x_span[1] + 8, r.y + 4, "start"), (r.marker_x + 12, r.y + 12, "start")]
+        )
+        _pick(f"rail:{idx}", r.net, "power", cands)
+
+    for idx, m in enumerate(lock.markers):
+        if m.role == "ground" and len(ground_nets) == 1:
+            continue
+        _pick(f"marker:{idx}", m.net, "power", _marker_candidates(m.role, m.tip[0], m.tip[1]))
+
     return tuple(out)

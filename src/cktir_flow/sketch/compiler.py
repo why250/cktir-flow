@@ -1,4 +1,4 @@
-"""Relational schematic sketch algebra compiler (branch/mirror/place/rail/route/stub)."""
+"""Relational schematic sketch algebra compiler (branch/mirror/place/rail/route/stub/marker)."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -12,6 +12,7 @@ from .types import (
     BBox,
     GuardViolation,
     Orient,
+    PlacedMarker,
     PlacedSketchElement,
     Point,
     RouteSpec,
@@ -52,7 +53,7 @@ def _resolve_ep(ep: tuple[str, str] | Point | None, elems: dict[str, PlacedSketc
 
 def _seg_hits_keepouts(seg: Segment, keepouts: list[BBox], endpoints: set[Point]) -> bool:
     x1, y1, x2, y2 = min(seg[0], seg[2]), min(seg[1], seg[3]), max(seg[0], seg[2]), max(seg[1], seg[3])
-    if (x1, y1) in endpoints or (x2, y2) in endpoints:
+    if any(bx1 < px < bx2 and by1 < py < by2 for px, py in endpoints for bx1, by1, bx2, by2 in keepouts):
         return False
     return any(
         (x1 == x2 and bx1 < x1 < bx2 and y1 < by2 and by1 < y2)
@@ -100,6 +101,8 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
     branch_members: dict[str, list[str]] = {}
     wires: dict[str, list[Segment]] = defaultdict(list)
     stubs: list[tuple[str, Point, Point]] = []
+    markers: list[PlacedMarker] = []
+    route_labels: list[tuple[str, Point]] = []
     violations: list[GuardViolation] = []
 
     for br in sketch.branches:
@@ -163,6 +166,13 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
             continue
         vx, vy = _DIR_VEC[st.direction]
         stubs.append((st.net, pt, (pt[0] + vx * st.length, pt[1] + vy * st.length)))
+
+    for mk in sketch.markers:
+        if (pt := _resolve_ep((mk.ref, mk.pin), elems)) is None:
+            violations.append(GuardViolation("SVS_NET_DIFF", f"Marker anchor {mk.ref}.{mk.pin} not found", refs=(mk.ref,)))
+            continue
+        vx, vy = _DIR_VEC[mk.direction]
+        markers.append(PlacedMarker(mk.net, mk.role, pt, (pt[0] + vx * mk.length, pt[1] + vy * mk.length)))
 
     def _compile_route(rt: RouteSpec) -> None:
         if rt.kind == "diode":
@@ -231,7 +241,11 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
                 wires[rt.net].extend(res)
 
     for rt in sketch.routes:
+        before = len(wires[rt.net])
         _compile_route(rt)
+        if rt.label and len(wires[rt.net]) > before:
+            best = max(wires[rt.net][before:], key=lambda s: abs(s[2] - s[0]) + abs(s[3] - s[1]))
+            route_labels.append((rt.net, ((best[0] + best[2]) // 2, (best[1] + best[3]) // 2)))
 
     implicit_ties = tuple(
         (ref, "B", dev.pins["B"]) for ref, el in elems.items()
@@ -240,6 +254,7 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
     lock = SketchGeometryLock(
         module_name=sketch.module_name, grid_step=GRID_STEP, elements=tuple(elems.values()),
         wires=tuple((n, tuple(segs)) for n, segs in sorted(wires.items()) if segs),
-        junctions=_compute_junctions(wires), stubs=tuple(stubs), rails=sketch.rails, implicit_ties=implicit_ties,
+        junctions=_compute_junctions(wires), stubs=tuple(stubs), rails=sketch.rails,
+        implicit_ties=implicit_ties, markers=tuple(markers), route_labels=tuple(route_labels),
     )
     return lock, tuple(violations)

@@ -20,7 +20,7 @@ def _on_ortho_seg(pt: Point, seg: Segment) -> bool:
 
 def _seg_crosses_box_interior(seg: Segment, box: BBox, allowed_pts: set[Point]) -> Point | None:
     x1, y1, x2, y2 = seg
-    if (x1, y1) in allowed_pts or (x2, y2) in allowed_pts:
+    if any(box[0] < px < box[2] and box[1] < py < box[3] for px, py in ((x1, y1), (x2, y2)) if (px, py) in allowed_pts):
         return None
     lx, rx = min(x1, x2), max(x1, x2)
     ty, by = min(y1, y2), max(y1, y2)
@@ -67,6 +67,9 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
     for net, a, b in lock.stubs:
         if any(c % GRID_STEP != 0 for c in (*a, *b)):
             violations.append(GuardViolation("OFF_LATTICE_COORD", f"Stub on '{net}' {(a, b)} off {GRID_STEP}*Z^2", refs=(net,), coords=(*a, *b), hint="Snap stub endpoints to multiples of 10"))
+    for m in lock.markers:
+        if any(c % GRID_STEP != 0 for c in (*m.anchor, *m.tip)):
+            violations.append(GuardViolation("OFF_LATTICE_COORD", f"Marker on '{m.net}' {(m.anchor, m.tip)} off {GRID_STEP}*Z^2", refs=(m.net,), coords=(*m.anchor, *m.tip), hint="Snap marker endpoints to multiples of 10"))
     for net, pt in lock.junctions:
         if pt[0] % GRID_STEP != 0 or pt[1] % GRID_STEP != 0:
             violations.append(GuardViolation("OFF_LATTICE_COORD", f"Junction on '{net}' at {pt} off {GRID_STEP}*Z^2", refs=(net,), coords=pt, hint="Snap junction to multiples of 10"))
@@ -98,8 +101,13 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
                 pin_entries.append((e.ref, pname, net, pt))
                 elem_net_pts[(e.ref, net)].add(pt)
 
-    # 3. FOREIGN_BODY_OR_PIN_CROSSING
-    all_net_segs: list[tuple[str, Segment]] = [(n, s) for n, segs in lock.wires for s in segs]
+    # 3. FOREIGN_BODY_OR_PIN_CROSSING (uniformly across wires, stubs, and marker leads)
+    wire_net_segs: list[tuple[str, Segment]] = [(n, s) for n, segs in lock.wires for s in segs]
+    all_net_segs: list[tuple[str, Segment]] = [
+        *wire_net_segs,
+        *((n, (a[0], a[1], b[0], b[1])) for n, a, b in lock.stubs),
+        *((m.net, (m.anchor[0], m.anchor[1], m.tip[0], m.tip[1])) for m in lock.markers),
+    ]
     for net, seg in all_net_segs:
         for e in elems:
             hit = _seg_crosses_box_interior(seg, e.keepout, elem_net_pts.get((e.ref, net), set()))
@@ -107,7 +115,7 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
                 safe_y = ((e.keepout[1] - GRID_STEP) // GRID_STEP) * GRID_STEP
                 violations.append(GuardViolation(
                     "FOREIGN_BODY_OR_PIN_CROSSING",
-                    f"Wire '{net}' crosses {e.ref} body at {hit}",
+                    f"Conductor '{net}' crosses {e.ref} body at {hit}",
                     refs=(net, e.ref), coords=hit,
                     hint=f"Reroute '{net}' around {e.ref} via corridor or y={safe_y}",
                 ))
@@ -115,9 +123,9 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
             if pnet != net and _on_ortho_seg(pt, seg):
                 violations.append(GuardViolation(
                     "FOREIGN_BODY_OR_PIN_CROSSING",
-                    f"Wire '{net}' hits foreign pin {ref}.{pname} ({pnet}) at {pt}",
+                    f"Conductor '{net}' hits foreign pin {ref}.{pname} ({pnet}) at {pt}",
                     refs=(net, f"{ref}.{pname}"), coords=pt,
-                    hint=f"Offset wire '{net}' by +/-{GRID_STEP} away from {pt}",
+                    hint=f"Offset conductor '{net}' by +/-{GRID_STEP} away from {pt}",
                 ))
 
     # 4. UNDECLARED_WIRE_SHORT_OR_TAP
@@ -131,12 +139,12 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
             if ov is not None:
                 violations.append(GuardViolation(
                     "UNDECLARED_WIRE_SHORT_OR_TAP",
-                    f"Wires '{n1}' and '{n2}' short/overlap at {ov}",
+                    f"Conductors '{n1}' and '{n2}' short/overlap at {ov}",
                     refs=(n1, n2), coords=ov,
                     hint=f"Separate '{n1}' and '{n2}' onto distinct {GRID_STEP}-grid tracks",
                 ))
 
-    # 5. SVS_NET_DIFF (Union-Find over segments, stubs, rails, junctions, implicit ties, and pins)
+    # 5. SVS_NET_DIFF (Union-Find over segments, stubs, rails, markers, junctions, implicit ties, and pins)
     parent: dict[str, str] = {}
 
     def _find(x: str) -> str:
@@ -151,7 +159,7 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
         if ra != rb:
             parent[rb] = ra
 
-    geom_segs: list[Segment] = [s for _, s in all_net_segs]
+    geom_segs: list[Segment] = [s for _, s in wire_net_segs]
     for r in lock.rails:
         geom_segs.append((r.x_span[0], r.y, r.x_span[1], r.y))
     stub_seg_nodes: list[tuple[int, str]] = []
@@ -164,7 +172,7 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
         _find(sn)
     for i, s1 in enumerate(geom_segs):
         for j in range(i + 1, len(geom_segs)):
-            if _touch_endpoint_on_seg(s1, geom_segs[j]) is not None or _colinear_overlap(s1, geom_segs[j]) is not None:
+            if _touch_endpoint_on_seg(s1, geom_segs[j]) is not None:
                 _union(snodes[i], snodes[j])
     for idx, snode in stub_seg_nodes:
         _union(snode, snodes[idx])
@@ -177,6 +185,12 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
         for i, s in enumerate(geom_segs):
             if _on_ortho_seg((r.marker_x, r.y), s):
                 _union(rnode, snodes[i])
+    for m in lock.markers:
+        rnode = f"rail:{m.net}"
+        _find(rnode)
+        for i, s in enumerate(geom_segs):
+            if _on_ortho_seg(m.anchor, s):
+                _union(rnode, snodes[i])
 
     net_to_pins: dict[str, list[str]] = defaultdict(list)
     for ref, pname, net, pt in pin_entries:
@@ -185,6 +199,9 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
         for i, s in enumerate(geom_segs):
             if _on_ortho_seg(pt, s):
                 _union(pnode, snodes[i])
+        for m in lock.markers:
+            if pt == m.anchor:
+                _union(pnode, f"rail:{m.net}")
         net_to_pins[net].append(pnode)
     for ref, pname, net in lock.implicit_ties:
         pnode = f"pin:{ref}.{pname}"
@@ -196,7 +213,7 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
         roots = {_find(pn) for pn in pnodes}
         if len(pnodes) >= 2 and len(roots) > 1:
             eps = tuple(pn.removeprefix("pin:") for pn in pnodes)
-            violations.append(GuardViolation("SVS_NET_DIFF", f"Open net '{net}' across {eps}", refs=eps, hint=f"Connect all pins of '{net}' via route/rail/stub"))
+            violations.append(GuardViolation("SVS_NET_DIFF", f"Open net '{net}' across {eps}", refs=eps, hint=f"Connect all pins of '{net}' via route/rail/stub/marker"))
         for r_root in roots:
             comp_nets[r_root].add(net)
     for nets in comp_nets.values():

@@ -91,7 +91,8 @@ def test_synthesize_sketch_loop_repairs_violation_and_preserves_strict_locality(
     lock, compiled, viols = synthesize_sketch_loop(mod, _transport, max_repairs=2)
     assert attempts == [0, 1]
     assert viols == ()
-    assert len(lock.labels) == 2
+    assert len([lb for lb in lock.labels if lb.role == "device"]) == 2
+    assert len(lock.labels) == 3  # MP1, MN1, VDD (single-ground VSS omits text under Option B)
     assert audit_svg_connectivity(compiled, mod).passed is True
 
     # Deterministic lockfile re-render round-trip

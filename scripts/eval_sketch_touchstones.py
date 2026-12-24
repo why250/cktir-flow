@@ -67,7 +67,7 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
         ),
         SketchSpec(
             "current_mirror",
-            branches=(BranchSpec("left", ("R1", "M1"), axis_x=100, top_y=60, gap=20),),
+            branches=(BranchSpec("left", ("R1", "M1"), axis_x=100, top_y=60, gap=20, orients=("R0", "MY")),),
             mirrors=(MirrorSpec("right", "left", symmetry_x=160, ref_map=(("R1", "R2"), ("M1", "M2"))),),
             rails=(RailSpec("VDD", "power", 40, (80, 240), 160), RailSpec("VSS", "ground", 200, (80, 240), 160)),
             routes=(
@@ -93,7 +93,7 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
         ),
         SketchSpec(
             "ota_5t",
-            branches=(BranchSpec("left", ("M3", "M1"), axis_x=100, top_y=60, gap=20),),
+            branches=(BranchSpec("left", ("M3", "M1"), axis_x=100, top_y=60, gap=20, orients=("MY", "R0")),),
             mirrors=(MirrorSpec("right", "left", symmetry_x=160, ref_map=(("M3", "M4"), ("M1", "M2"))),),
             places=(PlaceSpec("M5", "R0", at=(150, 220)),),
             rails=(RailSpec("VDD", "power", 40, (80, 240), 160), RailSpec("VSS", "ground", 260, (120, 200), 160)),
@@ -268,8 +268,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
         SketchSpec(
             "bandgap_startup",
             branches=(
-                BranchSpec("b1", ("MP1", "Q1"), axis_x=100, top_y=60, gap=40),
-                BranchSpec("b2", ("MP2", "R1", "Q2"), axis_x=220, top_y=60, gap=20, orients=("MY", "R0", "MY")),
+                BranchSpec("b1", ("MP1", "Q1"), axis_x=100, top_y=60, gap=40, orients=("MY", "R0")),
+                BranchSpec("b2", ("MP2", "R1", "Q2"), axis_x=220, top_y=60, gap=20, orients=("R0", "R0", "MY")),
             ),
             rails=(RailSpec("VDD", "power", 40, (60, 260), 160), RailSpec("VSS", "ground", 260, (60, 260), 160)),
             routes=(
