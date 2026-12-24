@@ -1,12 +1,29 @@
 """Tests for Milestone M2 Track PR-M2-D (8-circuit benchmark & 3-panel triptych gallery)."""
 from __future__ import annotations
 
+import inspect
 import json
 from pathlib import Path
 
+import pytest
 from scripts.eval_sketch_live_benchmark import BENCHMARK_NAMES, main, run_benchmark
 
 
+def _has_single_ground_svg_audit() -> bool:
+    from cktir.schematic import _audit
+
+    return hasattr(_audit, "_vis_label") and "sole_gnd" in inspect.getsource(
+        _audit.audit_svg_connectivity
+    )
+
+
+_REQUIRES_SINGLE_GROUND_AUDIT = pytest.mark.skipif(
+    not _has_single_ground_svg_audit(),
+    reason="Requires cktir PR #157 (<tspan>, theme-neutral & unmarked single-ground SVG audit)",
+)
+
+
+@_REQUIRES_SINGLE_GROUND_AUDIT
 def test_fixture_benchmark_passes_all_8_circuits_and_emits_gallery(tmp_path: Path) -> None:
     summary = run_benchmark(mode="fixture", out_dir=tmp_path)
     assert summary["mode"] == "fixture"
@@ -34,6 +51,7 @@ def test_fixture_benchmark_passes_all_8_circuits_and_emits_gallery(tmp_path: Pat
     assert "Legacy Auto" in gallery_html and "Sketch (textbook-v1)" in gallery_html
 
 
+@_REQUIRES_SINGLE_GROUND_AUDIT
 def test_benchmark_cli_fixture_exit_zero(tmp_path: Path) -> None:
     rc = main(["--mode", "fixture", "--out-dir", str(tmp_path)])
     assert rc == 0
