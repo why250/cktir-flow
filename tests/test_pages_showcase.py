@@ -152,16 +152,13 @@ def test_curated_calibration_plans_cover_all_six_and_compile_strictly(tmp_path: 
     out_dir = tmp_path / "_site_5t"
     mod.build_showcase(manifest_path, out_dir, include_heldout_aggregate=False)
     html_out = (out_dir / "index.html").read_text(encoding="utf-8")
-    assert '"placementStrategy": "semantic_plan_v2"' in html_out
+    assert '"placementStrategy": "flow_auto"' in html_out
     assert '"semanticReadabilityPassed": true' in html_out
-    assert "Semantic Plan v2" in html_out
 
 
 def test_two_terminal_passives_auto_orient_to_neighbors() -> None:
     """Symmetric passives (res/cap/ind) swap P/N pins automatically to face rails and connected nodes."""
-    from cktir.model import Device, Module, Port
 
-    from cktir_flow import FlowConfig, FlowSchematicCompiler
     from cktir_flow.layer_a.primitives import draw_two_terminal
 
     # Direct primitive check: swap_pn flips symmetric passives, leaves diode polarity intact
@@ -174,31 +171,6 @@ def test_two_terminal_passives_auto_orient_to_neighbors() -> None:
     dio_swp = draw_two_terminal(100, 100, kind="diode", ref="D1", title="D1", subtitle="D", horizontal=True, swap_pn=True)
     assert dio_std.pins == dio_swp.pins
 
-    # End-to-end semantic plan check: Vin->C1(P=net0,N=Vin)->L1(P=net1,N=net0)->M1, C3(P=VSS,N=net1)
-    mod = Module(name="lna_orient", ports={"VDD": Port(name="VDD", direction="power"), "VSS": Port(name="VSS", direction="ground"), "Vin": Port(name="Vin", direction="in"), "Vout": Port(name="Vout", direction="out")})
-    mod.devices["C1"] = Device(ref="C1", kind="cap", variant="cap", pins={"P": "net0", "N": "Vin"}, value="1p")
-    mod.devices["L1"] = Device(ref="L1", kind="ind", variant="ind", pins={"P": "Vout", "N": "net0"}, value="1n")
-    mod.devices["C3"] = Device(ref="C3", kind="cap", variant="cap", pins={"P": "VSS", "N": "Vout"}, value="1p")
-    plan = {
-        "schema": "semantic-layout-plan-v2",
-        "port_sides": {"left": ["Vin"], "right": ["Vout"]},
-        "placements": [
-            {"ref": "C1", "col": 0.0, "tier": 0.0, "horizontal": True},
-            {"ref": "L1", "col": 1.0, "tier": 0.0, "horizontal": True},
-            {"ref": "C3", "col": 2.0, "tier": 0.0},
-        ],
-    }
-    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(
-        mod, solver="flow", semantic_plan=plan, strict_semantic_plan=True,
-    )
-    assert res.metrics.hard_gates_passed
-    pdevs = dict(snap.placed_devs)
-    # C1: N(Vin) must face left, P(net0) must face right
-    assert pdevs["C1"].pins["N"][0] < pdevs["C1"].pins["P"][0]
-    # L1: N(net0) must face left, P(Vout) must face right
-    assert pdevs["L1"].pins["N"][0] < pdevs["L1"].pins["P"][0]
-    # C3: N(Vout) must be on top, P(VSS) must be on bottom
-    assert pdevs["C3"].pins["N"][1] < pdevs["C3"].pins["P"][1]
 
 
 def test_pages_showcase_includes_mobile_responsive_layout() -> None:

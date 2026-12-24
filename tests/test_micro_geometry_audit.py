@@ -92,23 +92,8 @@ def test_compiled_cascode_lna_and_mirror_have_zero_micro_geometry_defects() -> N
     mod.devices["L3"] = Device(ref="L3", kind="ind", variant="ideal", pins={"P": "net2", "N": "VSS"})
     mod.devices["C2"] = Device(ref="C2", kind="cap", variant="ideal", pins={"P": "Vout", "N": "net1"})
     mod.devices["C3"] = Device(ref="C3", kind="cap", variant="ideal", pins={"P": "VSS", "N": "Vout"})
-    plan: dict[str, object] = {
-        "schema": "semantic-layout-plan-v2",
-        "port_sides": {"left": ["Vcas", "Vin", "Vb"], "right": ["Vout"]},
-        "placements": [
-            {"ref": "C1", "col": 0.0, "tier": 2.0, "horizontal": True},
-            {"ref": "L1", "col": 1.0, "tier": 2.0, "horizontal": True},
-            {"ref": "R1", "col": 1.0, "tier": 3.0},
-            {"ref": "L2", "col": 2.0, "tier": 0.0},
-            {"ref": "XM2", "col": 2.0, "tier": 1.0},
-            {"ref": "XM1", "col": 2.0, "tier": 2.0},
-            {"ref": "L3", "col": 2.0, "tier": 3.0},
-            {"ref": "C2", "col": 3.0, "tier": 0.4, "horizontal": True},
-            {"ref": "C3", "col": 3.8, "tier": 1.6},
-        ],
-    }
     snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(
-        mod, solver="flow", semantic_plan=plan, strict_semantic_plan=True,
+        mod, solver="flow",
     )
     segs = extract_svg_wire_segments(res.svg)
     pdevs = dict(snap.placed_devs)

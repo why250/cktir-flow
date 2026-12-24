@@ -53,8 +53,6 @@ milp = "cktir_flow.solvers:HighsMilpPlacementSolver"
 [tool.setuptools.packages.find]
 where = ["src"]
 
-[tool.setuptools.package-data]
-cktir_flow = ["data/*.json"]
 
 [tool.ruff]
 target-version = "py311"

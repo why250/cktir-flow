@@ -6,9 +6,13 @@ from dataclasses import replace
 from cktir import parse_design_dict
 
 from cktir_flow import FlowSchematicCompiler
-from cktir_flow.layer_b.p4_semantic import _compute_group_col_offsets
-from cktir_flow.layer_b.semantic_plan import SemanticDeviceSlot, SemanticGroup, SemanticLayoutPlan
-from cktir_flow.layer_b.semantics_bridge import project_plan_to_core_module, seed_plan_from_semantics
+from cktir_flow.layer_b.semantics_bridge import (
+    SemanticGroup,
+    SemanticHints,
+    _compute_group_col_offsets,
+    project_hints_to_core_module,
+    seed_hints_from_semantics,
+)
 
 
 def _with_semantics(mod: object, sem: dict) -> object:
@@ -42,15 +46,12 @@ def test_g3_auxiliary_rail_tie_block_omitted_and_core_projection_filters_refs() 
         "matching": [{"devices": ["M1", "M2"]}],
     }
     mod = _with_semantics(parse_design_dict(raw).root, sem)
-    seed = seed_plan_from_semantics(mod)
-    assert seed is not None
-    assert [g["id"] for g in seed.get("groups", [])] == ["active_core"]
-    assert seed.get("symmetry_pairs") == [["M1", "M2"]]
+    hints = seed_hints_from_semantics(mod)
+    assert hints is not None
+    assert [g.id for g in hints.groups] == ["active_core"]
+    assert hints.symmetry_pairs == (("M1", "M2"),)
 
-    # Core projection cleanly filters refs removed by tap/dummy docks
-    plan = SemanticLayoutPlan(
-        placements=(),
-        partial=True,
+    raw_hints = SemanticHints(
         symmetry_pairs=(("M1", "M2"), ("M1", "RTIE1")),
         groups=(SemanticGroup(id="active_core", refs=("M1", "M2", "RTIE1"), order=0),),
     )
@@ -65,7 +66,7 @@ def test_g3_auxiliary_rail_tie_block_omitted_and_core_projection_filters_refs() 
             },
         }
     ).root
-    proj = project_plan_to_core_module(plan, core_only)
+    proj = project_hints_to_core_module(raw_hints, core_only)
     assert proj.symmetry_pairs == (("M1", "M2"),)
     assert proj.groups == (SemanticGroup(id="active_core", refs=("M1", "M2"), order=0),)
 
@@ -94,17 +95,16 @@ def test_g4_purely_passive_module_omits_groups_and_non_active_matching_not_mirro
         "signal_paths": [{"id": "main", "path": ["IN", "L1", "MID", "L2", "OUT"]}],
     }
     mod = _with_semantics(parse_design_dict(passive_raw).root, passive_sem)
-    seed = seed_plan_from_semantics(mod)
-    assert seed is not None
-    assert "groups" not in seed
-    assert "symmetry_pairs" not in seed
-    assert seed.get("signal_paths") == [["L1", "L2"]]
-    assert seed.get("port_sides") == {"left": ["IN"], "right": ["OUT"]}
+    hints = seed_hints_from_semantics(mod)
+    assert hints is not None
+    assert hints.groups == ()
+    assert hints.symmetry_pairs == ()
+    assert hints.signal_paths == (("L1", "L2"),)
+    assert hints.port_sides_map() == {"left": ("IN",), "right": ("OUT",)}
 
     res = FlowSchematicCompiler().compile(mod, solver="flow", use_cktir_semantics=True)
     assert res.metrics.hard_gates_passed is True
 
-    # Subcircuit instance matching must also not emit mirror symmetry_pairs
     inst_raw = {
         "$schema": "cktir/v0.2",
         "module": "PFD_INST",
@@ -120,31 +120,25 @@ def test_g4_purely_passive_module_omits_groups_and_non_active_matching_not_mirro
         "matching": [{"devices": ["XUP", "XDN"]}],
     }
     inst_mod = _with_semantics(parse_design_dict(inst_raw).root, inst_sem)
-    inst_seed = seed_plan_from_semantics(inst_mod)
-    assert inst_seed is not None
-    assert "symmetry_pairs" not in inst_seed
+    inst_hints = seed_hints_from_semantics(inst_mod)
+    assert inst_hints is not None
+    assert inst_hints.symmetry_pairs == ()
 
 
 def test_g5_dense_block_group_band_offset_compacts_horizontal_span() -> None:
-    """Dense >=25-element semantic plans use compact 0.25 inter-stage band step instead of 0.6."""
-    small_slots = [SemanticDeviceSlot(ref=f"M{i}", col=float(i // 2), tier=float(i % 2)) for i in range(6)]
-    small_plan = SemanticLayoutPlan(
-        placements=tuple(small_slots),
-        groups=(
-            SemanticGroup(id="g0", refs=("M0", "M1"), order=0),
-            SemanticGroup(id="g1", refs=("M4", "M5"), order=1),
-        ),
+    """Dense >=25-element semantic hints use compact 0.25 inter-stage band step instead of 0.6."""
+    small_cols = {f"M{i}": float(i // 2) for i in range(6)}
+    small_groups = (
+        SemanticGroup(id="g0", refs=("M0", "M1"), order=0),
+        SemanticGroup(id="g1", refs=("M4", "M5"), order=1),
     )
-    small_off = _compute_group_col_offsets(small_plan, {s.ref: s for s in small_slots})
+    small_off = _compute_group_col_offsets(small_groups, small_cols)
     assert small_off["M4"] == 0.6
 
-    dense_slots = [SemanticDeviceSlot(ref=f"M{i}", col=float(i // 5), tier=float(i % 5)) for i in range(30)]
-    dense_plan = SemanticLayoutPlan(
-        placements=tuple(dense_slots),
-        groups=(
-            SemanticGroup(id="g0", refs=tuple(f"M{i}" for i in range(10)), order=0),
-            SemanticGroup(id="g1", refs=tuple(f"M{i}" for i in range(20, 30)), order=1),
-        ),
+    dense_cols = {f"M{i}": float(i // 5) for i in range(30)}
+    dense_groups = (
+        SemanticGroup(id="g0", refs=tuple(f"M{i}" for i in range(10)), order=0),
+        SemanticGroup(id="g1", refs=tuple(f"M{i}" for i in range(20, 30)), order=1),
     )
-    dense_off = _compute_group_col_offsets(dense_plan, {s.ref: s for s in dense_slots})
+    dense_off = _compute_group_col_offsets(dense_groups, dense_cols)
     assert dense_off["M20"] == 0.25

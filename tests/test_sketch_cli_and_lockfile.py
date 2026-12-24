@@ -108,11 +108,11 @@ def test_cli_sketch_save_lock_and_geom_roundtrip_under_20ms(tmp_path: Path, caps
 
 def test_cli_strict_invalid_sketch_and_mutual_exclusion(tmp_path: Path, capsys) -> None:
     ckt_path, sketch_path, _ = _write_sample_files(tmp_path)
-    plan_path = tmp_path / "dummy.plan.json"
-    plan_path.write_text("{}", encoding="utf-8")
+    geom_path = tmp_path / "dummy.geom.json"
+    geom_path.write_text("{}", encoding="utf-8")
 
-    # Mutual exclusion with --plan
-    rc_conflict = main(["render", str(ckt_path), "--sketch", str(sketch_path), "--plan", str(plan_path)])
+    # Mutual exclusion between --sketch and --geom
+    rc_conflict = main(["render", str(ckt_path), "--sketch", str(sketch_path), "--geom", str(geom_path)])
     assert rc_conflict == 2
     assert "mutually exclusive" in capsys.readouterr().err
 

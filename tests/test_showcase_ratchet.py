@@ -75,14 +75,12 @@ def test_ahuja_ota_showcase_ratchet_when_corpus_present() -> None:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-    import build_pages_showcase as bps
     from golden_diff_critic import _load_root_module
 
-    plan = next(v["9gywtcdpjz"] for v in vars(bps).values() if isinstance(v, dict) and "9gywtcdpjz" in v)
     mod = _load_root_module(corpus_sp)
     assert mod is not None
 
-    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(mod, semantic_plan=plan)
+    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(mod)
     assert res.metrics.hard_gates_passed
     assert snap.stubbed_nets == ()
     assert res.metrics.layout_score >= 70.0
@@ -108,14 +106,12 @@ def test_strongarm_showcase_ratchet_when_corpus_present() -> None:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-    import build_pages_showcase as bps
     from golden_diff_critic import _load_root_module
 
-    plan = bps.CURATED_CALIBRATION_PLANS["jpqq8zh7r4"]
     mod = _load_root_module(corpus_sp)
     assert mod is not None
 
-    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(mod, semantic_plan=plan)
+    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(mod)
     assert res.metrics.hard_gates_passed
     assert snap.stubbed_nets == ()
     assert res.metrics.layout_score >= 68.0

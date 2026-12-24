@@ -381,8 +381,7 @@ def run_golden_diff_critic(
             if mod is None:
                 failed_compile.append({"circuit_id": cid, "error": "empty_compiled_module"})
                 continue
-            sem_plan = _load_plan_for_circuit(cid, plan_source=plan_source, plan_dir=plan_dir)
-            snap, comp = compiler.compile_with_snapshot(mod, solver="flow", semantic_plan=sem_plan)
+            snap, comp = compiler.compile_with_snapshot(mod, solver="flow")
         except Exception as exc:
             failed_compile.append({"circuit_id": cid, "error": f"{type(exc).__name__}: {exc}"})
             continue

@@ -52,11 +52,6 @@ class FlowConfig:
     enable_cmos_combinational_placer: bool = True
     milp_max_step_k: int = 4
     milp_unlock_isolated_mosfets: bool = True
-    enable_semantic_plan: bool = True
-    semantic_plan_col_pitch: int = 140
-    semantic_plan_row_pitch: int = 140
-    semantic_plan_max_pitch_steps: int = 4
-    enable_semantic_plan_milp: bool = True
     enable_bridge_chord_placement: bool = True
     enable_congestion_feedback: bool = True
 
@@ -93,11 +88,3 @@ class FlowConfig:
             raise ValueError(f"signal_stub_span_threshold must be >= 0.0, got {self.signal_stub_span_threshold}")
         if not (1 <= self.candidate_search_k <= 4):
             raise ValueError(f"candidate_search_k must be in 1..4, got {self.candidate_search_k}")
-        if self.semantic_plan_col_pitch < 80:
-            raise ValueError(f"semantic_plan_col_pitch must be >= 80, got {self.semantic_plan_col_pitch}")
-        if self.semantic_plan_row_pitch < 80:
-            raise ValueError(f"semantic_plan_row_pitch must be >= 80, got {self.semantic_plan_row_pitch}")
-        if self.semantic_plan_max_pitch_steps < 0:
-            raise ValueError(
-                f"semantic_plan_max_pitch_steps must be >= 0, got {self.semantic_plan_max_pitch_steps}"
-            )

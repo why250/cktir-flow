@@ -1,4 +1,4 @@
-"""Tests for cktir.semantics -> semantic-layout-plan-v3 deterministic bridge (PR-2 & follow-up)."""
+"""Tests for cktir.semantics -> zero-coordinate SemanticHints deterministic bridge."""
 from __future__ import annotations
 
 import copy
@@ -15,10 +15,7 @@ from cktir.model import Design, Device, Instance, Module, Port
 
 from cktir_flow.cli import main as cli_main
 from cktir_flow.compiler import FlowSchematicCompiler
-from cktir_flow.layer_b.semantic_plan import SEMANTIC_PLAN_V3_SCHEMA, SemanticPlanError, parse_semantic_plan
-from cktir_flow.layer_b.semantics_bridge import seed_plan_from_semantics
-
-CKTIR_REPO = Path(__file__).resolve().parent.parent.parent / "cktir"
+from cktir_flow.layer_b.semantics_bridge import SemanticHints, seed_hints_from_semantics
 
 
 def _sample_diff_stage_dict() -> dict:
@@ -49,22 +46,20 @@ def _attach_semantics(module: object, sem: dict) -> None:
 
 
 def test_graceful_noop_when_semantics_absent_or_older_cktir() -> None:
-    # Simulate an older cktir>=4.1.0 Module without a semantics attribute
     legacy_mod = SimpleNamespace(
         name="LEGACY",
         ports={"VDD": SimpleNamespace(name="VDD")},
         devices={"M1": SimpleNamespace(ref="M1", kind="nmos", pins={"D": "OUT", "G": "IN", "S": "VSS", "B": "VSS"})},
         instances={},
     )
-    assert seed_plan_from_semantics(legacy_mod) is None
+    assert seed_hints_from_semantics(legacy_mod) is None
 
-    # Empty semantics also returns None
     design = parse_design_dict(_sample_diff_stage_dict())
     assert design.ok
-    assert seed_plan_from_semantics(design.root) is None
+    assert seed_hints_from_semantics(design.root) is None
 
 
-def test_seed_plan_from_semantics_anchor_free_v3_and_compiles_cleanly() -> None:
+def test_seed_hints_from_semantics_and_compiles_cleanly() -> None:
     raw = _sample_diff_stage_dict()
     raw["semantics"] = {
         "schema": "cktir-semantics/v0.1",
@@ -89,83 +84,22 @@ def test_seed_plan_from_semantics_anchor_free_v3_and_compiles_cleanly() -> None:
     assert design.ok
     _attach_semantics(design.root, raw["semantics"])
 
-    plan_dict = seed_plan_from_semantics(design.root)
-    assert plan_dict is not None
-    assert plan_dict["schema"] == SEMANTIC_PLAN_V3_SCHEMA
-    assert plan_dict["partial"] is True
-    assert plan_dict["placements"] == []
-    assert plan_dict["rails"] == {"power": ["VDD"], "ground": ["VSS"]}
-    assert ["M1", "M2"] in plan_dict["symmetry_pairs"]
-    assert ["M3", "M4"] in plan_dict["symmetry_pairs"]
-    assert plan_dict["signal_paths"] == [["M1", "M3", "M4"]]
-    assert plan_dict["port_sides"] == {"left": ["INP"], "right": ["OUT"]}
-    assert plan_dict["net_hints"]["feedback_nets"] == ["N1"]
-
-    parsed = parse_semantic_plan(plan_dict, design.root.devices.keys(), design.root.instances.keys(), module=design.root)
-    assert parsed.partial is True
-    assert parsed.placements == ()
-    assert parsed.rails.power == ("VDD",)
-    assert parsed.port_sides_map() == {"left": ("INP",), "right": ("OUT",)}
-
-    # End-to-end compile passes all hard gates with zero stubs (both default and strict)
-    compiler = FlowSchematicCompiler()
-    for strict in (False, True):
-        snap, compiled = compiler.compile_with_snapshot(
-            design.root,
-            use_cktir_semantics=True,
-            strict_semantic_plan=strict,
-        )
-        assert compiled.metrics.hard_gates_passed is True
-        assert compiled.metrics.device_overlaps == 0
-        assert snap.stubbed_nets == ()
-        assert "N1" in snap.feedback_cuts
-
-
-def test_parse_semantic_plan_constraint_only_partial_contract() -> None:
-    design = parse_design_dict(_sample_diff_stage_dict())
-    assert design.ok
-    mod = design.root
-
-    # partial=False with empty placements must still fail
-    with pytest.raises(SemanticPlanError) as exc_full:
-        parse_semantic_plan(
-            {"schema": SEMANTIC_PLAN_V3_SCHEMA, "partial": False, "placements": [], "rails": {"power": ["VDD"]}},
-            mod.devices.keys(),
-            module=mod,
-        )
-    assert exc_full.value.reason == "missing_placements"
-
-    # partial=True with empty placements and zero constraints must also fail
-    with pytest.raises(SemanticPlanError) as exc_empty:
-        parse_semantic_plan(
-            {"schema": SEMANTIC_PLAN_V3_SCHEMA, "partial": True, "placements": []},
-            mod.devices.keys(),
-            module=mod,
-        )
-    assert exc_empty.value.reason == "missing_placements"
-
-    # partial=True with empty placements and rails/feedback_nets parses, round-trips, and keeps native P4 layout
-    constraint_only = {
-        "schema": SEMANTIC_PLAN_V3_SCHEMA,
-        "partial": True,
-        "placements": [],
-        "rails": {"power": ["VDD"], "ground": ["VSS"]},
-        "net_hints": {"feedback_nets": ["N1"]},
-    }
-    parsed = parse_semantic_plan(constraint_only, mod.devices.keys(), module=mod)
-    assert parsed.partial is True
-    assert parsed.placements == ()
-    roundtrip = parse_semantic_plan(parsed, mod.devices.keys(), module=mod)
-    assert roundtrip == parsed
+    hints = seed_hints_from_semantics(design.root)
+    assert isinstance(hints, SemanticHints)
+    assert hints.rails.power == ("VDD",)
+    assert hints.rails.ground == ("VSS",)
+    assert ("M1", "M2") in hints.symmetry_pairs
+    assert ("M3", "M4") in hints.symmetry_pairs
+    assert hints.signal_paths == (("M1", "M3", "M4"),)
+    assert hints.port_sides_map() == {"left": ("INP",), "right": ("OUT",)}
+    assert hints.feedback_nets == ("N1",)
 
     compiler = FlowSchematicCompiler()
-    snap_base, comp_base = compiler.compile_with_snapshot(mod, use_cktir_semantics=False)
-    snap_seed, comp_seed = compiler.compile_with_snapshot(mod, semantic_plan=constraint_only, strict_semantic_plan=True)
-    assert comp_seed.metrics.hard_gates_passed is True
-    assert comp_seed.metrics.device_overlaps == 0
-    assert dict(snap_seed.placed_devs) == dict(snap_base.placed_devs)
-    assert "N1" in snap_seed.feedback_cuts
-    assert comp_base.metrics.hard_gates_passed is True
+    snap, compiled = compiler.compile_with_snapshot(design.root, use_cktir_semantics=True)
+    assert compiled.metrics.hard_gates_passed is True
+    assert compiled.metrics.device_overlaps == 0
+    assert snap.stubbed_nets == ()
+    assert "N1" in snap.feedback_cuts
 
 
 def test_single_device_signal_path_extracts_port_sides() -> None:
@@ -189,38 +123,13 @@ def test_single_device_signal_path_extracts_port_sides() -> None:
             "signal_paths": [{"id": "main", "path": ["VIN", "M1", "VOUT"], "source": "human", "confidence": "fact"}],
         },
     )
-    plan_dict = seed_plan_from_semantics(mod)
-    assert plan_dict is not None
-    assert plan_dict["placements"] == []
-    assert plan_dict["port_sides"] == {"left": ["VIN"], "right": ["VOUT"]}
-    assert "signal_paths" not in plan_dict
+    hints = seed_hints_from_semantics(mod)
+    assert hints is not None
+    assert hints.port_sides_map() == {"left": ("VIN",), "right": ("VOUT",)}
+    assert hints.signal_paths == ()
 
-    _, compiled = FlowSchematicCompiler().compile_with_snapshot(mod, use_cktir_semantics=True, strict_semantic_plan=True)
+    _, compiled = FlowSchematicCompiler().compile_with_snapshot(mod, use_cktir_semantics=True)
     assert compiled.metrics.hard_gates_passed is True
-
-
-def test_explicit_plan_precedence_over_cktir_semantics() -> None:
-    raw = _sample_diff_stage_dict()
-    raw["semantics"] = {
-        "schema": "cktir-semantics/v0.1",
-        "rails": {"power": ["VDD"], "ground": ["VSS"]},
-        "motifs": [{"id": "dp1", "kind": "diff_pair", "devices": ["M1", "M2"], "source": "llm", "confidence": "high"}],
-    }
-    design = parse_design_dict(raw)
-    _attach_semantics(design.root, raw["semantics"])
-
-    explicit_plan = {
-        "schema": SEMANTIC_PLAN_V3_SCHEMA,
-        "partial": True,
-        "placements": [{"ref": "M5", "col": 2.0, "tier": 2.0}],
-        "rails": {"power": ["VDD"], "ground": ["VSS"]},
-    }
-    compiler = FlowSchematicCompiler()
-    snap_exp, comp_exp = compiler.compile_with_snapshot(design.root, semantic_plan=explicit_plan, use_cktir_semantics=True)
-    snap_only, comp_only = compiler.compile_with_snapshot(design.root, semantic_plan=explicit_plan, use_cktir_semantics=False)
-    assert comp_exp.metrics.hard_gates_passed is True
-    assert comp_exp.svg == comp_only.svg
-    assert snap_exp.stubbed_nets == snap_only.stubbed_nets
 
 
 def test_stale_and_dangling_entries_filtered_before_seeding() -> None:
@@ -236,12 +145,12 @@ def test_stale_and_dangling_entries_filtered_before_seeding() -> None:
     design = parse_design_dict(raw)
     _attach_semantics(design.root, copy.deepcopy(raw["semantics"]))
 
-    plan_dict = seed_plan_from_semantics(design.root)
-    assert plan_dict is not None
-    assert plan_dict["placements"] == []
-    assert plan_dict["rails"] == {"power": ["VDD"], "ground": ["VSS"]}
-    assert all("M_DELETED" not in pair for pair in plan_dict.get("symmetry_pairs", []))
-    assert "net_hints" not in plan_dict
+    hints = seed_hints_from_semantics(design.root)
+    assert hints is not None
+    assert hints.rails.power == ("VDD",)
+    assert hints.rails.ground == ("VSS",)
+    assert all("M_DELETED" not in pair for pair in hints.symmetry_pairs)
+    assert hints.feedback_nets == ()
 
 
 def test_compile_geometry_forwards_use_cktir_semantics() -> None:
@@ -256,8 +165,8 @@ def test_compile_geometry_forwards_use_cktir_semantics() -> None:
     _attach_semantics(design.root, raw["semantics"])
 
     compiler = FlowSchematicCompiler()
-    geom = compiler.compile_geometry(design.root, use_cktir_semantics=True, strict_semantic_plan=True)
-    snap, _ = compiler.compile_with_snapshot(design.root, use_cktir_semantics=True, strict_semantic_plan=True)
+    geom = compiler.compile_geometry(design.root, use_cktir_semantics=True)
+    snap, _ = compiler.compile_with_snapshot(design.root, use_cktir_semantics=True)
     assert set(geom.placements.keys()) == set(design.root.devices.keys())
     for ref, sr in snap.placed_devs:
         x1, y1, x2, y2 = sr.bbox
@@ -335,7 +244,6 @@ def test_cli_propagates_use_cktir_semantics_to_submodules(
             "--eda-source-dir",
             str(eda_dir),
             "--use-cktir-semantics",
-            "--strict-plan",
             "--json",
         ]
     )
@@ -412,7 +320,6 @@ def test_cli_real_disk_submodule_semantics_roundtrip(tmp_path: Path) -> None:
             "--html",
             str(html_out),
             "--use-cktir-semantics",
-            "--strict-plan",
             "--strict",
             "--json",
         ],
@@ -441,14 +348,13 @@ def test_auto_synthesize_from_constraints_and_hints_without_semantics_block() ->
     design = parse_design_dict(raw)
     assert design.ok and design.root.semantics == {}
 
-    plan_dict = seed_plan_from_semantics(design.root)
-    assert plan_dict is not None
-    assert plan_dict["schema"] == SEMANTIC_PLAN_V3_SCHEMA
-    assert plan_dict["partial"] is True
-    assert ["M1", "M2"] in plan_dict["symmetry_pairs"]
-    assert ["M3", "M4"] in plan_dict["symmetry_pairs"]
-    assert plan_dict["port_sides"] == {"left": ["INP"], "right": ["OUT"]}
-    assert plan_dict["rails"] == {"power": ["VDD"], "ground": ["VSS"]}
+    hints = seed_hints_from_semantics(design.root)
+    assert hints is not None
+    assert ("M1", "M2") in hints.symmetry_pairs
+    assert ("M3", "M4") in hints.symmetry_pairs
+    assert hints.port_sides_map() == {"left": ("INP",), "right": ("OUT",)}
+    assert hints.rails.power == ("VDD",)
+    assert hints.rails.ground == ("VSS",)
 
 
 @pytest.mark.skipif(not _has_synthesize_semantics(), reason="requires cktir synthesize_semantics (v0.2)")
@@ -462,17 +368,14 @@ def test_compact_v02_zero_hash_semantics_fuses_live_motifs() -> None:
     design = parse_design_dict(raw)
     assert design.ok
 
-    plan_dict = seed_plan_from_semantics(design.root)
-    assert plan_dict is not None
-    assert plan_dict["partial"] is True
-    assert ["M1", "M2"] in plan_dict["symmetry_pairs"]
-    assert ["M3", "M4"] in plan_dict["symmetry_pairs"]
-    assert [g["id"] for g in plan_dict["groups"]] == ["input_pair", "active_load"]
-    assert plan_dict["port_sides"] == {"left": ["INP"], "right": ["OUT"]}
-    assert plan_dict["net_hints"]["feedback_nets"] == ["N1"]
+    hints = seed_hints_from_semantics(design.root)
+    assert hints is not None
+    assert ("M1", "M2") in hints.symmetry_pairs
+    assert ("M3", "M4") in hints.symmetry_pairs
+    assert [g.id for g in hints.groups] == ["input_pair", "active_load"]
+    assert hints.port_sides_map() == {"left": ("INP",), "right": ("OUT",)}
+    assert hints.feedback_nets == ("N1",)
 
-    _, compiled = FlowSchematicCompiler().compile_with_snapshot(
-        design.root, use_cktir_semantics=True, strict_semantic_plan=True,
-    )
+    _, compiled = FlowSchematicCompiler().compile_with_snapshot(design.root, use_cktir_semantics=True)
     assert compiled.metrics.hard_gates_passed is True
     assert compiled.metrics.device_overlaps == 0

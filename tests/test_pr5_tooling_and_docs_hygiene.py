@@ -56,7 +56,6 @@ def test_docs_archival_living_docs_and_no_orphaned_demo_html() -> None:
     docs_root = REPO_ROOT / "docs"
     assert (docs_root / "architecture.md").is_file()
     assert (docs_root / "cli-and-exports.md").is_file()
-    assert (docs_root / "semantic-layout-plan-prompt.md").is_file()
     archived = list((docs_root / "plans" / "archive").glob("*.md"))
     assert len(archived) >= 30, f"Expected archived historical plans in docs/plans/archive/, found {len(archived)}"
     root_md = {p.name for p in docs_root.glob("*.md")}
@@ -64,7 +63,6 @@ def test_docs_archival_living_docs_and_no_orphaned_demo_html() -> None:
         "architecture.md",
         "cli-and-exports.md",
         "codebase-audit-and-refactoring-plan.md",
-        "semantic-layout-plan-prompt.md",
         "sketch-synthesis-prompt.md",
     }
     demo_dir = REPO_ROOT / "demo"

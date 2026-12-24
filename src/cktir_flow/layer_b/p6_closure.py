@@ -17,7 +17,7 @@ from ..layer_c import (
     straighten_u_detours_in_path,
     try_direct_orthogonal_route,
 )
-from ..layer_c.corridor_guide import build_waypoint_bonus_map, compute_net_hint_bonus, order_nets_with_diff_pairs
+from ..layer_c.corridor_guide import compute_net_hint_bonus
 from ..layer_c.ortho_geom import _count_perp_crossings, _index_prior_hv
 from ..layer_c.ortho_router import (
     ASTAR_MAX_EXPANSIONS as _ASTAR_MAX_EXPANSIONS,
@@ -40,7 +40,7 @@ from .p6_svg_emit import (
     select_crossing_stub_candidates,
     tag_wire_svg_lines,
 )
-from .semantic_plan import SemanticNetHints
+from .semantics_bridge import SemanticHints
 from .snapshot import PassSnapshot
 
 
@@ -225,7 +225,7 @@ def run_p6_closure(
     module: Module, snap: PassSnapshot, *,
     dc_op: Mapping[str, float] | None = None, instance_prefix: str = "", max_stub_span_x: float | None = None,
     config: FlowConfig | None = None, enable_bus_corridors: bool = True, forced_stub_nets: Collection[str] = (),
-    net_hints: SemanticNetHints | None = None, preferred_port_sides: Mapping[str, tuple[str, ...]] | None = None,
+    semantic_hints: SemanticHints | None = None, preferred_port_sides: Mapping[str, tuple[str, ...]] | None = None,
     preferred_port_anchors: Mapping[str, tuple[int, int]] | None = None,
 ) -> PassSnapshot:
     """Execute P6: close feedback corridors, route nets avoiding VDD labels, and compute full-extrema viewBox."""
@@ -346,12 +346,10 @@ def run_p6_closure(
         return (max(xs_n) - min(xs_n)) + (max(ys_n) - min(ys_n))
 
     ordered_nets = sorted(net_points, key=lambda n: (_net_hpwl(n), n))
-    if net_hints is not None and net_hints.diff_pairs:
-        ordered_nets = order_nets_with_diff_pairs(ordered_nets, net_hints.diff_pairs)
-    waypoint_bonuses = {n: build_waypoint_bonus_map(pts, grid_unit=int(cfg.grid_unit)) for n, pts in (net_hints.waypoints if net_hints else ())}
-    corridor_sides = dict(net_hints.corridors) if net_hints else {}
-    must_route_set = frozenset(net_hints.must_route_nets) if net_hints else frozenset()
-    diff_partner_prev = {b: a for a, b in (net_hints.diff_pairs if net_hints else ())}
+    waypoint_bonuses: dict[str, dict[tuple[int, int], float]] = {}
+    corridor_sides: dict[str, str] = {}
+    must_route_set: frozenset[str] = frozenset()
+    diff_partner_prev: dict[str, str] = {}
     stub_budget = _stub_budget(module, snap, cfg)
 
     def _run_routing_pass(
@@ -375,12 +373,12 @@ def run_p6_closure(
                 net, waypoint_bonuses=waypoint_bonuses, corridor_sides=corridor_sides, diff_partner_prev=diff_partner_prev,
                 routed_segs_by_net=routed_segs_by_net, net_points=net_points, all_bboxes=all_bboxes, grid_unit=int(cfg.grid_unit),
             )
-            is_declared_fb = bool(net_hints is not None and net in net_hints.feedback_nets)
+            is_declared_fb = bool(semantic_hints is not None and net in semantic_hints.feedback_nets)
             direct = (
                 try_direct_orthogonal_route(net_pts_cur, obstacles=all_bboxes, aux_obstacles=aux_obstacles, other_pins=other_pin_pts, prior_segs=cur_prior)
                 if dc_val is None and net not in force_stubs and not pref_cells and not is_declared_fb else None
             )
-            if direct is None and cfg.enable_hanan_steiner and dc_val is None and net not in force_stubs and net_hints is None and 3 <= len(net_pts_cur) <= 18:
+            if direct is None and cfg.enable_hanan_steiner and dc_val is None and net not in force_stubs and semantic_hints is None and 3 <= len(net_pts_cur) <= 18:
                 direct = try_hanan_steiner_route(
                     net_pts_cur, all_bboxes, _index_prior_hv(cur_prior), other_pin_pts,
                     crossing_penalty=cfg.crossing_penalty_weight, aux_obstacles=aux_obstacles, prior_segs=cur_prior,

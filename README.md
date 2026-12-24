@@ -104,7 +104,7 @@ cktir-flow render top.sp --recursive --plan-dir ./plans --use-cktir-semantics --
 python scripts/generate_semantic_plan.py dut.sp -o dut.plan.json --render-svg dut.svg --max-repairs 1
 ```
 
-See [docs/semantic-layout-plan-prompt.md](docs/semantic-layout-plan-prompt.md) for the exact LLM system prompt and `--strict-plan --json` error-feedback contract.
+See [docs/sketch-synthesis-prompt.md](docs/sketch-synthesis-prompt.md) for the clean-room relational sketch LLM prompt contract and `scripts/synthesize_sketch.py`.
 
 ### Geometry Handoff (`compile_geometry`)
 
@@ -166,7 +166,7 @@ Apache-2.0
 - [Relational Schematic Sketching & Micro-Kernel Architectural Charter (Position Paper)](docs/papers/relational-schematic-sketch-and-microkernel-charter.md)
 - [Architecture Overview](docs/architecture.md)
 - [CLI & Export Formats](docs/cli-and-exports.md)
-- [Semantic Layout Plan Prompt Contract](docs/semantic-layout-plan-prompt.md)
+- [Relational Sketch Synthesis Prompt Contract](docs/sketch-synthesis-prompt.md)
 - [Codebase Audit & Refactoring Plan](docs/codebase-audit-and-refactoring-plan.md)
 - [Four-Layer Architecture Improvement Plan (`v0.32+`, archived)](docs/plans/archive/four-layer-architecture-improvement-plan.md)
 - [v0.27+ 3-Level Progressive Override & VLM-in-the-Loop Roadmap (archived)](docs/plans/archive/v027-progressive-override-and-vlm-loop-plan.md)
