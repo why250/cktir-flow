@@ -1,0 +1,207 @@
+"""Zero-heuristic constructive invariant guard and Union-Find SVS diff for SketchGeometryLock."""
+from __future__ import annotations
+
+from collections import defaultdict
+
+from cktir.model import Module
+
+from .types import GRID_STEP, BBox, GuardViolation, Point, Segment, SketchGeometryLock
+
+
+def _on_ortho_seg(pt: Point, seg: Segment) -> bool:
+    px, py = pt
+    x1, y1, x2, y2 = seg
+    if y1 == y2 == py:
+        return min(x1, x2) <= px <= max(x1, x2)
+    if x1 == x2 == px:
+        return min(y1, y2) <= py <= max(y1, y2)
+    return False
+
+
+def _seg_crosses_box_interior(seg: Segment, box: BBox, allowed_pts: set[Point]) -> Point | None:
+    x1, y1, x2, y2 = seg
+    if (x1, y1) in allowed_pts or (x2, y2) in allowed_pts:
+        return None
+    lx, rx = min(x1, x2), max(x1, x2)
+    ty, by = min(y1, y2), max(y1, y2)
+    if lx == rx and box[0] < lx < box[2] and ty < box[3] and box[1] < by:
+        return (lx, max(ty, box[1]))
+    if ty == by and box[1] < ty < box[3] and lx < box[2] and box[0] < rx:
+        return (max(lx, box[0]), ty)
+    return None
+
+
+def _colinear_overlap(s1: Segment, s2: Segment) -> Point | None:
+    ax1, ay1, ax2, ay2 = min(s1[0], s1[2]), min(s1[1], s1[3]), max(s1[0], s1[2]), max(s1[1], s1[3])
+    bx1, by1, bx2, by2 = min(s2[0], s2[2]), min(s2[1], s2[3]), max(s2[0], s2[2]), max(s2[1], s2[3])
+    if ay1 == ay2 and by1 == by2 and ay1 == by1 and ax1 < bx2 and bx1 < ax2:
+        return (max(ax1, bx1), ay1)
+    if ax1 == ax2 and bx1 == bx2 and ax1 == bx1 and ay1 < by2 and by1 < ay2:
+        return (ax1, max(ay1, by1))
+    return None
+
+
+def _touch_endpoint_on_seg(s1: Segment, s2: Segment) -> Point | None:
+    for pt in ((s1[0], s1[1]), (s1[2], s1[3])):
+        if _on_ortho_seg(pt, s2):
+            return pt
+    for pt in ((s2[0], s2[1]), (s2[2], s2[3])):
+        if _on_ortho_seg(pt, s1):
+            return pt
+    return None
+
+
+def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardViolation, ...]:
+    """Audit ``lock`` strictly read-only against lattice, keepout, crossing, short, and SVS invariants."""
+    violations: list[GuardViolation] = []
+
+    # 1. OFF_LATTICE_COORD
+    for e in lock.elements:
+        for pname, (px, py) in e.pins:
+            if px % GRID_STEP != 0 or py % GRID_STEP != 0:
+                violations.append(GuardViolation("OFF_LATTICE_COORD", f"Pin {e.ref}.{pname} at {(px, py)} off {GRID_STEP}*Z^2", refs=(e.ref,), coords=(px, py), hint="Snap element origin to 10*Z^2"))
+    for net, segs in lock.wires:
+        for s in segs:
+            if any(c % GRID_STEP != 0 for c in s):
+                violations.append(GuardViolation("OFF_LATTICE_COORD", f"Wire segment on '{net}' {s} off {GRID_STEP}*Z^2", refs=(net,), coords=s, hint="Snap wire vertices to multiples of 10"))
+    for net, a, b in lock.stubs:
+        if any(c % GRID_STEP != 0 for c in (*a, *b)):
+            violations.append(GuardViolation("OFF_LATTICE_COORD", f"Stub on '{net}' {(a, b)} off {GRID_STEP}*Z^2", refs=(net,), coords=(*a, *b), hint="Snap stub endpoints to multiples of 10"))
+    for net, pt in lock.junctions:
+        if pt[0] % GRID_STEP != 0 or pt[1] % GRID_STEP != 0:
+            violations.append(GuardViolation("OFF_LATTICE_COORD", f"Junction on '{net}' at {pt} off {GRID_STEP}*Z^2", refs=(net,), coords=pt, hint="Snap junction to multiples of 10"))
+
+    # 2. KEEP_OUT_COLLISION
+    elems = lock.elements
+    for i in range(len(elems)):
+        a = elems[i]
+        for j in range(i + 1, len(elems)):
+            b = elems[j]
+            ox1, oy1 = max(a.keepout[0], b.keepout[0]), max(a.keepout[1], b.keepout[1])
+            ox2, oy2 = min(a.keepout[2], b.keepout[2]), min(a.keepout[3], b.keepout[3])
+            if ox1 < ox2 and oy1 < oy2:
+                violations.append(GuardViolation(
+                    "KEEP_OUT_COLLISION",
+                    f"Keepout overlap between {a.ref} and {b.ref} over {(ox1, oy1, ox2, oy2)}",
+                    refs=(a.ref, b.ref), coords=(ox1, oy1, ox2, oy2),
+                    hint=f"Separate {a.ref} and {b.ref} by at least {ox2 - ox1 + GRID_STEP}x or {oy2 - oy1 + GRID_STEP}y",
+                ))
+
+    # Build pin net map for crossing & SVS checks
+    pin_entries: list[tuple[str, str, str, Point]] = []
+    elem_net_pts: dict[tuple[str, str], set[Point]] = defaultdict(set)
+    for e in elems:
+        dev = module.devices.get(e.ref)
+        for pname, pt in e.pins:
+            net = dev.pins.get(pname, "") if dev is not None else (e.ref if e.kind.lower() == "port" else "")
+            if net:
+                pin_entries.append((e.ref, pname, net, pt))
+                elem_net_pts[(e.ref, net)].add(pt)
+
+    # 3. FOREIGN_BODY_OR_PIN_CROSSING
+    all_net_segs: list[tuple[str, Segment]] = [(n, s) for n, segs in lock.wires for s in segs]
+    for net, seg in all_net_segs:
+        for e in elems:
+            hit = _seg_crosses_box_interior(seg, e.keepout, elem_net_pts.get((e.ref, net), set()))
+            if hit is not None:
+                safe_y = ((e.keepout[1] - GRID_STEP) // GRID_STEP) * GRID_STEP
+                violations.append(GuardViolation(
+                    "FOREIGN_BODY_OR_PIN_CROSSING",
+                    f"Wire '{net}' crosses {e.ref} body at {hit}",
+                    refs=(net, e.ref), coords=hit,
+                    hint=f"Reroute '{net}' around {e.ref} via corridor or y={safe_y}",
+                ))
+        for ref, pname, pnet, pt in pin_entries:
+            if pnet != net and _on_ortho_seg(pt, seg):
+                violations.append(GuardViolation(
+                    "FOREIGN_BODY_OR_PIN_CROSSING",
+                    f"Wire '{net}' hits foreign pin {ref}.{pname} ({pnet}) at {pt}",
+                    refs=(net, f"{ref}.{pname}"), coords=pt,
+                    hint=f"Offset wire '{net}' by +/-{GRID_STEP} away from {pt}",
+                ))
+
+    # 4. UNDECLARED_WIRE_SHORT_OR_TAP
+    for i in range(len(all_net_segs)):
+        n1, s1 = all_net_segs[i]
+        for j in range(i + 1, len(all_net_segs)):
+            n2, s2 = all_net_segs[j]
+            if n1 == n2:
+                continue
+            ov = _colinear_overlap(s1, s2) or _touch_endpoint_on_seg(s1, s2)
+            if ov is not None:
+                violations.append(GuardViolation(
+                    "UNDECLARED_WIRE_SHORT_OR_TAP",
+                    f"Wires '{n1}' and '{n2}' short/overlap at {ov}",
+                    refs=(n1, n2), coords=ov,
+                    hint=f"Separate '{n1}' and '{n2}' onto distinct {GRID_STEP}-grid tracks",
+                ))
+
+    # 5. SVS_NET_DIFF (Union-Find over segments, stubs, rails, junctions, implicit ties, and pins)
+    parent: dict[str, str] = {}
+
+    def _find(x: str) -> str:
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def _union(a: str, b: str) -> None:
+        ra, rb = _find(a), _find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    geom_segs: list[Segment] = [s for _, s in all_net_segs]
+    for r in lock.rails:
+        geom_segs.append((r.x_span[0], r.y, r.x_span[1], r.y))
+    stub_seg_nodes: list[tuple[int, str]] = []
+    for snet, a, b in lock.stubs:
+        stub_seg_nodes.append((len(geom_segs), f"stub:{snet}"))
+        geom_segs.append((a[0], a[1], b[0], b[1]))
+
+    snodes = [f"seg:{i}" for i in range(len(geom_segs))]
+    for sn in snodes:
+        _find(sn)
+    for i, s1 in enumerate(geom_segs):
+        for j in range(i + 1, len(geom_segs)):
+            if _touch_endpoint_on_seg(s1, geom_segs[j]) is not None or _colinear_overlap(s1, geom_segs[j]) is not None:
+                _union(snodes[i], snodes[j])
+    for idx, snode in stub_seg_nodes:
+        _union(snode, snodes[idx])
+    for _, jpt in lock.junctions:
+        hits = [snodes[i] for i, s in enumerate(geom_segs) if _on_ortho_seg(jpt, s)]
+        for h in hits[1:]:
+            _union(hits[0], h)
+    for r in lock.rails:
+        rnode = f"rail:{r.net}"
+        for i, s in enumerate(geom_segs):
+            if _on_ortho_seg((r.marker_x, r.y), s):
+                _union(rnode, snodes[i])
+
+    net_to_pins: dict[str, list[str]] = defaultdict(list)
+    for ref, pname, net, pt in pin_entries:
+        pnode = f"pin:{ref}.{pname}"
+        _find(pnode)
+        for i, s in enumerate(geom_segs):
+            if _on_ortho_seg(pt, s):
+                _union(pnode, snodes[i])
+        net_to_pins[net].append(pnode)
+    for ref, pname, net in lock.implicit_ties:
+        pnode = f"pin:{ref}.{pname}"
+        _union(pnode, f"rail:{net}")
+        net_to_pins[net].append(pnode)
+
+    comp_nets: dict[str, set[str]] = defaultdict(set)
+    for net, pnodes in sorted(net_to_pins.items()):
+        roots = {_find(pn) for pn in pnodes}
+        if len(pnodes) >= 2 and len(roots) > 1:
+            eps = tuple(pn.removeprefix("pin:") for pn in pnodes)
+            violations.append(GuardViolation("SVS_NET_DIFF", f"Open net '{net}' across {eps}", refs=eps, hint=f"Connect all pins of '{net}' via route/rail/stub"))
+        for r_root in roots:
+            comp_nets[r_root].add(net)
+    for nets in comp_nets.values():
+        if len(nets) >= 2:
+            snets = tuple(sorted(nets))
+            violations.append(GuardViolation("SVS_NET_DIFF", f"Shorted nets {snets}", refs=snets, hint="Remove unintended wire overlap or shared junction"))
+
+    return tuple(violations)
