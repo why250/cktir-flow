@@ -1,4 +1,4 @@
-"""Wave 1A tests: 10*Z^2 symbols, typography character-preservation, cohort labels, and monochrome SVG audit."""
+"""Wave 1A & textbook-v1 contract tests: 10*Z^2 symbols, typography, unified labels, markers, and zero-trust SVG audit."""
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
@@ -6,11 +6,24 @@ import xml.etree.ElementTree as ET
 import pytest
 from cktir import audit_svg_connectivity, parse_design_dict
 
+from cktir_flow.sketch.compiler import compile_sketch
 from cktir_flow.sketch.geom_table import resolve_symbol_geometry
-from cktir_flow.sketch.labels import solve_cohort_labels, split_math_identifier
+from cktir_flow.sketch.guard import audit_sketch_lock
+from cktir_flow.sketch.labels import format_math_text_svg, solve_cohort_labels, split_math_identifier
 from cktir_flow.sketch.render_svg import render_sketch_svg
 from cktir_flow.sketch.symbols import render_symbol_svg
-from cktir_flow.sketch.types import GRID_STEP, PlacedSketchElement, RailSpec, SketchGeometryLock
+from cktir_flow.sketch.types import (
+    GRID_STEP,
+    BranchSpec,
+    MarkerSpec,
+    PlacedSketchElement,
+    PlaceSpec,
+    RailSpec,
+    RouteSpec,
+    SketchGeometryLock,
+    SketchSpec,
+    StubSpec,
+)
 
 
 @pytest.mark.parametrize(
@@ -19,10 +32,20 @@ from cktir_flow.sketch.types import GRID_STEP, PlacedSketchElement, RailSpec, Sk
         ("XM3C", "device", ("M", "3C")),
         ("M1", "device", ("M", "1")),
         ("R_f", "device", ("R", "f")),
+        ("XMBC", "device", ("M", "BC")),
+        ("XMS1", "device", ("M", "S1")),
+        ("XMB1", "device", ("M", "B1")),
+        ("XMT", "device", ("M", "T")),
+        ("CC", "device", ("C", "C")),
+        ("CBB", "device", ("C", "BB")),
+        ("RCP", "device", ("R", "CP")),
         ("v_bp", "net", ("v", "bp")),
         ("vinp", "port", ("v", "inp")),
         ("VDD", "power", ("V", "DD")),
         ("v_out", "port", ("v", "out")),
+        ("clk", "net", ("clk", "")),
+        ("phi", "port", ("phi", "")),
+        ("b0", "net", ("b", "0")),
     ],
 )
 def test_split_math_identifier_and_character_preservation(raw: str, role: str, expected: tuple[str, str]) -> None:
@@ -37,12 +60,13 @@ def test_render_symbol_svg_all_kinds_and_implicit_bulk() -> None:
         geom = resolve_symbol_geometry(kind, "R0")
         el = PlacedSketchElement(ref=f"U_{kind}", kind=kind, x=100, y=100, orient="R0", pins=geom.pins, keepout=geom.keepout)
         frag = render_symbol_svg(el, tooltip=f"{kind} params")
+        assert 'stroke-linecap="round"' not in frag
+        assert 'stroke-linecap="butt"' in frag
         node = ET.fromstring(frag)
         assert node.tag == "g"
         for _, (dx, dy) in geom.pins:
             assert (100 + dx) % GRID_STEP == 0 and (100 + dy) % GRID_STEP == 0
 
-    # Default NMOS omits bulk path; explicit_bulk=True adds M -4 0 L 20 0
     g_def = render_symbol_svg(PlacedSketchElement("M1", "nmos", 100, 100, "R0", explicit_bulk=False))
     g_blk = render_symbol_svg(PlacedSketchElement("M1", "nmos", 100, 100, "R0", explicit_bulk=True))
     assert "M -4 0 L 20 0" not in g_def
@@ -66,17 +90,27 @@ def test_cohort_labels_symmetric_and_strict_locality() -> None:
     labels = solve_cohort_labels(lock)
     assert len(labels) == 2
     by_owner = {lb.owner: lb for lb in labels}
-    # Mirrored cohort picks opposite symmetric anchors (start vs end)
     assert {by_owner["M1"].anchor, by_owner["M2"].anchor} == {"start", "end"}
-    # Strict locality: input lock elements & wires are immutable and untouched
     assert lock.elements == (el_l, el_r)
-
 
 
 def _has_pr0a_svg_audit() -> bool:
     from cktir.schematic import _audit
 
     return hasattr(_audit, "_vis_label")
+
+
+def _assert_textbook_svg_contract(svg: str) -> None:
+    assert 'stroke-linecap="round"' not in svg
+    assert 'font-family="serif"' not in svg
+    assert 'stroke-linecap="butt"' in svg
+    assert 'stroke-linejoin="miter"' in svg
+    root = ET.fromstring(svg)
+    for elem in root.iter():
+        if elem.tag.endswith("text"):
+            has_dy_tspan = any(c.tag.endswith("tspan") and "dy" in c.attrib for c in elem)
+            if has_dy_tspan:
+                assert elem.attrib.get("text-anchor") == "start"
 
 
 @pytest.mark.skipif(not _has_pr0a_svg_audit(), reason="Requires cktir PR-0A (<tspan> & theme-neutral SVG audit)")
@@ -123,11 +157,158 @@ def test_render_sketch_svg_passes_zero_trust_connectivity_audit() -> None:
         implicit_ties=(("M1", "B", "VSS"), ("M2", "B", "VDD"), ("M3", "B", "VDD")),
     )
     compiled = render_sketch_svg(mod, lock, dc_op={"M1": 1e-4})
+    _assert_textbook_svg_contract(compiled.svg)
     rep = audit_svg_connectivity(compiled, mod)
     assert rep.passed is True, (rep.opens, rep.shorts, rep.floating_ports)
-    # Exactly 1 degree-3 junction dot at (100, 120)
     root = ET.fromstring(compiled.svg)
     wires_g = next(el for el in root if el.attrib.get("class") == "wires")
     dots = [c for c in wires_g if c.tag.endswith("circle")]
     assert len(dots) == 1
     assert (dots[0].attrib["cx"], dots[0].attrib["cy"]) == ("100", "120")
+
+
+@pytest.mark.skipif(not _has_pr0a_svg_audit(), reason="Requires cktir PR-0A (<tspan> & theme-neutral SVG audit)")
+def test_local_markers_roundtrip_and_guard_to_svg_audit_parity() -> None:
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "LOCAL_MARKER_CS",
+        "ports": {"vin": "in signal", "vout": "out signal", "vbp": "in signal", "VDD": "inout power", "VSS": "inout power"},
+        "devices": {
+            "XMT": "nmos (vout vin VSS B=VSS) w=2u l=180n",
+            "XMBC": "pmos (vout vbp VDD B=VDD) w=4u l=180n",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    spec = SketchSpec(
+        module_name="LOCAL_MARKER_CS",
+        branches=(BranchSpec("main", ("XMBC", "XMT"), axis_x=100, top_y=60, gap=20),),
+        places=(PlaceSpec("vin", "R0", at=(40, 140)), PlaceSpec("vout", "MY", at=(150, 110))),
+        routes=(
+            RouteSpec("vin", "direct", a=("vin", "P"), b=("XMT", "G")),
+            RouteSpec("vout", "direct", a=(100, 110), b=("vout", "P")),
+        ),
+        stubs=(StubSpec("XMBC", "G", "vbp", "left", 20),),
+        markers=(
+            MarkerSpec("XMBC", "S", "VDD", "power", "up", 10),
+            MarkerSpec("XMT", "S", "VSS", "ground", "down", 10),
+        ),
+    )
+    lock, comp_viols = compile_sketch(mod, spec)
+    assert comp_viols == ()
+    assert audit_sketch_lock(mod, lock) == ()
+
+    # Lockfile round-trip preserves markers
+    lock_rt = SketchGeometryLock.from_dict(lock.to_dict())
+    assert lock_rt.markers == lock.markers
+    assert len(lock_rt.markers) == 2
+
+    # Unified label solver covers all roles (device, port, stub, marker)
+    labels = solve_cohort_labels(lock_rt)
+    owners = {lb.owner for lb in labels}
+    assert {"XMBC", "XMT", "port:vin", "port:vout", "stub:0", "marker:0"} <= owners
+    assert "marker:1" not in owners  # Option B: single-ground ground-flag omits repeated VSS text
+
+    # Guard == () => audit_svg_connectivity.passed == True
+    compiled = render_sketch_svg(mod, lock_rt)
+    _assert_textbook_svg_contract(compiled.svg)
+    assert 'class="power-flag"' in compiled.svg
+    assert 'class="ground-flag"' in compiled.svg
+    rep = audit_svg_connectivity(compiled, mod)
+    assert rep.passed is True, (rep.opens, rep.shorts, rep.floating_ports)
+
+
+def test_analog_pmos_has_no_gate_bubble_and_bold_textbook_typography() -> None:
+    el = PlacedSketchElement("XM3", "pmos", 100, 100, "R0")
+    pmos_svg = render_symbol_svg(el)
+    assert "<circle" not in pmos_svg  # pure analog textbook PMOS: source arrow only, no digital bubble
+    assert "<polygon" in pmos_svg
+    txt = format_math_text_svg("XM3C", "device", x=120, y=100, anchor="start")
+    assert 'font-weight="700"' in txt
+
+
+def test_guard_catches_inward_stub_crossing_own_device_body() -> None:
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "STUB_BODY_CHECK",
+        "ports": {"vin": "in signal", "vout": "out signal", "VDD": "inout power", "VSS": "inout power"},
+        "devices": {"M1": "nmos (vout vin VSS B=VSS) w=2u l=180n"},
+    }
+    mod = parse_design_dict(doc).root
+    # M1 is R0 (gate on left at x=70); a 'right' stub goes inward across M1 body!
+    bad_spec = SketchSpec(
+        "STUB_BODY_CHECK",
+        branches=(BranchSpec("b", ("M1",), axis_x=100, top_y=60),),
+        stubs=(StubSpec("M1", "G", "vin", "right", 20),),
+    )
+    lock, _ = compile_sketch(mod, bad_spec)
+    viols = audit_sketch_lock(mod, lock)
+    assert any(v.code == "FOREIGN_BODY_OR_PIN_CROSSING" and "M1" in v.refs for v in viols)
+
+
+def test_route_midpoint_label_and_passive_value_sublabel() -> None:
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "RC_LABELED",
+        "ports": {"vin": "in signal", "vout": "out signal", "VSS": "inout power"},
+        "devices": {
+            "R1": "res (vin vout) value=10k",
+            "C1": "cap (vout VSS) value=2pF",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    spec = SketchSpec(
+        "RC_LABELED",
+        places=(
+            PlaceSpec("vin", "R0", at=(40, 80)),
+            PlaceSpec("R1", "R90", at=(100, 80)),
+            PlaceSpec("C1", "R0", at=(160, 120)),
+            PlaceSpec("vout", "MY", at=(210, 80)),
+        ),
+        routes=(
+            RouteSpec("vin", "direct", a=("vin", "P"), b=("R1", "P")),
+            RouteSpec("vout", "ortho", a=("R1", "N"), b=("vout", "P"), label=True),
+            RouteSpec("vout", "direct", a=(160, 80), b=("C1", "P")),
+        ),
+        markers=(MarkerSpec("C1", "N", "VSS", "ground", "down", 10),),
+    )
+    lock, comp_viols = compile_sketch(mod, spec)
+    assert comp_viols == ()
+    assert audit_sketch_lock(mod, lock) == ()
+    assert len(lock.route_labels) == 1
+    assert lock.route_labels[0][0] == "vout"
+    compiled = render_sketch_svg(mod, lock)
+    assert "10kΩ" in compiled.svg
+    assert "2pF" in compiled.svg
+    assert 'font-weight="700"' in compiled.svg
+
+
+def test_port_stub_emits_hollow_circle_while_internal_stub_omits_it() -> None:
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "PORT_STUB_CHECK",
+        "ports": {"vin": "in signal", "vout": "out signal", "VSS": "inout power"},
+        "devices": {
+            "R1": "res (vin n_mid) value=1k",
+            "R2": "res (n_mid vout) value=1k",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    spec = SketchSpec(
+        "PORT_STUB_CHECK",
+        places=(PlaceSpec("R1", "R90", at=(100, 100)), PlaceSpec("R2", "R90", at=(220, 100))),
+        stubs=(
+            StubSpec("R1", "P", "vin", "left", 20),
+            StubSpec("R1", "N", "n_mid", "right", 20),
+            StubSpec("R2", "P", "n_mid", "left", 20),
+            StubSpec("R2", "N", "vout", "right", 20),
+        ),
+    )
+    lock, comp_viols = compile_sketch(mod, spec)
+    assert comp_viols == ()
+    assert audit_sketch_lock(mod, lock) == ()
+    compiled = render_sketch_svg(mod, lock)
+    _assert_textbook_svg_contract(compiled.svg)
+    # Exactly 2 external port stubs (vin, vout) get hollow port-terminal circles; internal n_mid stubs do not.
+    assert compiled.svg.count('class="port-terminal"') == 2
+    rep = audit_svg_connectivity(compiled, mod)
+    assert rep.passed is True, (rep.opens, rep.shorts, rep.floating_ports)

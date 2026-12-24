@@ -18,6 +18,7 @@ from .render_svg import render_sketch_svg
 from .types import (
     BranchSpec,
     GuardViolation,
+    MarkerSpec,
     MirrorSpec,
     PlaceSpec,
     RailSpec,
@@ -85,6 +86,10 @@ def sketch_spec_from_dict(data: Mapping[str, Any]) -> SketchSpec:
         stubs=tuple(
             StubSpec(str(s["ref"]), str(s["pin"]), str(s["net"]), s.get("direction", "left"), int(s.get("length", 20)))
             for s in data.get("stubs", ())
+        ),
+        markers=tuple(
+            MarkerSpec(str(m["ref"]), str(m["pin"]), str(m["net"]), m["role"], m.get("direction", "down"), int(m.get("length", 10)))
+            for m in data.get("markers", ())
         ),
     )
 

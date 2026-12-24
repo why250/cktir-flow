@@ -5,12 +5,40 @@ from collections import defaultdict
 from collections.abc import Mapping
 from xml.sax.saxutils import escape
 
-from cktir.model import Module
+from cktir.model import Device, Module
 from cktir.schematic import CompiledSchematic
 
 from .labels import format_math_text_svg, solve_cohort_labels
+from .style import TEXTBOOK_STYLE, format_plain_text_svg, stroke_attrs
 from .symbols import render_symbol_svg
-from .types import Point, Segment, SketchGeometryLock
+from .types import LabelPlacement, Point, Segment, SketchGeometryLock
+
+_S = TEXTBOOK_STYLE
+_PASSIVE_VALUE_KEYS = ("value", "r", "c", "l")
+_PASSIVE_KINDS = frozenset({"res", "r", "cap", "c", "ind", "l"})
+
+
+def _passive_value_text(dev: Device) -> str:
+    """Return compact textbook value string for passive devices (e.g. '2pF', '10kΩ')."""
+    k = str(dev.kind).lower()
+    if k not in _PASSIVE_KINDS or not dev.params:
+        return ""
+    raw = ""
+    for pk in _PASSIVE_VALUE_KEYS:
+        if pk in dev.params and str(dev.params[pk]).strip():
+            raw = str(dev.params[pk]).strip()
+            break
+    if not raw:
+        raw = str(next(iter(dev.params.values()))).strip()
+    if not raw:
+        return ""
+    if k in ("res", "r") and not raw.endswith(("Ω", "ohm", "OHM")):
+        raw = f"{raw}Ω"
+    elif k in ("cap", "c") and not raw.endswith(("F", "f")):
+        raw = f"{raw}F"
+    elif k in ("ind", "l") and not raw.endswith(("H", "h")):
+        raw = f"{raw}H"
+    return raw
 
 
 def _merge_colinear_segments(segs: tuple[Segment, ...]) -> list[Segment]:
@@ -59,10 +87,18 @@ def _compute_degree3_junctions(segs: list[Segment]) -> set[Point]:
         for x1, y1, x2, y2 in segs:
             if y1 == y2 == py and min(x1, x2) < px < max(x1, x2) or x1 == x2 == px and min(y1, y2) < py < max(y1, y2):
                 deg[(px, py)] += 2
-    return {pt for pt, d in deg.items() if d >= 3}
+    out = {pt for pt, d in deg.items() if d >= 3}
+    for hx1, hy1, hx2, hy2 in segs:
+        if hy1 != hy2:
+            continue
+        lo_x, hi_x = min(hx1, hx2), max(hx1, hx2)
+        for vx1, vy1, vx2, vy2 in segs:
+            if vx1 == vx2 and lo_x < vx1 < hi_x and min(vy1, vy2) < hy1 < max(vy1, vy2):
+                out.add((vx1, hy1))
+    return out
 
 
-def _compute_viewbox(lock: SketchGeometryLock) -> tuple[int, int, int, int]:
+def _compute_viewbox(lock: SketchGeometryLock, labels: tuple[LabelPlacement, ...]) -> tuple[int, int, int, int]:
     if lock.viewbox != (0, 0, 0, 0):
         return lock.viewbox
     xs: list[int] = []
@@ -76,13 +112,20 @@ def _compute_viewbox(lock: SketchGeometryLock) -> tuple[int, int, int, int]:
             ys.extend((y1, y2))
     for r in lock.rails:
         xs.extend(r.x_span)
-        ys.append(r.y)
+        ys.extend((r.y - 12, r.y + 18))
     for _, a, b in lock.stubs:
         xs.extend((a[0], b[0]))
         ys.extend((a[1], b[1]))
+    for m in lock.markers:
+        xs.extend((m.anchor[0], m.tip[0] - 9, m.tip[0] + 9))
+        ys.extend((m.anchor[1], m.tip[1], m.tip[1] + (12 if m.role == "ground" else 0)))
+    for lb in labels:
+        if lb.bbox != (0, 0, 0, 0):
+            xs.extend((lb.bbox[0], lb.bbox[2]))
+            ys.extend((lb.bbox[1], lb.bbox[3]))
     if not xs:
         return (0, 0, 200, 200)
-    pad = 40
+    pad = 24
     return (min(xs) - pad, min(ys) - pad, max(xs) - min(xs) + 2 * pad, max(ys) - min(ys) + 2 * pad)
 
 
@@ -94,8 +137,20 @@ def render_sketch_svg(
     show_values: bool = False,
 ) -> CompiledSchematic:
     """Render ``lock`` to high-contrast monochrome textbook SVG passing zero-trust audit."""
-    labels = lock.labels if lock.labels else solve_cohort_labels(lock)
-    vx, vy, vw, vh = _compute_viewbox(lock)
+    passive_vals: dict[str, str] = {}
+    for e in lock.elements:
+        dev = module.devices.get(e.ref)
+        if dev is not None and (v := _passive_value_text(dev)):
+            passive_vals[e.ref] = v
+
+    port_nets = frozenset(module.ports)
+    solved = solve_cohort_labels(lock, device_values=passive_vals, port_nets=port_nets)
+    by_owner: dict[str, LabelPlacement] = {lp.owner: lp for lp in solved}
+    if lock.labels:
+        for lp in lock.labels:
+            by_owner[lp.owner] = lp
+    all_labels = tuple(by_owner.values())
+    vx, vy, vw, vh = _compute_viewbox(lock, all_labels)
     implicit_set = {(ref, pin) for ref, pin, _ in lock.implicit_ties}
 
     pin_coords: dict[tuple[str, str], tuple[float, float]] = {}
@@ -110,6 +165,7 @@ def render_sketch_svg(
     rail_nets = {r.net for r in lock.rails}
     wire_paths: list[str] = []
     junction_pts: set[Point] = set()
+    w_stroke = stroke_attrs(_S.stroke_wire)
     for net, segs in lock.wires:
         if net in rail_nets:
             continue
@@ -117,70 +173,80 @@ def render_sketch_svg(
         if not merged:
             continue
         d_str = " ".join(f"M {x1} {y1} L {x2} {y2}" for x1, y1, x2, y2 in merged)
-        wire_paths.append(
-            f'<path class="wire" data-net="{escape(net)}" d="{d_str}" '
-            'fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="miter"/>'
-        )
+        wire_paths.append(f'<path class="wire" data-net="{escape(net)}" d="{d_str}" {w_stroke}/>')
         junction_pts.update(_compute_degree3_junctions(merged))
 
     junc_svg = "".join(
-        f'<circle cx="{jx}" cy="{jy}" r="2.4" fill="#000000"/>' for jx, jy in sorted(junction_pts)
+        f'<circle cx="{jx}" cy="{jy}" r="{_S.junction_radius:g}" fill="{_S.fg}"/>' for jx, jy in sorted(junction_pts)
     )
 
     stub_svg_parts: list[str] = []
-    for net, (ax, ay), (tx, ty) in lock.stubs:
-        anc = "end" if tx < ax else ("start" if tx > ax else "middle")
-        lx = tx - 4 if tx < ax else (tx + 4 if tx > ax else tx)
-        ly = ty + 4 if ty == ay else (ty - 4 if ty < ay else ty + 12)
-        lbl_svg = format_math_text_svg(net, "net", x=lx, y=ly, anchor=anc, data_attr="data-net")
+    for idx, (net, (ax, ay), (tx, ty)) in enumerate(lock.stubs):
+        lp = by_owner[f"stub:{idx}"]
+        lbl_svg = format_math_text_svg(lp.text, "net", x=lp.x, y=lp.y, anchor=lp.anchor, data_attr="data-net")
+        p_dot = (
+            f'<circle class="port-terminal" cx="{tx}" cy="{ty}" r="{_S.port_radius:g}" '
+            f'{stroke_attrs(_S.stroke_passive, fill=_S.bg)}/>'
+            if net in port_nets
+            else ""
+        )
         stub_svg_parts.append(
-            f'<g class="net-stub">'
-            f'<line x1="{ax}" y1="{ay}" x2="{tx}" y2="{ty}" stroke="#000000" stroke-width="1.2"/>'
-            f"{lbl_svg}</g>"
+            f'<g class="net-stub"><line x1="{ax}" y1="{ay}" x2="{tx}" y2="{ty}" {w_stroke}/>{p_dot}{lbl_svg}</g>'
         )
 
     rail_svg_parts: list[str] = []
     wire_map = dict(lock.wires)
-    for r in lock.rails:
+    for idx, r in enumerate(lock.rails):
         cls = "power-rail" if r.role == "power" else "rail ground"
-        r_segs = list(_merge_colinear_segments(wire_map.get(r.net, ())))
         bus_seg = (r.x_span[0], r.y, r.x_span[1], r.y)
-        if bus_seg not in r_segs:
-            r_segs.insert(0, bus_seg)
+        tap_segs: list[Segment] = [s for s in wire_map.get(r.net, ()) if s != bus_seg]
         for tref, tpin in r.taps:
             el = elem_by_ref.get(tref)
-            if el is not None:
-                pmap = dict(el.pins)
-                if tpin in pmap:
-                    px, py = pmap[tpin]
-                    r_segs.append((px, py, px, r.y))
-        d_str = " ".join(f"M {x1} {y1} L {x2} {y2}" for x1, y1, x2, y2 in _merge_colinear_segments(tuple(r_segs)))
-        ly = r.y - 8 if r.role == "power" else r.y + 18
-        glyph = (
-            f'<path d="M {r.marker_x - 8} {r.y} L {r.marker_x + 8} {r.y}" stroke="#000000" stroke-width="2.2"/>'
+            if el is not None and (pt := dict(el.pins).get(tpin)) is not None and pt[1] != r.y:
+                tap_segs.append((pt[0], pt[1], pt[0], r.y))
+        merged_taps = _merge_colinear_segments(tuple(tap_segs))
+        tap_d = " ".join(f"M {x1} {y1} L {x2} {y2}" for x1, y1, x2, y2 in merged_taps)
+        bus_stroke = stroke_attrs(_S.stroke_power_bar if r.role == "power" else _S.stroke_wire)
+        bus_el = f'<path d="M {bus_seg[0]} {bus_seg[1]} L {bus_seg[2]} {bus_seg[3]}" {bus_stroke}/>'
+        tap_el = f'<path d="{tap_d}" {w_stroke}/>' if tap_d else ""
+        gnd_glyph = (
+            ""
             if r.role == "power"
-            else f'<path d="M {r.marker_x - 8} {r.y + 4} L {r.marker_x + 8} {r.y + 4} '
-            f'M {r.marker_x - 5} {r.y + 8} L {r.marker_x + 5} {r.y + 8} '
-            f'M {r.marker_x - 2} {r.y + 12} L {r.marker_x + 2} {r.y + 12}" stroke="#000000" stroke-width="1.4"/>'
+            else f'<path d="M {r.marker_x} {r.y} L {r.marker_x} {r.y + 6}" {w_stroke}/>'
+            f'<path d="M {r.marker_x - 8} {r.y + 6} L {r.marker_x + 8} {r.y + 6} '
+            f'M {r.marker_x - 5} {r.y + 10.5} L {r.marker_x + 5} {r.y + 10.5} '
+            f'M {r.marker_x - 2.2} {r.y + 15} L {r.marker_x + 2.2} {r.y + 15}" {stroke_attrs(_S.stroke_ground)}/>'
         )
-        lbl_svg = format_math_text_svg(r.net, "power", x=r.marker_x, y=ly, anchor="middle", data_attr="data-net")
-        rail_svg_parts.append(
-            f'<g class="{cls}">'
-            f'<path d="{d_str}" fill="none" stroke="#000000" stroke-width="1.35"/>'
-            f"{glyph}{lbl_svg}</g>"
+        lbl_svg = ""
+        if (lp := by_owner.get(f"rail:{idx}")) is not None:
+            lbl_svg = format_math_text_svg(lp.text, "power", x=lp.x, y=lp.y, anchor=lp.anchor, data_attr="data-net")
+        rail_svg_parts.append(f'<g class="{cls}">{bus_el}{tap_el}{gnd_glyph}{lbl_svg}</g>')
+
+    marker_svg_parts: list[str] = []
+    for idx, m in enumerate(lock.markers):
+        (ax, ay), (tx, ty) = m.anchor, m.tip
+        cls = "power-flag" if m.role == "power" else "ground-flag"
+        lead = f'<path d="M {ax} {ay} L {tx} {ty}" {w_stroke}/>'
+        glyph = (
+            f'<path d="M {tx - 8} {ty} L {tx + 8} {ty}" {stroke_attrs(_S.stroke_power_bar)}/>'
+            if m.role == "power"
+            else f'<path d="M {tx - 8} {ty} L {tx + 8} {ty} M {tx - 5} {ty + 4.5} L {tx + 5} {ty + 4.5} '
+            f'M {tx - 2.2} {ty + 9} L {tx + 2.2} {ty + 9}" {stroke_attrs(_S.stroke_ground)}/>'
         )
+        lbl_svg = ""
+        if (lp := by_owner.get(f"marker:{idx}")) is not None:
+            lbl_svg = format_math_text_svg(lp.text, "power", x=lp.x, y=lp.y, anchor=lp.anchor, data_attr="data-net")
+        marker_svg_parts.append(f'<g class="{cls}">{lead}{glyph}{lbl_svg}</g>')
 
     dev_svg_parts: list[str] = []
     port_svg_parts: list[str] = []
     for e in lock.elements:
         if e.kind.lower() == "port":
-            anc = "end" if e.orient == "R0" else "start"
-            lx = e.x - 6 if anc == "end" else e.x + 6
-            lbl_svg = format_math_text_svg(e.ref, "port", x=lx, y=e.y + 4, anchor=anc, data_attr="data-port")
+            lp = by_owner[f"port:{e.ref}"]
+            lbl_svg = format_math_text_svg(lp.text, "port", x=lp.x, y=lp.y, anchor=lp.anchor, data_attr="data-port")
             port_svg_parts.append(
-                f'<g class="port">'
-                f'<circle cx="{e.x}" cy="{e.y}" r="3" fill="#ffffff" stroke="#000000" stroke-width="1.35"/>'
-                f"{lbl_svg}</g>"
+                f'<g class="port"><circle cx="{e.x}" cy="{e.y}" r="{_S.port_radius:g}" '
+                f'{stroke_attrs(_S.stroke_passive, fill=_S.bg)}/>{lbl_svg}</g>'
             )
             continue
         dev = module.devices.get(e.ref)
@@ -190,22 +256,28 @@ def render_sketch_svg(
         if dc_op and e.ref in dc_op:
             tip_bits.append(f"dc={dc_op[e.ref]:.4g}")
         dev_svg_parts.append(render_symbol_svg(e, tooltip=" | ".join(tip_bits)))
-        if show_values and dev is not None and dev.params:
+        if show_values and dev is not None and dev.params and e.ref not in passive_vals:
             val_s = " ".join(f"{k}={v}" for k, v in list(dev.params.items())[:2])
             dev_svg_parts.append(
                 f'<text x="{e.x}" y="{e.keepout[3] + 12}" text-anchor="middle" '
-                f'font-family="sans-serif" font-size="8" fill="#444444">{escape(val_s)}</text>'
+                f'font-family="{_S.font_family}" font-size="8" fill="{_S.value_fg}">{escape(val_s)}</text>'
             )
 
-    lbl_svg_parts = [
-        format_math_text_svg(lp.text, lp.role, x=lp.x, y=lp.y, anchor=lp.anchor) for lp in labels
-    ]
+    lbl_svg_parts: list[str] = []
+    for lp in all_labels:
+        if lp.role == "device":
+            lbl_svg_parts.append(format_math_text_svg(lp.text, "device", x=lp.x, y=lp.y, anchor=lp.anchor))
+            if (pval := passive_vals.get(lp.owner)):
+                lbl_svg_parts.append(format_plain_text_svg(pval, x=lp.x, y=lp.y + 13, anchor=lp.anchor))
+        elif lp.owner.startswith("route:"):
+            lbl_svg_parts.append(format_math_text_svg(lp.text, "net", x=lp.x, y=lp.y, anchor=lp.anchor))
 
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vx} {vy} {vw} {vh}">'
-        f'<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="#ffffff"/>'
+        f'<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="{_S.bg}"/>'
         f'<g class="wires">{"".join(wire_paths)}{junc_svg}</g>'
-        f'{"".join(stub_svg_parts)}{"".join(rail_svg_parts)}{"".join(dev_svg_parts)}'
-        f'{"".join(port_svg_parts)}<g class="labels">{"".join(lbl_svg_parts)}</g></svg>'
+        f'{"".join(stub_svg_parts)}{"".join(rail_svg_parts)}{"".join(marker_svg_parts)}'
+        f'{"".join(dev_svg_parts)}{"".join(port_svg_parts)}'
+        f'<g class="labels">{"".join(lbl_svg_parts)}</g></svg>'
     )
     return CompiledSchematic(svg=svg, pin_coords=pin_coords)

@@ -61,6 +61,20 @@ class RailSpec:
     marker_x: int
     taps: tuple[tuple[str, str], ...] = ()
 @dataclass(frozen=True)
+class MarkerSpec:
+    ref: str
+    pin: str
+    net: str
+    role: Literal["power", "ground"]
+    direction: Literal["up", "down", "left", "right"] = "down"
+    length: int = 10
+@dataclass(frozen=True)
+class PlacedMarker:
+    net: str
+    role: Literal["power", "ground"]
+    anchor: Point
+    tip: Point
+@dataclass(frozen=True)
 class RouteSpec:
     net: str
     kind: Literal["direct", "ortho", "trunk", "diode", "corridor"]
@@ -75,6 +89,7 @@ class RouteSpec:
     side: Literal["auto", "top", "bottom", "left", "right"] = "auto"
     pad_grids: int = 4
     max_bends: int = 4
+    label: bool = False
 @dataclass(frozen=True)
 class StubSpec:
     ref: str
@@ -91,6 +106,7 @@ class SketchSpec:
     rails: tuple[RailSpec, ...] = ()
     routes: tuple[RouteSpec, ...] = ()
     stubs: tuple[StubSpec, ...] = ()
+    markers: tuple[MarkerSpec, ...] = ()
 @dataclass(frozen=True)
 class GuardViolation:
     code: ViolationCode
@@ -120,6 +136,8 @@ class SketchGeometryLock:
     labels: tuple[LabelPlacement, ...] = ()
     implicit_ties: tuple[tuple[str, str, str], ...] = ()
     viewbox: BBox = (0, 0, 0, 0)
+    markers: tuple[PlacedMarker, ...] = ()
+    route_labels: tuple[tuple[str, Point], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -136,6 +154,8 @@ class SketchGeometryLock:
             rails=tuple(RailSpec(str(r["net"]), r["role"], int(r["y"]), _pt(r["x_span"]), int(r["marker_x"]), tuple((str(t[0]), str(t[1])) for t in r.get("taps", ()))) for r in d.get("rails", ())),
             labels=tuple(LabelPlacement(str(lb["owner"]), str(lb["text"]), lb.get("role", "device"), int(lb.get("x", 0)), int(lb.get("y", 0)), lb.get("anchor", "start"), _box(lb.get("bbox", (0, 0, 0, 0)))) for lb in d.get("labels", ())),
             implicit_ties=tuple((str(a), str(b), str(c)) for a, b, c in d.get("implicit_ties", ())),
+            markers=tuple(PlacedMarker(str(m["net"]), m["role"], _pt(m["anchor"]), _pt(m["tip"])) for m in d.get("markers", ())),
+            route_labels=tuple((str(n), _pt(p)) for n, p in d.get("route_labels", ())),
         )
 
     def to_v1_geometry_plan(self) -> ModuleGeometryPlan:
@@ -146,6 +166,6 @@ class SketchGeometryLock:
             placements={e.ref: PlacedSymbolPlan(e.ref, float(e.x), float(e.y), e.orient, e.kind, tuple(float(v) for v in e.keepout), tuple((p, (float(pt[0]), float(pt[1]))) for p, pt in e.pins)) for e in self.elements},  # type: ignore[arg-type]
             wires={n: tuple((float(s[0]), float(s[1]), float(s[2]), float(s[3])) for s in segs) for n, segs in self.wires},
             viewbox=tuple(float(v) for v in self.viewbox),  # type: ignore[arg-type]
-            power_rails=frozenset(r.net for r in self.rails if r.role == "power"),
-            ground_rails=frozenset(r.net for r in self.rails if r.role == "ground"),
+            power_rails=frozenset(r.net for r in self.rails if r.role == "power") | frozenset(m.net for m in self.markers if m.role == "power"),
+            ground_rails=frozenset(r.net for r in self.rails if r.role == "ground") | frozenset(m.net for m in self.markers if m.role == "ground"),
         )
