@@ -1,0 +1,245 @@
+"""Relational schematic sketch algebra compiler (branch/mirror/place/rail/route/stub)."""
+from __future__ import annotations
+
+from collections import defaultdict
+
+from cktir.model import Module
+
+from .corridor import FrozenObstacles, route_bounded_corridor
+from .geom_table import resolve_symbol_geometry
+from .types import (
+    GRID_STEP,
+    BBox,
+    GuardViolation,
+    Orient,
+    PlacedSketchElement,
+    Point,
+    RouteSpec,
+    Segment,
+    SketchGeometryLock,
+    SketchSpec,
+)
+
+_ECCENTRIC_KINDS = frozenset({"nmos", "nfet", "nmos4", "pmos", "pfet", "pmos4", "npn", "pnp"})
+_MIRROR_ORIENT: dict[Orient, Orient] = {
+    "R0": "MY", "MY": "R0", "R90": "R270", "R270": "R90", "R180": "MX", "MX": "R180",
+}
+_DIR_VEC = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
+
+
+def _infer_kind(module: Module, ref: str) -> str:
+    dev = module.devices.get(ref)
+    return str(dev.kind).lower() if dev is not None else ("port" if ref in module.ports else "res")
+
+
+def _make_element(
+    ref: str, kind: str, x: int, y: int, orient: Orient, *, cohort: str = "", explicit_bulk: bool = False,
+) -> PlacedSketchElement:
+    g = resolve_symbol_geometry(kind, orient, explicit_bulk=explicit_bulk)
+    pins = tuple((p, (x + dx, y + dy)) for p, (dx, dy) in g.pins)
+    kb = (x + g.keepout[0], y + g.keepout[1], x + g.keepout[2], y + g.keepout[3])
+    return PlacedSketchElement(ref, kind, x, y, orient, pins, kb, cohort, explicit_bulk)
+
+
+def _resolve_ep(ep: tuple[str, str] | Point | None, elems: dict[str, PlacedSketchElement]) -> Point | None:
+    if ep is None:
+        return None
+    if isinstance(ep[0], int):
+        return (int(ep[0]), int(ep[1]))
+    el = elems.get(str(ep[0]))
+    return dict(el.pins).get(str(ep[1])) if el is not None else None
+
+
+def _seg_hits_keepouts(seg: Segment, keepouts: list[BBox], endpoints: set[Point]) -> bool:
+    x1, y1, x2, y2 = min(seg[0], seg[2]), min(seg[1], seg[3]), max(seg[0], seg[2]), max(seg[1], seg[3])
+    if (x1, y1) in endpoints or (x2, y2) in endpoints:
+        return False
+    return any(
+        (x1 == x2 and bx1 < x1 < bx2 and y1 < by2 and by1 < y2)
+        or (y1 == y2 and by1 < y1 < by2 and x1 < bx2 and bx1 < x2)
+        for bx1, by1, bx2, by2 in keepouts
+    )
+
+
+def _connect_series_pair(
+    module: Module, top_el: PlacedSketchElement, bot_el: PlacedSketchElement, wires: dict[str, list[Segment]],
+) -> None:
+    d_top, d_bot = module.devices.get(top_el.ref), module.devices.get(bot_el.ref)
+    if d_top is None or d_bot is None:
+        return
+    for pt_name, (tx, ty) in top_el.pins:
+        tnet = d_top.pins.get(pt_name)
+        if not tnet:
+            continue
+        for pb_name, (bx, by) in bot_el.pins:
+            if d_bot.pins.get(pb_name) == tnet and tx == bx and ty <= by:
+                if (tx, ty) != (bx, by):
+                    wires[tnet].append((tx, ty, bx, by))
+                return
+
+
+def _compute_junctions(wires: dict[str, list[Segment]]) -> tuple[tuple[str, Point], ...]:
+    out: list[tuple[str, Point]] = []
+    for net in sorted(wires):
+        segs = wires[net]
+        deg: dict[Point, int] = defaultdict(int)
+        for x1, y1, x2, y2 in segs:
+            deg[(x1, y1)] += 1
+            deg[(x2, y2)] += 1
+        for px, py in list(deg):
+            for x1, y1, x2, y2 in segs:
+                if (y1 == y2 == py and min(x1, x2) < px < max(x1, x2)) or (x1 == x2 == px and min(y1, y2) < py < max(y1, y2)):
+                    deg[(px, py)] += 2
+        out.extend((net, pt) for pt in sorted(p for p, d in deg.items() if d >= 3))
+    return tuple(out)
+
+
+def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLock, tuple[GuardViolation, ...]]:
+    """Deterministically compile a relational ``SketchSpec`` onto 10*Z^2 with Strict Locality."""
+    elems: dict[str, PlacedSketchElement] = {}
+    branch_members: dict[str, list[str]] = {}
+    wires: dict[str, list[Segment]] = defaultdict(list)
+    stubs: list[tuple[str, Point, Point]] = []
+    violations: list[GuardViolation] = []
+
+    for br in sketch.branches:
+        members: list[str] = []
+        y_cur = br.top_y + 20
+        for idx, ref in enumerate(br.items):
+            kind = _infer_kind(module, ref)
+            orient: Orient = br.orients[idx] if idx < len(br.orients) else "R0"
+            cx = br.axis_x + (-10 if orient == "R0" else (10 if orient == "MY" else 0)) if kind in _ECCENTRIC_KINDS else br.axis_x
+            el = _make_element(ref, kind, cx, y_cur, orient, cohort=br.id)
+            elems[ref] = el
+            members.append(ref)
+            if idx > 0:
+                _connect_series_pair(module, elems[br.items[idx - 1]], el, wires)
+            y_cur += 40 + br.gap
+        branch_members[br.id] = members
+
+    for mir in sketch.mirrors:
+        src_refs = branch_members.get(mir.source_id, [mir.source_id] if mir.source_id in elems else [])
+        rmap = dict(mir.ref_map)
+        mir_refs: list[str] = []
+        for idx, sref in enumerate(src_refs):
+            sel = elems[sref]
+            tref = rmap.get(sref, f"{sref}_m")
+            tel = _make_element(tref, sel.kind, 2 * mir.symmetry_x - sel.x, sel.y, _MIRROR_ORIENT[sel.orient], cohort=mir.source_id, explicit_bulk=sel.explicit_bulk)
+            elems[tref] = tel
+            mir_refs.append(tref)
+            if idx > 0:
+                _connect_series_pair(module, elems[mir_refs[idx - 1]], tel, wires)
+        branch_members[mir.id] = mir_refs
+
+    for pl in sketch.places:
+        kind = _infer_kind(module, pl.ref)
+        if pl.at is not None:
+            px, py = pl.at
+        elif pl.align_pin is not None:
+            my_pin, tgt_ref, tgt_pin, dx, dy = pl.align_pin
+            tgt_pt = _resolve_ep((tgt_ref, tgt_pin), elems)
+            my_off = dict(resolve_symbol_geometry(kind, pl.orient, explicit_bulk=pl.explicit_bulk).pins).get(my_pin)
+            if tgt_pt is None or my_off is None:
+                violations.append(GuardViolation("SVS_NET_DIFF", f"Cannot resolve align_pin for {pl.ref}", refs=(pl.ref, tgt_ref)))
+                continue
+            px, py = tgt_pt[0] + dx - my_off[0], tgt_pt[1] + dy - my_off[1]
+        else:
+            continue
+        elems[pl.ref] = _make_element(pl.ref, kind, px, py, pl.orient, explicit_bulk=pl.explicit_bulk)
+
+    for r in sketch.rails:
+        wires[r.net].append((r.x_span[0], r.y, r.x_span[1], r.y))
+        tap_list = list(r.taps) or [
+            (ref, pname) for ref, el in elems.items() if (dev := module.devices.get(ref)) is not None
+            for pname, (px, _) in el.pins if dev.pins.get(pname) == r.net and r.x_span[0] <= px <= r.x_span[1]
+        ]
+        for tref, tpin in tap_list:
+            if (pt := _resolve_ep((tref, tpin), elems)) is not None and pt[1] != r.y:
+                wires[r.net].append((pt[0], pt[1], pt[0], r.y))
+
+    for st in sketch.stubs:
+        if (pt := _resolve_ep((st.ref, st.pin), elems)) is None:
+            violations.append(GuardViolation("SVS_NET_DIFF", f"Stub anchor {st.ref}.{st.pin} not found", refs=(st.ref,)))
+            continue
+        vx, vy = _DIR_VEC[st.direction]
+        stubs.append((st.net, pt, (pt[0] + vx * st.length, pt[1] + vy * st.length)))
+
+    def _compile_route(rt: RouteSpec) -> None:
+        if rt.kind == "diode":
+            el = elems.get(rt.diode_ref)
+            if el is None:
+                violations.append(GuardViolation("SVS_NET_DIFF", f"Diode ref '{rt.diode_ref}' not placed", refs=(rt.diode_ref,)))
+                return
+            pm = dict(el.pins)
+            if "D" in pm and "G" in pm:
+                (dx, dy), (gx, gy) = pm["D"], pm["G"]
+                wires[rt.net].extend(((gx, gy, gx, dy), (gx, dy, dx, dy)))
+            return
+        if rt.kind == "trunk":
+            pts = [p for tp in rt.taps if (p := _resolve_ep(tp, elems)) is not None]
+            if not pts:
+                return
+            if rt.axis == "h":
+                xs = [p[0] for p in pts]
+                if min(xs) != max(xs):
+                    wires[rt.net].append((min(xs), rt.coord, max(xs), rt.coord))
+                wires[rt.net].extend((px, py, px, rt.coord) for px, py in pts if py != rt.coord)
+            else:
+                ys = [p[1] for p in pts]
+                if min(ys) != max(ys):
+                    wires[rt.net].append((rt.coord, min(ys), rt.coord, max(ys)))
+                wires[rt.net].extend((px, py, rt.coord, py) for px, py in pts if px != rt.coord)
+            return
+
+        pa, pb = _resolve_ep(rt.a, elems), _resolve_ep(rt.b, elems)
+        if pa is None or pb is None:
+            violations.append(GuardViolation("SVS_NET_DIFF", f"Unresolved route endpoints for net '{rt.net}'"))
+            return
+        if rt.kind == "direct":
+            if pa[0] == pb[0] or pa[1] == pb[1]:
+                wires[rt.net].append((pa[0], pa[1], pb[0], pb[1]))
+                return
+            kboxes = [e.keepout for e in elems.values()]
+            for cand in (((pa[0], pa[1], pb[0], pa[1]), (pb[0], pa[1], pb[0], pb[1])), ((pa[0], pa[1], pa[0], pb[1]), (pa[0], pb[1], pb[0], pb[1]))):
+                if not any(_seg_hits_keepouts(s, kboxes, {pa, pb}) for s in cand):
+                    wires[rt.net].extend(cand)
+                    return
+            violations.append(GuardViolation("FOREIGN_BODY_OR_PIN_CROSSING", f"Both L-elbows blocked for direct route '{rt.net}'", coords=(*pa, *pb), hint="Use ortho(via=...) or corridor"))
+            return
+        if rt.kind == "ortho":
+            pts = [pa, *rt.via, pb]
+            for p1, p2 in zip(pts, pts[1:], strict=False):
+                if p1[0] == p2[0] or p1[1] == p2[1]:
+                    wires[rt.net].append((p1[0], p1[1], p2[0], p2[1]))
+                else:
+                    wires[rt.net].extend(((p1[0], p1[1], p2[0], p1[1]), (p2[0], p1[1], p2[0], p2[1])))
+            return
+        if rt.kind == "corridor":
+            fpins = tuple(
+                (dev.pins.get(pname, r_ref) if (dev := module.devices.get(r_ref)) is not None else r_ref, pt)
+                for r_ref, el in elems.items() for pname, pt in el.pins
+            )
+            obs = FrozenObstacles(
+                keepouts=tuple((r_ref, el.keepout) for r_ref, el in elems.items()),
+                foreign_pins=fpins,
+                existing_wires=tuple((wn, s) for wn, segs in wires.items() for s in segs),
+            )
+            res = route_bounded_corridor(pa, pb, obstacles=obs, net=rt.net, side=rt.side, pad_grids=rt.pad_grids, max_bends=rt.max_bends)
+            if isinstance(res, GuardViolation):
+                violations.append(res)
+            else:
+                wires[rt.net].extend(res)
+
+    for rt in sketch.routes:
+        _compile_route(rt)
+
+    implicit_ties = tuple(
+        (ref, "B", dev.pins["B"]) for ref, el in elems.items()
+        if (dev := module.devices.get(ref)) is not None and not el.explicit_bulk and "B" in dev.pins and "B" not in dict(el.pins)
+    )
+    lock = SketchGeometryLock(
+        module_name=sketch.module_name, grid_step=GRID_STEP, elements=tuple(elems.values()),
+        wires=tuple((n, tuple(segs)) for n, segs in sorted(wires.items()) if segs),
+        junctions=_compute_junctions(wires), stubs=tuple(stubs), rails=sketch.rails, implicit_ties=implicit_ties,
+    )
+    return lock, tuple(violations)
