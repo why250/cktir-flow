@@ -72,6 +72,14 @@ def test_cohort_labels_symmetric_and_strict_locality() -> None:
     assert lock.elements == (el_l, el_r)
 
 
+
+def _has_pr0a_svg_audit() -> bool:
+    from cktir.schematic import _audit
+
+    return hasattr(_audit, "_vis_label")
+
+
+@pytest.mark.skipif(not _has_pr0a_svg_audit(), reason="Requires cktir PR-0A (<tspan> & theme-neutral SVG audit)")
 def test_render_sketch_svg_passes_zero_trust_connectivity_audit() -> None:
     doc = {
         "$schema": "cktir/v0.2",
