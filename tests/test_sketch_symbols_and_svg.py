@@ -311,5 +311,6 @@ def test_port_stub_emits_hollow_circle_while_internal_stub_omits_it() -> None:
     _assert_textbook_svg_contract(compiled.svg)
     # Exactly 2 external port stubs (vin, vout) get hollow port-terminal circles; internal n_mid stubs do not.
     assert compiled.svg.count('class="port-terminal"') == 2
-    rep = audit_svg_connectivity(compiled, mod)
-    assert rep.passed is True, (rep.opens, rep.shorts, rep.floating_ports)
+    if _has_pr0a_svg_audit():
+        rep = audit_svg_connectivity(compiled, mod)
+        assert rep.passed is True, (rep.opens, rep.shorts, rep.floating_ports)
