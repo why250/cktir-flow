@@ -7,6 +7,8 @@ from typing import Any
 from cktir.model import Module
 from cktir.motifs import classify_rails, detect_motifs
 
+from ..layer_a.bus import fold_module_arrays
+
 _BIAS_TOKENS = ("bias", "vb", "ib", "vref", "vcm", "clk", "rst", "en")
 _PASSIVE_KINDS = frozenset({"res", "r", "cap", "c", "ind", "l"})
 _PASSIVE_VALUE_KEYS = ("value", "r", "c", "l")
@@ -37,6 +39,7 @@ def _device_primary_value(kind: str, params: dict[str, Any]) -> str:
 
 def extract_synthesis_priors(module: Module, *, high_fanout_threshold: int = 8) -> dict[str, Any]:
     """Build a compact, coordinate-free structural prior dict for sketch synthesis."""
+    module = fold_module_arrays(module)
     power_rails, ground_rails = classify_rails(module)
     rails = power_rails | ground_rails
     motifs = detect_motifs(module)
@@ -92,6 +95,15 @@ def extract_synthesis_priors(module: Module, *, high_fanout_threshold: int = 8) 
         "module_name": module.name,
         "device_count": len(module.devices),
         "devices": devices_map,
+        "instances": {
+            name: {"module_name": str(inst.module_name), "pins": dict(inst.pin_bindings)}
+            for name, inst in sorted(module.instances.items())
+        },
+        "arrays": {
+            "device_arrays": [str(a.raw_ref) for a in (getattr(module, "device_arrays", ()) or ())],
+            "instance_arrays": [str(a.raw_name) for a in (getattr(module, "instance_arrays", ()) or ())],
+            "port_buses": [str(b.raw_name) for b in (getattr(module, "port_buses", ()) or ())],
+        },
         "rails": {"power": sorted(power_rails), "ground": sorted(ground_rails)},
         "motifs": motif_rows,
         "visual_tiers": {

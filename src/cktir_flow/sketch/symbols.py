@@ -1,8 +1,10 @@
 """Clean-room monochrome SVG symbol primitives aligned to 10*Z^2 terminals."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from xml.sax.saxutils import escape
 
+from ..layer_a.bus import is_vector_bus_name
 from .geom_table import resolve_symbol_geometry
 from .style import TEXTBOOK_STYLE, stroke_attrs
 from .types import Orient, PlacedSketchElement
@@ -82,8 +84,43 @@ def _passive_glyph(kind: str) -> str:
     )
 
 
-def render_symbol_svg(el: PlacedSketchElement, *, tooltip: str = "") -> str:
+
+
+def _subckt_glyph(el: PlacedSketchElement, pin_nets: Mapping[str, str] | None = None) -> str:
+    """Emit monochrome hierarchical subcircuit box with inner pin labels and thick bus leads."""
+    bx1, by1, bx2, by2 = el.keepout[0] - el.x, el.keepout[1] - el.y, el.keepout[2] - el.x, el.keepout[3] - el.y
+    w, h = bx2 - bx1, by2 - by1
+    parts = [f'<rect x="{bx1}" y="{by1}" width="{w}" height="{h}" {stroke_attrs(_S.stroke_body, fill=_S.bg)}/>']
+    hdr = el.module_name or el.ref
+    parts.append(f'<text x="0" y="{by1 + 11}" text-anchor="middle" font-family="{_S.font_family}" font-size="8" font-weight="600" fill="{_S.fg}">{escape(hdr)}</text>')
+    sides = dict(el.pin_sides)
+    nets = pin_nets or {}
+    for pname, (ax, ay) in el.pins:
+        lx, ly = ax - el.x, ay - el.y
+        side = sides.get(pname, "left")
+        sw = f'stroke="{_S.fg}" stroke-width="2.2" fill="none"' if is_vector_bus_name(nets.get(pname, "")) else _WIRE_STROKE
+        if side == "left":
+            parts.append(f'<path d="M {lx} {ly} L {lx + 6} {ly}" {sw}/>')
+            parts.append(f'<text x="{lx + 8}" y="{ly + 2.5}" text-anchor="start" font-family="{_S.font_family}" font-size="7" fill="{_S.fg}">{escape(pname)}</text>')
+        elif side == "right":
+            parts.append(f'<path d="M {lx} {ly} L {lx - 6} {ly}" {sw}/>')
+            parts.append(f'<text x="{lx - 8}" y="{ly + 2.5}" text-anchor="end" font-family="{_S.font_family}" font-size="7" fill="{_S.fg}">{escape(pname)}</text>')
+        elif side == "top":
+            parts.append(f'<path d="M {lx} {ly} L {lx} {ly + 6}" {sw}/>')
+            parts.append(f'<text x="{lx}" y="{ly + 14}" text-anchor="middle" font-family="{_S.font_family}" font-size="6.5" fill="{_S.fg}">{escape(pname)}</text>')
+        else:
+            parts.append(f'<path d="M {lx} {ly} L {lx} {ly - 6}" {sw}/>')
+            parts.append(f'<text x="{lx}" y="{ly - 9}" text-anchor="middle" font-family="{_S.font_family}" font-size="6.5" fill="{_S.fg}">{escape(pname)}</text>')
+    return "".join(parts)
+
+
+def render_symbol_svg(
+    el: PlacedSketchElement, *, tooltip: str = "", pin_nets: Mapping[str, str] | None = None,
+) -> str:
     """Emit a monochrome SVG group for ``el`` aligned to ``resolve_symbol_geometry``."""
+    if el.is_instance:
+        title_el = f"<title>{escape(tooltip)}</title>" if tooltip else ""
+        return f'<g class="subckt" data-ref="{escape(el.ref)}" transform="translate({el.x},{el.y})">{title_el}{_subckt_glyph(el, pin_nets)}</g>'
     resolve_symbol_geometry(el.kind, el.orient, explicit_bulk=el.explicit_bulk)
     k = el.kind.lower()
     if k in ("nmos", "nfet", "nmos4"):

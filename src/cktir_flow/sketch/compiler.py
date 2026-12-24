@@ -4,9 +4,12 @@ from __future__ import annotations
 from collections import defaultdict
 
 from cktir.model import Module
+from cktir.motifs import classify_rails
 
+from ..layer_a.bus import fold_module_arrays
+from ..layer_a.subckt_symbol import classify_subckt_pins
 from .corridor import FrozenObstacles, route_bounded_corridor
-from .geom_table import resolve_symbol_geometry
+from .geom_table import resolve_subckt_geometry, resolve_symbol_geometry
 from .types import (
     GRID_STEP,
     BBox,
@@ -29,13 +32,30 @@ _DIR_VEC = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
 
 
 def _infer_kind(module: Module, ref: str) -> str:
+    if ref in module.instances:
+        return "subckt"
     dev = module.devices.get(ref)
     return str(dev.kind).lower() if dev is not None else ("port" if ref in module.ports else "res")
 
 
+def _pin_sides_from_layout(layout: object) -> tuple[tuple[str, str], ...]:
+    pairs: list[tuple[str, str]] = []
+    for attr, side in (("left_inputs", "left"), ("left_controls", "left"), ("right_outputs", "right"), ("top_power", "top"), ("bottom_ground_neg", "bottom")):
+        pairs.extend((str(p), side) for p in getattr(layout, attr, ()))
+    return tuple(pairs)
+
+
 def _make_element(
-    ref: str, kind: str, x: int, y: int, orient: Orient, *, cohort: str = "", explicit_bulk: bool = False,
+    module: Module, ref: str, kind: str, x: int, y: int, orient: Orient, *, cohort: str = "", explicit_bulk: bool = False,
 ) -> PlacedSketchElement:
+    inst = module.instances.get(ref)
+    if inst is not None:
+        p_rails, g_rails = classify_rails(module)
+        layout = classify_subckt_pins(inst.pin_bindings, module_name=inst.module_name, power_rails=p_rails, ground_rails=g_rails, module_ports=module.ports)
+        g = resolve_subckt_geometry(layout, orient)
+        pins = tuple((p, (x + dx, y + dy)) for p, (dx, dy) in g.pins)
+        kb = (x + g.keepout[0], y + g.keepout[1], x + g.keepout[2], y + g.keepout[3])
+        return PlacedSketchElement(ref, "subckt", x, y, orient, pins, kb, cohort, False, True, str(inst.module_name), _pin_sides_from_layout(layout))
     g = resolve_symbol_geometry(kind, orient, explicit_bulk=explicit_bulk)
     pins = tuple((p, (x + dx, y + dy)) for p, (dx, dy) in g.pins)
     kb = (x + g.keepout[0], y + g.keepout[1], x + g.keepout[2], y + g.keepout[3])
@@ -97,6 +117,7 @@ def _compute_junctions(wires: dict[str, list[Segment]]) -> tuple[tuple[str, Poin
 
 def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLock, tuple[GuardViolation, ...]]:
     """Deterministically compile a relational ``SketchSpec`` onto 10*Z^2 with Strict Locality."""
+    module = fold_module_arrays(module)
     elems: dict[str, PlacedSketchElement] = {}
     branch_members: dict[str, list[str]] = {}
     wires: dict[str, list[Segment]] = defaultdict(list)
@@ -112,7 +133,7 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
             kind = _infer_kind(module, ref)
             orient: Orient = br.orients[idx] if idx < len(br.orients) else "R0"
             cx = br.axis_x + (-10 if orient == "R0" else (10 if orient == "MY" else 0)) if kind in _ECCENTRIC_KINDS else br.axis_x
-            el = _make_element(ref, kind, cx, y_cur, orient, cohort=br.id)
+            el = _make_element(module, ref, kind, cx, y_cur, orient, cohort=br.id)
             elems[ref] = el
             members.append(ref)
             if idx > 0:
@@ -127,7 +148,7 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
         for idx, sref in enumerate(src_refs):
             sel = elems[sref]
             tref = rmap.get(sref, f"{sref}_m")
-            tel = _make_element(tref, sel.kind, 2 * mir.symmetry_x - sel.x, sel.y, _MIRROR_ORIENT[sel.orient], cohort=mir.source_id, explicit_bulk=sel.explicit_bulk)
+            tel = _make_element(module, tref, sel.kind, 2 * mir.symmetry_x - sel.x, sel.y, _MIRROR_ORIENT[sel.orient], cohort=mir.source_id, explicit_bulk=sel.explicit_bulk)
             elems[tref] = tel
             mir_refs.append(tref)
             if idx > 0:
@@ -141,20 +162,21 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
         elif pl.align_pin is not None:
             my_pin, tgt_ref, tgt_pin, dx, dy = pl.align_pin
             tgt_pt = _resolve_ep((tgt_ref, tgt_pin), elems)
-            my_off = dict(resolve_symbol_geometry(kind, pl.orient, explicit_bulk=pl.explicit_bulk).pins).get(my_pin)
+            my_off = dict(resolve_subckt_geometry(classify_subckt_pins(module.instances[pl.ref].pin_bindings, module_name=module.instances[pl.ref].module_name, module_ports=module.ports), pl.orient).pins).get(my_pin) if pl.ref in module.instances else dict(resolve_symbol_geometry(kind, pl.orient, explicit_bulk=pl.explicit_bulk).pins).get(my_pin)
             if tgt_pt is None or my_off is None:
                 violations.append(GuardViolation("SVS_NET_DIFF", f"Cannot resolve align_pin for {pl.ref}", refs=(pl.ref, tgt_ref)))
                 continue
             px, py = tgt_pt[0] + dx - my_off[0], tgt_pt[1] + dy - my_off[1]
         else:
             continue
-        elems[pl.ref] = _make_element(pl.ref, kind, px, py, pl.orient, explicit_bulk=pl.explicit_bulk)
+        elems[pl.ref] = _make_element(module, pl.ref, kind, px, py, pl.orient, explicit_bulk=pl.explicit_bulk)
 
     for r in sketch.rails:
         wires[r.net].append((r.x_span[0], r.y, r.x_span[1], r.y))
         tap_list = list(r.taps) or [
-            (ref, pname) for ref, el in elems.items() if (dev := module.devices.get(ref)) is not None
-            for pname, (px, _) in el.pins if dev.pins.get(pname) == r.net and r.x_span[0] <= px <= r.x_span[1]
+            (ref, pname) for ref, el in elems.items()
+            for pname, (px, _) in el.pins
+            if ((module.instances[ref].pin_bindings if ref in module.instances else (module.devices[ref].pins if ref in module.devices else {})).get(pname) == r.net and r.x_span[0] <= px <= r.x_span[1])
         ]
         for tref, tpin in tap_list:
             if (pt := _resolve_ep((tref, tpin), elems)) is not None and pt[1] != r.y:
@@ -226,7 +248,7 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
             return
         if rt.kind == "corridor":
             fpins = tuple(
-                (dev.pins.get(pname, r_ref) if (dev := module.devices.get(r_ref)) is not None else r_ref, pt)
+                ((module.instances[r_ref].pin_bindings if r_ref in module.instances else (module.devices[r_ref].pins if r_ref in module.devices else {})).get(pname, r_ref), pt)
                 for r_ref, el in elems.items() for pname, pt in el.pins
             )
             obs = FrozenObstacles(

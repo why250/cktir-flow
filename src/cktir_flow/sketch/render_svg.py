@@ -8,6 +8,7 @@ from xml.sax.saxutils import escape
 from cktir.model import Device, Module
 from cktir.schematic import CompiledSchematic
 
+from ..layer_a.bus import fold_module_arrays
 from .labels import format_math_text_svg, solve_cohort_labels
 from .style import TEXTBOOK_STYLE, format_plain_text_svg, stroke_attrs
 from .symbols import render_symbol_svg
@@ -137,6 +138,7 @@ def render_sketch_svg(
     show_values: bool = False,
 ) -> CompiledSchematic:
     """Render ``lock`` to high-contrast monochrome textbook SVG passing zero-trust audit."""
+    module = fold_module_arrays(module)
     passive_vals: dict[str, str] = {}
     for e in lock.elements:
         dev = module.devices.get(e.ref)
@@ -158,9 +160,10 @@ def render_sketch_svg(
     for e in lock.elements:
         if e.kind.lower() in ("port", "power", "ground", "vdd", "vss", "gnd"):
             continue
+        owner_key = f"inst:{e.ref}" if e.is_instance else e.ref
         for pname, (px, py) in e.pins:
             if (e.ref, pname) not in implicit_set:
-                pin_coords[(e.ref, pname)] = (float(px), float(py))
+                pin_coords[(owner_key, pname)] = (float(px), float(py))
 
     rail_nets = {r.net for r in lock.rails}
     wire_paths: list[str] = []
@@ -249,13 +252,14 @@ def render_sketch_svg(
                 f'{stroke_attrs(_S.stroke_passive, fill=_S.bg)}/>{lbl_svg}</g>'
             )
             continue
-        dev = module.devices.get(e.ref)
-        tip_bits = [f"{e.ref} ({e.kind})"]
+        inst = module.instances.get(e.ref) if e.is_instance else None
+        dev = module.devices.get(e.ref) if inst is None else None
+        tip_bits = [f"{e.ref} ({e.module_name})" if inst is not None else f"{e.ref} ({e.kind})"]
         if dev is not None and dev.params:
             tip_bits.append(" ".join(f"{k}={v}" for k, v in dev.params.items()))
         if dc_op and e.ref in dc_op:
             tip_bits.append(f"dc={dc_op[e.ref]:.4g}")
-        dev_svg_parts.append(render_symbol_svg(e, tooltip=" | ".join(tip_bits)))
+        dev_svg_parts.append(render_symbol_svg(e, tooltip=" | ".join(tip_bits), pin_nets=inst.pin_bindings if inst is not None else None))
         if show_values and dev is not None and dev.params and e.ref not in passive_vals:
             val_s = " ".join(f"{k}={v}" for k, v in list(dev.params.items())[:2])
             dev_svg_parts.append(
