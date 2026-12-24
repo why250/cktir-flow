@@ -14,17 +14,11 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT / "src"))
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+from cktir.model import Module
+from cktir.schematic import CompiledSchematic, audit_svg_connectivity
 
-from cktir.model import Module  # noqa: E402
-from cktir.schematic import CompiledSchematic, audit_svg_connectivity  # noqa: E402
-
-from cktir_flow.cli import _load_modules, build_static_html  # noqa: E402
-from cktir_flow.sketch import (  # noqa: E402
+from cktir_flow.cli import _load_modules, build_static_html
+from cktir_flow.sketch import (
     GuardViolation,
     SketchGeometryLock,
     SketchSpec,
@@ -32,8 +26,10 @@ from cktir_flow.sketch import (  # noqa: E402
     render_sketch_svg,
     synthesize_sketch_loop,
 )
-from cktir_flow.sketch.labels import _boxes_overlap, _seg_hits_box  # noqa: E402
-from scripts._common.llm_client import extract_json_object, make_multimodal_transport  # noqa: E402
+from cktir_flow.sketch.labels import _boxes_overlap, _seg_hits_box
+from scripts._common.llm_client import extract_json_object, make_multimodal_transport
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_PROMPT_PATH = REPO_ROOT / "docs" / "sketch-synthesis-prompt.md"
 
