@@ -43,6 +43,20 @@ def test_extract_synthesis_priors_structure() -> None:
     assert "vout" in priors["visual_tiers"]["tier1_signal"]
 
 
+
+def _has_pr0a_svg_audit() -> bool:
+    from cktir.schematic import _audit
+
+    return hasattr(_audit, "_vis_label")
+
+
+_REQUIRES_PR0A = pytest.mark.skipif(
+    not _has_pr0a_svg_audit(),
+    reason="Requires cktir PR-0A (<tspan> & theme-neutral SVG audit)",
+)
+
+
+@_REQUIRES_PR0A
 def test_synthesize_sketch_loop_repairs_violation_and_preserves_strict_locality(tmp_path: Path) -> None:
     mod = _make_inverter_stage()
     attempts: list[int] = []
@@ -96,6 +110,7 @@ def test_synthesize_sketch_loop_repairs_violation_and_preserves_strict_locality(
         render_from_lockfile(mod, bad_file)
 
 
+@_REQUIRES_PR0A
 def test_all_12_canonical_touchstones_pass_zero_trust_audit_and_sub_20ms_rerender(tmp_path: Path) -> None:
     rows = evaluate_touchstones(tmp_path)
     assert len(rows) == 12
