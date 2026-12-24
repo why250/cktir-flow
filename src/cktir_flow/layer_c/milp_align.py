@@ -177,6 +177,8 @@ def solve_vertical_jog_milp(
             unlocked_mosfets=unlocked_mosfets,
         )
 
+    if hasattr(highspy.Highs, "resetGlobalScheduler"):
+        highspy.Highs.resetGlobalScheduler(True)
     h = highspy.Highs()
     h.silent()
     h.setOptionValue("parallel", "off")

@@ -210,3 +210,15 @@ def test_b3_milp_selective_mosfet_unlock_and_multi_grid_span() -> None:
     assert res_locked.locked_mosfets == 3
     assert res_locked.unlocked_mosfets == 0
     assert res_locked.placed_devs["M_ISO"].bbox == placed["M_ISO"].bbox
+
+
+def test_milp_immune_to_prior_default_highs_scheduler() -> None:
+    import highspy  # type: ignore[import-untyped]
+
+    h0 = highspy.Highs()
+    h0.setOptionValue("output_flag", False)
+    h0.addVariable(0.0, 1.0, 1.0)
+    h0.changeColIntegrality(0, highspy.HighsVarType.kInteger)
+    h0.run()
+
+    test_b3_milp_selective_mosfet_unlock_and_multi_grid_span()
