@@ -116,8 +116,11 @@ def solve_joint_2d_milp(
 
     import highspy  # type: ignore[import-untyped]
 
+    if hasattr(highspy.Highs, "resetGlobalScheduler"):
+        highspy.Highs.resetGlobalScheduler(True)
     h = highspy.Highs()
     h.silent()
+    h.setOptionValue("parallel", "off")
     h.setOptionValue("threads", 1)
     h.setOptionValue("random_seed", 0)
     h.setOptionValue("mip_max_nodes", int(cfg.milp_node_limit))

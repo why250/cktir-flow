@@ -194,8 +194,13 @@ class HighsMilpPlacementSolver:
                             pts.append(symbol_center(osym))
                 anchors.append((sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)) if pts else None)
 
+            if hasattr(highspy.Highs, "resetGlobalScheduler"):
+                highspy.Highs.resetGlobalScheduler(True)
             h = highspy.Highs()
             h.setOptionValue("output_flag", False)
+            h.setOptionValue("parallel", "off")
+            h.setOptionValue("threads", 1)
+            h.setOptionValue("random_seed", 0)
             h.setOptionValue("mip_max_nodes", int(self.node_limit))
             x_vars = [[h.addBinary() for _j in range(n)] for _i in range(n)]
             for i in range(n):
