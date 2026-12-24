@@ -174,3 +174,9 @@ Apache-2.0
 - [Algorithm Learning Roadmap (archived)](docs/plans/archive/algorithm-learning-roadmap.md)
 - [SAR12 Routing & Host Compatibility Plan (archived)](docs/plans/archive/sar12-routing-and-compatibility-plan.md)
 - [Analog Canvas Geometry Bridge (`flow-rnl` & `flow-canvas`, archived)](docs/plans/archive/analog-canvas-bridge-plan.md)
+
+### Milestone M3 Quickstart (`cktir-flow mcp` & Hierarchical Sketch)
+
+- **Zero-dependency Stdio MCP Server:** Run `cktir-flow mcp` to expose 6 stateful JSON-RPC 2.0 tools (`load_circuit`, `compile_and_guard`, `move_labels`, `render_svg`, `save_lockfile`, `get_prompt_contract`).
+- **Hierarchical & Folded Arrays:** `cktir_flow.sketch` supports `module.instances` (`resolve_subckt_geometry`), `DeviceArray`/`InstanceArray`/`PortBus` folding, and thickened vector-bus leads on the $10\mathbb{Z}^2$ lattice.
+- **Retired Legacy Plan Stack:** All 9 ordinal `semantic-layout-plan-v1..v3` modules have been retired in favor of zero-coordinate `SemanticHints` (`use_cktir_semantics=True`) and the unified `MAX_SRC_RAW_LOC = 26,250` ceiling.

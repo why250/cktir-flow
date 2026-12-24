@@ -208,3 +208,9 @@ Even as an exploratory research effort, the `sketch/` micro-kernel is validated 
 - `why250/cktir/docs/papers/gauge-invariant-analog-schematic-textualization.md` — Foundational CktIR four-subspace decomposition paper ($\mathcal{E} \oplus \mathcal{M} \oplus \mathcal{T} \oplus \mathcal{G}_{\text{gauge}}$).
 - [`docs/plans/architecture-boundary-freeze-and-slimming-plan.md`](../plans/architecture-boundary-freeze-and-slimming-plan.md) — Three-Ring boundary freeze and Ring-3 migration record.
 - [`docs/plans/real-world-semantics-closed-loop-plan.md`](../plans/real-world-semantics-closed-loop-plan.md) — 20-module open-PDK semantics benchmark exposing ordinal-plan regressions (`G3`–`G5`).
+
+## Milestone M3 Completion Note
+
+- All 9 legacy ordinal `semantic-layout-plan-v1..v3` modules have been retired and replaced by zero-coordinate `SemanticHints`, restoring the unified `MAX_SRC_RAW_LOC = 26,250` ceiling.
+- `cktir_flow.sketch` supports hierarchical `module.instances` (`resolve_subckt_geometry`), folded arrays (`fold_module_arrays`), and vector-bus lead rendering on $\Lambda = 10\mathbb{Z}^2$.
+- `cktir-flow mcp` (`serve_stdio`) provides a zero-dependency stdlib JSON-RPC 2.0 Stdio MCP server covering the full `load_circuit` → `compile_and_guard` → `move_labels` → `render_svg` → `save_lockfile` workflow.
