@@ -45,4 +45,8 @@ cktir-flow render top.sp --recursive --plan-dir ./plans --html top.html --strict
 - **Portable Canvas JSON (`FlowCanvasJsonBackend` / `export_snapshot_canvas_json`)**: Deterministic JSON bundle of cell components, pins, ports, nets, and orthogonal wire routes with configurable `symbol_map` and `invert_y`.
 - **Analog Canvas EDA Source v3 (`export_eda_source_v3`)**: Schema-compliant `analog-canvas-eda-source-v3` exporter supporting `precompiled=` snapshots and `module_name=` cell selection.
 - **RNL 0.4 (`FlowRnlBackend` / `export_snapshot_rnl`)**: Strict RNL 0.4 (`@PLACE`, quoted `@ORIENT`, positional SPICE pin indices, `$SUPPLY`/`$GROUND` attachments) and optional `dialect="legacy"` mode, preserving full SPICE SVS round-trip equivalence.
-- **Geometry Handoff (`FlowSchematicCompiler.compile_geometry`)**: Returns `ModuleGeometryPlan(geometry_plan_version=1)` (with optional `semantic_plan`, `strict_semantic_plan`, and `use_cktir_semantics` kwargs) consumed by external EDA backends such as `cktir-eda` (KiCad, Xschem, LTspice).
+- **Geometry Handoff (`FlowSchematicCompiler.compile_geometry`)**: Returns `ModuleGeometryPlan(geometry_plan_version=1)` (with optional zero-coordinate `use_cktir_semantics` kwarg; legacy ordinal `semantic_plan`/`strict_semantic_plan` retired in M3) consumed by external EDA backends such as `cktir-eda` (KiCad, Xschem, LTspice).
+
+## Stdio MCP Server (`cktir-flow mcp`)
+
+Run `cktir-flow mcp` to start the zero-dependency JSON-RPC 2.0 stdio server (`protocolVersion: "2024-11-05"`) exposing `load_circuit`, `compile_and_guard`, `move_labels`, `render_svg`, `save_lockfile`, and `get_prompt_contract`.

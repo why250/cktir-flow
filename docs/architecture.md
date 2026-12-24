@@ -48,4 +48,9 @@ Shared netlist/geometry queries live in `layer_b/netlist_query.py`, coordinate-f
 ## Architectural Charter & Historical Plans
 
 - **Target Next-Generation Charter (Position Paper):** [`docs/papers/relational-schematic-sketch-and-microkernel-charter.md`](papers/relational-schematic-sketch-and-microkernel-charter.md) — defines the $\Lambda = 10\mathbb{Z}^2$ exact-on-lattice symbol contract, Relational Schematic Sketch algebra ($\mathcal{T}_{\text{sketch}}$), zero-heuristic `src/cktir_flow/sketch/` micro-kernel, and bidirectional `ModuleGeometryPlan v2` lockfile (companion to `why250/cktir/docs/papers/gauge-invariant-analog-schematic-textualization.md`).
-- **Plans:** Milestone design plans from `v0.8` through `v0.32+` are archived under [`docs/plans/archive/`](plans/archive/). Active architecture plans live under [`docs/plans/`](plans/). The canonical LLM semantic-plan prompt contract lives at [`docs/semantic-layout-plan-prompt.md`](semantic-layout-plan-prompt.md).
+- **Plans:** Milestone design plans from `v0.8` through `v0.32+` are archived under [`docs/plans/archive/`](plans/archive/). Active architecture plans live under [`docs/plans/`](plans/). The legacy ordinal `semantic-layout-plan-v1..v3` stack has been retired (Milestone M3); `layer_b/semantics_bridge.py` provides zero-coordinate `SemanticHints` (`use_cktir_semantics=True`). The canonical relational sketch prompt contract lives at [`docs/sketch-synthesis-prompt.md`](sketch-synthesis-prompt.md).
+
+## Milestone M3 Status (`src/cktir_flow/sketch/`)
+
+- Supports hierarchical `module.instances` (`resolve_subckt_geometry`) and folded `DeviceArray`/`InstanceArray`/`PortBus` parity with `(f"inst:{ref}", pin)` `pin_coords` for `audit_svg_connectivity`.
+- Exposes zero-dependency stdlib JSON-RPC 2.0 Stdio MCP server (`mcp_server.py`, `serve_stdio`, `cktir-flow mcp`).
