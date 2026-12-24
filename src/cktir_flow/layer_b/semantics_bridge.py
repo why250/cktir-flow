@@ -282,8 +282,11 @@ def _shift_symbol_x(sym: SymbolRender, dx: float) -> SymbolRender:
         svg=shifted_svg,
         pins=shifted_pins,
         bbox=(x1 + dx, y1, x2 + dx, y2),
-        label_pos=(sym.label_pos[0] + dx, sym.label_pos[1]) if sym.label_pos else None,
-        label_bboxes=tuple((b[0] + dx, b[1], b[2] + dx, b[3]) for b in sym.label_bboxes),
+        cx=sym.cx + dx,
+        cy=sym.cy,
+        flip_x=sym.flip_x,
+        horizontal=sym.horizontal,
+        swap_pn=sym.swap_pn,
     )
 
 

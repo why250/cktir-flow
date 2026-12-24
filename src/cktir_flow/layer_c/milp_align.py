@@ -179,6 +179,7 @@ def solve_vertical_jog_milp(
 
     h = highspy.Highs()
     h.silent()
+    h.setOptionValue("parallel", "off")
     h.setOptionValue("threads", 1)
     h.setOptionValue("random_seed", 0)
     h.setOptionValue("mip_max_nodes", int(cfg.milp_node_limit))

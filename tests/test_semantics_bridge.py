@@ -379,3 +379,46 @@ def test_compact_v02_zero_hash_semantics_fuses_live_motifs() -> None:
     _, compiled = FlowSchematicCompiler().compile_with_snapshot(design.root, use_cktir_semantics=True)
     assert compiled.metrics.hard_gates_passed is True
     assert compiled.metrics.device_overlaps == 0
+
+
+def test_apply_group_band_offsets_shifts_real_symbol_render_without_attr_error() -> None:
+    from cktir_flow.layer_b.pass_state import PassSnapshot
+
+    from cktir_flow.layer_a.primitives import SymbolRender
+    from cktir_flow.layer_b.semantics_bridge import (
+        SemanticGroup,
+        SemanticHints,
+        apply_group_band_offsets,
+    )
+
+    s_a = SymbolRender(
+        svg='<g data-ref="M1"/>',
+        pins={"D": (100.0, 66.0), "G": (66.0, 100.0), "S": (100.0, 134.0)},
+        bbox=(66.0, 66.0, 134.0, 134.0),
+        cx=100.0,
+        cy=100.0,
+        flip_x=True,
+    )
+    s_b = SymbolRender(
+        svg='<g data-ref="M2"/>',
+        pins={"D": (380.0, 66.0), "G": (346.0, 100.0), "S": (380.0, 134.0)},
+        bbox=(346.0, 66.0, 414.0, 134.0),
+        cx=380.0,
+        cy=100.0,
+    )
+    snap = PassSnapshot(
+        pass_name="P4",
+        module_name="BAND_SHIFT_TEST",
+        placed_devs=(("M1", s_a), ("M2", s_b)),
+    )
+    hints = SemanticHints(
+        groups=(
+            SemanticGroup(name="in_stage", refs=("M1",), order=0),
+            SemanticGroup(name="out_stage", refs=("M2",), order=1),
+        )
+    )
+    out = apply_group_band_offsets(snap, hints, col_pitch=140.0, grid_unit=20)
+    devs = dict(out.placed_devs)
+    assert devs["M1"].cx == 100.0 and devs["M1"].flip_x is True
+    assert devs["M2"].cx > 380.0
+    assert devs["M2"].pins["D"][0] == 380.0 + (devs["M2"].cx - 380.0)
