@@ -382,14 +382,13 @@ def test_compact_v02_zero_hash_semantics_fuses_live_motifs() -> None:
 
 
 def test_apply_group_band_offsets_shifts_real_symbol_render_without_attr_error() -> None:
-    from cktir_flow.layer_b.pass_state import PassSnapshot
-
     from cktir_flow.layer_a.primitives import SymbolRender
     from cktir_flow.layer_b.semantics_bridge import (
         SemanticGroup,
         SemanticHints,
         apply_group_band_offsets,
     )
+    from cktir_flow.layer_b.snapshot import PassSnapshot
 
     s_a = SymbolRender(
         svg='<g data-ref="M1"/>',
@@ -407,14 +406,14 @@ def test_apply_group_band_offsets_shifts_real_symbol_render_without_attr_error()
         cy=100.0,
     )
     snap = PassSnapshot(
-        pass_name="P4",
+        stage="P4",
         module_name="BAND_SHIFT_TEST",
         placed_devs=(("M1", s_a), ("M2", s_b)),
     )
     hints = SemanticHints(
         groups=(
-            SemanticGroup(name="in_stage", refs=("M1",), order=0),
-            SemanticGroup(name="out_stage", refs=("M2",), order=1),
+            SemanticGroup(id="in_stage", refs=("M1",), order=0),
+            SemanticGroup(id="out_stage", refs=("M2",), order=1),
         )
     )
     out = apply_group_band_offsets(snap, hints, col_pitch=140.0, grid_unit=20)
