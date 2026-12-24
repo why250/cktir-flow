@@ -13,8 +13,7 @@ import cktir_flow
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 
-MAX_LEGACY_SRC_RAW_LOC = 26_250
-MAX_SKETCH_RAW_LOC = 2_000
+MAX_SRC_RAW_LOC = 26_250
 MAX_SKETCH_MODULE_RAW_LOC = 400
 
 ALLOWED_P4_MODULES = frozenset({
@@ -25,7 +24,6 @@ ALLOWED_P4_MODULES = frozenset({
     "p4_orient",
     "p4_parallel_fold",
     "p4_placement",
-    "p4_semantic",
     "p4_side_dock",
 })
 
@@ -109,34 +107,26 @@ def test_src_modules_raw_line_ceiling() -> None:
     assert not offenders, f"Modules exceeding 600 raw lines: {offenders}"
 
 
-def test_src_legacy_raw_loc_budget() -> None:
-    """Enforce frozen legacy src/cktir_flow/ raw LOC ratchet (excluding isolated sketch/ bucket)."""
+def test_src_unified_raw_loc_budget() -> None:
+    """Enforce unified src/cktir_flow/ raw LOC ceiling (<= 26,250) and sketch/ per-module cap (<= 400)."""
     src_root = REPO_ROOT / "src" / "cktir_flow"
     if not src_root.is_dir():
         pytest.skip("Running outside source checkout")
-    legacy_loc = sum(
+    total_loc = sum(
         len(p.read_text(encoding="utf-8").splitlines())
         for p in sorted(src_root.rglob("*.py"))
-        if "sketch" not in p.relative_to(src_root).parts
     )
-    assert legacy_loc <= MAX_LEGACY_SRC_RAW_LOC, (
-        f"Legacy src/cktir_flow/ raw LOC {legacy_loc} exceeds budget {MAX_LEGACY_SRC_RAW_LOC}"
+    assert total_loc <= MAX_SRC_RAW_LOC, (
+        f"Unified src/cktir_flow/ raw LOC {total_loc} exceeds budget {MAX_SRC_RAW_LOC}"
     )
-
-
-def test_sketch_subpackage_loc_and_module_budget() -> None:
-    """Enforce isolated sketch/ micro-kernel LOC budget (<= 2,000 total, <= 400 raw LOC/module)."""
-    sketch_root = REPO_ROOT / "src" / "cktir_flow" / "sketch"
-    if not sketch_root.is_dir():
-        pytest.skip("Running outside source checkout")
-    files = sorted(sketch_root.rglob("*.py"))
-    per_mod = [(str(p.relative_to(sketch_root)), len(p.read_text(encoding="utf-8").splitlines())) for p in files]
-    oversized = [(name, loc) for name, loc in per_mod if loc > MAX_SKETCH_MODULE_RAW_LOC]
-    assert not oversized, f"sketch/ modules exceeding {MAX_SKETCH_MODULE_RAW_LOC} raw lines: {oversized}"
-    total_sketch_loc = sum(loc for _, loc in per_mod)
-    assert total_sketch_loc <= MAX_SKETCH_RAW_LOC, (
-        f"Aggregate sketch/ raw LOC {total_sketch_loc} exceeds budget {MAX_SKETCH_RAW_LOC}"
-    )
+    sketch_root = src_root / "sketch"
+    if sketch_root.is_dir():
+        oversized = [
+            (str(p.relative_to(sketch_root)), len(p.read_text(encoding="utf-8").splitlines()))
+            for p in sorted(sketch_root.rglob("*.py"))
+            if len(p.read_text(encoding="utf-8").splitlines()) > MAX_SKETCH_MODULE_RAW_LOC
+        ]
+        assert not oversized, f"sketch/ modules exceeding {MAX_SKETCH_MODULE_RAW_LOC} raw lines: {oversized}"
 
 
 def test_layer_b_p4_module_allowlist() -> None:

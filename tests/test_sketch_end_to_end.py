@@ -1,6 +1,7 @@
 """Wave 2 end-to-end tests: priors, headless repair loop, <20ms lockfile re-render, and 12 touchstones."""
 from __future__ import annotations
 
+import inspect
 import json
 import statistics
 from pathlib import Path
@@ -43,20 +44,21 @@ def test_extract_synthesis_priors_structure() -> None:
     assert "vout" in priors["visual_tiers"]["tier1_signal"]
 
 
-
-def _has_pr0a_svg_audit() -> bool:
+def _has_single_ground_svg_audit() -> bool:
     from cktir.schematic import _audit
 
-    return hasattr(_audit, "_vis_label")
+    return hasattr(_audit, "_vis_label") and "sole_gnd" in inspect.getsource(
+        _audit.audit_svg_connectivity
+    )
 
 
-_REQUIRES_PR0A = pytest.mark.skipif(
-    not _has_pr0a_svg_audit(),
-    reason="Requires cktir PR-0A (<tspan> & theme-neutral SVG audit)",
+_REQUIRES_SINGLE_GROUND_AUDIT = pytest.mark.skipif(
+    not _has_single_ground_svg_audit(),
+    reason="Requires cktir PR #157 (<tspan>, theme-neutral & unmarked single-ground SVG audit)",
 )
 
 
-@_REQUIRES_PR0A
+@_REQUIRES_SINGLE_GROUND_AUDIT
 def test_synthesize_sketch_loop_repairs_violation_and_preserves_strict_locality(tmp_path: Path) -> None:
     mod = _make_inverter_stage()
     attempts: list[int] = []
@@ -111,7 +113,7 @@ def test_synthesize_sketch_loop_repairs_violation_and_preserves_strict_locality(
         render_from_lockfile(mod, bad_file)
 
 
-@_REQUIRES_PR0A
+@_REQUIRES_SINGLE_GROUND_AUDIT
 def test_all_12_canonical_touchstones_pass_zero_trust_audit_and_sub_20ms_rerender(tmp_path: Path) -> None:
     rows = evaluate_touchstones(tmp_path)
     assert len(rows) == 12

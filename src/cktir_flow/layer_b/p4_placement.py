@@ -6,13 +6,12 @@ from collections import defaultdict, deque
 from cktir.model import Module
 
 from ..config import FlowConfig
-from ..layer_a.primitives import SymbolRender, count_overlaps
+from ..layer_a.primitives import SymbolRender
 from ..layer_c import refine_slots_zero_regression, solve_vertical_jog_milp
 from ..layer_c.bridge_place import align_passive_bridge_chords
 from ..layer_c.corridor_expand import compact_wide_grid_placement
 from ..layer_c.grid_placer import GridSlotPlacementSolver
 from ..layer_c.pin_orientation import optimize_device_orientations, refine_band_x_order
-from ..layer_d.semantic_audit import audit_semantic_readability
 from ..solvers import HighsMilpPlacementSolver
 from .p1_topology import _build_directed_signal_graph
 from .p4_arrays import (
@@ -29,10 +28,7 @@ from .p4_hierarchical import (
     place_connectivity_hierarchical,
 )
 from .p4_orient import _align_horizontal_passives_to_corridors, _align_vertical_channel_pins
-from .p4_semantic import place_from_semantic_plan
-from .plan_complete import complete_partial_semantic_plan
-from .plan_overrides import enforce_plan_align_x
-from .semantic_plan import SemanticLayoutPlan
+from .semantics_bridge import SemanticHints, apply_group_band_offsets
 from .snapshot import PassSnapshot, SymmetryPair
 
 __all__ = [
@@ -279,8 +275,7 @@ def run_p4_placement(
     solver: str = "default",
     config: FlowConfig | None = None,
     hierarchical_mode: str | None = None,
-    semantic_plan: SemanticLayoutPlan | None = None,
-    semantic_pitch_step: int = 0,
+    semantic_hints: SemanticHints | None = None,
 ) -> PassSnapshot:
     """Execute P4: causal DAG column assignment and structured motif/array/bit-slice/testbench/top-chip placement."""
     cfg = config or FlowConfig()
@@ -288,100 +283,19 @@ def run_p4_placement(
     power_rails = set(snap.power_rails)
     ground_rails = set(snap.ground_rails)
 
-    # 0. Explicit coordinate-free semantic layout plan (flat, hierarchical, or mixed placement)
-    if cfg.enable_semantic_plan and semantic_plan is not None and (module.devices or module.instances):
-        eff_plan = semantic_plan
-        if semantic_plan.partial:
-            base_snap = run_p4_placement(
-                module,
-                snap,
-                solver=solver,
-                config=cfg,
-                hierarchical_mode=hierarchical_mode,
-                semantic_plan=None,
-            )
-            merged_base_sym = _merge_symmetry_pairs(base_snap.symmetry_pairs, semantic_plan.symmetry_pairs)
-            if not semantic_plan.placements and (
-                bool(base_snap.box_internal_svg)
-                or (semantic_plan.density == "normal" and not semantic_plan.groups and semantic_pitch_step == 0)
-            ):
-                placed_devs = dict(base_snap.placed_devs)
-                placed_insts = dict(base_snap.placed_insts)
-                if semantic_plan.align_x and not base_snap.box_internal_svg:
-                    enforce_plan_align_x(
-                        placed_devs,
-                        placed_insts,
-                        semantic_plan.align_x,
-                        module,
-                        slot_map={},
-                        grid_unit=int(cfg.grid_unit),
-                    )
-                return base_snap.evolve(
-                    "P4",
-                    placed_devs=tuple(sorted(placed_devs.items())),
-                    symmetry_pairs=merged_base_sym,
-                )
-            eff_plan = complete_partial_semantic_plan(
-                module,
-                semantic_plan,
-                dict(base_snap.placed_devs),
-                dict(base_snap.placed_insts),
-                col_pitch=int(cfg.semantic_plan_col_pitch),
-                row_pitch=int(cfg.semantic_plan_row_pitch),
-                grid_unit=int(cfg.grid_unit),
-            )
-        sem_res = place_from_semantic_plan(
+    # 0. Zero-coordinate SemanticHints: run native P4 placement, merge symmetry pairs, and apply group-band spacing
+    if semantic_hints is not None and (module.devices or module.instances):
+        base_snap = run_p4_placement(
             module,
-            eff_plan,
-            cfg,
-            start_step=semantic_pitch_step,
-            power_rails=power_rails,
-            ground_rails=ground_rails,
-        )
-        merged_sym = _merge_symmetry_pairs(snap.symmetry_pairs, semantic_plan.symmetry_pairs)
-        sem_devs = dict(sem_res.placed_devs)
-        if cfg.enable_semantic_plan_milp and sem_devs and not module.instances:
-            all_rails = power_rails | ground_rails
-            slot_lookup = {s.ref: s for s in eff_plan.placements}
-            override_locked = {
-                s.ref for s in eff_plan.placements if s.is_override_locked() and s.ref in sem_devs
-            }
-            locked_snap = {ref: sem_devs[ref] for ref in override_locked}
-            sym_locked = frozenset(
-                {sp.left_ref for sp in merged_sym}
-                | {sp.right_ref for sp in merged_sym}
-                | override_locked
-                | {
-                    ref
-                    for ref, dev in module.devices.items()
-                    if any(net in module.ports and net not in all_rails for net in dev.pins.values())
-                }
-            )
-            pre_read = audit_semantic_readability(module, sem_devs, power_rails, ground_rails)
-            milp_sem = solve_vertical_jog_milp(
-                module, sem_devs, all_rails, solver_mode=solver, config=cfg, bias_locked_refs=sym_locked
-            )
-            if count_overlaps([sr.bbox for sr in milp_sem.placed_devs.values()]) == 0:
-                post_read = audit_semantic_readability(module, milp_sem.placed_devs, power_rails, ground_rails)
-                if post_read.passed or not pre_read.passed:
-                    sem_devs = dict(milp_sem.placed_devs)
-            sem_insts = dict(sem_res.placed_insts)
-            _align_vertical_channel_pins(module, sem_devs, sem_insts, slot_lookup, power_rails, ground_rails)
-            _align_horizontal_passives_to_corridors(module, sem_devs, sem_insts, slot_lookup, power_rails, ground_rails)
-            for ref, locked_sym in locked_snap.items():
-                sem_devs[ref] = locked_sym
-            if eff_plan.align_x:
-                enforce_plan_align_x(
-                    sem_devs, sem_insts, eff_plan.align_x, module, slot_map=slot_lookup, grid_unit=int(cfg.grid_unit)
-                )
-        return _evolve_p4(
             snap,
-            sem_res.col_map,
-            placed_devs=sem_devs,
-            placed_insts=dict(sem_res.placed_insts),
-            strategy="semantic_plan_v1",
-            symmetry_pairs=merged_sym,
+            solver=solver,
+            config=cfg,
+            hierarchical_mode=hierarchical_mode,
+            semantic_hints=None,
         )
+        merged_sym = _merge_symmetry_pairs(base_snap.symmetry_pairs, semantic_hints.symmetry_pairs)
+        spaced = apply_group_band_offsets(base_snap, semantic_hints, grid_unit=int(cfg.grid_unit))
+        return spaced.evolve("P4", symmetry_pairs=merged_sym)
 
     specialized = _dispatch_specialized_placement(
         module, snap, col_map, power_rails, ground_rails, cfg, hierarchical_mode

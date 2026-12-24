@@ -234,7 +234,7 @@ def test_golden_diff_critic_airgap_grounding_and_triage(tmp_path: Path) -> None:
 
     queue = json.loads((triage_out / "sidecar_plan_queue.json").read_text(encoding="utf-8"))
     assert queue["items"][0]["circuit_id"] == "cal_04"
-    assert "generate_semantic_plan.py" in queue["items"][0]["command_template"]
+    assert "synthesize_sketch.py" in queue["items"][0]["command_template"]
 
     # Triage rejects min_support < 3
     with pytest.raises(ValueError, match="min_support >= 3"):

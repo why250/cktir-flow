@@ -21,8 +21,6 @@ Follow the canonical ecosystem workflow in [`why250/cktir/docs/development-workf
 
 Changes to the following paths are never Docs-only and must run their contract and CI checks:
 
-- `docs/semantic-layout-plan-prompt.md` (requires `python scripts/build_semantic_prompt.py --check`)
-- `src/cktir_flow/data/*.json`
 - `pyproject.toml` (version, `cktir` compatibility bound, 5 entry points)
 - `.github/workflows/**`
 
@@ -30,7 +28,6 @@ Changes to the following paths are never Docs-only and must run their contract a
 
 - **L1 (lint, unit & prompt sync)**:
   - `ruff check src tests scripts`
-  - `python scripts/build_semantic_prompt.py --check`
   - `pytest -n 2 -q -rs`
 - **L2 / L3 (host bridge & SAR12 strict audit)**:
   - `CKTIR_REQUIRE_FLOW_BRIDGES=1 pytest -q -rs ./_cktir_host/tests/test_flow_bridge_integration.py`

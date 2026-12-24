@@ -80,24 +80,12 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
             continue
         golden_svg = svg_path.read_text(encoding="utf-8")
 
-        cand_plan = CURATED_CALIBRATION_PLANS.get(spec.circuit_id)
-        mod_refs = set(mod.devices.keys()) | {f"inst:{k}" for k in mod.instances}
-        sem_plan = None
-        if cand_plan is not None:
-            plan_refs = {str(p["ref"]) for p in cand_plan.get("placements", []) if isinstance(p, dict) and "ref" in p}
-            is_partial = bool(cand_plan.get("partial", False))
-            if (is_partial and plan_refs and plan_refs <= mod_refs) or (not is_partial and plan_refs == mod_refs):
-                sem_plan = cand_plan
-
         theme_svgs: dict[str, str] = {}
         classic_res = None
         classic_snap = None
         for theme in THEMES:
             comp = FlowSchematicCompiler(FlowConfig(theme=theme))
             kwargs: dict[str, object] = {"solver": "flow"}
-            if sem_plan is not None:
-                kwargs["semantic_plan"] = sem_plan
-                kwargs["strict_semantic_plan"] = True
             if theme == "classic":
                 classic_snap, res = comp.compile_with_snapshot(mod, **kwargs)  # type: ignore[arg-type]
                 classic_res = res
@@ -127,13 +115,6 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
         pair = eval_res.entries[0]
 
         strategy = "flow_auto"
-        if sem_plan is not None:
-            schema = sem_plan.get("schema")
-            strategy = (
-                "semantic_plan_v3"
-                if schema == "semantic-layout-plan-v3"
-                else ("semantic_plan_v2" if schema == "semantic-layout-plan-v2" else "semantic_plan_v1")
-            )
 
         records.append(
             {

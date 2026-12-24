@@ -3,7 +3,7 @@
 
 Consumes Stage 1 `golden-diff-cluster-v1` output and strictly separates:
   - Track A (single-circuit or below-threshold macro intent, `support_count < min_support`
-    or `recommended_track == "sidecar_plan"`): queued for `scripts/generate_semantic_plan.py`
+    or `recommended_track == "sidecar_plan"`): queued for `scripts/synthesize_sketch.py`
     with zero compiler source changes.
   - Track B (cross-circuit recurring defects, `support_count >= min_support` and
     `recommended_track == "algorithm"`): emitted as structured `algo-ticket-v1` JSON tickets
@@ -136,7 +136,7 @@ def triage_golden_clusters(
                         ),
                         "invariant_violated": invariant,
                         "command_template": (
-                            f"python scripts/generate_semantic_plan.py <path-to-{cid}.sp> "
+                            f"python scripts/synthesize_sketch.py <path-to-{cid}.sp> "
                             f"-o {cid}.plan.json --render-svg {cid}.svg"
                         ),
                     }
@@ -192,7 +192,7 @@ def triage_golden_clusters(
         for item in sidecar_queue:
             md_lines.append(
                 f"| `{item['circuit_id']}` | `{item['source_cluster_id']}` | {item['support_count']} | "
-                "`scripts/generate_semantic_plan.py` |"
+                "`scripts/synthesize_sketch.py` |"
             )
         md_lines.append("")
 

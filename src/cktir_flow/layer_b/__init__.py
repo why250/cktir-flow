@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from contextlib import suppress
-from typing import Any
 
 from cktir.model import Module
 from cktir.schematic import CompiledSchematic
@@ -18,7 +17,7 @@ from ..layer_c.congestion_feedback import (
 from ..layer_c.joint_milp_2d import solve_joint_2d_milp
 from ..layer_c.sugiyama_sweep import minimize_column_crossings_barycenter
 from ..layer_c.vpsc_legalize import legalize_2d_vpsc
-from ..layer_d import audit_page, audit_semantic_readability
+from ..layer_d import audit_page
 from .candidates import choose_candidate
 from .p1_topology import run_p1_topology
 from .p2_symmetry import run_p2_symmetry
@@ -40,14 +39,7 @@ from .p4_side_dock import (
 )
 from .p6_closure import run_p6_closure
 from .p7_annotate import run_p7_annotate
-from .semantic_plan import (
-    SEMANTIC_PLAN_SCHEMA,
-    SemanticDeviceSlot,
-    SemanticLayoutPlan,
-    SemanticPlanError,
-    SemanticRails,
-    parse_semantic_plan,
-)
+from .semantics_bridge import SemanticHints, project_hints_to_core_module
 from .snapshot import FoldedArrayBank, FoldedArrayGroup, ParallelFoldGroup, PassSnapshot, QuotientBox, SymmetryPair
 
 
@@ -134,8 +126,7 @@ def _run_p4_to_p7(
     cfg: FlowConfig,
     hierarchical_mode: str | None = None,
     enable_bus_corridors: bool = True,
-    semantic_plan: SemanticLayoutPlan | None = None,
-    semantic_pitch_step: int = 0,
+    semantic_hints: SemanticHints | None = None,
 ) -> tuple[PassSnapshot, CompiledSchematic]:
     s4 = run_p4_placement(
         canon,
@@ -143,15 +134,12 @@ def _run_p4_to_p7(
         solver=solver,
         config=cfg,
         hierarchical_mode=hierarchical_mode,
-        semantic_plan=semantic_plan,
-        semantic_pitch_step=semantic_pitch_step,
+        semantic_hints=semantic_hints,
     )
     s4_base = s4
     post_p4_applied = False
-    has_explicit_slots = semantic_plan is not None and bool(semantic_plan.placements)
     if (
-        not has_explicit_slots
-        and cfg.enable_sugiyama_sweep
+        cfg.enable_sugiyama_sweep
         and s4.placed_devs
         and not canon.instances
         and not s4.box_internal_svg
@@ -169,8 +157,7 @@ def _run_p4_to_p7(
             post_p4_applied = True
 
     if (
-        not has_explicit_slots
-        and cfg.enable_joint_milp_2d
+        cfg.enable_joint_milp_2d
         and s4.placed_devs
         and not canon.instances
         and not s4.box_internal_svg
@@ -199,7 +186,7 @@ def _run_p4_to_p7(
                 {},
                 set(snap4.power_rails),
                 set(snap4.ground_rails),
-                locked_refs=frozenset(s.ref for s in semantic_plan.placements if s.is_override_locked()) if semantic_plan is not None else frozenset(),
+                locked_refs=frozenset(),
             )
             aligned_tuple = tuple(sorted(aligned_devs.items()))
             if aligned_tuple != snap4.placed_devs:
@@ -211,13 +198,10 @@ def _run_p4_to_p7(
             max_stub_span_x=max_stub_span_x,
             config=cfg,
             enable_bus_corridors=enable_bus_corridors,
-            forced_stub_nets=(semantic_plan.net_hints.stub_nets if semantic_plan is not None else ()),
-            net_hints=(semantic_plan.net_hints if semantic_plan is not None else None),
+            forced_stub_nets=(semantic_hints.stub_nets if semantic_hints is not None else ()),
+            semantic_hints=semantic_hints,
             preferred_port_sides=(
-                semantic_plan.port_sides_map() if semantic_plan is not None and semantic_plan.port_sides else None
-            ),
-            preferred_port_anchors=(
-                semantic_plan.port_anchors_map() if semantic_plan is not None and semantic_plan.port_anchors else None
+                semantic_hints.port_sides_map() if semantic_hints is not None and semantic_hints.port_sides else None
             ),
         )
         return run_p7_annotate(canon, s6_loc, dc_op=dc_op, config=cfg)
@@ -232,8 +216,7 @@ def _run_p4_to_p7(
 
     # Bounded P6 routing-congestion & 2D VPSC defect repair for flat auto-flow placements
     if (
-        not has_explicit_slots
-        and cfg.enable_congestion_feedback
+        cfg.enable_congestion_feedback
         and not canon.instances
         and s4.placed_devs
     ):
@@ -336,8 +319,7 @@ def run_layer_b_pipeline(
     instance_prefix: str = "",
     max_stub_span_x: float | None = None,
     config: FlowConfig | None = None,
-    semantic_plan: Mapping[str, Any] | SemanticLayoutPlan | None = None,
-    strict_semantic_plan: bool = False,
+    semantic_hints: SemanticHints | None = None,
 ) -> tuple[PassSnapshot, CompiledSchematic]:
     """Execute the full immutable P1 -> P7 Layer B compilation pipeline."""
     cfg = config or FlowConfig()
@@ -345,111 +327,6 @@ def run_layer_b_pipeline(
 
     canon = fold_module_arrays(canonicalize_module(module))
     resolved_dc = _instance_dc_op(dc_op, instance_prefix)
-
-    raw_plan = semantic_plan if semantic_plan is not None else canon.hints.get("semantic_plan")
-    if raw_plan is not None and cfg.enable_semantic_plan and (canon.devices or canon.instances):
-        parsed_plan: SemanticLayoutPlan | None = None
-        try:
-            parsed_plan = parse_semantic_plan(
-                raw_plan,
-                canon.devices.keys(),
-                valid_instance_refs=canon.instances.keys(),
-                module=canon,
-            )
-        except SemanticPlanError:
-            if strict_semantic_plan:
-                raise
-            parsed_plan = None
-
-        if parsed_plan is not None:
-            is_anchor_free = parsed_plan.partial and not parsed_plan.placements
-            if is_anchor_free:
-                from .semantics_bridge import project_plan_to_core_module
-
-                af_folds = detect_parallel_fold_groups(canon, min_count=cfg.parallel_fold_min_count) if cfg.fold_parallel_fingers else ()
-                af_work = build_folded_module(canon, af_folds) if af_folds else canon
-                af_dummies = detect_dummy_devices(af_work) if cfg.isolate_dummy_devices else frozenset()
-                af_nodum = build_active_core_module(af_work, af_dummies) if af_dummies else af_work
-                af_taps, af_tap_ports = detect_tap_devices(af_nodum) if cfg.isolate_tap_devices else (frozenset(), frozenset())
-                target_mod = build_core_without_taps(af_nodum, af_taps, af_tap_ports)
-                eff_sem_plan = project_plan_to_core_module(parsed_plan, target_mod)
-            else:
-                af_folds, af_work, af_dummies, af_taps, af_tap_ports = (), canon, frozenset(), frozenset(), frozenset()
-                target_mod, eff_sem_plan = canon, parsed_plan
-
-            s1_raw = run_p1_topology(target_mod)
-            if not eff_sem_plan.rails.is_empty:
-                p_add = frozenset(eff_sem_plan.rails.power)
-                g_add = frozenset(eff_sem_plan.rails.ground)
-                m_exc = frozenset(eff_sem_plan.rails.mid)
-                s1_raw = s1_raw.evolve(
-                    "P1",
-                    power_rails=(p_add if p_add else s1_raw.power_rails) - g_add - m_exc,
-                    ground_rails=(g_add if g_add else s1_raw.ground_rails) - p_add - m_exc,
-                )
-            if eff_sem_plan.net_hints.feedback_nets:
-                all_s1_rails = s1_raw.power_rails | s1_raw.ground_rails
-                fb_add = frozenset(n for n in eff_sem_plan.net_hints.feedback_nets if n not in all_s1_rails)
-                if fb_add:
-                    s1_raw = s1_raw.evolve("P1", feedback_cuts=s1_raw.feedback_cuts | fb_add)
-            s2_raw = run_p2_symmetry(target_mod, s1_raw)
-            if eff_sem_plan.symmetry_pairs:
-                merged_p2 = list(s2_raw.symmetry_pairs)
-                seen_p2 = {frozenset((sp.left_ref, sp.right_ref)) for sp in merged_p2}
-                for left_ref, right_ref in eff_sem_plan.symmetry_pairs:
-                    key = frozenset((left_ref, right_ref))
-                    if key not in seen_p2:
-                        seen_p2.add(key)
-                        merged_p2.append(SymmetryPair(left_ref=left_ref, right_ref=right_ref, kind="semantic"))
-                if len(merged_p2) != len(s2_raw.symmetry_pairs):
-                    s2_raw = s2_raw.evolve("P2", symmetry_pairs=tuple(merged_p2))
-            s3_raw = run_p3_boxing(target_mod, s2_raw)
-            last_audit: dict[str, int] = {}
-            for retry_step in (0, 2):
-                cand = _run_p4_to_p7(
-                    target_mod,
-                    s3_raw,
-                    dc_op=resolved_dc,
-                    solver=solver,
-                    max_stub_span_x=max_stub_span_x,
-                    cfg=cfg,
-                    semantic_plan=eff_sem_plan,
-                    semantic_pitch_step=retry_step,
-                )
-                if af_dummies:
-                    cand = attach_dummy_dock(build_core_without_taps(af_work, af_taps, af_tap_ports), af_dummies, cand[0], cand[1], config=cfg)
-                if af_taps:
-                    cand = attach_tap_dock(af_work, af_taps, af_tap_ports, cand[0], cand[1], config=cfg)
-                if af_folds:
-                    cand = apply_parallel_fold_postprocess(canon, cand[0], cand[1], af_folds, config=cfg)
-                last_audit = audit_page(cand[1], canon)
-                last_audit["device_overlaps"] = int(cand[1].metrics.device_overlaps)
-                last_audit["wire_device_crossings"] = int(cand[1].metrics.wire_device_crossings)
-                last_audit["label_collisions"] = int(cand[1].metrics.label_collisions)
-                if bool(cand[1].metrics.hard_gates_passed) and all(v == 0 for v in last_audit.values()):
-                    if strict_semantic_plan and (cand[0].placed_devs or eff_sem_plan.signal_paths):
-                        sem_rep = audit_semantic_readability(
-                            canon,
-                            dict(cand[0].placed_devs),
-                            set(cand[0].power_rails),
-                            set(cand[0].ground_rails),
-                            placed_insts=dict(cand[0].placed_insts),
-                            sym_pairs=eff_sem_plan.symmetry_pairs,
-                            signal_paths=eff_sem_plan.signal_paths,
-                        )
-                        if not sem_rep.passed:
-                            raise SemanticPlanError(
-                                "semantic_readability_failed",
-                                f"Semantic plan failed readability audit: {sem_rep.to_dict()}",
-                                details=sem_rep.to_dict(),
-                            )
-                    return cand
-            if strict_semantic_plan:
-                raise SemanticPlanError(
-                    "hard_gate_failed",
-                    f"Semantic plan failed Layer D hard gates after pitch retry: {last_audit}",
-                    details={"audit": last_audit},
-                )
 
     fold_groups = (
         detect_parallel_fold_groups(canon, min_count=cfg.parallel_fold_min_count)
@@ -463,8 +340,33 @@ def run_layer_b_pipeline(
         detect_tap_devices(core_sans_dummies) if cfg.isolate_tap_devices else (frozenset(), frozenset())
     )
     core_mod = build_core_without_taps(core_sans_dummies, tap_refs, tap_only_ports)
+    eff_hints = project_hints_to_core_module(semantic_hints, core_mod) if semantic_hints is not None else None
     s1 = run_p1_topology(core_mod)
+    if eff_hints is not None and not eff_hints.rails.is_empty:
+        p_add = frozenset(eff_hints.rails.power)
+        g_add = frozenset(eff_hints.rails.ground)
+        m_exc = frozenset(eff_hints.rails.mid)
+        s1 = s1.evolve(
+            "P1",
+            power_rails=(p_add if p_add else s1.power_rails) - g_add - m_exc,
+            ground_rails=(g_add if g_add else s1.ground_rails) - p_add - m_exc,
+        )
+    if eff_hints is not None and eff_hints.feedback_nets:
+        all_s1_rails = s1.power_rails | s1.ground_rails
+        fb_add = frozenset(n for n in eff_hints.feedback_nets if n not in all_s1_rails)
+        if fb_add:
+            s1 = s1.evolve("P1", feedback_cuts=s1.feedback_cuts | fb_add)
     s2 = run_p2_symmetry(core_mod, s1)
+    if eff_hints is not None and eff_hints.symmetry_pairs:
+        merged_p2 = list(s2.symmetry_pairs)
+        seen_p2 = {frozenset((sp.left_ref, sp.right_ref)) for sp in merged_p2}
+        for left_ref, right_ref in eff_hints.symmetry_pairs:
+            key = frozenset((left_ref, right_ref))
+            if key not in seen_p2:
+                seen_p2.add(key)
+                merged_p2.append(SymmetryPair(left_ref=left_ref, right_ref=right_ref, kind="semantic"))
+        if len(merged_p2) != len(s2.symmetry_pairs):
+            s2 = s2.evolve("P2", symmetry_pairs=tuple(merged_p2))
     s3 = run_p3_boxing(core_mod, s2)
 
     primary = _run_p4_to_p7(
@@ -474,6 +376,7 @@ def run_layer_b_pipeline(
         solver=solver,
         max_stub_span_x=max_stub_span_x,
         cfg=cfg,
+        semantic_hints=eff_hints,
     )
     if dummy_refs:
         dummy_target = build_core_without_taps(work_mod, tap_refs, tap_only_ports)
@@ -533,15 +436,10 @@ __all__ = [
     "ParallelFoldGroup",
     "PassSnapshot",
     "QuotientBox",
-    "SEMANTIC_PLAN_SCHEMA",
-    "SemanticDeviceSlot",
-    "SemanticLayoutPlan",
-    "SemanticPlanError",
-    "SemanticRails",
+    "SemanticHints",
     "SymmetryPair",
     "canonicalize_module",
     "choose_candidate",
-    "parse_semantic_plan",
     "run_layer_b_pipeline",
     "run_p1_topology",
     "run_p2_symmetry",

@@ -201,9 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     mod = load_root_module(args.netlist)
     if mod is None:
         raise SystemExit(f"Failed to load root module from {args.netlist}")
-    plan = json.loads(args.plan.read_text(encoding="utf-8")) if args.plan else None
-
-    snap, res = FlowSchematicCompiler().compile_with_snapshot(mod, semantic_plan=plan)
+    snap, res = FlowSchematicCompiler().compile_with_snapshot(mod)
     if args.out_svg:
         args.out_svg.parent.mkdir(parents=True, exist_ok=True)
         args.out_svg.write_text(res.svg, encoding="utf-8")

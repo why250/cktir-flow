@@ -4,7 +4,6 @@ from __future__ import annotations
 import importlib.util
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
 
 from cktir.model import Module
 from cktir.motifs import classify_rails
@@ -12,7 +11,7 @@ from cktir.schematic import CompiledSchematic
 
 from .config import GRID_UNIT, FlowConfig
 from .layer_a import GeometricBox, build_device_box, build_instance_box
-from .layer_b import PassSnapshot, SemanticLayoutPlan, run_layer_b_pipeline
+from .layer_b import PassSnapshot, run_layer_b_pipeline
 
 # Accept host CLI default ("grid") as well as flow-native solver names.
 SUPPORTED_SOLVERS: frozenset[str] = frozenset({"default", "flow", "grid", "milp", "fast"})
@@ -252,8 +251,6 @@ class FlowSchematicCompiler:
         solver: str = "default",
         instance_prefix: str = "",
         max_stub_span_x: float | None = None,
-        semantic_plan: Mapping[str, Any] | SemanticLayoutPlan | None = None,
-        strict_semantic_plan: bool = False,
         use_cktir_semantics: bool = False,
     ) -> tuple[PassSnapshot, CompiledSchematic]:
         """Execute Layer A -> Layer B (P1..P7) -> Layer D and return both PassSnapshot and CompiledSchematic."""
@@ -265,12 +262,11 @@ class FlowSchematicCompiler:
         if s_key == "milp" and not has_highspy():
             raise RuntimeError("solver='milp' requested, but 'highspy' is not installed.")
 
-        # Optional cktir.semantics -> semantic-layout-plan-v3 seeding (explicit semantic_plan always wins)
-        effective_plan = semantic_plan
-        if effective_plan is None and use_cktir_semantics:
-            from .layer_b.semantics_bridge import seed_plan_from_semantics
+        effective_hints = None
+        if use_cktir_semantics:
+            from .layer_b.semantics_bridge import seed_hints_from_semantics
 
-            effective_plan = seed_plan_from_semantics(module)
+            effective_hints = seed_hints_from_semantics(module)
         # Layer B (P1 -> P7) + Layer D full audit (single-pass when candidate_search_k == 1)
         if self.config.candidate_search_k <= 1:
             return run_layer_b_pipeline(
@@ -280,8 +276,7 @@ class FlowSchematicCompiler:
                 instance_prefix=instance_prefix,
                 max_stub_span_x=max_stub_span_x,
                 config=self.config,
-                semantic_plan=effective_plan,
-                strict_semantic_plan=strict_semantic_plan,
+                semantic_hints=effective_hints,
             )
 
         from .layer_b.candidates import (
@@ -300,8 +295,7 @@ class FlowSchematicCompiler:
                 instance_prefix=instance_prefix,
                 max_stub_span_x=max_stub_span_x,
                 config=cand_cfg,
-                semantic_plan=effective_plan,
-                strict_semantic_plan=strict_semantic_plan,
+                semantic_hints=effective_hints,
             )
             results.append(CandidateResult(label, cand_cfg, snap, comp, compute_combined_score(comp)))
         best = select_best_candidate(results)
@@ -315,8 +309,6 @@ class FlowSchematicCompiler:
         solver: str = "default",
         instance_prefix: str = "",
         max_stub_span_x: float | None = None,
-        semantic_plan: Mapping[str, Any] | SemanticLayoutPlan | None = None,
-        strict_semantic_plan: bool = False,
         use_cktir_semantics: bool = False,
     ) -> CompiledSchematic:
         """Compile a coordinate-free CktIR Module into a zero-trust audited schematic."""
@@ -326,8 +318,6 @@ class FlowSchematicCompiler:
             solver=solver,
             instance_prefix=instance_prefix,
             max_stub_span_x=max_stub_span_x,
-            semantic_plan=semantic_plan,
-            strict_semantic_plan=strict_semantic_plan,
             use_cktir_semantics=use_cktir_semantics,
         )
         return compiled
@@ -337,8 +327,6 @@ class FlowSchematicCompiler:
         module: Module,
         *,
         solver: str = "default",
-        semantic_plan: Mapping[str, Any] | SemanticLayoutPlan | None = None,
-        strict_semantic_plan: bool = False,
         use_cktir_semantics: bool = False,
     ) -> ModuleGeometryPlan:
         """Return complete, deterministic module placement and routed wire-segment geometry.
@@ -350,8 +338,6 @@ class FlowSchematicCompiler:
         snap, _ = self.compile_with_snapshot(
             module,
             solver=solver,
-            semantic_plan=semantic_plan,
-            strict_semantic_plan=strict_semantic_plan,
             use_cktir_semantics=use_cktir_semantics,
         )
         return geometry_plan_from_snapshot(module, snap, grid_step=float(self.config.grid_unit))
