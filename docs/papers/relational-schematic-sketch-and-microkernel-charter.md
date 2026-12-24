@@ -132,11 +132,12 @@ To prevent LLM arithmetic errors on eccentric device pins while preserving full 
 2. **`mirror(id, source_id, symmetry_x)`** — Constructs the exact dihedral reflection of a device or an entire `branch` across vertical axis $x = \text{symmetry\_x}$ (reflecting coordinates and toggling `R0 <-> MY`). Guarantees zero-asymmetry differential pairs, folded cores, and regenerative latches by construction.
 3. **`place(ref, at | align_pin, orient)`** — Places an individual cross-stage device (e.g., a rotated compensation capacitor) or port either at an explicit lattice point or locked relative to an existing pin via `align_pin=(pin, target_ref_pin, dx, dy)`.
 4. **`rail(net, role="power"|"ground", y, x_span, marker_x)`** — Emits a horizontal `VDD` or `VSS` supply bus with supply/ground marker anchored at `(marker_x, y)` and automatically generates vertical tap drops to aligned same-net terminals.
-5. **`route(net, kind="direct"|"ortho"|"trunk"|"diode", ...)`** — Encodes explicit wire homotopy without opaque global maze routing:
+5. **`route(net, kind="direct"|"ortho"|"trunk"|"diode"|"corridor", ...)`** — Encodes explicit wire homotopy without opaque global maze routing:
    - `direct(a, b)`: permits only a 0-bend straight line or an unobstructed 1-bend L-route (refuses multi-bend detours);
    - `ortho(a, b, via=[...])`: explicit lattice waypoints for parallel folding tracks, compensation loops, and return corridors;
    - `trunk(axis, coord, taps=[...])`: shared common-gate horizontal line or centered tail T-bar with explicit tap junctions;
-   - `diode(ref, side="above"|"below"|"inner")`: textbook Tier-2 local drain-gate closure loop (`D == G`).
+   - `diode(ref, side="above"|"below"|"inner")`: textbook Tier-2 local drain-gate closure loop (`D == G`);
+   - `corridor(a, b, side="auto"|"top"|"bottom"|"left"|"right", pad_grids=4, max_bends=4)`: single-net bounded read-only obstacle detour on $10\mathbb{Z}^2$ searching strictly within the endpoint envelope expanded by `pad_grids` (or an outer perimeter feedback corridor 30–40 units past placed keepouts) while treating all placed devices, foreign pins, and existing wires as frozen read-only obstacles (preserving Strict Locality with zero rip-up).
 6. **`stub(pin, net, dir, length=20)`** — Declares an intentional Tier-3 pin-local lead terminating in a bound net label (suppressing cluttering cross-sheet bias wires while retaining full electrical equivalence).
 
 ### 4.2 Constructive Invariant Guard (Strict Locality)
@@ -163,7 +164,8 @@ Label placement runs **strictly after** `1-WL SVS == equal` and `0` wire/body de
 Realizing the target architecture requires only three minimal, backward-compatible extensions in `why250/cktir` (`API_VERSION = 2`, zero breaking changes):
 
 1. **Theme-Neutral & `<tspan>`-Aware Zero-Trust SVG Audit (`why250/cktir`: `src/cktir/schematic/_audit.py:audit_svg_connectivity`):**
-   - Replace flat `child.text` reads (lines `94, 110, 123`) with recursive text extraction (`"".join(child.itertext()).strip()`), optionally cross-checked against canonical `data-net` / `data-port` attributes, so mathematically typeset `<tspan>` subscripts audit accurately.
+   - Lands first as **Wave 0** (`<= +22` net non-blank LOC within `cktir` Ring-1 `9,207 / 9,240`).
+   - Replace flat `child.text` reads (lines `94, 110, 123`) with recursive text extraction (`"".join(child.itertext()).strip()`), honoring optional `data-net` / `data-port` attributes only when anti-spoofing visible-text consistency holds (`attr.replace("_", "") == visible.replace("_", "")`), so mathematically typeset `<tspan>` subscripts audit accurately without enabling hidden-attribute spoofing.
    - Recognize semantic SVG classes—pill-free bound net stubs (`class="net-stub"` anchored on a segment endpoint within tolerance), monochrome supply rails (`class="power-rail"` / `class="rail power"`), and hollow-circle ports (`class="port"` / `class="port-badge"`)—while keeping legacy `#ecfeff` / `#dc2626` matching for full backward compatibility.
 2. **Structured Synthesis Priors (`cktir.schematic.api.classify_visual_nets` + Motifs + Port Roles):**
    - Combine existing `VisualNetTiers` (Tier-1 solid signal nets, Tier-2 self micro-ties, Tier-3 rail/bias stubs) with `cktir.motifs.detect_motifs` and topological port-role classification (`signal_in`, `signal_out`, `bias_in`, `rail`) as the deterministic structured context passed to Frontend B.
@@ -178,8 +180,9 @@ Realizing the target architecture requires only three minimal, backward-compatib
    - Prototype and validate the entire micro-kernel inside a self-contained subpackage (`6–7` cohesive modules, target `< 2,000` total raw LOC, `<= 400` raw LOC/module, zero runtime dependencies beyond `cktir>=4.1.0` and Python stdlib).
    - Keep existing `Layer B/C` passes and the full regression test suite untouched during exploration so all comparisons are strictly apples-to-apples.
 2. **Zero-Bloat LOC Ratchet & Staged Retirement:**
-   - Current baseline footprint is **`25,902 / 26,250` raw LOC** (`tests/test_packaging_hygiene.py:MAX_SRC_RAW_LOC`).
-   - Once `src/cktir_flow/sketch/` demonstrates parity across flat and hierarchical modules, retire the legacy ordinal plan stack (`semantic_plan.py` `551` + `semantic_plan_io.py` `92` + `p4_semantic.py` `367` + `plan_overrides.py` `339` + `plan_flows.py` `110` + `rulebook.py` `164` = **`1,623` measured raw LOC**), driving steady-state `src/cktir_flow/` core size **downward** while keeping Ring 2 frozen and Ring 3 hosted in `why250/cktir-eda`.
+   - Current baseline footprint is **`25,902 / 26,250` raw LOC** (`tests/test_packaging_hygiene.py:MAX_SRC_RAW_LOC`), leaving only `348` raw LOC of headroom.
+   - During dual-stack coexistence, enforce a **dual-bucket transitional hygiene ratchet**: `MAX_LEGACY_SRC_RAW_LOC = 26_250` (covering `src/cktir_flow/` excluding `sketch/`, preventing legacy pipeline growth) plus `MAX_SKETCH_RAW_LOC = 2_000` (with `<= 400` raw LOC/module for `src/cktir_flow/sketch/`).
+   - Once `src/cktir_flow/sketch/` demonstrates parity across flat and hierarchical modules, retire the legacy ordinal plan stack (`semantic_plan.py` `551` + `semantic_plan_io.py` `92` + `p4_semantic.py` `367` + `plan_overrides.py` `339` + `plan_flows.py` `110` + `rulebook.py` `164` = **`1,623` measured raw LOC**) and collapse back to the unified `MAX_SRC_RAW_LOC <= 26_250` ceiling, driving steady-state `src/cktir_flow/` core size **downward** while keeping Ring 2 frozen and Ring 3 hosted in `why250/cktir-eda`.
 3. **Apache-2.0 Clean-Room & Anti-Patch Discipline:**
    - All geometry constants, symbol paths, typography logic, and algorithms are authored strictly clean-room under Apache-2.0 from first-principles mathematics and public engineering conventions.
    - Maintain strict anti-patch invariants (`tests/test_packaging_hygiene.py:test_anti_patch_guardrails_no_benchmark_special_cases`): zero circuit-ID branches, zero narrow device-count hacks, and strict isolation of blind held-out splits (`heldout=49` in `why250/cktir-golden-schematics`).
