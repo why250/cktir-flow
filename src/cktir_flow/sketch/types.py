@@ -13,7 +13,7 @@ Orient = Literal["R0", "MY", "R90", "R180", "R270", "MX"]
 Point = tuple[int, int]
 Segment = tuple[int, int, int, int]
 BBox = tuple[int, int, int, int]
-ViolationCode = Literal["OFF_LATTICE_COORD", "KEEP_OUT_COLLISION", "FOREIGN_BODY_OR_PIN_CROSSING", "UNDECLARED_WIRE_SHORT_OR_TAP", "SVS_NET_DIFF", "CORRIDOR_UNROUTABLE"]
+ViolationCode = Literal["OFF_LATTICE_COORD", "KEEP_OUT_COLLISION", "FOREIGN_BODY_OR_PIN_CROSSING", "UNDECLARED_WIRE_SHORT_OR_TAP", "SVS_NET_DIFF", "CORRIDOR_UNROUTABLE", "SCHEMA_ERROR"]
 
 def _pt(v: Any) -> Point:
     return (int(v[0]), int(v[1]))
