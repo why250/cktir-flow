@@ -172,6 +172,45 @@ def _compile_recursive_submodules(
     return compiled_subs
 
 
+def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Module, dc_op: dict[str, float] | None) -> int:
+    from dataclasses import asdict, replace
+
+    from . import sketch as sk
+    geom_path, sketch_path, save_lock = args.geom, args.sketch, args.save_lock
+    if (geom_path and sketch_path) or args.plan is not None or (save_lock is not None and sketch_path is None):
+        print("error: --geom/--sketch are mutually exclusive with each other and --plan (--save-lock requires --sketch)", file=sys.stderr)
+        return 2
+    viols: tuple[Any, ...] = ()
+    try:
+        if geom_path is not None:
+            page = sk.render_from_lockfile(module, geom_path, dc_op=dc_op)
+        else:
+            spec = sk.sketch_spec_from_dict(json.loads(sketch_path.read_text(encoding="utf-8")))
+            lock, c_viols = sk.compile_sketch(module, spec)
+            viols = c_viols + sk.audit_sketch_lock(module, lock)
+            if args.strict and viols:
+                print(json.dumps({"module": module.name, "violations": [asdict(v) for v in viols]}, ensure_ascii=False) if args.json else f"error: sketch guard failed ({len(viols)} violations)", file=sys.stdout if args.json else sys.stderr)
+                return 2
+            lock = replace(lock, labels=sk.solve_cohort_labels(lock, port_nets=frozenset(module.ports)))
+            if save_lock is not None:
+                save_lock.parent.mkdir(parents=True, exist_ok=True)
+                save_lock.write_text(json.dumps(lock.to_dict(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            page = sk.render_sketch_svg(module, lock, dc_op=dc_op)
+    except Exception as exc:
+        print(json.dumps({"module": module.name, "error": str(exc)}, ensure_ascii=False) if args.json else f"error: {exc}", file=sys.stdout if args.json else sys.stderr)
+        return 2
+    svg_out = args.output if (args.output is not None or args.html is not None) else Path(f"{input_path.stem}.svg")
+    if svg_out is not None:
+        svg_out.parent.mkdir(parents=True, exist_ok=True)
+        svg_out.write_text(page.svg, encoding="utf-8")
+    if args.html is not None:
+        args.html.parent.mkdir(parents=True, exist_ok=True)
+        args.html.write_text(build_static_html(module, page, source_label=input_path.name, theme=args.theme), encoding="utf-8")
+    summary = {"module": module.name, "mode": "geom" if geom_path else "sketch", "violations": len(viols), "svg": str(svg_out) if svg_out else None, "html": str(args.html) if args.html else None, "lock": str(save_lock or geom_path) if (save_lock or geom_path) else None}
+    print(json.dumps(summary, ensure_ascii=False) if args.json else f"{module.name} mode={summary['mode']} violations={len(viols)} svg={svg_out or '-'}")
+    return 0
+
+
 def _cmd_render(args: argparse.Namespace) -> int:
     input_path: Path = args.input
     if not input_path.exists():
@@ -200,6 +239,8 @@ def _cmd_render(args: argparse.Namespace) -> int:
         print(f"error: failed to load {input_path}: {exc}", file=sys.stderr)
         return 2
 
+    if any(getattr(args, f, None) is not None for f in ("geom", "sketch", "save_lock")):
+        return _cmd_render_sketch(args, input_path, module, dc_op)
     cfg = FlowConfig(
         theme=args.theme,
         minimal_frame=bool(args.no_header),
@@ -395,6 +436,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--eda-source", type=Path, default=None, help="Output analog-canvas-eda-source-v3 JSON handoff file.")
     p_render.add_argument("--eda-source-dir", type=Path, default=None, help="Batch-export every module in design.modules as <DIR>/<cellName>.eda.json (maxItems: 1 each).")
     p_render.add_argument("--plan", type=Path, default=None, help="Optional semantic-layout-plan-v1..v3 JSON file for hybrid LLM/guided placement.")
+    p_render.add_argument("--geom", type=Path, default=None, help="Deterministic *.geom.json sketch lockfile to render directly (mutually exclusive with --plan).")
+    p_render.add_argument("--sketch", type=Path, default=None, help="Relational *.sketch.json spec to compile and render via sketch kernel (mutually exclusive with --plan).")
+    p_render.add_argument("--save-lock", type=Path, default=None, help="Write compiled SketchGeometryLock JSON when using --sketch.")
     p_render.add_argument("--no-auto-plan", action="store_true", help="Disable automatic sibling <stem>.plan.json sidecar discovery.")
     p_render.add_argument("--use-cktir-semantics", action="store_true", help="Seed a partial semantic-layout-plan-v3 from module.semantics when no explicit --plan is given.")
     p_render.add_argument("--plan-dir", type=Path, default=None, help="Optional directory of <module_name>.plan.json sidecars for --recursive --html builds.")
