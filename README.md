@@ -163,6 +163,7 @@ Apache-2.0
 
 ## Documentation & Archived Plans
 
+- [Relational Schematic Sketching & Micro-Kernel Architectural Charter (Position Paper)](docs/papers/relational-schematic-sketch-and-microkernel-charter.md)
 - [Architecture Overview](docs/architecture.md)
 - [CLI & Export Formats](docs/cli-and-exports.md)
 - [Semantic Layout Plan Prompt Contract](docs/semantic-layout-plan-prompt.md)

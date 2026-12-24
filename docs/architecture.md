@@ -45,6 +45,7 @@ Shared netlist/geometry queries live in `layer_b/netlist_query.py`, coordinate-f
 - **Single-Parse Scene (`scene.py`)**: `parse_schematic_svg_once(svg) -> ParsedSchematicScene` parses the SVG DOM once (including `<tspan>` elements, affine `<g transform>` matrices, unified text bounding boxes, and structured wire/rail/device elements).
 - **Zero-Defect Scoring & Audits (`scorer.py`, `defects.py`, `visual_audit.py`, `routing_aesthetics.py`, `micro_geometry_audit.py`, `orientation_audit.py`, `semantic_audit.py`, `golden_metrics.py`)**: Evaluates 8 orthogonal defect dimensions (`wire`, `align`, `flow`, `power`, `struct`, `space`, `text`, `conv`) and hard gates (opens, shorts, overlaps, clipping, VDD crossings) without redundant XML parsing.
 
-## Historical Plans
+## Architectural Charter & Historical Plans
 
-Milestone design plans from `v0.8` through `v0.32+` are archived under [`docs/plans/archive/`](plans/archive/). Active architecture plans live under [`docs/plans/`](plans/). The canonical LLM semantic-plan prompt contract lives at [`docs/semantic-layout-plan-prompt.md`](semantic-layout-plan-prompt.md).
+- **Target Next-Generation Charter (Position Paper):** [`docs/papers/relational-schematic-sketch-and-microkernel-charter.md`](papers/relational-schematic-sketch-and-microkernel-charter.md) — defines the $\Lambda = 10\mathbb{Z}^2$ exact-on-lattice symbol contract, Relational Schematic Sketch algebra ($\mathcal{T}_{\text{sketch}}$), zero-heuristic `src/cktir_flow/sketch/` micro-kernel, and bidirectional `ModuleGeometryPlan v2` lockfile (companion to `why250/cktir/docs/papers/gauge-invariant-analog-schematic-textualization.md`).
+- **Plans:** Milestone design plans from `v0.8` through `v0.32+` are archived under [`docs/plans/archive/`](plans/archive/). Active architecture plans live under [`docs/plans/`](plans/). The canonical LLM semantic-plan prompt contract lives at [`docs/semantic-layout-plan-prompt.md`](semantic-layout-plan-prompt.md).
