@@ -97,6 +97,8 @@ def test_build_pages_showcase_generates_milestone_comparison_homepage(tmp_path: 
     assert sketch_page.is_file()
     sketch_html = sketch_page.read_text(encoding="utf-8")
     assert "Aesthetic Warnings: 0" in sketch_html
+    assert "DC-OP Badges" in sketch_html
+    assert "sketchDcOpSvgs" in sketch_html and "dc-op-badges" in sketch_html
     assert "Benchmarks: 8/8 SVS" in sketch_html
     for name in ("ahuja_ota_24dev", "ota_5t", "folded_cascode_ota", "strongarm_comp", "bandgap_startup", "sg13g2_lc_vco_noind", "sg13g2_loop_filter", "sky130_ldo_hv18"):
         assert name in sketch_html

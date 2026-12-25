@@ -235,7 +235,7 @@ def render_sketch_svg(
             emitted_port_circles.add(net)
         p_dot = f'<circle class="port-terminal" cx="{tx}" cy="{ty}" r="{st.port_radius:g}" {stroke_attrs(st.stroke_passive, fill=st.bg, style=st)}/>' if show_circle else ""
         stub_svg_parts.append(
-            f'<g class="net-stub"><line x1="{ax}" y1="{ay}" x2="{tx}" y2="{ty}" {w_stroke}/>{p_dot}{lbl_svg}</g>'
+            f'<g class="net-stub" data-net="{escape(net)}"><line x1="{ax}" y1="{ay}" x2="{tx}" y2="{ty}" {w_stroke}/>{p_dot}{lbl_svg}</g>'
         )
 
     rail_svg_parts: list[str] = []
@@ -264,7 +264,7 @@ def render_sketch_svg(
         lbl_svg = ""
         if (lp := by_owner.get(f"rail:{idx}")) is not None:
             lbl_svg = _recolor(format_math_text_svg(lp.text, "power", x=lp.x, y=lp.y, anchor=lp.anchor, data_attr="data-net"), st)
-        rail_svg_parts.append(f'<g class="{cls}">{bus_el}{tap_el}{gnd_glyph}{lbl_svg}</g>')
+        rail_svg_parts.append(f'<g class="{cls}" data-net="{escape(r.net)}">{bus_el}{tap_el}{gnd_glyph}{lbl_svg}</g>')
 
     marker_svg_parts: list[str] = []
     for idx, m in enumerate(lock.markers):
@@ -280,7 +280,7 @@ def render_sketch_svg(
         lbl_svg = ""
         if (lp := by_owner.get(f"marker:{idx}")) is not None:
             lbl_svg = _recolor(format_math_text_svg(lp.text, "power", x=lp.x, y=lp.y, anchor=lp.anchor, data_attr="data-net"), st)
-        marker_svg_parts.append(f'<g class="{cls}">{lead}{glyph}{lbl_svg}</g>')
+        marker_svg_parts.append(f'<g class="{cls}" data-net="{escape(m.net)}">{lead}{glyph}{lbl_svg}</g>')
 
     dev_svg_parts: list[str] = []
     port_svg_parts: list[str] = []
@@ -289,7 +289,7 @@ def render_sketch_svg(
             lp = by_owner[f"port:{e.ref}"]
             lbl_svg = _recolor(format_math_text_svg(lp.text, "port", x=lp.x, y=lp.y, anchor=lp.anchor, data_attr="data-port"), st)
             port_svg_parts.append(
-                f'<g class="port"><circle cx="{e.x}" cy="{e.y}" r="{st.port_radius:g}" '
+                f'<g class="port" data-net="{escape(e.ref)}"><circle cx="{e.x}" cy="{e.y}" r="{st.port_radius:g}" '
                 f'{stroke_attrs(st.stroke_passive, fill=st.bg, style=st)}/>{lbl_svg}</g>'
             )
             continue

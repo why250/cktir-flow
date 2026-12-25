@@ -303,6 +303,15 @@ def _build_sketch_showcase_records(sg13g2_repo: Path | None = None) -> list[dict
                     "areaUtilization": round(compute_sketch_area_utilization(lock), 3),
                     "flowSvgs": {t: compilers[t].compile(mod).svg for t in THEMES},
                     "sketchSvgs": {t: render_sketch_svg(mod, lock, theme=t).svg for t in THEMES},
+                    "sketchDcOpSvgs": {
+                        t: render_sketch_svg(
+                            mod, lock, dc_op={
+                                pn: (0.95 if "out" in pn.lower() else (0.65 if any(k in pn.lower() for k in ("bias", "ref", "vb", "ib", "ctrl")) else 0.90))
+                                for pn in mod.ports if pn.upper() not in {"VDD", "VSS", "GND", "AVDD", "AVSS", "DVDD", "DVSS"}
+                            }, theme=t,
+                        ).svg
+                        for t in THEMES
+                    },
                 }
             )
     return records
