@@ -7,7 +7,7 @@ from collections.abc import Collection
 from cktir.model import Module
 
 from ..config import GRID_UNIT
-from ..layer_a.primitives import SymbolRender, count_overlaps, render_device_symbol
+from ..layer_a.primitives import SymbolRender, count_overlaps, render_device_symbol, symbol_center_xy
 from ..layer_d.semantic_audit import find_passive_bridge_chains
 
 _TWO_TERM_PASSIVE_KINDS: frozenset[str] = frozenset({"res", "cap", "ind", "diode"})
@@ -17,19 +17,14 @@ def _snap(val: float, grid_unit: int = GRID_UNIT) -> float:
     return float(int(round(val / grid_unit) * grid_unit))
 
 
-def _center_xy(sym: SymbolRender) -> tuple[float, float]:
-    x1, y1, x2, y2 = sym.bbox
-    return (0.5 * (x1 + x2), 0.5 * (y1 + y2))
-
-
 def _chain_hpwl(
     state: dict[str, SymbolRender],
     chain_refs: tuple[str, ...],
     pts_a: list[tuple[float, float]],
     pts_b: list[tuple[float, float]],
 ) -> float:
-    cxs = [_center_xy(state[r])[0] for r in chain_refs]
-    cys = [_center_xy(state[r])[1] for r in chain_refs]
+    cxs = [symbol_center_xy(state[r])[0] for r in chain_refs]
+    cys = [symbol_center_xy(state[r])[1] for r in chain_refs]
     ax = [p[0] for p in pts_a] + [p[0] for p in pts_b] + cxs
     ay = [p[1] for p in pts_a] + [p[1] for p in pts_b] + cys
     return (max(ax) - min(ax)) + (max(ay) - min(ay))
@@ -64,7 +59,7 @@ def align_passive_bridge_chords(
         if dev is None or dev.kind.lower() in _TWO_TERM_PASSIVE_KINDS:
             continue
         active_top_ys.append(sym.bbox[1])
-        cx, cy = _center_xy(sym)
+        cx, cy = symbol_center_xy(sym)
         for net in dev.pins.values():
             if net and net not in all_rails:
                 net_anchors[net].append((cx, cy))
@@ -86,7 +81,7 @@ def align_passive_bridge_chords(
             continue
 
         # Only reposition chains that currently drift outside [lo_x - 60, hi_x + 60]
-        cur_xs = [_center_xy(result[r])[0] for r in chain_refs]
+        cur_xs = [symbol_center_xy(result[r])[0] for r in chain_refs]
         if all(lo_x - 60.0 <= x <= hi_x + 60.0 for x in cur_xs):
             continue
 
@@ -98,7 +93,7 @@ def align_passive_bridge_chords(
 
         # Keep bridge chords at or below the topmost active tier so they never float above VDD.
         top_active_y = min(
-            (_center_xy(sym)[1] for r, sym in result.items() if module.devices.get(r) and module.devices[r].kind.lower() not in _TWO_TERM_PASSIVE_KINDS),
+            (symbol_center_xy(sym)[1] for r, sym in result.items() if module.devices.get(r) and module.devices[r].kind.lower() not in _TWO_TERM_PASSIVE_KINDS),
             default=120.0,
         )
         # Try clean horizontal corridors: middle between anchors, below anchors, above anchors (clamped to top_active_y)

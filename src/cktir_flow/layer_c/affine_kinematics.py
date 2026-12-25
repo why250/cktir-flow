@@ -10,7 +10,7 @@ from cktir.model import Module
 
 from ..config import GRID_UNIT
 from ..layer_a import snap_to_grid
-from ..layer_a.primitives import SymbolRender, symbol_center
+from ..layer_a.primitives import SymbolRender, symbol_center_xy
 from ..layer_b.snapshot import SymmetryPair
 from .slot_actions import bboxes_overlap, rerender_shifted_symbol
 
@@ -148,10 +148,6 @@ class AffineKinematicSystem:
         )
 
 
-def _center_xy(sym: SymbolRender) -> tuple[float, float]:
-    return symbol_center(sym)
-
-
 def _detect_common_gate_bias_rows(
     module: Module,
     active_refs: set[str],
@@ -194,7 +190,7 @@ def build_affine_kinematic_system(
     device_order = tuple(sorted(placed_devs.keys()))
     n = len(device_order)
     ref_to_idx = {ref: i for i, ref in enumerate(device_order)}
-    centers = {ref: _center_xy(placed_devs[ref]) for ref in device_order}
+    centers = {ref: symbol_center_xy(placed_devs[ref]) for ref in device_order}
     rails_set = set(all_rails)
 
     # 1. Select disjoint mirror pairs (ordered left-to-right by current X)
@@ -344,10 +340,10 @@ def enforce_affine_invariants(
         module, placed_devs, symmetry_pairs, all_rails
     )
     if not placed_devs or (not system.mirror_pairs and not system.bias_rows):
-        centers = {r: _center_xy(s) for r, s in placed_devs.items()}
+        centers = {r: symbol_center_xy(s) for r, s in placed_devs.items()}
         return dict(placed_devs), system, system.verify_invariants(centers)
 
-    target = {r: _center_xy(s) for r, s in placed_devs.items()}
+    target = {r: symbol_center_xy(s) for r, s in placed_devs.items()}
     _, projected = system.project_positions(target, grid_unit=grid_unit, snap_q=True)
 
     cand: dict[str, SymbolRender] = {}
@@ -364,7 +360,7 @@ def enforce_affine_invariants(
     if has_overlap:
         return dict(placed_devs), system, system.verify_invariants(target)
 
-    final_centers = {r: _center_xy(s) for r, s in cand.items()}
+    final_centers = {r: symbol_center_xy(s) for r, s in cand.items()}
     return cand, system, system.verify_invariants(final_centers)
 
 

@@ -466,12 +466,7 @@ def bboxes_overlap(a: tuple[float, float, float, float], b: tuple[float, float, 
 
 def count_overlaps(bboxes: list[tuple[float, float, float, float]]) -> int:
     """Count pairwise overlapping bounding boxes."""
-    overlaps = 0
-    for i in range(len(bboxes)):
-        for j in range(i + 1, len(bboxes)):
-            if bboxes_overlap(bboxes[i], bboxes[j]):
-                overlaps += 1
-    return overlaps
+    return sum(1 for i, a in enumerate(bboxes) for b in bboxes[i + 1 :] if bboxes_overlap(a, b))
 
 
 def compute_compactness_metrics(bboxes: list[tuple[float, float, float, float]]) -> tuple[float, float]:
@@ -488,3 +483,5 @@ def compute_compactness_metrics(bboxes: list[tuple[float, float, float, float]])
     utilization = min(1.0, symbol_area / (env_w * env_h))
     aspect = max(env_w / env_h, env_h / env_w)
     return round(utilization, 3), round(aspect, 2)
+
+symbol_center_xy = symbol_center

@@ -27,18 +27,6 @@ def bboxes_overlap(a: tuple[float, float, float, float], b: tuple[float, float, 
     return not (a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1])
 
 
-def infer_flip_x(sym: SymbolRender) -> bool:
-    return sym.flip_x
-
-
-def infer_horizontal(sym: SymbolRender) -> bool:
-    return sym.horizontal
-
-
-def infer_pn_swapped(sym: SymbolRender) -> bool:
-    return sym.swap_pn
-
-
 def rerender_shifted_symbol(
     dev: Device,
     old_sym: SymbolRender,
