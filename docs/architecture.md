@@ -62,7 +62,7 @@ Shared netlist/geometry queries live in `layer_b/netlist_query.py`, and optional
 | **Default Entry Points** | Zero-sidecar circuits (`--engine auto`, default) or explicit `--engine p1p7`, `--use-cktir-semantics`, `--rnl` / `--eda-source*` | Sidecar-first default (`--engine auto` when sibling `.geom.json` / `.sketch.json` exists), explicit `--engine sketch` / `--sketch` / `--geom`, `cktir-flow mcp` |
 | **Coordinate Lattice** | $\Lambda = 20\mathbb{Z}^2$ (`GRID_UNIT = 20`), `ModuleGeometryPlan v1` | $\Lambda = 10\mathbb{Z}^2$ exact-on-lattice symbols, `SketchGeometryLock` (`*.geom.json`, `<20ms` re-render) |
 | **Primary Role** | Zero-LLM deterministic compiler, 20-module `cktir.semantics` ratchet, and multi-EDA geometry handoff (`cktir-eda`) | LLM/agent-driven declarative relational placement (`SketchSpec`), constructive SVS guard, and iterative refinement |
-| **Convergence Status (M9)** | Scope-frozen on topology heuristics (`ALLOWED_P4_MODULES`); maintained for hard-gate/SVS reliability | `ModuleGeometryPlan v2` bridge (`sketch/geom_export.py`), 4-theme parity (`SKETCH_THEMES`), `0` crossings / `0` label overlaps / `0` label-wire hits / `0` missing port terminals / `0` `audit_sketch_aesthetics` warnings across `12` touchstones & `8` benchmarks |
+| **Convergence Status (M10)** | Scope-frozen on topology heuristics (`ALLOWED_P4_MODULES`); maintained for hard-gate/SVS reliability | `ModuleGeometryPlan v2` bridge (`sketch/geom_export.py`), 4-theme + DC-OP badge + `label_style` parity (`SKETCH_THEMES`), MCP offline HTML export, `0` crossings / `0` label overlaps / `0` label-wire hits / `0` missing port terminals / `0` `audit_sketch_aesthetics` warnings across `12` touchstones & `8` benchmarks |
 
 ### Dual-MCP Tool Ownership Split
 

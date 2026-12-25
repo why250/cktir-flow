@@ -258,3 +258,43 @@ def test_cli_sketch_and_geom_multi_theme_parity(tmp_path: Path, capsys) -> None:
     out2 = json.loads(capsys.readouterr().out)
     assert out2["theme"] == "xschem"
     assert "#0f2942" in gm_xschem.read_text(encoding="utf-8")
+
+
+def test_cli_m10_dcop_badges_and_verbose_label_style(tmp_path: Path, monkeypatch, capsys) -> None:
+    """PR-M10-3: --dc-op badges and --label-style verbose work across --sketch, --geom, and --llm."""
+    import cktir_flow.sketch.live_synth as ls
+
+    ckt_path, sketch_path, dc_op_path = _write_sample_files(tmp_path)
+    lock_path = tmp_path / "m10.geom.json"
+    sk_svg = tmp_path / "m10_sk.svg"
+    gm_svg = tmp_path / "m10_gm.svg"
+    llm_svg = tmp_path / "m10_llm.svg"
+
+    rc1 = main([
+        "render", str(ckt_path), "--sketch", str(sketch_path), "--save-lock", str(lock_path),
+        "--dc-op", str(dc_op_path), "--theme", "dark", "--label-style", "verbose", "-o", str(sk_svg), "--json",
+    ])
+    assert rc1 == 0
+    capsys.readouterr()
+    sk_txt = sk_svg.read_text(encoding="utf-8")
+    assert 'class="dc-op-badges"' in sk_txt and "900mV" in sk_txt and "w=2u" in sk_txt and "#0f172a" in sk_txt
+
+    rc2 = main([
+        "render", str(ckt_path), "--geom", str(lock_path),
+        "--dc-op", str(dc_op_path), "--theme", "paper", "--label-style", "verbose", "-o", str(gm_svg), "--json",
+    ])
+    assert rc2 == 0
+    capsys.readouterr()
+    gm_txt = gm_svg.read_text(encoding="utf-8")
+    assert 'class="dc-op-badges"' in gm_txt and "900mV" in gm_txt and "w=2u" in gm_txt and "#fdfbf7" in gm_txt
+
+    spec_text = sketch_path.read_text(encoding="utf-8")
+    monkeypatch.setattr(ls, "make_llm_transport", lambda **_kw: (lambda _msgs: spec_text))
+    rc3 = main([
+        "render", str(ckt_path), "--llm", "--dc-op", str(dc_op_path),
+        "--theme", "dark", "--label-style", "verbose", "-o", str(llm_svg), "--strict", "--json",
+    ])
+    assert rc3 == 0
+    capsys.readouterr()
+    llm_txt = llm_svg.read_text(encoding="utf-8")
+    assert 'class="dc-op-badges"' in llm_txt and "900mV" in llm_txt and "w=2u" in llm_txt and "#0f172a" in llm_txt
