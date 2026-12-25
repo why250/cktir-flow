@@ -6,7 +6,7 @@ import sys
 import tempfile
 import time
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -16,9 +16,10 @@ from cktir.schematic import audit_svg_connectivity
 
 from .compiler import compile_sketch
 from .guard import audit_sketch_lock
+from .labels import count_label_collisions, solve_cohort_labels
 from .pipeline import apply_label_overrides, render_from_lockfile, sketch_spec_from_dict
 from .priors import extract_synthesis_priors
-from .render_svg import render_sketch_svg
+from .render_svg import _passive_value_text, render_sketch_svg
 from .types import SketchGeometryLock, SketchSpec
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -61,7 +62,7 @@ def _select_module(design: Any, subckt: str | None) -> Module:
 def _tool_defs() -> list[dict[str, Any]]:
     return [
         {"name": "load_circuit", "description": "Load a SPICE or CktIR circuit into a session and return structural priors.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "spice_text": {"type": "string"}, "subckt": {"type": "string"}, "pdk": {"type": "string"}}}},
-        {"name": "compile_and_guard", "description": "Compile a SketchSpec JSON and audit lattice, keepout, crossing, short, and SVS invariants.", "inputSchema": {"type": "object", "required": ["session_id", "sketch"], "properties": {"session_id": {"type": "string"}, "sketch": {"type": "object"}}}},
+        {"name": "compile_and_guard", "description": "Compile a SketchSpec JSON and audit lattice, keepout, crossing, short, port-terminal, and SVS invariants.", "inputSchema": {"type": "object", "required": ["session_id", "sketch"], "properties": {"session_id": {"type": "string"}, "sketch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}}}},
         {"name": "move_labels", "description": "Apply frozen-topology label overrides with zero wire or device churn.", "inputSchema": {"type": "object", "required": ["session_id", "label_overrides"], "properties": {"session_id": {"type": "string"}, "label_overrides": {"type": "object"}}}},
         {"name": "render_svg", "description": "Render current session lockfile to monochrome textbook SVG and run connectivity audit.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "dc_op": {"type": "object"}, "show_values": {"type": "boolean"}}}},
         {"name": "save_lockfile", "description": "Save *.geom.json lockfile (and optional SVG/sketch JSON) and verify <20ms reload.", "inputSchema": {"type": "object", "required": ["session_id", "lock_path"], "properties": {"session_id": {"type": "string"}, "lock_path": {"type": "string"}, "svg_path": {"type": "string"}, "sketch_path": {"type": "string"}}}},
@@ -109,21 +110,31 @@ class SketchMCPServer:
             try:
                 spec = sketch_spec_from_dict(args["sketch"])
             except Exception as exc:
-                return {"ok": False, "svs_equal": False, "violations": [{"code": "SCHEMA_ERROR", "message": str(exc), "refs": [], "coords": [], "hint": "Fix SketchSpec fields"}], "area_utilization": 0.0, "label_count": 0}
+                return {"ok": False, "svs_equal": False, "violations": [{"code": "SCHEMA_ERROR", "message": str(exc), "refs": [], "coords": [], "hint": "Fix SketchSpec fields"}], "area_utilization": 0.0, "label_count": 0, "label_collisions": [0, 0]}
             lock, comp_v = compile_sketch(sess.module, spec)
-            viols = (*comp_v, *audit_sketch_lock(sess.module, lock))
+            pvals = {e.ref: v for e in lock.elements if (d := sess.module.devices.get(e.ref)) and (v := _passive_value_text(d))}
+            pnets = frozenset(sess.module.ports)
+            lock = replace(lock, labels=solve_cohort_labels(lock, device_values=pvals, port_nets=pnets))
+            check_ports = bool(args.get("check_port_terminals", True))
+            viols = (*comp_v, *audit_sketch_lock(sess.module, lock, check_port_terminals=check_ports))
             sess.spec, sess.lock = spec, lock
             svs_eq = not any(v.code == "SVS_NET_DIFF" for v in viols)
-            return {"ok": len(viols) == 0, "svs_equal": svs_eq, "violations": [asdict(v) for v in viols], "area_utilization": _area_utilization(lock), "label_count": len(lock.labels)}
+            ll_ov, lw_hit = count_label_collisions(lock, lock.labels, port_nets=pnets)
+            return {"ok": len(viols) == 0, "svs_equal": svs_eq, "violations": [asdict(v) for v in viols], "area_utilization": _area_utilization(lock), "label_count": len(lock.labels), "label_collisions": [ll_ov, lw_hit]}
 
         if sess.lock is None:
             raise ValueError("No compiled lockfile in session; call compile_and_guard first")
 
         if name == "move_labels":
-            updated = apply_label_overrides(sess.lock, args["label_overrides"])
-            viols = audit_sketch_lock(sess.module, updated)
+            overrides = args["label_overrides"]
+            if overrides and not ({lb.owner for lb in sess.lock.labels} & set(overrides)):
+                raise ValueError(f"No matching label owners for overrides: {sorted(overrides)}")
+            updated = apply_label_overrides(sess.lock, overrides)
+            pnets = frozenset(sess.module.ports)
+            viols = audit_sketch_lock(sess.module, updated, check_port_terminals=True)
             sess.lock = updated
-            return {"ok": len(viols) == 0, "label_count": len(updated.labels), "violations": [asdict(v) for v in viols]}
+            ll_ov, lw_hit = count_label_collisions(updated, updated.labels, port_nets=pnets)
+            return {"ok": len(viols) == 0, "label_count": len(updated.labels), "label_collisions": [ll_ov, lw_hit], "violations": [asdict(v) for v in viols]}
 
         if name == "render_svg":
             compiled = render_sketch_svg(sess.module, sess.lock, dc_op=args.get("dc_op"), show_values=bool(args.get("show_values", False)))

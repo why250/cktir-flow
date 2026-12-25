@@ -31,6 +31,10 @@ _INV_SKETCH = {
         {"net": "vin", "kind": "trunk", "axis": "v", "coord": 70, "taps": [["MP1", "G"], ["MN1", "G"]]},
         {"net": "vout", "kind": "direct", "a": ["MP1", "D"], "b": ["MN1", "D"]},
     ],
+    "stubs": [
+        {"ref": "MP1", "pin": "G", "net": "vin", "direction": "left", "length": 20},
+        {"ref": "MP1", "pin": "D", "net": "vout", "direction": "right", "length": 20},
+    ],
 }
 
 
@@ -111,13 +115,21 @@ def test_mcp_subprocess_roundtrip_and_cli_render(tmp_path: Path) -> None:
     bad = _tool_payload(_send(_rpc(3, "tools/call", {"name": "compile_and_guard", "arguments": {"session_id": sid, "sketch": {"bad": 1}}})))
     assert bad["ok"] is False and bad["violations"][0]["code"] == "SCHEMA_ERROR"
 
-    # Valid sketch compiles clean
+    # Valid sketch compiles clean with solved labels and port-terminal check
     comp = _tool_payload(_send(_rpc(4, "tools/call", {"name": "compile_and_guard", "arguments": {"session_id": sid, "sketch": _INV_SKETCH}})))
     assert comp["ok"] is True and comp["svs_equal"] is True and comp["violations"] == []
+    assert comp["label_count"] > 0 and comp["label_collisions"] == [0, 0]
 
-    # move_labels preserves topology
+    # Save pre-move lockfile to verify exact (+10, -10) shift and bit-identical wires
+    pre_lock = tmp_path / "inv_pre.geom.json"
+    _tool_payload(_send(_rpc(41, "tools/call", {"name": "save_lockfile", "arguments": {"session_id": sid, "lock_path": str(pre_lock)}})))
+    pre_data = json.loads(pre_lock.read_text(encoding="utf-8"))
+    mp1_before = next(lb for lb in pre_data["labels"] if lb["owner"] == "MP1")
+
+    # move_labels shifts MP1 by (+10, -10) while preserving topology bit-identically
     mv = _tool_payload(_send(_rpc(5, "tools/call", {"name": "move_labels", "arguments": {"session_id": sid, "label_overrides": {"MP1": {"dx": 10, "dy": -10}}}})))
-    assert mv["ok"] is True
+    assert mv["ok"] is True and mv["label_count"] == comp["label_count"]
+    assert "label_collisions" in mv
 
     # render_svg emits SVG (+ connectivity audit when host supports unmarked single ground)
     ren = _tool_payload(_send(_rpc(6, "tools/call", {"name": "render_svg", "arguments": {"session_id": sid}})))
@@ -125,10 +137,15 @@ def test_mcp_subprocess_roundtrip_and_cli_render(tmp_path: Path) -> None:
     if _has_single_ground_svg_audit():
         assert ren["audit"]["passed"] is True, ren["audit"]
 
-    # save_lockfile writes lockfile, svg, sketch
+    # save_lockfile writes non-empty labels with exact (+10, -10) shift and bit-identical wires
     saved = _tool_payload(_send(_rpc(7, "tools/call", {"name": "save_lockfile", "arguments": {"session_id": sid, "lock_path": str(lock_path), "svg_path": str(svg_path), "sketch_path": str(sketch_path)}})))
     assert lock_path.is_file() and svg_path.is_file() and sketch_path.is_file()
     assert saved["reload_ms"] < 200.0
+    post_data = json.loads(lock_path.read_text(encoding="utf-8"))
+    assert len(post_data["labels"]) == comp["label_count"]
+    mp1_after = next(lb for lb in post_data["labels"] if lb["owner"] == "MP1")
+    assert (mp1_after["x"], mp1_after["y"]) == (mp1_before["x"] + 10, mp1_before["y"] - 10)
+    assert post_data["wires"] == pre_data["wires"]
 
     proc.stdin.close()
     assert proc.wait(timeout=10) == 0

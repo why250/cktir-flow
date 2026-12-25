@@ -43,9 +43,21 @@ def _ortho_crossing(a: Point, b: Point, seg: Segment) -> bool:
     ax1, ay1, ax2, ay2 = min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
     bx1, by1, bx2, by2 = min(seg[0], seg[2]), min(seg[1], seg[3]), max(seg[0], seg[2]), max(seg[1], seg[3])
     if ay1 == ay2 and bx1 == bx2:
-        return ax1 < bx1 < ax2 and by1 < ay1 < by2
+        hit_x = (ax1 < bx1 <= ax2) if b[0] > a[0] else (ax1 <= bx1 < ax2)
+        return hit_x and by1 < ay1 < by2
     if ax1 == ax2 and by1 == by2:
-        return bx1 < ax1 < bx2 and ay1 < by1 < ay2
+        hit_y = (ay1 < by1 <= ay2) if b[1] > a[1] else (ay1 <= by1 < ay2)
+        return hit_y and bx1 < ax1 < bx2
+    return False
+
+
+def _adjacent_parallel_foreign(a: Point, b: Point, seg: Segment) -> bool:
+    ax1, ay1, ax2, ay2 = min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
+    bx1, by1, bx2, by2 = min(seg[0], seg[2]), min(seg[1], seg[3]), max(seg[0], seg[2]), max(seg[1], seg[3])
+    if ay1 == ay2 and by1 == by2 and abs(ay1 - by1) == GRID_STEP:
+        return ax1 < bx2 and bx1 < ax2
+    if ax1 == ax2 and bx1 == bx2 and abs(ax1 - bx1) == GRID_STEP:
+        return ay1 < by2 and by1 < ay2
     return False
 
 
@@ -155,8 +167,9 @@ def route_bounded_corridor(
             if any(_colinear_overlap_foreign((x, y), npt, fw) for fw in foreign_wires):
                 continue
 
-            cross_pen = sum(15 for fw in foreign_wires if _ortho_crossing((x, y), npt, fw))
-            ng = g + GRID_STEP + (5 if nbends > bends else 0) + cross_pen
+            cross_pen = sum(120 for fw in foreign_wires if _ortho_crossing((x, y), npt, fw))
+            adj_pen = 4 if any(_adjacent_parallel_foreign((x, y), npt, fw) for fw in foreign_wires) else 0
+            ng = g + GRID_STEP + (5 if nbends > bends else 0) + cross_pen + adj_pen
             nst = (nx, ny, nd)
             if (ng, nbends) < best_cost.get(nst, (10**9, 10**9)):
                 best_cost[nst] = (ng, nbends)

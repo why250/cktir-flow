@@ -92,3 +92,22 @@ def test_corridor_router_detours_readonly_and_reports_impossible_wall() -> None:
     fail = route_bounded_corridor((100, 100), (200, 100), obstacles=wall, net="v_fb", pad_grids=1, max_bends=4)
     assert isinstance(fail, GuardViolation)
     assert fail.code == "CORRIDOR_UNROUTABLE"
+
+
+def test_corridor_prefers_detour_over_foreign_crossing_and_avoids_10px_hugging() -> None:
+    # A short foreign vertical segment at x=150, y in [80, 120] can be detoured in 3 grids (y=70 or y=130)
+    obs = FrozenObstacles(existing_wires=(("other", (150, 80, 150, 120)),))
+    res = route_bounded_corridor((120, 100), (180, 100), obstacles=obs, net="sig", pad_grids=4, max_bends=4)
+    assert not isinstance(res, GuardViolation), res
+    # Must detour around (150, 80..120) with 0 orthogonal crossings
+    for x1, y1, x2, y2 in res:
+        if y1 == y2 and 80 < y1 < 120:
+            assert not (min(x1, x2) < 150 < max(x1, x2)), f"Avoidable crossing in {res}"
+
+    # Parallel foreign wire at y=110: equal-length L-routes through y=100 (10px away) vs y=130 (20px away)
+    obs_par = FrozenObstacles(existing_wires=(("other", (110, 110, 170, 110)),))
+    res_par = route_bounded_corridor((100, 100), (180, 130), obstacles=obs_par, net="sig", pad_grids=4, max_bends=4)
+    assert not isinstance(res_par, GuardViolation), res_par
+    # Horizontal run should prefer y=130 (20px from y=110) over y=100 (10px hugging)
+    h_ys = [y1 for x1, y1, x2, y2 in res_par if y1 == y2 and abs(x2 - x1) >= 40]
+    assert 130 in h_ys and 100 not in h_ys, res_par

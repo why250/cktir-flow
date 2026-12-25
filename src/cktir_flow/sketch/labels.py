@@ -19,6 +19,9 @@ _FALLBACK_NUDGES: tuple[tuple[int, int], ...] = (
     (0, -10), (0, 10), (-10, 0), (10, 0),
     (-10, -10), (10, -10), (-10, 10), (10, 10),
     (0, -18), (0, 18), (-18, 0), (18, 0),
+    (0, -24), (0, 24), (-24, 0), (24, 0),
+    (-24, -14), (24, -14), (-24, 14), (24, 14),
+    (0, -28), (0, 28),
 )
 
 
@@ -225,7 +228,7 @@ def solve_cohort_labels(
         if best_cost >= 10:
             for idx, (lx, ly, anc) in enumerate(_expand_candidates(cands)):
                 box = _est_bbox(text, role, lx, ly, anc, value_text=value_text)
-                cost = _score(box, bias=len(cands) + idx // len(cands) + 2, avoid_stub_tips=avoid_stub_tips, extra_boxes=extra_boxes)
+                cost = _score(box, bias=min(9, 4 + idx // max(1, len(cands) * 4)), avoid_stub_tips=avoid_stub_tips, extra_boxes=extra_boxes)
                 if cost < best_cost:
                     best_cost = cost
                     best_lp = LabelPlacement(owner, text, role, lx, ly, anc, box)
