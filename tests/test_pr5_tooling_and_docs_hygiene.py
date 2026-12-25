@@ -67,3 +67,28 @@ def test_docs_archival_living_docs_and_no_orphaned_demo_html() -> None:
     }
     demo_dir = REPO_ROOT / "demo"
     assert not demo_dir.exists() or not list(demo_dir.glob("*.html"))
+
+
+def test_readme_and_active_plans_have_zero_retired_plan_or_ring3_refs() -> None:
+    readme_txt = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    for banned in (
+        "--strict-plan",
+        "--no-auto-plan",
+        "--plan-dir",
+        "generate_semantic_plan.py",
+        "p4_semantic.py",
+        "semantic_plan.py",
+        "staged for migration",
+    ):
+        assert banned not in readme_txt, f"Found retired reference {banned!r} in README.md"
+
+    active_plans = sorted(p.name for p in (REPO_ROOT / "docs" / "plans").glob("*.md"))
+    for retired in (
+        "architecture-boundary-freeze-and-slimming-plan.md",
+        "pr-triptych-visual-diff-and-vlm-critic-plan.md",
+        "real-world-semantics-closed-loop-plan.md",
+        "relational-sketch-microkernel-plan.md",
+        "sketch-m2-live-llm-and-cli-plan.md",
+        "sketch-m3-hierarchy-retirement-and-mcp-plan.md",
+    ):
+        assert retired not in active_plans, f"Completed plan {retired} should be in docs/plans/archive/"
