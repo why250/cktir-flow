@@ -188,6 +188,7 @@ def render_sketch_showcase_html(
         <option value="dark">Theme: dark</option>
         <option value="xschem">Theme: xschem</option>
       </select>
+      <label class="sync"><input type="checkbox" id="dcop-toggle"/> DC-OP Badges</label>
       <label class="sync"><input type="checkbox" id="sync-toggle" checked/> Sync Pan/Zoom</label>
       <button class="ctrl" id="zoom-in" type="button">+</button>
       <button class="ctrl" id="zoom-out" type="button">-</button>
@@ -227,6 +228,7 @@ const vpS = document.getElementById("vp-sketch");
 const stF = document.getElementById("stage-flow");
 const stS = document.getElementById("stage-sketch");
 const syncEl = document.getElementById("sync-toggle");
+const dcopEl = document.getElementById("dcop-toggle");
 const themeEl = document.getElementById("theme-select");
 
 function applyTransform(which) {{
@@ -273,7 +275,8 @@ function selectCircuit(idx) {{
   const r = RECORDS[curIdx];
   renderChips();
   stF.innerHTML = (r.flowSvgs && r.flowSvgs[curTheme]) || "";
-  stS.innerHTML = (r.sketchSvgs && r.sketchSvgs[curTheme]) || "";
+  const skMap = (dcopEl.checked && r.sketchDcOpSvgs) ? r.sketchDcOpSvgs : r.sketchSvgs;
+  stS.innerHTML = (skMap && skMap[curTheme]) || "";
   applyThemeBg();
   document.getElementById("head-flow").textContent = `P1–P7 Auto Compiler · ${{curTheme}}`;
   document.getElementById("head-sketch").textContent = `10*Z² Relational Sketch · ${{curTheme}}`;
@@ -352,6 +355,7 @@ document.getElementById("zoom-fit").onclick = fitBoth;
 document.getElementById("zoom-in").onclick = () => {{ for (const k of ["flow", "sketch"]) {{ state[k].scale *= 1.2; applyTransform(k); }} }};
 document.getElementById("zoom-out").onclick = () => {{ for (const k of ["flow", "sketch"]) {{ state[k].scale /= 1.2; applyTransform(k); }} }};
 themeEl.onchange = () => {{ curTheme = themeEl.value; selectCircuit(curIdx); }};
+dcopEl.onchange = () => selectCircuit(curIdx);
 window.addEventListener("keydown", (e) => {{
   if (e.key === "ArrowRight") selectCircuit(curIdx + 1);
   else if (e.key === "ArrowLeft") selectCircuit(curIdx - 1);

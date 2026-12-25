@@ -181,6 +181,9 @@ def test_m10_dc_op_badges_and_synthesize_loop_theme() -> None:
     # Default dc_op=None emits zero badges
     base = render_sketch_svg(mod, lock)
     assert "dc-op-badges" not in base.svg
+    assert '<g class="net-stub" data-net="vin">' in base.svg
+    assert '<g class="power-rail" data-net="VDD">' in base.svg
+    assert '<g class="ground-flag" data-net="VSS">' in base.svg
 
     # Non-empty dc_op renders themed voltage pills passing connectivity audit
     dc_op = {"vout": 1.25, "vin": 0.45}
