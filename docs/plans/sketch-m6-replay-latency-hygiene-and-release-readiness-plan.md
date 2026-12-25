@@ -9,7 +9,7 @@
 - **Workflow Revision:** `why250/cktir@fa1df71a198c` (`docs/development-workflow.md` Sections 8–10, `docs/improvement-plan-template.md`)
 - **Related Docs:** [`README.md`](../../README.md), [`CHANGELOG.md`](../../CHANGELOG.md), [`docs/architecture.md`](../architecture.md), [`docs/cli-and-exports.md`](../cli-and-exports.md), [`archive/sketch-m5-slimming-routing-and-sidecar-engine-plan.md`](archive/sketch-m5-slimming-routing-and-sidecar-engine-plan.md), [`archive/sketch-m4-visual-polish-and-port-coverage-plan.md`](archive/sketch-m4-visual-polish-and-port-coverage-plan.md).
 
-> **Objective:** Close the verified gaps left after M1–M5 before cutting the first release that ships the `sketch/` micro-kernel: (1) restore the documented `<20 ms` lockfile-replay contract, which is currently violated on the 24-device benchmark circuit and not enforced by any test; (2) remove machine-specific test path assumptions that already produced one false failure, and add an AST-based unreferenced-module guard so future "orphan" claims are evidence-based; (3) rewrite the stale `Unreleased` changelog and version-stamp the README metrics; (4) prepare, but not publish, the `v0.29.0` Release PR under the Section 9 release gate. Net `src/` delta is `<= +6` raw LOC.
+> **Objective:** Close the verified gaps left after M1–M5 before cutting the first release that ships the `sketch/` micro-kernel: (1) restore the documented `<20 ms` lockfile-replay contract, which is currently violated on the 24-device benchmark circuit and not enforced by any test; (2) remove machine-specific test path assumptions that already produced one false failure, and add an AST-based unreferenced-module guard so future "orphan" claims are evidence-based; (3) rewrite the stale `Unreleased` changelog and version-stamp the README metrics; (4) prepare, but not publish, the `v0.29.0` Release PR under the Section 9 release gate. Net `src/` delta is `<= +12` raw LOC.
 
 ---
 
@@ -23,7 +23,7 @@
 | **G2** | Tests hard-code a sibling checkout path and a stale-host assumption | `tests/conftest.py:46`, `tests/test_sketch_hierarchy_and_arrays.py:34`, `tests/test_sketch_m3_integration.py:41,92`, and `tests/test_sketch_mcp_server.py:98` resolve `<repo>/../cktir/{src,benchmarks}` directly. On a machine whose sibling `cktir` checkout was stale, `test_hierarchical_sar_adc_mcp_e2e_roundtrip` failed (`opens: B_N0..`) even though the intended host was correct, because the subprocess prepended the stale path ahead of `PYTHONPATH`. | One shared helper resolves the host `cktir` source and benchmarks directory from the importable `cktir` package (and `CKTIR_BENCHMARKS_DIR`), so subprocess tests use the same host as the parent process. |
 | **G3** | No evidence-based guard against false "orphan module" conclusions | The M5 plan (`G1`) classified `layer_c/milp_align.py` as having `0` production callers based on a module-name grep. It is in fact called from `src/cktir_flow/layer_b/p4_placement.py:10,335,369` through the re-export `from ..layer_c import solve_vertical_jog_milp`. PR `#180` correctly retired only `palette.py`. An AST import-graph audit of the current tree finds `0` unreferenced modules other than the `cli.py` entry point. | An AST-based hygiene test that follows `from pkg import name` re-exports and fails when a non-entry-point module has no importer; documented in the plan archive as an erratum so the dead-code claim is not repeated. |
 | **G4** | Stale `Unreleased` changelog and unversioned README metrics | `CHANGELOG.md` `[Unreleased]` (L5–L13) still documents the retired `semantic-layout-plan-v3` bridge, `plan_overrides`, and `--plan` propagation, and contains no entry for M1–M5 (`sketch/`, `cktir-flow mcp`, `--engine`, `geometry_plan_version == 2`). README `## Benchmarks & Golden Calibration (v0.28.0)` mixes v0.28.0 numbers with post-M3/M4 rows without dates, contrary to `development-workflow.md` Section 10. | `[Unreleased]` describes only user-visible changes since `v0.28.0`; every README metric row carries version, date, and sample size. |
-| **G5** | No recorded release-gate evidence for the first `sketch/` release | `development-workflow.md` Section 9 requires version/tag/CHANGELOG/README agreement, a clean-environment wheel install smoke test, host pairing verification, L1–L5 evidence, and explicit maintainer authorization. `.github/workflows/ci.yml` pins the current pair to host `071eb0d81aa0` (`v6.0.0`) and `cktir-eda@f5c0bdee1a89`. The live-LLM path (`scripts/eval_sketch_live_benchmark.py --mode live`) needs `LLM_API_KEY` or `GEMINI_API_KEY`, which are absent in the agent environment. | A `Release` PR (`PR-M6-4`) that bumps versions consistently and records L1–L3 evidence; the live-LLM L5 run is executed by the maintainer and only aggregate results are pasted into the PR. |
+| **G5** | No recorded release-gate evidence for the first `sketch/` release | `development-workflow.md` Section 9 requires version/tag/CHANGELOG/README agreement, a clean-environment wheel install smoke test, host pairing verification, L1–L5 evidence, and explicit maintainer authorization. `.github/workflows/ci.yml` pins the current pair to host `071eb0d81aa0` (`v6.0.0`), while all three `cktir-eda` checkouts (`L90`, `L177`, `L306`) still point to pre-release `f5c0bdee1a89` instead of the released `v0.5.0` tag `326b853e6667` (which guards retired `semantic_plan` kwargs for `cktir-flow>=0.28.0`). The live-LLM path (`scripts/eval_sketch_live_benchmark.py --mode live`) needs `LLM_API_KEY` or `GEMINI_API_KEY`, which are absent in the agent environment. | A `Release` PR (`PR-M6-4`) that bumps versions consistently and records L1–L3 evidence; the live-LLM L5 run is executed by the maintainer and only aggregate results are pasted into the PR. |
 
 ### 1.2 Retrospective Corrections (`development-workflow.md` Section 10)
 
@@ -52,9 +52,9 @@
 | Phase | Raw LOC Delta | Resulting `src/cktir_flow/` | Ceiling | Headroom |
 | :--- | :---: | :---: | :---: | :---: |
 | Baseline (`8234fe36c475`) | — | `26,127` | `26,250` | `123` |
-| `PR-M6-1` (replay skip) | `<= +6` | `<= 26,133` | `26,250` | `>= 117` |
-| `PR-M6-2` / `PR-M6-3` (tests, docs) | `0` | `<= 26,133` | `26,250` | `>= 117` |
-| `PR-M6-4` (version bump only) | `0` | `<= 26,133` | `26,250` | `>= 117` |
+| `PR-M6-1` (replay skip) | `<= +12` | `<= 26,139` | `26,250` | `>= 111` |
+| `PR-M6-2` / `PR-M6-3` (tests, docs) | `0` | `<= 26,139` | `26,250` | `>= 111` |
+| `PR-M6-4` (version bump only) | `0` | `<= 26,139` | `26,250` | `>= 111` |
 
 ---
 
@@ -74,10 +74,10 @@ flowchart TD
 
 | Wave | PR | Class | Branch | Fixes | Depends On | Parallel With | Allowed Write-Set (Disjoint Within Wave) | `src/` LOC | Risk |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :---: | :---: |
-| **1A** | **PR-M6-1** | Patch | `fix/sketch-replay-skip-resolved-labels` | `G1` | `origin/main@8234fe36c475` | `PR-M6-2`, `PR-M6-3` | `src/cktir_flow/sketch/render_svg.py`, `scripts/eval_sketch_live_benchmark.py`, `tests/test_sketch_symbols_and_svg.py`, `tests/test_sketch_live_benchmark.py` | `<= +6` | Low |
+| **1A** | **PR-M6-1** | Patch | `fix/sketch-replay-skip-resolved-labels` | `G1` | `origin/main@8234fe36c475` | `PR-M6-2`, `PR-M6-3` | `src/cktir_flow/sketch/render_svg.py`, `scripts/eval_sketch_live_benchmark.py`, `tests/test_sketch_symbols_and_svg.py`, `tests/test_sketch_live_benchmark.py` | `<= +12` | Low |
 | **1B** | **PR-M6-2** | Patch | `test/host-path-helper-and-module-guard` | `G2`, `G3` | `origin/main@8234fe36c475` | `PR-M6-1`, `PR-M6-3` | `tests/conftest.py`, `tests/test_sketch_hierarchy_and_arrays.py`, `tests/test_sketch_m3_integration.py`, `tests/test_sketch_mcp_server.py`, `tests/test_packaging_hygiene.py`, `docs/plans/archive/sketch-m5-slimming-routing-and-sidecar-engine-plan.md` | `0` | Low |
 | **1C** | **PR-M6-3** | Docs | `docs/changelog-and-readme-sync` | `G4` | `origin/main@8234fe36c475` | `PR-M6-1`, `PR-M6-2` | `CHANGELOG.md`, `README.md`, `docs/cli-and-exports.md` | `0` | Low |
-| **2** | **PR-M6-4** | Release | `release/v0.29.0` | `G5` | `PR-M6-1`, `PR-M6-2`, `PR-M6-3` | None | `pyproject.toml`, `src/cktir_flow/__init__.py`, `CHANGELOG.md`, `README.md`, `.github/workflows/ci.yml` (pairing record only), version assertions in tests | `0` | Medium |
+| **2** | **PR-M6-4** | Release | `release/v0.29.0` | `G5` | `PR-M6-1`, `PR-M6-2`, `PR-M6-3` | None | `pyproject.toml`, `src/cktir_flow/__init__.py`, `CHANGELOG.md`, `README.md`, `.github/workflows/ci.yml` (pairing record only), version assertions in tests, `docs/plans/sketch-m6-*.md -> docs/plans/archive/` | `0` | Medium |
 
 - **Forbidden cross-writes in Wave 1:** `PR-M6-1` must not touch `tests/conftest.py`, `tests/test_sketch_m3_integration.py`, `tests/test_sketch_mcp_server.py`, `CHANGELOG.md`, or `README.md`; `PR-M6-2` must not touch `src/**` or `scripts/**`; `PR-M6-3` must not touch `src/**`, `tests/**`, or `scripts/**`.
 - `pyproject.toml` and `.github/workflows/**` are contract-bearing and are touched only by `PR-M6-4` under full `Release` verification.
@@ -88,10 +88,10 @@ flowchart TD
 
 ### PR-M6-1 (`Wave 1A`): Skip Redundant Label Re-Solve on Lockfile Replay
 - **Patch evidence (anti-patch discipline):** *Invariant violation:* warm replay of the 24-device lockfile takes `55.8 ms` against a `<20 ms` contract. *Control:* the other 7 benchmark circuits replay in `2.7–10.1 ms`. *Counterexample to guard against:* a lockfile with empty or partial `labels` must still render.
-- **Contract (`render_svg.py:render_sketch_svg`):** keep the signature. Replace the unconditional `solve_cohort_labels(...)` call with a lazy solve: if `lock.labels` is non-empty and its owner set covers every owner the renderer dereferences (`stub:<i>`, `rail:<i>`, `marker:<i>`, `port:<ref>`, plus device owners), use `lock.labels` as-is; otherwise solve and let `lock.labels` override per owner exactly as today. The owner set is derived from `lock.stubs`, `lock.rails`, `lock.markers`, and `lock.elements` with a few lines of set arithmetic.
+- **Contract (`render_svg.py:render_sketch_svg`):** keep the signature. Replace the unconditional `solve_cohort_labels(...)` call with a lazy solve that mirrors the exact owner set emitted by `labels.py:solve_cohort_labels` (`L237–L300`): required owners are (1) device refs (`e.ref` for `e in lock.elements` with `e.kind.lower() not in ("port", "power", "ground", "vdd", "vss", "gnd")`), (2) `port:<ref>` for `e.kind.lower() == "port"`, (3) `stub:<i>` for `enumerate(lock.stubs)`, (4) `route:<i>` for `enumerate(lock.route_labels)`, and (5) `rail:<i>` / `marker:<i>` **except** ground rails/markers when `len(ground_nets) == 1` (`ground_nets = {r.net for r in lock.rails if r.role == "ground"} | {m.net for m in lock.markers if m.role == "ground"}`), matching `labels.py:286–300` (single-ground Option B) so single-ground circuits hit the fast path while `render_svg.py:224,240` continue to read `by_owner.get(...)`. If `lock.labels` is non-empty and covers this required owner set, use `lock.labels` directly without calling `solve_cohort_labels`; otherwise solve and overlay `lock.labels` per owner exactly as today.
 - **Measurement fix (`scripts/eval_sketch_live_benchmark.py`):** time `render_from_lockfile` as the minimum of `5` warm repetitions after one untimed warm-up, so import and cache effects do not dominate; report `lockfile_rerender_ms` as that minimum.
 - **Tests:**
-  - `tests/test_sketch_symbols_and_svg.py`: (a) SVG from a complete lockfile is byte-identical with and without the skip (compare against a forced re-solve); (b) a lockfile with `labels=()` and one with labels for a strict subset of owners both render without `KeyError`.
+  - `tests/test_sketch_symbols_and_svg.py`: (a) SVG from a complete lockfile is byte-identical with and without the skip (compare against a forced re-solve); (b) a single-ground complete lockfile (with no ground `rail:<i>`/`marker:<i>` labels) hits the fast path (assert `solve_cohort_labels` is not called via monkeypatch); (c) a lockfile with `labels=()`, a strict subset of owners, or missing `route:<i>` for `route_labels` falls back cleanly and renders without `KeyError`.
   - `tests/test_sketch_live_benchmark.py`: replace the `< 200.0 ms` guard with `<= 30.0 ms` for the 24-device circuit and `< 20.0 ms` for every circuit with `<= 8` devices (minimum-of-5 measurement).
 - **Stop condition:** if the 24-device minimum stays above `30 ms` after the skip, do not loosen the bound; return to the Plan Gate with a profile of `audit_sketch_lock` (`11.5 ms`, pairwise segment loops in `guard.py`) as the next candidate.
 
@@ -113,8 +113,8 @@ flowchart TD
 
 ### PR-M6-4 (`Wave 2`, `Release`): `v0.29.0` Release Candidate (Not Published)
 - **Preconditions:** `PR-M6-1`–`PR-M6-3` merged; `origin/main` CI green.
-- **Changes:** bump the version in `pyproject.toml` and `src/cktir_flow/__init__.py` to `0.29.0`; rename `[Unreleased]` to `[0.29.0] - <date>` and open a fresh empty `[Unreleased]`; update README version stamps; update any test that asserts the literal `0.28.0`; keep `cktir>=4.1.0` and verify that the README Host Compatibility Policy text still matches `pyproject.toml`.
-- **Pairing record (`ci.yml`):** keep the minimum host `baf0c41b1d46` (`4.1.0`) and the current pair `071eb0d81aa0` (`6.0.0`); record `cktir-eda@f5c0bdee1a89`. Change a pin only if the verification run shows a failure that requires it.
+- **Changes:** bump the version in `pyproject.toml` and `src/cktir_flow/__init__.py` to `0.29.0`; rename `[Unreleased]` to `[0.29.0] - <date>` and open a fresh empty `[Unreleased]`; update README version stamps; update any test that asserts the literal `0.28.0`; keep `cktir>=4.1.0` and verify that the README Host Compatibility Policy text still matches `pyproject.toml`; archive this plan via `git mv docs/plans/sketch-m6-replay-latency-hygiene-and-release-readiness-plan.md docs/plans/archive/sketch-m6-replay-latency-hygiene-and-release-readiness-plan.md` with `Status: Completed` and updated relative links.
+- **Pairing record (`ci.yml`):** keep the minimum host `baf0c41b1d46` (`4.1.0`) and the current pair `071eb0d81aa0` (`6.0.0`); align all three `cktir-eda` pins (`L90`, `L177`, `L306`) from pre-release `f5c0bdee1a89` to the released `v0.5.0` tag `326b853e6667a0d7df41ae50a79226c64d34b903`.
 - **Evidence for the PR body (Section 8 layers):**
   - L1–L3: `ruff check src tests scripts`; `pytest -n auto -q -rs`; `CKTIR_REQUIRE_FLOW_BRIDGES=1 pytest -q -rs` for the host bridge test; SAR12 strict audit per `AGENTS.md`.
   - Wheel: build from the recorded revision, install into a clean virtual environment, run `cktir-flow render` on a sample and `cktir-flow mcp` `initialize`/`tools/list`.
@@ -157,7 +157,7 @@ EOF
 | Hard-coded sibling `cktir` paths in `tests/` | `5` | **`0`** |
 | Unreferenced `src/` modules (excluding `cli.py`) | `0` (unguarded) | **`0`** (guarded by AST test) |
 | Stale retired-API entries in `CHANGELOG.md` `[Unreleased]` | `>= 3` | **`0`** |
-| `src/cktir_flow/` raw LOC | `26,127 / 26,250` | **`<= 26,133 / 26,250`** |
+| `src/cktir_flow/` raw LOC | `26,127 / 26,250` | **`<= 26,139 / 26,250`** |
 | Touchstones / benchmark circuits at `0` crossings, overlaps, wire hits, missing ports | `12/12`, `8/8` | **`12/12`, `8/8`** (unchanged) |
 
 - **Risks & mitigations:**
@@ -165,7 +165,7 @@ EOF
   - *Latency bound flakes on slow CI runners:* minimum-of-5 after warm-up and a `1.5x` margin on the 24-device bound; the `< 20 ms` bound applies only to small circuits.
   - *AST guard false positives on dynamic imports:* the allow-list is explicit and the failure message names the module; dynamic `importlib` targets must be added to the allow-list with a comment.
 - **Rollback order:** `PR-M6-4` -> `{PR-M6-1, PR-M6-2, PR-M6-3}` (each independently revertible).
-- **Stop conditions (return to Plan Gate):** the 24-device replay stays above `30 ms` after `PR-M6-1`; any SVG differs from the pre-change output for a complete lockfile; any `src/` growth above `+6` LOC; any CI host-pairing leg (`4.1.0`, `6.0.0`, `main`) fails in `PR-M6-4`.
+- **Stop conditions (return to Plan Gate):** the 24-device replay stays above `30 ms` after `PR-M6-1`; any SVG differs from the pre-change output for a complete lockfile; any `src/` growth above `+12` LOC; any CI host-pairing leg (`4.1.0`, `6.0.0`, `main`) fails in `PR-M6-4`.
 
 ---
 
@@ -177,7 +177,7 @@ Repository & branch: why250/cktir-flow, fix/sketch-replay-skip-resolved-labels, 
 Plan path: docs/plans/sketch-m6-replay-latency-hygiene-and-release-readiness-plan.md
 Allowed write-set: src/cktir_flow/sketch/render_svg.py, scripts/eval_sketch_live_benchmark.py, tests/test_sketch_symbols_and_svg.py, tests/test_sketch_live_benchmark.py
 Forbidden shared files: tests/conftest.py, tests/test_sketch_m3_integration.py, tests/test_sketch_mcp_server.py, CHANGELOG.md, README.md, pyproject.toml
-LOC quota & stop conditions: <= +6 raw LOC; stop if 24-device min-of-5 replay stays > 30 ms or any complete-lockfile SVG changes
+LOC quota & stop conditions: <= +12 raw LOC; stop if 24-device min-of-5 replay stays > 30 ms or any complete-lockfile SVG changes
 Verification commands: ruff check src tests scripts && pytest -q tests/test_sketch*.py && python3 scripts/eval_sketch_live_benchmark.py --mode fixture --out-dir /tmp/m6_bench
 ```
 
@@ -205,7 +205,7 @@ Verification commands: pytest -q tests/test_packaging_hygiene.py tests/test_pr5_
 Track / Wave: PR-M6-4 (Wave 2, Release, requires explicit maintainer authorization to publish)
 Repository & branch: why250/cktir-flow, release/v0.29.0, base origin/main@<post_wave1_sha>
 Plan path: docs/plans/sketch-m6-replay-latency-hygiene-and-release-readiness-plan.md
-Allowed write-set: pyproject.toml, src/cktir_flow/__init__.py, CHANGELOG.md, README.md, .github/workflows/ci.yml (pairing record only), tests asserting the literal version
+Allowed write-set: pyproject.toml, src/cktir_flow/__init__.py, CHANGELOG.md, README.md, .github/workflows/ci.yml (pairing record only), tests asserting the literal version, docs/plans/sketch-m6-replay-latency-hygiene-and-release-readiness-plan.md -> docs/plans/archive/
 Forbidden shared files: all other src/**, scripts/**
 LOC quota & stop conditions: 0 src LOC; stop if any host-pairing CI leg fails or wheel smoke fails
 Verification commands: ruff check src tests scripts && pytest -n auto -q -rs && CKTIR_REQUIRE_FLOW_BRIDGES=1 pytest -q -rs && python -m build && clean-venv wheel smoke
