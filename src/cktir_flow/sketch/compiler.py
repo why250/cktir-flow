@@ -254,7 +254,11 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
             obs = FrozenObstacles(
                 keepouts=tuple((r_ref, el.keepout) for r_ref, el in elems.items()),
                 foreign_pins=fpins,
-                existing_wires=tuple((wn, s) for wn, segs in wires.items() for s in segs),
+                existing_wires=(
+                    tuple((wn, s) for wn, segs in wires.items() for s in segs)
+                    + tuple((sn, (a[0], a[1], t[0], t[1])) for sn, a, t in stubs)
+                    + tuple((m.net, (m.anchor[0], m.anchor[1], m.tip[0], m.tip[1])) for m in markers)
+                ),
             )
             res = route_bounded_corridor(pa, pb, obstacles=obs, net=rt.net, side=rt.side, pad_grids=rt.pad_grids, max_bends=rt.max_bends)
             if isinstance(res, GuardViolation):

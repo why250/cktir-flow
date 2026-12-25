@@ -173,9 +173,13 @@ def apply_label_overrides(
             updated.append(lb)
             continue
         if isinstance(ov, Mapping):
-            nx = int(ov.get("x", lb.x))
-            ny = int(ov.get("y", lb.y))
+            if not any(k in ov for k in ("x", "y", "dx", "dy", "anchor")):
+                raise ValueError(f"Invalid label override for {lb.owner!r}: {ov!r}")
+            nx = int(ov["x"]) if "x" in ov else lb.x + int(ov.get("dx", 0))
+            ny = int(ov["y"]) if "y" in ov else lb.y + int(ov.get("dy", 0))
             nanc = ov.get("anchor", lb.anchor)
+            if nanc not in ("start", "middle", "end"):
+                raise ValueError(f"Invalid label anchor for {lb.owner!r}: {nanc!r}")
         elif isinstance(ov, (list, tuple)) and len(ov) == 2:
             nx, ny, nanc = int(ov[0]), int(ov[1]), lb.anchor
         else:

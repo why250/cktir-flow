@@ -393,3 +393,26 @@ def test_count_label_collisions_detects_injected_overlap_and_wire_hit() -> None:
     )
     ll, lw = count_label_collisions(lock, overlapping)
     assert ll == 1 and lw == 2
+
+
+def test_apply_label_overrides_supports_dx_dy_and_rejects_malformed() -> None:
+    from cktir_flow.sketch.pipeline import apply_label_overrides
+    from cktir_flow.sketch.types import LabelPlacement
+
+    lock = SketchGeometryLock(
+        module_name="OV_TEST",
+        elements=(PlacedSketchElement("M1", "nmos", 100, 100, "R0"),),
+        wires=(("vout", ((100, 80, 140, 80),)),),
+        labels=(LabelPlacement(owner="M1", text="M1", role="device", x=120, y=100, anchor="start", bbox=(120, 88, 142, 105)),),
+    )
+    shifted = apply_label_overrides(lock, {"M1": {"dx": 10, "dy": -10, "anchor": "middle"}})
+    assert shifted.labels[0].x == 130 and shifted.labels[0].y == 90 and shifted.labels[0].anchor == "middle"
+    assert shifted.wires == lock.wires and shifted.elements == lock.elements
+
+    abs_moved = apply_label_overrides(lock, {"M1": {"x": 200, "y": 50}})
+    assert (abs_moved.labels[0].x, abs_moved.labels[0].y) == (200, 50)
+
+    with pytest.raises(ValueError):
+        apply_label_overrides(lock, {"M1": {"bogus": 1}})
+    with pytest.raises(ValueError):
+        apply_label_overrides(lock, {"M1": {"dx": 5, "anchor": "center"}})
