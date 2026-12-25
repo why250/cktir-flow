@@ -11,8 +11,6 @@ on:
       - "pyproject.toml"
       - "CHANGELOG.md"
       - ".github/workflows/pages.yml"
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:
