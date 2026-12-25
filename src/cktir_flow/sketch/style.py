@@ -1,4 +1,4 @@
-"""Single source of visual truth for textbook-v1 schematic rendering (Apache-2.0 clean-room)."""
+"""Single source of visual truth for textbook-v1 & multi-theme schematic rendering (Apache-2.0 clean-room)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -8,7 +8,7 @@ from xml.sax.saxutils import escape
 
 @dataclass(frozen=True)
 class StyleProfile:
-    """Centralized monochrome textbook visual tokens (docs/specs/textbook-visual-contract.md)."""
+    """Centralized schematic visual tokens (docs/specs/textbook-visual-contract.md)."""
 
     name: str = "textbook-v1"
     bg: str = "#ffffff"
@@ -35,17 +35,31 @@ class StyleProfile:
 
 
 TEXTBOOK_STYLE = StyleProfile()
+SKETCH_THEMES: dict[str, StyleProfile] = {
+    "classic": TEXTBOOK_STYLE,
+    "textbook-v1": TEXTBOOK_STYLE,
+    "paper": StyleProfile(name="paper", bg="#fdfbf7", fg="#1e1b18", value_fg="#3f3a34"),
+    "dark": StyleProfile(name="dark", bg="#0f172a", fg="#e2e8f0", value_fg="#94a3b8"),
+    "xschem": StyleProfile(name="xschem", bg="#ffffff", fg="#0f2942", value_fg="#1d4ed8"),
+}
 
 _NARROW_CHARS = frozenset("ilI1jtfr.,:;|!()[]")
 _WIDE_CHARS = frozenset("MWmw@#%&Ω")
 
 
-def stroke_attrs(
-    width: float,
-    *,
-    fill: str = "none",
-    style: StyleProfile = TEXTBOOK_STYLE,
-) -> str:
+def resolve_style_profile(theme: str | StyleProfile | None = None) -> StyleProfile:
+    """Resolve a theme name or StyleProfile into a concrete sketch StyleProfile."""
+    if theme is None:
+        return TEXTBOOK_STYLE
+    if isinstance(theme, StyleProfile):
+        return theme
+    key = str(theme).strip().lower()
+    if key not in SKETCH_THEMES:
+        raise ValueError(f"Unknown sketch theme {theme!r}; expected one of {sorted(SKETCH_THEMES)}")
+    return SKETCH_THEMES[key]
+
+
+def stroke_attrs(width: float, *, fill: str = "none", style: StyleProfile = TEXTBOOK_STYLE) -> str:
     """Return canonical SVG stroke attributes obeying butt cap + miter join."""
     return (
         f'fill="{fill}" stroke="{style.fg}" stroke-width="{width:g}" '
@@ -69,12 +83,7 @@ def measure_text_width(text: str, font_size: float) -> float:
     return total * font_size
 
 
-def measure_math_label(
-    stem: str,
-    sub: str,
-    *,
-    style: StyleProfile = TEXTBOOK_STYLE,
-) -> tuple[float, float, float]:
+def measure_math_label(stem: str, sub: str, *, style: StyleProfile = TEXTBOOK_STYLE) -> tuple[float, float, float]:
     """Return ``(stem_w, sub_w, total_w)`` for a bold italic stem + bold upright subscript label."""
     stem_w = measure_text_width(stem, style.font_size)
     sub_w = measure_text_width(sub, style.font_size * style.sub_scale) if sub else 0.0
@@ -83,15 +92,8 @@ def measure_math_label(
 
 
 def format_math_text_svg(
-    raw: str,
-    stem: str,
-    sub: str,
-    *,
-    x: int,
-    y: int,
-    anchor: Literal["start", "middle", "end"] = "start",
-    data_attr: str = "",
-    style: StyleProfile = TEXTBOOK_STYLE,
+    raw: str, stem: str, sub: str, *, x: int, y: int,
+    anchor: Literal["start", "middle", "end"] = "start", data_attr: str = "", style: StyleProfile = TEXTBOOK_STYLE,
 ) -> str:
     """Render renderer-invariant start-anchored bold italic stem + bold upright subscript SVG ``<text>``."""
     stem_w, _, total_w = measure_math_label(stem, sub, style=style)
@@ -100,10 +102,7 @@ def format_math_text_svg(
     body = f'<tspan font-style="italic">{escape(stem)}</tspan>'
     if sub:
         sub_x = x0 + stem_w + style.font_size * style.sub_gap_em
-        body += (
-            f'<tspan x="{sub_x:.1f}" dy="{style.sub_dy:g}" '
-            f'font-size="{style.sub_scale:g}em" font-style="normal">{escape(sub)}</tspan>'
-        )
+        body += f'<tspan x="{sub_x:.1f}" dy="{style.sub_dy:g}" font-size="{style.sub_scale:g}em" font-style="normal">{escape(sub)}</tspan>'
     return (
         f'<text x="{x0:.1f}" y="{y}" text-anchor="start" font-family="{style.font_family}" '
         f'font-size="{style.font_size:g}" font-weight="{style.font_weight}" fill="{style.fg}"{attr_s}>{body}</text>'
@@ -111,13 +110,8 @@ def format_math_text_svg(
 
 
 def format_plain_text_svg(
-    text: str,
-    *,
-    x: int,
-    y: int,
-    anchor: Literal["start", "middle", "end"] = "start",
-    font_size: float | None = None,
-    style: StyleProfile = TEXTBOOK_STYLE,
+    text: str, *, x: int, y: int, anchor: Literal["start", "middle", "end"] = "start",
+    font_size: float | None = None, style: StyleProfile = TEXTBOOK_STYLE,
 ) -> str:
     """Render a crisp bold upright value/annotation SVG ``<text>``."""
     fs = style.value_font_size if font_size is None else font_size

@@ -298,7 +298,6 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
         module_name=sketch.module_name, grid_step=GRID_STEP, elements=tuple(elems.values()),
         wires=tuple((n, tuple(segs)) for n, segs in sorted(wires.items()) if segs),
         junctions=_compute_junctions(wires), stubs=tuple(stubs), rails=sketch.rails,
-        implicit_ties=implicit_ties, markers=tuple(markers), route_labels=tuple(route_labels),
-        stub_port_circles=spc,
+        implicit_ties=implicit_ties, markers=tuple(markers), route_labels=tuple(route_labels), stub_port_circles=spc,
     )
     return lock, tuple(violations)

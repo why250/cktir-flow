@@ -53,20 +53,14 @@ def _classify_visual_net_tiers(module: Module) -> tuple[frozenset[str], tuple[tu
         return None
     tiers = fn(module)
     return (
-        frozenset(getattr(tiers, "tier1_signal_nets", ())),
-        tuple(getattr(tiers, "tier2_micro_ties", ())),
+        frozenset(getattr(tiers, "tier1_signal_nets", ())), tuple(getattr(tiers, "tier2_micro_ties", ())),
         frozenset(getattr(tiers, "tier3_stub_nets", ())),
     )
 
 
 def _select_tier3_auto_stubs(
-    module: Module,
-    net_points: Mapping[str, list[tuple[float, float]]],
-    tier3_nets: frozenset[str],
-    all_rails: set[str],
-    *,
-    protected_nets: frozenset[str] = frozenset(),
-    protect_vector_buses: bool = False,
+    module: Module, net_points: Mapping[str, list[tuple[float, float]]], tier3_nets: frozenset[str],
+    all_rails: set[str], *, protected_nets: frozenset[str] = frozenset(), protect_vector_buses: bool = False,
 ) -> frozenset[str]:
     """Select non-rail Tier-3 nets (substrate/well, wide clock/digital, high-fanout) for local stub emission."""
     if not tier3_nets:
@@ -90,19 +84,11 @@ def _select_tier3_auto_stubs(
 
 
 def _route_tier2_micro_ties(
-    module: Module,
-    tier2_ties: tuple[tuple[str, str, str], ...],
-    placed_devs: Mapping[str, Any],
-    net_points: dict[str, list[tuple[float, float]]],
-    all_bboxes: list[tuple[float, float, float, float]],
-    aux_obstacles: list[tuple[float, float, float, float]],
-    all_pin_pts: list[tuple[float, float]],
-    prior_segs: list[tuple[float, float, float, float]],
-    internal_box_pins: set[tuple[str, str, str]],
-    all_rails: set[str],
-    folded_common_nets: set[str],
-    power_rails: set[str],
-    ground_rails: set[str],
+    module: Module, tier2_ties: tuple[tuple[str, str, str], ...], placed_devs: Mapping[str, Any],
+    net_points: dict[str, list[tuple[float, float]]], all_bboxes: list[tuple[float, float, float, float]],
+    aux_obstacles: list[tuple[float, float, float, float]], all_pin_pts: list[tuple[float, float]],
+    prior_segs: list[tuple[float, float, float, float]], internal_box_pins: set[tuple[str, str, str]],
+    all_rails: set[str], folded_common_nets: set[str], power_rails: set[str], ground_rails: set[str],
     bus_nets: set[str],
 ) -> tuple[list[str], list[tuple[float, float, float, float]], dict[str, list[tuple[float, float, float, float]]], float, int]:
     """Route same-device Tier-2 micro-ties (e.g. D==G) as compact local L-hooks."""
@@ -176,8 +162,7 @@ def _stub_budget(module: Module, snap: PassSnapshot, cfg: FlowConfig) -> int:
 
 
 def run_ripup_and_bias_promotion(
-    *,
-    ordered_nets: list[str], net_points: dict[str, list[tuple[float, float]]], net_hpwl: Callable[[str], float],
+    *, ordered_nets: list[str], net_points: dict[str, list[tuple[float, float]]], net_hpwl: Callable[[str], float],
     run_pass: Callable[..., tuple[Any, ...]], count_wire_crossings: Callable[..., int],
     all_bboxes: list[tuple[float, float, float, float]], aux_obstacles: list[tuple[float, float, float, float]],
     forced_stub_set: frozenset[str], must_route_set: frozenset[str], max_rr_passes: int, max_bias_stubs: int,
