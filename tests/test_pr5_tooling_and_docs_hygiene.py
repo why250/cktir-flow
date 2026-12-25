@@ -70,17 +70,18 @@ def test_docs_archival_living_docs_and_no_orphaned_demo_html() -> None:
 
 
 def test_readme_and_active_plans_have_zero_retired_plan_or_ring3_refs() -> None:
-    readme_txt = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    for banned in (
-        "--strict-plan",
-        "--no-auto-plan",
-        "--plan-dir",
-        "generate_semantic_plan.py",
-        "p4_semantic.py",
-        "semantic_plan.py",
-        "staged for migration",
-    ):
-        assert banned not in readme_txt, f"Found retired reference {banned!r} in README.md"
+    for rel in ("README.md", "docs/architecture.md", "docs/cli-and-exports.md"):
+        doc_txt = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        for banned in (
+            "--strict-plan",
+            "--no-auto-plan",
+            "--plan-dir",
+            "generate_semantic_plan.py",
+            "p4_semantic.py",
+            "semantic_plan.py",
+            "staged for migration",
+        ):
+            assert banned not in doc_txt, f"Found retired reference {banned!r} in {rel}"
 
     active_plans = sorted(p.name for p in (REPO_ROOT / "docs" / "plans").glob("*.md"))
     for retired in (

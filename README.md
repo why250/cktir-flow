@@ -162,6 +162,7 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
 | **Real-World Semantics Closed Loop (`external_rf`)** | **`20` modules** | `12` SKY130 SerDes 5G + `8` SG13G2 FPLL driven by SSOT `cktir.semantics` overlays (`cktir#138`, `cktir-flow#128–#129`) |
 | **Held-Out Golden Calibration (`n=49`, CC0-1.0)** | **`93.9%` pairwise** | Calibrated against `why250/cktir-golden-schematics` (`Mean Gap +16.85`) |
 | **Hierarchical Sketch & MCP E2E (`SAR_ADC_8B_TOP`)** | **`hard_gates_passed`** | `0` overlaps, hierarchical `module.instances` + folded arrays on $10\mathbb{Z}^2$ via `cktir-flow mcp` |
+| **8-Circuit Sketch Benchmark (`fixture`, post-M3)** | **`8/8` pass (`100%` first-pass)** | `0` violations, `8/8` `audit_svg_connectivity` pass, `max 11.95 ms` lockfile re-render (`ahuja_ota_24dev`) |
 
 ## License
 
