@@ -38,11 +38,8 @@ def _route_net_orthogonal(
     prior_segs: list[tuple[float, float, float, float]] | None = None,
     aux_obstacles: list[tuple[float, float, float, float]] | None = None, allow_distant_stubs: bool = True,
     min_stub_span_x: float = 900.0, history_cost: Mapping[tuple[int, int], float] | None = None,
-    max_expansions: int = _ASTAR_MAX_EXPANSIONS,
-    crossing_penalty_weight: float = 12.0,
-    signal_stub_span_threshold: float = 0.0,
-    signal_stub_min_crossings: int = 4,
-    force_local_stub: bool = False,
+    max_expansions: int = _ASTAR_MAX_EXPANSIONS, crossing_penalty_weight: float = 12.0,
+    signal_stub_span_threshold: float = 0.0, signal_stub_min_crossings: int = 4, force_local_stub: bool = False,
     preferred_cells: Mapping[tuple[int, int], float] | None = None,
 ) -> tuple[list[str], float, int, bool, list[tuple[float, float, float, float]]]:
     """Route a multi-terminal net orthogonally, escalating to state-aware A* when obstacles interfere."""

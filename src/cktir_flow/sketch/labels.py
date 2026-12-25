@@ -205,7 +205,7 @@ def solve_cohort_labels(
     def _score(
         box: BBox, bias: int = 0, *, avoid_stub_tips: bool = False, extra_boxes: Collection[BBox] = (),
     ) -> int:
-        cost = bias + sum(10 for s in all_segs if _seg_hits_box(s, box, pad=1))
+        cost = bias + sum(10 for s in all_segs if _seg_hits_box(s, box, pad=2))
         cost += sum(15 for jb in junc_boxes if _boxes_overlap(jb, box))
         cost += sum(22 for pb in placed_boxes if _boxes_overlap(pb, box, pad=3))
         cost += sum(22 for eb in extra_boxes if _boxes_overlap(eb, box, pad=3))

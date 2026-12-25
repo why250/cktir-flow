@@ -18,7 +18,6 @@ _RAIL_STROKES: frozenset[str] = frozenset({"#dc2626", "#475569", "#1e293b", "#33
 @dataclass(frozen=True)
 class WirePathEntry:
     """Structured SVG ``<path>`` wire/rail record extracted in a single pass."""
-
     net: str
     net_class: str
     stroke: str
@@ -32,7 +31,6 @@ class WirePathEntry:
 @dataclass(frozen=True)
 class TextEntry:
     """Structured SVG ``<text>`` record with ``<tspan>`` and affine transform support."""
-
     text: str
     bbox: tuple[float, float, float, float]
     x: float
@@ -49,7 +47,6 @@ class TextEntry:
 @dataclass(frozen=True)
 class ParsedSchematicScene:
     """Immutable single-parse SVG scene shared by all Layer D geometry and aesthetic audits."""
-
     root: ET.Element | None = None
     viewbox: tuple[float, float, float, float] | None = None
     wire_paths: tuple[WirePathEntry, ...] = ()
@@ -166,13 +163,7 @@ def parse_points_segments(points_str: str, *, closed: bool = False) -> list[tupl
 
 
 def estimate_text_bbox(
-    x: float,
-    y: float,
-    text: str,
-    font_size: float = 10.0,
-    anchor: str = "start",
-    *,
-    pad_x: float = 0.0,
+    x: float, y: float, text: str, font_size: float = 10.0, anchor: str = "start", *, pad_x: float = 0.0,
     pad_y: float = 0.0,
 ) -> tuple[float, float, float, float]:
     """Unified SVG ``<text>`` bounding box estimator from anchor, font-size, and text length."""
@@ -239,20 +230,12 @@ def _extract_device_group_bbox(elem: ET.Element, tf: Affine2D) -> tuple[float, f
                     _add(cur_tf, _safe_float(px_s), _safe_float(py_s))
         for child in node:
             _walk(child, mul_affine(cur_tf, parse_transform(child.attrib.get("transform", ""))))
-
     _walk(elem, tf)
     return (min(xs), min(ys), max(xs), max(ys)) if (xs and ys) else None
 
 
 def _classify_text(
-    cls: str,
-    fill: str,
-    net_cls: str,
-    txt: str,
-    *,
-    is_root_child: bool,
-    group_ctx: str,
-    group_ref: str,
+    cls: str, fill: str, net_cls: str, txt: str, *, is_root_child: bool, group_ctx: str, group_ref: str,
     inst_name_seen: list[bool] | None,
 ) -> str | None:
     if is_root_child:
@@ -281,7 +264,6 @@ def parse_schematic_svg_once(svg: str) -> ParsedSchematicScene:
         root = ET.fromstring(svg)
     except ET.ParseError:
         return _EMPTY_SCENE
-
     viewbox = _parse_viewbox(root)
     wire_paths: list[WirePathEntry] = []
     signal_wire_segments: list[tuple[float, float, float, float]] = []
@@ -299,20 +281,13 @@ def parse_schematic_svg_once(svg: str) -> ParsedSchematicScene:
     cat_elem_idx = 0
 
     def _walk(
-        node: ET.Element,
-        tf: Affine2D,
-        is_root_child: bool = False,
-        in_wires: bool = False,
-        in_rails: bool = False,
-        group_ctx: str = "",
-        group_ref: str = "",
-        inst_name_seen: list[bool] | None = None,
+        node: ET.Element, tf: Affine2D, is_root_child: bool = False, in_wires: bool = False,
+        in_rails: bool = False, group_ctx: str = "", group_ref: str = "", inst_name_seen: list[bool] | None = None,
     ) -> None:
         nonlocal anon_wire_idx, cat_elem_idx
         t = svg_tag(node)
         cls = node.attrib.get("class", "")
         cls_tokens = set(cls.split())
-
         if t == "g":
             n_wires, n_rails = in_wires or ("wires" in cls_tokens), in_rails or ("rails" in cls_tokens)
             n_ctx, n_ref, n_seen = group_ctx, group_ref, inst_name_seen
@@ -342,7 +317,6 @@ def parse_schematic_svg_once(svg: str) -> ParsedSchematicScene:
                 c_tf = mul_affine(tf, parse_transform(child.attrib.get("transform", "")))
                 _walk(child, c_tf, False, n_wires, n_rails, n_ctx, n_ref, n_seen)
             return
-
         if t == "path":
             subpaths_tf = tuple(
                 tuple(apply_point(tf, px, py) for px, py in sp)
@@ -355,7 +329,6 @@ def parse_schematic_svg_once(svg: str) -> ParsedSchematicScene:
                     if abs(x1 - x2) > 1e-6 or abs(y1 - y2) > 1e-6:
                         segs_tf.append((x1, y1, x2, y2))
                         shape_points.extend(((x1, y1), (x2, y2)))
-
             stroke = node.attrib.get("stroke", "").lower()
             net_attr, net_class = node.attrib.get("data-net", ""), node.attrib.get("data-net-class", "")
             if segs_tf and stroke and stroke not in _RAIL_STROKES:
@@ -381,27 +354,23 @@ def parse_schematic_svg_once(svg: str) -> ParsedSchematicScene:
                     signal_wire_segments.extend(segs_tf)
                 tagged_wire_segments.extend((net_name, x1, y1, x2, y2) for x1, y1, x2, y2 in segs_tf)
             return
-
         if t == "line":
             shape_points.extend((
                 apply_point(tf, _safe_float(node.attrib.get("x1")), _safe_float(node.attrib.get("y1"))),
                 apply_point(tf, _safe_float(node.attrib.get("x2")), _safe_float(node.attrib.get("y2"))),
             ))
             return
-
         if t == "rect":
             rx, ry = _safe_float(node.attrib.get("x")), _safe_float(node.attrib.get("y"))
             rw, rh = _safe_float(node.attrib.get("width")), _safe_float(node.attrib.get("height"))
             shape_points.extend((apply_point(tf, rx, ry), apply_point(tf, rx + rw, ry + rh)))
             return
-
         if t == "polygon":
             for pair in node.attrib.get("points", "").split():
                 if "," in pair:
                     px_s, py_s = pair.split(",", 1)
                     shape_points.append(apply_point(tf, _safe_float(px_s), _safe_float(py_s)))
             return
-
         if t == "text":
             txt = "".join(node.itertext()).strip()
             if not txt:
@@ -431,15 +400,12 @@ def parse_schematic_svg_once(svg: str) -> ParsedSchematicScene:
                 cat_elem_idx += 1
             text_entries.append(TextEntry(txt, bbox, tx, ty, fs, anchor, cls, fill, net_cls, cat, elem_idx))
             return
-
         for child in node:
             c_tf = mul_affine(tf, parse_transform(child.attrib.get("transform", "")))
             _walk(child, c_tf, False, in_wires, in_rails, group_ctx, group_ref, inst_name_seen)
-
     root_tf = parse_transform(root.attrib.get("transform", ""))
     for child in root:
         _walk(child, mul_affine(root_tf, parse_transform(child.attrib.get("transform", ""))), True)
-
     return ParsedSchematicScene(
         root=root,
         viewbox=viewbox,
@@ -459,18 +425,7 @@ def parse_schematic_svg_once(svg: str) -> ParsedSchematicScene:
 
 
 __all__ = [
-    "Affine2D",
-    "IDENTITY_AFFINE",
-    "ParsedSchematicScene",
-    "TextEntry",
-    "WirePathEntry",
-    "apply_point",
-    "estimate_text_bbox",
-    "mul_affine",
-    "parse_path_segments",
-    "parse_path_subpaths",
-    "parse_points_segments",
-    "parse_schematic_svg_once",
-    "parse_transform",
-    "svg_tag",
+    "Affine2D", "IDENTITY_AFFINE", "ParsedSchematicScene", "TextEntry", "WirePathEntry", "apply_point",
+    "estimate_text_bbox", "mul_affine", "parse_path_segments", "parse_path_subpaths", "parse_points_segments",
+    "parse_schematic_svg_once", "parse_transform", "svg_tag",
 ]

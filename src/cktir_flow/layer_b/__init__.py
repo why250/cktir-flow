@@ -9,11 +9,7 @@ from cktir.schematic import CompiledSchematic
 
 from ..config import FlowConfig
 from ..layer_c.affine_kinematics import enforce_affine_invariants
-from ..layer_c.congestion_feedback import (
-    CongestionHotspot,
-    detect_congested_columns,
-    widen_congested_columns,
-)
+from ..layer_c.congestion_feedback import CongestionHotspot, detect_congested_columns, widen_congested_columns
 from ..layer_c.joint_milp_2d import solve_joint_2d_milp
 from ..layer_c.sugiyama_sweep import minimize_column_crossings_barycenter
 from ..layer_c.vpsc_legalize import legalize_2d_vpsc
@@ -23,11 +19,7 @@ from .p1_topology import run_p1_topology
 from .p2_symmetry import run_p2_symmetry
 from .p3_boxing import run_p3_boxing
 from .p4_orient import _align_vertical_channel_pins
-from .p4_parallel_fold import (
-    apply_parallel_fold_postprocess,
-    build_folded_module,
-    detect_parallel_fold_groups,
-)
+from .p4_parallel_fold import apply_parallel_fold_postprocess, build_folded_module, detect_parallel_fold_groups
 from .p4_placement import run_p4_placement
 from .p4_side_dock import (
     attach_dummy_dock,
@@ -117,16 +109,9 @@ def _is_better_repair(base_page: CompiledSchematic, alt_page: CompiledSchematic)
 
 
 def _run_p4_to_p7(
-    canon: Module,
-    s3: PassSnapshot,
-    *,
-    dc_op: Mapping[str, float] | None,
-    solver: str,
-    max_stub_span_x: float | None,
-    cfg: FlowConfig,
-    hierarchical_mode: str | None = None,
-    enable_bus_corridors: bool = True,
-    semantic_hints: SemanticHints | None = None,
+    canon: Module, s3: PassSnapshot, *, dc_op: Mapping[str, float] | None, solver: str,
+    max_stub_span_x: float | None, cfg: FlowConfig, hierarchical_mode: str | None = None,
+    enable_bus_corridors: bool = True, semantic_hints: SemanticHints | None = None,
 ) -> tuple[PassSnapshot, CompiledSchematic]:
     s4 = run_p4_placement(
         canon,
@@ -215,11 +200,7 @@ def _run_p4_to_p7(
             s4, res_snap, res_page = s4_base, rb_snap, rb_page
 
     # Bounded P6 routing-congestion & 2D VPSC defect repair for flat auto-flow placements
-    if (
-        cfg.enable_congestion_feedback
-        and not canon.instances
-        and s4.placed_devs
-    ):
+    if (cfg.enable_congestion_feedback and not canon.instances and s4.placed_devs):
         hotspots = tuple(
             CongestionHotspot(
                 x=round(gx * float(cfg.grid_unit), 1),
@@ -231,9 +212,7 @@ def _run_p4_to_p7(
             )
             for gx, gy, cost, occ in res_snap.congestion_hotspots
         )
-        congested = detect_congested_columns(
-            canon, dict(s4.placed_devs), res_page, congestion_hotspots=hotspots
-        )
+        congested = detect_congested_columns(canon, dict(s4.placed_devs), res_page, congestion_hotspots=hotspots)
         if congested:
             widened_devs = widen_congested_columns(canon, dict(s4.placed_devs), congested)
             if cfg.enable_affine_kinematics and s4.symmetry_pairs:
@@ -312,13 +291,8 @@ def _run_p4_to_p7(
 
 
 def run_layer_b_pipeline(
-    module: Module,
-    *,
-    dc_op: Mapping[str, float] | None = None,
-    solver: str = "default",
-    instance_prefix: str = "",
-    max_stub_span_x: float | None = None,
-    config: FlowConfig | None = None,
+    module: Module, *, dc_op: Mapping[str, float] | None = None, solver: str = "default",
+    instance_prefix: str = "", max_stub_span_x: float | None = None, config: FlowConfig | None = None,
     semantic_hints: SemanticHints | None = None,
 ) -> tuple[PassSnapshot, CompiledSchematic]:
     """Execute the full immutable P1 -> P7 Layer B compilation pipeline."""
@@ -380,17 +354,11 @@ def run_layer_b_pipeline(
     )
     if dummy_refs:
         dummy_target = build_core_without_taps(work_mod, tap_refs, tap_only_ports)
-        primary = attach_dummy_dock(
-            dummy_target, dummy_refs, primary[0], primary[1], config=cfg
-        )
+        primary = attach_dummy_dock(dummy_target, dummy_refs, primary[0], primary[1], config=cfg)
     if tap_refs:
-        primary = attach_tap_dock(
-            work_mod, tap_refs, tap_only_ports, primary[0], primary[1], config=cfg
-        )
+        primary = attach_tap_dock(work_mod, tap_refs, tap_only_ports, primary[0], primary[1], config=cfg)
     if fold_groups:
-        primary = apply_parallel_fold_postprocess(
-            canon, primary[0], primary[1], fold_groups, config=cfg
-        )
+        primary = apply_parallel_fold_postprocess(canon, primary[0], primary[1], fold_groups, config=cfg)
     primary_snap, primary_page = primary
 
     # Fast path for simple or already-clean low-stub pages
@@ -431,20 +399,7 @@ def run_layer_b_pipeline(
 
 
 __all__ = [
-    "FoldedArrayBank",
-    "FoldedArrayGroup",
-    "ParallelFoldGroup",
-    "PassSnapshot",
-    "QuotientBox",
-    "SemanticHints",
-    "SymmetryPair",
-    "canonicalize_module",
-    "choose_candidate",
-    "run_layer_b_pipeline",
-    "run_p1_topology",
-    "run_p2_symmetry",
-    "run_p3_boxing",
-    "run_p4_placement",
-    "run_p6_closure",
-    "run_p7_annotate",
+    "FoldedArrayBank", "FoldedArrayGroup", "ParallelFoldGroup", "PassSnapshot", "QuotientBox", "SemanticHints",
+    "SymmetryPair", "canonicalize_module", "choose_candidate", "run_layer_b_pipeline", "run_p1_topology",
+    "run_p2_symmetry", "run_p3_boxing", "run_p4_placement", "run_p6_closure", "run_p7_annotate",
 ]

@@ -180,12 +180,8 @@ class SketchGeometryLock:
 
     def to_v1_geometry_plan(self) -> ModuleGeometryPlan:
         from ..compiler import ModuleGeometryPlan, PlacedSymbolPlan
-
-        return ModuleGeometryPlan(
-            module_name=self.module_name, grid_step=float(self.grid_step), geometry_plan_version=1,
-            placements={e.ref: PlacedSymbolPlan(e.ref, float(e.x), float(e.y), e.orient, e.kind, tuple(float(v) for v in e.keepout), tuple((p, (float(pt[0]), float(pt[1]))) for p, pt in e.pins)) for e in self.elements},  # type: ignore[arg-type]
-            wires={n: tuple((float(s[0]), float(s[1]), float(s[2]), float(s[3])) for s in segs) for n, segs in self.wires},
-            viewbox=tuple(float(v) for v in self.viewbox),  # type: ignore[arg-type]
-            power_rails=frozenset(r.net for r in self.rails if r.role == "power") | frozenset(m.net for m in self.markers if m.role == "power"),
-            ground_rails=frozenset(r.net for r in self.rails if r.role == "ground") | frozenset(m.net for m in self.markers if m.role == "ground"),
-        )
+        pl = {e.ref: PlacedSymbolPlan(e.ref, float(e.x), float(e.y), e.orient, e.kind, tuple(float(v) for v in e.keepout), tuple((p, (float(pt[0]), float(pt[1]))) for p, pt in e.pins)) for e in self.elements}  # type: ignore[arg-type]
+        ws = {n: tuple((float(s[0]), float(s[1]), float(s[2]), float(s[3])) for s in segs) for n, segs in self.wires}
+        pr = frozenset(r.net for r in self.rails if r.role == "power") | frozenset(m.net for m in self.markers if m.role == "power")
+        gr = frozenset(r.net for r in self.rails if r.role == "ground") | frozenset(m.net for m in self.markers if m.role == "ground")
+        return ModuleGeometryPlan(self.module_name, float(self.grid_step), pl, ws, viewbox=tuple(float(v) for v in self.viewbox), power_rails=pr, ground_rails=gr, geometry_plan_version=1)  # type: ignore[arg-type]
