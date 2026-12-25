@@ -64,3 +64,32 @@ def test_benchmark_cli_fixture_exit_zero(tmp_path: Path) -> None:
     assert rc == 0
     data = json.loads((tmp_path / "benchmark_summary.json").read_text(encoding="utf-8"))
     assert data["passed_count"] == 8
+
+
+@_REQUIRES_SINGLE_GROUND_AUDIT
+def test_m7_ahuja_dual_rail_parity_port_circles_and_ohm_escaping() -> None:
+    """PR-M7-3: ahuja_ota_24dev uses dual-rail VDD/VSS, <=1 port circle per port, &#937; escaping, and min_gap=2 clearance."""
+    from scripts.eval_sketch_live_benchmark import _build_ahuja_ota_24dev
+
+    from cktir_flow.sketch import audit_sketch_lock, compile_sketch, render_sketch_svg
+    from cktir_flow.sketch.labels import count_label_collisions, solve_cohort_labels
+    from cktir_flow.sketch.priors import extract_synthesis_priors
+
+    mod, spec = _build_ahuja_ota_24dev()
+    priors = extract_synthesis_priors(mod)
+    assert priors["layout_hints"]["rail_frame"] == "dual_rail"
+
+    lock, viols = compile_sketch(mod, spec)
+    assert viols == ()
+    assert audit_sketch_lock(mod, lock, check_port_terminals=True) == ()
+    rail_nets = {r.net for r in lock.rails}
+    assert {"VDD", "VSS"} <= rail_nets
+
+    labels = solve_cohort_labels(lock, port_nets=frozenset(mod.ports))
+    ll2, lw2 = count_label_collisions(lock, labels, port_nets=frozenset(mod.ports), min_gap=2)
+    assert ll2 == 0 and lw2 == 0
+
+    svg = render_sketch_svg(mod, lock).svg
+    assert "&#937;" in svg and "Ω" not in svg
+    # Explicit port elements cover all 4 external signal ports; stub port-terminal circles are fully deduplicated
+    assert svg.count('class="port-terminal"') == 0

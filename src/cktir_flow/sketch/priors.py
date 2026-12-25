@@ -105,6 +105,10 @@ def extract_synthesis_priors(module: Module, *, high_fanout_threshold: int = 8) 
             "port_buses": [str(b.raw_name) for b in (getattr(module, "port_buses", ()) or ())],
         },
         "rails": {"power": sorted(power_rails), "ground": sorted(ground_rails)},
+        "layout_hints": {
+            "rail_frame": "dual_rail" if (power_rails and ground_rails and sum(1 for d in module.devices.values() if any(n in ground_rails for n in d.pins.values())) >= 3) else "top_rail_local_gnd",
+            "prefer_inline_route_labels": True,
+        },
         "motifs": motif_rows,
         "visual_tiers": {
             "tier1_signal": sorted(tier1_signal),

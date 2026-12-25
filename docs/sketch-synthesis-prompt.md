@@ -18,8 +18,12 @@ Canonical `R0` pin offsets relative to symbol origin `(x, y)` and body keepout `
 | `pmos` / `pfet` | `S:(+10,-20)`, `G:(-20,0)`, `D:(+10,+20)` | `(-20,-20,+16,+20)` | Analog PMOS (source arrow at top, no gate bubble) |
 | `npn` | `C:(+10,-20)`, `B:(-20,0)`, `E:(+10,+20)` | `(-20,-20,+16,+20)` | |
 | `pnp` | `E:(+10,-20)`, `B:(-20,0)`, `C:(+10,+20)` | `(-20,-20,+16,+20)` | Emitter on top, collector on bottom |
-| `res`/`cap`/`ind`/`diode`/`vsrc`/`isrc` | `P:(0,-20)`, `N:(0,+20)` | `(-8,-20,+8,+20)` | Use `R90` or `R270` for horizontal passives |
-| `port`/`power`/`ground` | `P:(0,0)` | `(-6,-6,+6,+6)` | Prefer `stubs` for I/O ports & `markers` for GND |
+| `res`/`cap`/`ind`/`vsrc`/`isrc` | `P:(0,-20)`, `N:(0,+20)` | `(-8,-20,+8,+20)` | Use `R90` or `R270` for horizontal passives |
+| `diode` | `A:(0,-20)`, `K:(0,+20)` | `(-10,-20,+10,+20)` | Legacy `P`/`N` pin aliases accepted; `B`/`SUB`/`DNW`/`ISO` auto-tied |
+| `vswitch` | `P:(0,-20)`, `N:(0,+20)`, `CP:(-20,-10)`, `CN:(-20,+10)` | `(-20,-20,+10,+20)` | 4-pin voltage-controlled switch |
+| `mutual` | `()` (zero-pin) | `(-10,-10,+10,+10)` | Coupling arc + polarity dot between inductors |
+| `inv` / `buf` (`symbol_hint`) | `A:(-20,0)`, `Y:(+20,0)` (+ optional `VDD:(0,-20)`, `VSS:(0,+20)`) | `(-20,-15,+20,+15)` | Compact `40x30` gate symbol on 2-signal-pin subcircuit instances |
+| `port`/`power`/`ground` | `P:(0,0)` | `(-6,-6,+6,+6)` | Prefer `stubs` for I/O ports & `markers` for isolated GND |
 
 Orientation transforms on `(dx, dy)`:
 - `R0`: `(x, y)` — MOS gate faces **left** (`-20`), channel on right (`+10`).
@@ -40,12 +44,12 @@ Orientation transforms on `(dx, dy)`:
 - **Facing mirror pair (`MirrorSpec`)**: `symmetry_x` midpoint giving `120–140` center-to-center (e.g., left branch `axis_x = 100`, `symmetry_x = 160` → mirrored right branch `axis_x = 220`, facing gates or drains cleanly).
 - **Stage-to-stage horizontal pitch**: `120–160` between input stage, folded-cascode core, and output/compensation stage.
 - **Supply & ground defaults**:
-  - Top positive supply (`VDD`): shared full-width `RailSpec` (`role="power"`, `y=20`, `taps` listing every `VDD`-connected `(ref, pin)`).
-  - Single ground (`VSS` / `GND`): default to per-pin local `MarkerSpec(ref, pin, net, "ground", "down", 10)` beneath each grounded terminal — **do NOT** draw an unnecessary full-width bottom ground bus bar.
+  - **Multi-branch circuits (`>= 3` branches / `>= 3` grounded devices)**: use a rectangular **dual-rail frame** — top `VDD` `RailSpec` (`role="power"`, `y=40`) + aligned bottom `VSS` `RailSpec` (`role="ground"`, same `x_span`, tapping every grounded source/capacitor). Keep local `MarkerSpec(..., "ground", "down", 10)` only for single-branch circuits or isolated ground points.
   - Multi-ground (`AGND` + `DGND`): use explicit labeled `MarkerSpec` or `RailSpec` per ground domain.
-- **External I/O ports & Tier-3 bias nets**:
-  - Use `StubSpec(ref, pin, net, direction, length=20)` on `module.ports` (`vinp`, `vinm`, `vout`, `vb`, `clk`, etc.). The renderer automatically adds crisp white-filled hollow port circles on `module.ports` stubs and omits circles on internal named-net stubs.
-  - Keep high-fanout bias nets (`vbp`, `vbn`, `vb`) as short local `StubSpec` ties instead of long cross-schematic wires.
+- **External I/O ports, internal labels & Tier-3 bias nets**:
+  - Use `StubSpec(ref, pin, net, direction, length=20, show_port_circle=null)` on `module.ports` (`vinp`, `vinm`, `vout`, `iref`, `vb`, `clk`). The renderer automatically deduplicates hollow port circles to **at most one** per external port net (suppressed when an explicit `port` element exists or `show_port_circle=false`; `show_port_circle=true` overrides).
+  - Prefer `RouteSpec(..., label=True)` for inline midpoint labels on connected internal wires (`vbp`, `vcp`, `vcn`, `g1`) instead of dangling dead-end ticks; keep high-fanout bias islands tied with short local `StubSpec` nets.
+  - For repeated slices (e.g. SerDes inverter/buffer chains or DAC unit cells), use `"repeats": [{"id": ..., "refs": [...], "start_x": ..., "start_y": ..., "dx": 80, "dy": 0, "orient": "R0", "symbol_hint": "inv"|"buf"|"box"}]`.
 - **Analog idioms**:
   - **Folded-cascode / Ahuja OTA**: Place differential input pair beside (or flanked by) the two symmetric folded-cascode core stacks; align horizontal compensation passives (`R_z`, `C_c`, `R_cp`/`C_bp`) with `orient="R90"` using `align_pin` or explicit `at` between stages.
   - **Diode-connected MOS**: Use `RouteSpec(net, "diode", diode_ref="M1", diode_side="inner"|"above"|"below")`.
@@ -82,9 +86,11 @@ Orientation transforms on `(dx, dy)`:
       "orient": "R0",
       "at": [160, 180],
       "align_pin": null,
-      "explicit_bulk": false
+      "explicit_bulk": false,
+      "symbol_hint": "box"
     }
   ],
+  "repeats": [],
   "rails": [
     {
       "net": "VDD",
