@@ -1,13 +1,13 @@
 # Milestone M6 Plan: Lockfile Replay Latency, Test/Hygiene Hardening, Changelog Sync & v0.29.0 Release Readiness
 
-- **Status:** `Draft (Plan Gate)`
+- **Status:** `Completed`
 - **PR Classification:** `Milestone` (Plan Gate — plan-only PR)
 - **Target Repository & Compatibility:** `why250/cktir-flow` (`v0.28.0` -> release candidate `v0.29.0`, `cktir>=4.1.0` floor unchanged, `API_VERSION == 2`; zero changes required in `why250/cktir` or `why250/cktir-eda`)
 - **Pinned Baselines (verified `2026-12-25`):**
   - `why250/cktir-flow`: `origin/main@8234fe36c475` (post-PRs `#162`–`#181`; `100` files in `src/cktir_flow/`, `26,127 / 26,250` raw LOC [`123` LOC headroom]; `sketch/` = `2,460` raw LOC across `14` modules, max `labels.py` `302 / 400`; M5 landed as `#178`–`#181`).
   - `why250/cktir`: `origin/main@fa1df71a198c` (post-`v6.0.0`, `API_VERSION == 2`; `v6.0.0` tag at `071eb0d81aa0`).
 - **Workflow Revision:** `why250/cktir@fa1df71a198c` (`docs/development-workflow.md` Sections 8–10, `docs/improvement-plan-template.md`)
-- **Related Docs:** [`README.md`](../../README.md), [`CHANGELOG.md`](../../CHANGELOG.md), [`docs/architecture.md`](../architecture.md), [`docs/cli-and-exports.md`](../cli-and-exports.md), [`archive/sketch-m5-slimming-routing-and-sidecar-engine-plan.md`](archive/sketch-m5-slimming-routing-and-sidecar-engine-plan.md), [`archive/sketch-m4-visual-polish-and-port-coverage-plan.md`](archive/sketch-m4-visual-polish-and-port-coverage-plan.md).
+- **Related Docs:** [`README.md`](../../../README.md), [`CHANGELOG.md`](../../../CHANGELOG.md), [`docs/architecture.md`](../../architecture.md), [`docs/cli-and-exports.md`](../../cli-and-exports.md), [`sketch-m5-slimming-routing-and-sidecar-engine-plan.md`](sketch-m5-slimming-routing-and-sidecar-engine-plan.md), [`sketch-m4-visual-polish-and-port-coverage-plan.md`](sketch-m4-visual-polish-and-port-coverage-plan.md).
 
 > **Objective:** Close the verified gaps left after M1–M5 before cutting the first release that ships the `sketch/` micro-kernel: (1) restore the documented `<20 ms` lockfile-replay contract, which is currently violated on the 24-device benchmark circuit and not enforced by any test; (2) remove machine-specific test path assumptions that already produced one false failure, and add an AST-based unreferenced-module guard so future "orphan" claims are evidence-based; (3) rewrite the stale `Unreleased` changelog and version-stamp the README metrics; (4) prepare, but not publish, the `v0.29.0` Release PR under the Section 9 release gate. Net `src/` delta is `<= +12` raw LOC.
 

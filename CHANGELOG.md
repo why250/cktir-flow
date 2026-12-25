@@ -4,6 +4,8 @@ All notable changes to **cktir-flow** are documented in this file.
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-25
+
 ### Added
 - **Relational Sketch Micro-Kernel (`cktir_flow.sketch`, M1–M5, `#148`–`#181`):** Deterministic relational schematic micro-kernel on $\Lambda = 10\mathbb{Z}^2$ with immutable `SketchGeometryLock` (`*.geom.json`), unit-lattice negotiated corridor router (`sketch/corridor.py`), unified cohort label solver (`sketch/labels.py`), and textbook-v1 monochrome SVG renderer (`sketch/render_svg.py`).
 - **CLI Sketch & Lockfile Workflow (`cktir-flow render`):** Added `--sketch PATH`, `--save-lock PATH`, `--geom PATH` fast lockfile replay, and Sidecar-First `--engine {auto,sketch,p1p7}` default engine dispatch (`auto` dispatches sibling `.geom.json`/`.sketch.json` sidecars to `sketch/` and falls back to `P1–P7`).
@@ -14,6 +16,8 @@ All notable changes to **cktir-flow** are documented in this file.
 ### Changed
 - **Zero-Coordinate `Module.semantics` Bridge (`layer_b/semantics_bridge.py`):** `use_cktir_semantics` now populates zero-coordinate `SemanticHints` directly (rail, symmetry, stage-band, and signal-flow hints) instead of generating an intermediate ordinal layout plan.
 - **Unified Source LOC Ceiling (`tests/test_packaging_hygiene.py`):** Consolidated the raw LOC gate to `MAX_SRC_RAW_LOC = 26,250` with per-module caps (`<= 600` for `src/cktir_flow/*.py`, `<= 400` for `sketch/*.py`).
+- **Lockfile Replay Fast Path (`sketch/render_svg.py`, `#183`):** Skips redundant `solve_cohort_labels` execution when `lock.labels` covers the required owner set (reducing 24-device replay latency from `55.8 ms` to `6.42 ms` and 12-touchstone median from `1.43 ms` to `0.71 ms`).
+- **Host-Path & AST Module Hygiene (`tests/conftest.py`, `tests/test_packaging_hygiene.py`, `#184`):** Replaced hard-coded sibling `../cktir` paths with import-based host resolution and added an AST import-graph guard for unreferenced `src/cktir_flow/` modules.
 
 ### Removed (Breaking, Pre-1.0)
 - **Retired Ordinal Semantic Layout Plan Stack (`M3`):** Removed `semantic-layout-plan-v1..v3`, `SemanticLayoutPlan`, `parse_semantic_plan`, CLI flags `--plan`, `--export-plan`, `--strict-plan`, `--plan-dir`, `--no-auto-plan`, `semantic_plan`/`strict_semantic_plan` kwargs on `FlowSchematicCompiler.compile_geometry`, and the associated legacy plan-v2/v3 evaluation scripts.
