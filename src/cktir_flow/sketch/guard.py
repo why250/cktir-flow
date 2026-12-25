@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from cktir.model import Module
+from cktir.motifs import classify_rails
 
 from ..layer_a.bus import fold_module_arrays
 from .types import GRID_STEP, BBox, GuardViolation, Point, Segment, SketchGeometryLock
@@ -52,7 +53,7 @@ def _touch_endpoint_on_seg(s1: Segment, s2: Segment) -> Point | None:
     return None
 
 
-def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardViolation, ...]:
+def audit_sketch_lock(module: Module, lock: SketchGeometryLock, *, check_port_terminals: bool = False) -> tuple[GuardViolation, ...]:
     """Audit ``lock`` strictly read-only against lattice, keepout, crossing, short, and SVS invariants."""
     module = fold_module_arrays(module)
     violations: list[GuardViolation] = []
@@ -226,5 +227,21 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock) -> tuple[GuardVi
         if len(nets) >= 2:
             snets = tuple(sorted(nets))
             violations.append(GuardViolation("SVS_NET_DIFF", f"Shorted nets {snets}", refs=snets, hint="Remove unintended wire overlap or shared junction"))
+
+    if check_port_terminals:
+        power_rails, ground_rails = classify_rails(module)
+        rail_nets = power_rails | ground_rails
+        visible_ports = {e.ref for e in elems if e.kind.lower() == "port"} | {snet for snet, _, _ in lock.stubs}
+        for pname in sorted(module.ports):
+            if pname in rail_nets or pname not in net_to_pins or pname in visible_ports:
+                continue
+            sample_pin = net_to_pins[pname][0].removeprefix("pin:")
+            ref_hint, _, pin_hint = sample_pin.partition(".")
+            violations.append(GuardViolation(
+                "MISSING_PORT_TERMINAL",
+                f"Connected signal port '{pname}' has no visible port terminal or stub",
+                refs=(pname,),
+                hint=f"Add StubSpec('{ref_hint}', '{pin_hint}', '{pname}', direction='right') or PlaceSpec('{pname}', ...)",
+            ))
 
     return tuple(violations)
