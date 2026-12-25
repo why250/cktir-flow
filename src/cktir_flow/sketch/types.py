@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 
 GRID_STEP: int = 10
 Orient = Literal["R0", "MY", "R90", "R180", "R270", "MX"]
+SymbolHint = Literal["box", "inv", "buf"]
 Point = tuple[int, int]
 Segment = tuple[int, int, int, int]
 BBox = tuple[int, int, int, int]
@@ -34,6 +35,7 @@ class PlacedSketchElement:
     is_instance: bool = False
     module_name: str = ""
     pin_sides: tuple[tuple[str, str], ...] = ()
+    symbol_hint: SymbolHint = "box"
 @dataclass(frozen=True)
 class BranchSpec:
     id: str
@@ -55,6 +57,17 @@ class PlaceSpec:
     at: Point | None = None
     align_pin: tuple[str, str, str, int, int] | None = None
     explicit_bulk: bool = False
+    symbol_hint: SymbolHint = "box"
+@dataclass(frozen=True)
+class RepeatSpec:
+    id: str
+    refs: tuple[str, ...]
+    start_x: int
+    start_y: int
+    dx: int = 80
+    dy: int = 0
+    orient: Orient = "R0"
+    symbol_hint: SymbolHint = "box"
 @dataclass(frozen=True)
 class RailSpec:
     net: str
@@ -100,6 +113,7 @@ class StubSpec:
     net: str
     direction: Literal["left", "right", "up", "down"] = "left"
     length: int = 20
+    show_port_circle: bool | None = None
 @dataclass(frozen=True)
 class SketchSpec:
     module_name: str
@@ -110,6 +124,7 @@ class SketchSpec:
     routes: tuple[RouteSpec, ...] = ()
     stubs: tuple[StubSpec, ...] = ()
     markers: tuple[MarkerSpec, ...] = ()
+    repeats: tuple[RepeatSpec, ...] = ()
 @dataclass(frozen=True)
 class GuardViolation:
     code: ViolationCode
@@ -141,6 +156,7 @@ class SketchGeometryLock:
     viewbox: BBox = (0, 0, 0, 0)
     markers: tuple[PlacedMarker, ...] = ()
     route_labels: tuple[tuple[str, Point], ...] = ()
+    stub_port_circles: tuple[bool | None, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -150,7 +166,7 @@ class SketchGeometryLock:
         return cls(
             module_name=str(d["module_name"]), grid_step=int(d.get("grid_step", GRID_STEP)),
             geometry_plan_version=int(d.get("geometry_plan_version", 2)), viewbox=_box(d.get("viewbox", (0, 0, 0, 0))),
-            elements=tuple(PlacedSketchElement(str(e["ref"]), str(e["kind"]), int(e["x"]), int(e["y"]), e.get("orient", "R0"), tuple((str(p), _pt(pt)) for p, pt in e.get("pins", ())), _box(e.get("keepout", (0, 0, 0, 0))), str(e.get("cohort", "")), bool(e.get("explicit_bulk", False)), bool(e.get("is_instance", False)), str(e.get("module_name", "")), tuple((str(ps[0]), str(ps[1])) for ps in e.get("pin_sides", ()))) for e in d.get("elements", ())),
+            elements=tuple(PlacedSketchElement(str(e["ref"]), str(e["kind"]), int(e["x"]), int(e["y"]), e.get("orient", "R0"), tuple((str(p), _pt(pt)) for p, pt in e.get("pins", ())), _box(e.get("keepout", (0, 0, 0, 0))), str(e.get("cohort", "")), bool(e.get("explicit_bulk", False)), bool(e.get("is_instance", False)), str(e.get("module_name", "")), tuple((str(ps[0]), str(ps[1])) for ps in e.get("pin_sides", ())), e.get("symbol_hint", "box")) for e in d.get("elements", ())),
             wires=tuple((str(n), tuple(_box(s) for s in segs)) for n, segs in d.get("wires", ())),
             junctions=tuple((str(n), _pt(p)) for n, p in d.get("junctions", ())),
             stubs=tuple((str(n), _pt(a), _pt(b)) for n, a, b in d.get("stubs", ())),
@@ -159,6 +175,7 @@ class SketchGeometryLock:
             implicit_ties=tuple((str(a), str(b), str(c)) for a, b, c in d.get("implicit_ties", ())),
             markers=tuple(PlacedMarker(str(m["net"]), m["role"], _pt(m["anchor"]), _pt(m["tip"])) for m in d.get("markers", ())),
             route_labels=tuple((str(n), _pt(p)) for n, p in d.get("route_labels", ())),
+            stub_port_circles=tuple((None if v is None else bool(v)) for v in d.get("stub_port_circles", ())),
         )
 
     def to_v1_geometry_plan(self) -> ModuleGeometryPlan:

@@ -68,9 +68,17 @@ def _passive_glyph(kind: str) -> str:
             f'C 7.5 3.5 7.5 14 0 14 L 0 20" {_PASSIVE_STROKE}/>'
         )
     if kind in ("diode", "d"):
+        return f'<path d="M 0 -20 L 0 -6 M -6 -6 L 6 -6 L 0 6 Z M -6 6 L 6 6 M 0 6 L 0 20" {_PASSIVE_STROKE}/>'
+    if kind in ("mutual", "k"):
         return (
-            f'<path d="M 0 -20 L 0 -6 M -6 -6 L 6 -6 L 0 6 Z M -6 6 L 6 6 M 0 6 L 0 20" '
-            f'{_PASSIVE_STROKE}/>'
+            f'<path d="M -8 -4 Q 0 -12 8 -4" {_PASSIVE_STROKE}/>'
+            f'<polygon points="-9,-3 -5,-6 -6,-2" fill="{_S.fg}"/><polygon points="9,-3 5,-6 6,-2" fill="{_S.fg}"/>'
+            f'<circle cx="-6" cy="4" r="1.8" fill="{_S.fg}"/><circle cx="6" cy="4" r="1.8" fill="{_S.fg}"/>'
+        )
+    if kind in ("vswitch", "sw"):
+        return (
+            f'<path d="M 0 -20 L 0 -8 M 0 8 L -6 -6 M 0 8 L 0 20 M -20 -10 L -10 -10 M -20 10 L -10 10" {_WIRE_STROKE}/>'
+            f'<path d="M -10 -10 L -10 10 M -10 0 L -4 0" stroke="{_S.fg}" stroke-width="1" stroke-dasharray="2,2" fill="none"/>'
         )
     if kind in ("vsrc", "v"):
         return (
@@ -84,6 +92,24 @@ def _passive_glyph(kind: str) -> str:
     )
 
 
+
+
+def _gate_glyph(el: PlacedSketchElement) -> str:
+    is_inv = el.symbol_hint == "inv"
+    tip = 10 if is_inv else 14
+    parts = [
+        f'<path d="M -20 0 L -14 0 M {16 if is_inv else 14} 0 L 20 0" {_WIRE_STROKE}/>',
+        f'<polygon points="-14,-14 {tip},0 -14,14" {stroke_attrs(_S.stroke_body, fill=_S.bg)}/>',
+    ]
+    if is_inv:
+        parts.append(f'<circle cx="13" cy="0" r="3" {stroke_attrs(_S.stroke_body, fill=_S.bg)}/>')
+    sides = dict(el.pin_sides)
+    for pname, _ in el.pins:
+        if sides.get(pname) == "top":
+            parts.append(f'<path d="M 0 -20 L 0 -7" {_WIRE_STROKE}/>')
+        elif sides.get(pname) == "bottom":
+            parts.append(f'<path d="M 0 7 L 0 20" {_WIRE_STROKE}/>')
+    return "".join(parts)
 
 
 def _subckt_glyph(el: PlacedSketchElement, pin_nets: Mapping[str, str] | None = None) -> str:
@@ -120,6 +146,9 @@ def render_symbol_svg(
     """Emit a monochrome SVG group for ``el`` aligned to ``resolve_symbol_geometry``."""
     if el.is_instance:
         title_el = f"<title>{escape(tooltip)}</title>" if tooltip else ""
+        if el.symbol_hint in ("inv", "buf"):
+            tf = f"translate({el.x},{el.y}){_ORIENT_TRANSFORM[el.orient]}"
+            return f'<g class="subckt" data-ref="{escape(el.ref)}" transform="{tf}">{title_el}{_gate_glyph(el)}</g>'
         return f'<g class="subckt" data-ref="{escape(el.ref)}" transform="translate({el.x},{el.y})">{title_el}{_subckt_glyph(el, pin_nets)}</g>'
     resolve_symbol_geometry(el.kind, el.orient, explicit_bulk=el.explicit_bulk)
     k = el.kind.lower()

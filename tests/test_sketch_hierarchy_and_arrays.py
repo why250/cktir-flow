@@ -151,3 +151,48 @@ def test_vector_bus_thick_lead_and_folded_arrays_parity() -> None:
     compiled = render_sketch_svg(mod, lock)
     assert 'stroke-width="2.2"' in compiled.svg
     assert ("inst:XREG", "D") in compiled.pin_coords
+
+
+def test_m7_compact_inv_buf_gate_symbols_and_repeat_spec() -> None:
+    """PR-M7-2: compact 40x30 inv/buf gate symbols and RepeatSpec slice expansion on 10*Z^2."""
+    from cktir.model import Instance, Module, Port
+
+    from cktir_flow.sketch.pipeline import sketch_spec_from_dict
+    from cktir_flow.sketch.types import RepeatSpec
+
+    mod = Module(
+        name="INV_CHAIN_TOP",
+        ports={
+            "din": Port("din", "in", "signal"),
+            "dout": Port("dout", "out", "signal"),
+            "VDD": Port("VDD", "inout", "power"),
+            "VSS": Port("VSS", "inout", "power"),
+        },
+        instances={
+            "XI0": Instance("XI0", "INVX1", {"A": "din", "Y": "n1", "VDD": "VDD", "VSS": "VSS"}),
+            "XI1": Instance("XI1", "INVX1", {"A": "n1", "Y": "dout", "VDD": "VDD", "VSS": "VSS"}),
+        },
+    )
+    spec = sketch_spec_from_dict({
+        "module_name": "INV_CHAIN_TOP",
+        "repeats": [{"id": "chain", "refs": ["XI0", "XI1"], "start_x": 100, "start_y": 100, "dx": 80, "dy": 0, "orient": "R0", "symbol_hint": "inv"}],
+        "routes": [{"net": "n1", "kind": "direct", "a": ["XI0", "Y"], "b": ["XI1", "A"]}],
+        "stubs": [
+            {"ref": "XI0", "pin": "A", "net": "din", "direction": "left", "length": 20},
+            {"ref": "XI1", "pin": "Y", "net": "dout", "direction": "right", "length": 20},
+        ],
+        "rails": [
+            {"net": "VDD", "role": "power", "y": 40, "x_span": [60, 220], "marker_x": 140, "taps": [["XI0", "VDD"], ["XI1", "VDD"]]},
+            {"net": "VSS", "role": "ground", "y": 160, "x_span": [60, 220], "marker_x": 140, "taps": [["XI0", "VSS"], ["XI1", "VSS"]]},
+        ],
+    })
+    assert len(spec.repeats) == 1 and isinstance(spec.repeats[0], RepeatSpec)
+    lock, viols = compile_sketch(mod, spec)
+    assert viols == ()
+    assert audit_sketch_lock(mod, lock, check_port_terminals=True) == ()
+    xi0 = next(e for e in lock.elements if e.ref == "XI0")
+    xi1 = next(e for e in lock.elements if e.ref == "XI1")
+    assert xi0.symbol_hint == "inv" and xi1.x - xi0.x == 80
+    assert dict(xi0.pins)["A"] == (80, 100) and dict(xi0.pins)["Y"] == (120, 100)
+    svg = render_sketch_svg(mod, lock).svg
+    assert svg.count("<polygon") >= 2 and '<circle cx="13" cy="0" r="3"' in svg

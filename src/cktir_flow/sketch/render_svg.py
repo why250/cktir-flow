@@ -75,10 +75,12 @@ def _merge_colinear_segments(segs: tuple[Segment, ...]) -> list[Segment]:
     return out
 
 
-def _compute_degree3_junctions(segs: list[Segment]) -> set[Point]:
-    """Return lattice points with confirmed conductor branch degree >= 3."""
+def _compute_degree3_junctions(segs: list[Segment], pin_pts: set[Point] | frozenset[Point] = frozenset()) -> set[Point]:
+    """Return lattice points with confirmed conductor branch degree >= 3 (including pin leads)."""
     deg: dict[Point, int] = defaultdict(int)
-    pts: set[Point] = set()
+    pts: set[Point] = set(pin_pts)
+    for pt in pin_pts:
+        deg[pt] += 1
     for x1, y1, x2, y2 in segs:
         deg[(x1, y1)] += 1
         deg[(x2, y2)] += 1
@@ -176,9 +178,18 @@ def render_sketch_svg(
 
     rail_nets = {r.net for r in lock.rails}
     wire_paths: list[str] = []
-    junction_pts: set[Point] = set()
+    net_segs: dict[str, list[Segment]] = defaultdict(list)
+    pin_pts_by_net: dict[str, set[Point]] = defaultdict(set)
+    for e in lock.elements:
+        if e.kind.lower() in ("port", "power", "ground", "vdd", "vss", "gnd"):
+            continue
+        pmap = module.instances[e.ref].pin_bindings if (e.is_instance and e.ref in module.instances) else (module.devices[e.ref].pins if e.ref in module.devices else {})
+        for pname, pt in e.pins:
+            if (pnet := pmap.get(pname)):
+                pin_pts_by_net[pnet].add(pt)
     w_stroke = stroke_attrs(_S.stroke_wire)
     for net, segs in lock.wires:
+        net_segs[net].extend(segs)
         if net in rail_nets:
             continue
         merged = _merge_colinear_segments(segs)
@@ -186,22 +197,34 @@ def render_sketch_svg(
             continue
         d_str = " ".join(f"M {x1} {y1} L {x2} {y2}" for x1, y1, x2, y2 in merged)
         wire_paths.append(f'<path class="wire" data-net="{escape(net)}" d="{d_str}" {w_stroke}/>')
-        junction_pts.update(_compute_degree3_junctions(merged))
+    for net, (ax, ay), (tx, ty) in lock.stubs:
+        net_segs[net].append((ax, ay, tx, ty))
+    for m in lock.markers:
+        net_segs[m.net].append((m.anchor[0], m.anchor[1], m.tip[0], m.tip[1]))
+    for r in lock.rails:
+        net_segs[r.net].append((r.x_span[0], r.y, r.x_span[1], r.y))
+        for tref, tpin in r.taps:
+            if (el := elem_by_ref.get(tref)) is not None and (pt := dict(el.pins).get(tpin)) is not None and pt[1] != r.y:
+                net_segs[r.net].append((pt[0], pt[1], pt[0], r.y))
+    junction_pts: set[Point] = set()
+    for net, segs in net_segs.items():
+        junction_pts.update(_compute_degree3_junctions(_merge_colinear_segments(tuple(segs)), pin_pts_by_net.get(net, frozenset())))
 
     junc_svg = "".join(
         f'<circle cx="{jx}" cy="{jy}" r="{_S.junction_radius:g}" fill="{_S.fg}"/>' for jx, jy in sorted(junction_pts)
     )
 
+    explicit_true_nets = {lock.stubs[i][0] for i, fl in enumerate(lock.stub_port_circles) if i < len(lock.stubs) and fl is True}
+    emitted_port_circles = {e.ref for e in lock.elements if e.kind.lower() == "port"}
     stub_svg_parts: list[str] = []
     for idx, (net, (ax, ay), (tx, ty)) in enumerate(lock.stubs):
         lp = by_owner[f"stub:{idx}"]
         lbl_svg = format_math_text_svg(lp.text, "net", x=lp.x, y=lp.y, anchor=lp.anchor, data_attr="data-net")
-        p_dot = (
-            f'<circle class="port-terminal" cx="{tx}" cy="{ty}" r="{_S.port_radius:g}" '
-            f'{stroke_attrs(_S.stroke_passive, fill=_S.bg)}/>'
-            if net in port_nets
-            else ""
-        )
+        fl = lock.stub_port_circles[idx] if idx < len(lock.stub_port_circles) else None
+        show_circle = net in port_nets and fl is not False and (fl is True or (net not in explicit_true_nets and net not in emitted_port_circles))
+        if show_circle:
+            emitted_port_circles.add(net)
+        p_dot = f'<circle class="port-terminal" cx="{tx}" cy="{ty}" r="{_S.port_radius:g}" {stroke_attrs(_S.stroke_passive, fill=_S.bg)}/>' if show_circle else ""
         stub_svg_parts.append(
             f'<g class="net-stub"><line x1="{ax}" y1="{ay}" x2="{tx}" y2="{ty}" {w_stroke}/>{p_dot}{lbl_svg}</g>'
         )
@@ -293,4 +316,4 @@ def render_sketch_svg(
         f'{"".join(dev_svg_parts)}{"".join(port_svg_parts)}'
         f'<g class="labels">{"".join(lbl_svg_parts)}</g></svg>'
     )
-    return CompiledSchematic(svg=svg, pin_coords=pin_coords)
+    return CompiledSchematic(svg=svg.replace("Ω", "&#937;"), pin_coords=pin_coords)
