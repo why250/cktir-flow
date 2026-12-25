@@ -6,7 +6,7 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 
 > **Foundational Charter:** Read the position paper on **gauge-invariant analog schematic textualization** (`I(S) = E (+) M (+) T (+) G_gauge`, analog visual grammar axioms, and PR semantic/visual diff contracts) in [`why250/cktir`](https://github.com/why250/cktir/blob/main/docs/papers/gauge-invariant-analog-schematic-textualization.md).
 
-`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture — deterministically out of the box, or guided by coordinate-free `semantic-layout-plan-v1..v3` sidecar plans and `cktir.semantics` overlays.
+`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture — deterministically out of the box (`P1–P7` on $20\mathbb{Z}^2$ with optional zero-coordinate `cktir.semantics` seeding), or via the opt-in $10\mathbb{Z}^2$ relational sketch micro-kernel (`--sketch` / `--geom` / `cktir-flow mcp`).
 
 ## Three-Repository Ecosystem
 
@@ -22,7 +22,7 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 
 - **Upward-Open Control (3-Level Progressive Override):** Smoothly scales from zero-coordinate macro semantics (`Level 1`), to optional fine-grained geometric/routing overrides where `cktir-flow` acts as a Legalizer + Completer (`Level 2`), to VLM-in-the-loop visual critique & incremental refinement (`Level 3`).
 - **Deterministic Guarantees That Models Cannot Replace:** Strict integer-grid snapping (`GRID_UNIT = 20`), zero-overlap legalization, negotiated orthogonal routing, zero-trust Layer D SVS verification (`0` opens / `0` shorts / `0` crossings), and deterministic `ModuleGeometryPlan` handoff into real EDA tools (`Xschem`, `KiCad`, `LTspice`, `RNL`, `Canvas JSON`).
-- **Scope & Ring-3 Boundary (`v0.28.0`):** `cktir-flow` owns deterministic layout/routing (`ModuleGeometryPlan` + audited SVG/HTML) under a strict Three-Ring raw LOC budget (`<= 26,250` raw LOC across `96` files). External EDA interchange exporters (`flow-rnl`, `flow-canvas`, and `eda_source_v3`) live in [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`), with lazy forwarding shims kept in `cktir_flow.export` for backward compatibility.
+- **Scope & Ring-3 Boundary (`v0.28.0`):** `cktir-flow` owns deterministic layout/routing (`ModuleGeometryPlan` + audited SVG/HTML) under a strict unified raw LOC budget (`<= 26,250` raw LOC across `100` files). External EDA interchange exporters (`flow-rnl`, `flow-canvas`, and `eda_source_v3`) live in [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`), with lazy forwarding shims kept in `cktir_flow.export` for backward compatibility.
 
 See [Architecture Overview](docs/architecture.md), [CLI & Export Formats](docs/cli-and-exports.md), and the archived [v0.27+ Progressive Override & VLM-in-the-Loop Roadmap](docs/plans/archive/v027-progressive-override-and-vlm-loop-plan.md).
 
@@ -85,30 +85,36 @@ Supported `solver` modes:
 - `"milp"`: Forces `highspy` MILP vertical alignment (fails fast if `highspy` is unavailable).
 - `"fast"`: Skips MILP and runs deterministic slot refinement + negotiated routing.
 
-### Sidecar Semantic Layout Plans (`semantic-layout-plan-v1..v3`) & Optional `Module.semantics` Seeding
+### `Module.semantics` Seeding & Relational Sketch Workflow (`--sketch`, `--geom`, `cktir-flow mcp`)
 
-`cktir-flow` supports coordinate-free `semantic-layout-plan-v1..v3` JSON plans for flat, hierarchical, and mixed device+instance modules while keeping `.ckt.json` 100% free of layout metadata. Precedence is: explicit `--plan` > sibling `<stem>.plan.json` (unless `--no-auto-plan`) > optional `Module.semantics` seed (`--use-cktir-semantics`) > pure topological auto-flow:
+`cktir-flow` keeps `.ckt.json` 100% free of layout coordinates while offering two complementary workflows:
+
+- **Deterministic `P1–P7` + zero-coordinate `SemanticHints`**: Pass `--use-cktir-semantics` to seed rail, symmetry, stage-band, and signal-flow hints directly from fresh `cktir.semantics` overlays (`layer_b/semantics_bridge.py`).
+- **Relational Sketch Micro-Kernel ($10\mathbb{Z}^2$)**: Author or synthesize a declarative `*.sketch.json` (`SketchSpec`), compile and SVS-guard it into a deterministic `*.geom.json` lockfile (`--save-lock`), re-render lockfiles in `<20ms` (`--geom`), or refine interactively over stdio MCP (`cktir-flow mcp`).
 
 ```bash
-# Auto-discovers sibling dut.plan.json when present (use --no-auto-plan to ignore)
-cktir-flow render dut.ckt.json -o dut.svg --strict-plan --strict --json
-
-# Opt in to anchor-free constraint seeding from cktir Module.semantics (propagated across submodules)
+# Deterministic P1-P7 flow seeded from fresh cktir Module.semantics (propagated across submodules)
 cktir-flow render dut.ckt.json --use-cktir-semantics --strict -o dut.svg
+cktir-flow render top.sp --recursive --use-cktir-semantics --html top.html
 
-# Explicit plan override, or per-module sidecars for recursive HTML builds
-cktir-flow render sar_adc_top.ckt.json --plan sar_adc_top.plan.json --strict-plan --strict -o sar.svg
-cktir-flow render top.sp --recursive --plan-dir ./plans --use-cktir-semantics --html top.html
+# Compile a relational sketch spec, emit audited SVG, and save a deterministic lockfile
+cktir-flow render dut.ckt.json --sketch dut.sketch.json --save-lock dut.geom.json -o dut.svg
 
-# Generate, verify, and 1-turn repair a sidecar plan via an OpenAI-compatible or Gemini REST LLM
-python scripts/generate_semantic_plan.py dut.sp -o dut.plan.json --render-svg dut.svg --max-repairs 1
+# Fast deterministic re-render from a saved lockfile (<20ms)
+cktir-flow render dut.ckt.json --geom dut.geom.json -o dut.svg
+
+# Synthesize, verify, and repair a relational sketch via an LLM + cktir-flow guard loop
+python scripts/synthesize_sketch.py dut.ckt.json --out-dir /tmp/sketch_out
+
+# Start the zero-dependency JSON-RPC 2.0 Stdio MCP server for iterative sketch refinement
+cktir-flow mcp
 ```
 
 See [docs/sketch-synthesis-prompt.md](docs/sketch-synthesis-prompt.md) for the clean-room relational sketch LLM prompt contract and `scripts/synthesize_sketch.py`.
 
 ### Geometry Handoff (`compile_geometry`)
 
-External EDA backends (such as `cktir-eda` via `cktir materialize --layout-compiler flow`) consume deterministic Flow placement and routing through `FlowSchematicCompiler.compile_geometry`, which also accepts optional `semantic_plan`, `strict_semantic_plan`, and `use_cktir_semantics` keyword arguments:
+External EDA backends (such as `cktir-eda` via `cktir materialize --layout-compiler flow`) consume deterministic Flow placement and routing through `FlowSchematicCompiler.compile_geometry`, which also accepts the optional zero-coordinate `use_cktir_semantics` keyword argument:
 
 ```python
 from cktir import load_design
@@ -138,7 +144,7 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
    - Explicit keepout boxes, outward pin normals, RF/subcircuit symbols, and eccentric conducting-channel `axis_anchor` alignment for MOSFET/BJT stacks.
    - Strict separation between geometric orientation group $D_4$ (pin-to-net bindings invariant) and electrical pin-swap group (permitted only on ideal symmetric 2-terminal passives).
 2. **Layer B (`cktir_flow.layer_b`) — 7-Stage Immutable Pipeline (`P1 -> P7`)**
-   - Monotonic `PassSnapshot` evolution: canonical ordering & symmetry-safe Tarjan SCC feedback cuts (`P1`), symmetry axes & `hints.flow` (`P2`), passive quotient boxing & multi-row differential array folding (`P3`), causal DAG / CMOS combinational / `semantic-layout-plan-v1..v3` (with declarative `density` presets & override legalizer) / hierarchical placement (`P4`), local shunts & substrate ties (`P5`), feedback corridor closure, VDD-label-safe routing & port-badge placement (`P6`), and single-pass audited SVG assembly (`P7`).
+   - Monotonic `PassSnapshot` evolution: canonical ordering & symmetry-safe Tarjan SCC feedback cuts (`P1`), symmetry axes & `hints.flow` (`P2`), passive quotient boxing & multi-row differential array folding (`P3`), causal DAG / CMOS combinational / zero-coordinate `SemanticHints` (`semantics_bridge.py`) / hierarchical placement (`P4`), local shunts & substrate ties (`P5`), feedback corridor closure, VDD-label-safe routing & port-badge placement (`P6`), and single-pass audited SVG assembly (`P7`).
 3. **Layer C (`cktir_flow.layer_c`) — Discrete Optimization & Negotiated Routing**
    - Topology-driven general flow backbone + motif signal-flow ordering + constrained 2D slot refinement (V1/V2/V3) + VPSC overlap legalization + inter-band cut minimization.
    - Deterministic `highspy` MILP vertical jog elimination bounded by `NODE_LIMIT = 800` (never wall-clock time) with selective MOSFET unlocking.
@@ -155,7 +161,7 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
 | **Internal Tier 2 & Tier 3 (`sar12`, mixed-signal)** | **`16/16` pass** | `12/12` Tier 2 + `4/4` Tier 3 (`39/39` total internal suite) |
 | **Real-World Semantics Closed Loop (`external_rf`)** | **`20` modules** | `12` SKY130 SerDes 5G + `8` SG13G2 FPLL driven by SSOT `cktir.semantics` overlays (`cktir#138`, `cktir-flow#128–#129`) |
 | **Held-Out Golden Calibration (`n=49`, CC0-1.0)** | **`93.9%` pairwise** | Calibrated against `why250/cktir-golden-schematics` (`Mean Gap +16.85`) |
-| **Hierarchical Semantic Plan (`sar_adc_top`, 7 insts)** | **`hard_gates_passed`** | `0` overlaps, column-directed ports via `semantic-layout-plan-v1` |
+| **Hierarchical Sketch & MCP E2E (`SAR_ADC_8B_TOP`)** | **`hard_gates_passed`** | `0` overlaps, hierarchical `module.instances` + folded arrays on $10\mathbb{Z}^2$ via `cktir-flow mcp` |
 
 ## License
 
