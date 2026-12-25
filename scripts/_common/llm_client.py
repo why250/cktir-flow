@@ -4,7 +4,6 @@ from __future__ import annotations
 import base64
 import json
 import os
-import re
 import urllib.request
 from collections.abc import Callable
 from typing import Any
@@ -12,18 +11,7 @@ from typing import Any
 _DEFAULT_USER_AGENT = "cktir-flow-scripts/0.28"
 
 
-def extract_json_object(raw_text: str, *, source: str = "LLM") -> dict[str, Any]:
-    """Parse a JSON object from LLM/VLM text, stripping optional ```json ... ``` fences."""
-    cleaned = raw_text.strip()
-    fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, flags=re.DOTALL | re.IGNORECASE)
-    if fence:
-        cleaned = fence.group(1).strip()
-    elif "{" in cleaned and "}" in cleaned:
-        cleaned = cleaned[cleaned.index("{") : cleaned.rindex("}") + 1]
-    parsed = json.loads(cleaned)
-    if not isinstance(parsed, dict):
-        raise ValueError(f"Expected JSON object from {source}, got {type(parsed).__name__}")
-    return parsed
+from cktir_flow.sketch.live_synth import extract_json_object  # noqa: E402, F401
 
 
 def _resolve_provider(
