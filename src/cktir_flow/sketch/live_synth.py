@@ -17,6 +17,7 @@ from typing import Any, Literal
 from cktir.model import Module
 from cktir.schematic import audit_svg_connectivity
 
+from .guard import audit_sketch_aesthetics
 from .labels import count_label_collisions
 from .pipeline import apply_label_overrides, synthesize_sketch_loop
 from .render_svg import render_sketch_svg
@@ -103,9 +104,9 @@ def run_headless_llm_synthesis(module: Module, *, llm_transport: Callable[[list[
         last_raw = extract_json_object(reply, source="sketch-llm")
         return last_raw
     lock, compiled, viols = synthesize_sketch_loop(module, _tr, max_repairs=max_repairs, dc_op=dc_op, check_port_terminals=True)
-    audit, vlm_ok = audit_svg_connectivity(compiled, module), False
+    audit, warns, vlm_ok = audit_svg_connectivity(compiled, module), audit_sketch_aesthetics(module, lock), False
     if vlm_polish and not viols and audit.passed:
-        parts: list[dict[str, Any]] = [{"type": "text", "text": json.dumps({"module_name": module.name, "labels": [asdict(lb) for lb in lock.labels]}, ensure_ascii=False)}]
+        parts: list[dict[str, Any]] = [{"type": "text", "text": json.dumps({"module_name": module.name, "labels": [asdict(lb) for lb in lock.labels], "aesthetic_warnings": [asdict(w) for w in warns]}, ensure_ascii=False)}]
         with tempfile.TemporaryDirectory(prefix="cktir_vlm_") as tmp:
             png_p = Path(tmp) / "vlm.png"
             ok, _ = rasterize_svg(compiled.svg, png_p, fmt="png", scale=2.0)
@@ -117,7 +118,7 @@ def run_headless_llm_synthesis(module: Module, *, llm_transport: Callable[[list[
                 cand_comp = render_sketch_svg(module, cand_lock, dc_op=dc_op)
                 cand_aud = audit_svg_connectivity(cand_comp, module)
                 if cand_aud.passed and sum(count_label_collisions(cand_lock, cand_lock.labels, port_nets=pnets)) <= sum(count_label_collisions(lock, lock.labels, port_nets=pnets)):
-                    lock, compiled, audit, vlm_ok = cand_lock, cand_comp, cand_aud, True
+                    lock, compiled, audit, warns, vlm_ok = cand_lock, cand_comp, cand_aud, audit_sketch_aesthetics(module, cand_lock), True
         except Exception:
             pass
-    return {"lock": lock, "compiled": compiled, "violations": viols, "audit": audit, "attempts": attempts, "raw_spec": last_raw, "vlm_polished": vlm_ok}
+    return {"lock": lock, "compiled": compiled, "violations": viols, "aesthetic_warnings": warns, "audit": audit, "attempts": attempts, "raw_spec": last_raw, "vlm_polished": vlm_ok}

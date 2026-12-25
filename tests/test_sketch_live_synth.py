@@ -76,7 +76,8 @@ def test_headless_llm_repair_loop_and_vlm_polish_gating() -> None:
         return replies[idx]
 
     # 1. Clean VLM override is accepted
-    def _vlm_accept(_msgs: list[dict]) -> str:
+    def _vlm_accept(msgs: list[dict]) -> str:
+        assert "aesthetic_warnings" in msgs[-1]["content"][0]["text"]
         return json.dumps({"label_overrides": {"M1": {"dx": 10, "dy": 0}}})
 
     res = run_headless_llm_synthesis(mod, llm_transport=_llm, vlm_transport=_vlm_accept, max_repairs=2, vlm_polish=True)
@@ -84,6 +85,7 @@ def test_headless_llm_repair_loop_and_vlm_polish_gating() -> None:
     assert res["violations"] == ()
     assert res["audit"].passed is True
     assert res["vlm_polished"] is True
+    assert res["aesthetic_warnings"] == ()
 
     # 2. Regression VLM override (pushing M1 label onto R1) is rejected
     calls["n"] = 0
