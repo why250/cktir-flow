@@ -31,7 +31,7 @@ from cktir_flow.sketch import (
 )
 from cktir_flow.sketch.labels import count_label_collisions
 from scripts._common.llm_client import make_multimodal_transport
-from scripts.eval_sketch_touchstones import build_touchstone_cases
+from scripts.eval_sketch_touchstones import build_touchstone_cases, count_wire_crossings
 from scripts.synthesize_sketch import run_live_synthesis
 from scripts.visual_diff_check import _svg_metrics, compute_metric_deltas, render_triptych_png
 
@@ -331,6 +331,7 @@ def run_benchmark(
             deltas=deltas,
         )
         ll_ov, lw_hits = count_label_collisions(lock, lock.labels, port_nets=frozenset(mod.ports))
+        crossings = count_wire_crossings(lock)
         passed = (len(viols) == 0) and bool(audit.passed)
         rows.append(
             {
@@ -342,6 +343,7 @@ def run_benchmark(
                 "passed": passed,
                 "violations": len(viols),
                 "svg_audit_passed": bool(audit.passed),
+                "crossings": crossings,
                 "label_label_overlaps": ll_ov,
                 "label_wire_hits": lw_hits,
                 "area_utilization": _area_utilization(lock),
@@ -361,6 +363,7 @@ def run_benchmark(
         "first_pass_rate": round(first_pass_cnt / max(1, total), 4),
         "post_repair_pass_rate": round(passed_cnt / max(1, total), 4),
         "max_lockfile_rerender_ms": max((r["lockfile_rerender_ms"] for r in rows), default=0.0),
+        "total_crossings": sum(r["crossings"] for r in rows),
         "total_label_label_overlaps": sum(r["label_label_overlaps"] for r in rows),
         "total_label_wire_hits": sum(r["label_wire_hits"] for r in rows),
         "rows": rows,
