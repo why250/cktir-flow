@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from cktir_flow.sketch.mcp_server import PROTOCOL_VERSION, serve_stdio
+from conftest import subprocess_pythonpath
 
 _INV_CKT = {
     "$schema": "cktir/v0.2",
@@ -95,7 +96,7 @@ def test_mcp_subprocess_roundtrip_and_cli_render(tmp_path: Path) -> None:
     ckt_path.write_text(json.dumps(_INV_CKT), encoding="utf-8")
 
     env = dict(os.environ)
-    env["PYTHONPATH"] = os.pathsep.join([str(Path("src").resolve()), str(Path("../cktir/src").resolve()), env.get("PYTHONPATH", "")])
+    env["PYTHONPATH"] = subprocess_pythonpath(env.get("PYTHONPATH"))
 
     proc = subprocess.Popen(
         [sys.executable, "-m", "cktir_flow.cli", "mcp"],

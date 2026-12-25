@@ -219,3 +219,9 @@ Forbidden shared files: layer_a/**, layer_b/**, layer_c/**, layer_d/**, pyprojec
 +LOC quota & stop conditions: <= +100 raw LOC (unified <= 26,000); stop if any of 12 touchstones / 8 benchmarks reports crossing > 0, ll_ov > 0, lw_hit > 0, or MISSING_PORT_TERMINAL
 Verification commands: ruff check src tests scripts && pytest -q tests/test_packaging_hygiene.py tests/test_pr5_tooling_and_docs_hygiene.py tests/test_sketch*.py && python3 scripts/eval_sketch_touchstones.py --out-dir /tmp/m5_touchstones && python3 scripts/eval_sketch_live_benchmark.py --mode fixture --out-dir /tmp/m5_bench
 ```
+
+---
+
+## Erratum (Verified in Milestone M6)
+
+- **Section 1 (`G1`) dead-code audit correction:** `src/cktir_flow/layer_c/milp_align.py` was **not** an orphan module. The module-name grep used when drafting M5 missed its package re-export import (`from ..layer_c import solve_vertical_jog_milp`), which is actively called by `src/cktir_flow/layer_b/p4_placement.py:10,335,369`. `PR-M5-1` (`#180`) correctly retired only `src/cktir_flow/layer_a/palette.py` and kept `layer_c/milp_align.py` and `MAX_SRC_RAW_LOC = 26,250`. Milestone M6 (`PR-M6-2`) adds an AST-based import-graph guard (`test_every_src_module_is_imported_somewhere`) so future orphan-module claims are evidence-based.

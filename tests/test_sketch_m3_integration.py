@@ -20,6 +20,7 @@ from cktir_flow.sketch import (
     resolve_subckt_geometry,
     serve_stdio,
 )
+from conftest import host_benchmarks_dir, subprocess_pythonpath
 
 
 def _has_pr0a_svg_audit() -> bool:
@@ -36,14 +37,11 @@ def _rpc(mid: int, method: str, params: dict[str, Any] | None = None) -> str:
 
 
 def _sar8_path() -> Path | None:
-    env_root = os.environ.get("CKTIR_BENCHMARKS_DIR")
-    roots = [Path(env_root)] if env_root else []
-    roots.append(Path(__file__).resolve().parents[2] / "cktir" / "benchmarks")
-    for root in roots:
-        cand = root / "sar_adc" / "sar_adc_top.ckt.json"
-        if cand.is_file():
-            return cand
-    return None
+    root = host_benchmarks_dir()
+    if root is None:
+        return None
+    cand = root / "sar_adc" / "sar_adc_top.ckt.json"
+    return cand if cand.is_file() else None
 
 
 def _build_hierarchical_sketch_dict(mod_path: Path) -> dict[str, Any]:
@@ -89,7 +87,7 @@ def test_hierarchical_sar_adc_mcp_e2e_roundtrip(tmp_path: Path) -> None:
     sketch_dict = _build_hierarchical_sketch_dict(sar_path)
 
     env = dict(os.environ)
-    env["PYTHONPATH"] = os.pathsep.join([str(Path("src").resolve()), str(Path("../cktir/src").resolve()), env.get("PYTHONPATH", "")])
+    env["PYTHONPATH"] = subprocess_pythonpath(env.get("PYTHONPATH"))
 
     proc = subprocess.Popen(
         [sys.executable, "-m", "cktir_flow.cli", "mcp"],
