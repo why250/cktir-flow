@@ -149,3 +149,128 @@ def test_guard_missing_port_terminal_flags_only_connected_non_rail_ports() -> No
     # Priors explicitly list connected non-rail ports requiring stubs.
     priors = extract_synthesis_priors(mod)
     assert priors["required_port_stubs"] == ["vin", "vout"]
+
+
+def test_m8_audit_sketch_aesthetics_and_area_utilization() -> None:
+    """PR-M8-1: verify all 4 non-blocking aesthetic warnings and canonical area utilization."""
+    from dataclasses import replace
+
+    from cktir import parse_design_dict
+
+    from cktir_flow.sketch.compiler import compile_sketch
+    from cktir_flow.sketch.guard import audit_sketch_aesthetics, compute_sketch_area_utilization
+    from cktir_flow.sketch.types import (
+        BranchSpec,
+        LabelPlacement,
+        MarkerSpec,
+        PlaceSpec,
+        RailSpec,
+        RouteSpec,
+        SketchGeometryLock,
+        SketchSpec,
+        StubSpec,
+    )
+
+    assert compute_sketch_area_utilization(SketchGeometryLock("EMPTY")) == 0.0
+
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "AESTHETIC_TEST",
+        "ports": {"vin": "in signal", "vout": "out signal", "VDD": "inout power", "VSS": "inout power"},
+        "devices": {
+            "M1": "nmos (n1 vin VSS B=VSS) w=2u l=180n",
+            "M2": "nmos (n1 n1 VSS B=VSS) w=2u l=180n",
+            "M3": "nmos (vout n1 VSS B=VSS) w=2u l=180n",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    # 1. Ragged ground floor + duplicate port stub + dangling 10px label tick + crowded labels
+    bad_spec = SketchSpec(
+        module_name="AESTHETIC_TEST",
+        places=(
+            PlaceSpec("M1", "R0", at=(100, 120)),
+            PlaceSpec("M2", "R0", at=(200, 140)),
+            PlaceSpec("M3", "R0", at=(300, 160)),
+        ),
+        routes=(RouteSpec("n1", "ortho", a=("M1", "D"), b=("M2", "D"), via=((110, 80), (210, 80))),),
+        stubs=(
+            StubSpec("M1", "G", "vin", "left", 20),
+            StubSpec("M2", "G", "vin", "left", 20),
+            StubSpec("M1", "D", "n1", "up", 10),
+        ),
+        markers=(
+            MarkerSpec("M1", "S", "VSS", "ground", "down", 10),
+            MarkerSpec("M2", "S", "VSS", "ground", "down", 10),
+            MarkerSpec("M3", "S", "VSS", "ground", "down", 10),
+        ),
+    )
+    bad_lock, _ = compile_sketch(mod, bad_spec)
+    crowded_lock = replace(
+        bad_lock,
+        labels=(
+            LabelPlacement("M1", "M1", "device", 100, 100, "start", (100, 90, 120, 105)),
+            LabelPlacement("M2", "M2", "device", 121, 100, "start", (121, 90, 141, 105)),
+        ),
+    )
+    codes = {w.code for w in audit_sketch_aesthetics(mod, crowded_lock)}
+    assert {"CROWDED_LABELS", "DANGLING_LABEL_TICK", "DUPLICATE_PORT_STUB", "RAGGED_GROUND_FLOOR"} <= codes
+    util = compute_sketch_area_utilization(bad_lock)
+    assert 0.0 < util <= 1.0
+
+    # 2. Clean dual-rail layout returns zero aesthetic warnings
+    clean_spec = SketchSpec(
+        module_name="AESTHETIC_TEST",
+        branches=(
+            BranchSpec("b1", ("M1",), axis_x=100, top_y=100),
+            BranchSpec("b2", ("M2",), axis_x=200, top_y=100),
+            BranchSpec("b3", ("M3",), axis_x=300, top_y=100),
+        ),
+        rails=(RailSpec("VSS", "ground", 160, (80, 320), 200, taps=(("M1", "S"), ("M2", "S"), ("M3", "S"))),),
+        routes=(RouteSpec("n1", "ortho", a=("M1", "D"), b=("M2", "D"), via=((100, 60), (200, 60)), label=True),),
+        stubs=(
+            StubSpec("M1", "G", "vin", "left", 20),
+            StubSpec("M3", "D", "vout", "right", 20),
+        ),
+    )
+    clean_lock, _ = compile_sketch(mod, clean_spec)
+    assert audit_sketch_aesthetics(mod, clean_lock) == ()
+
+
+def test_m8_patch_sketch_spec_upsert_remove_and_validation() -> None:
+    """PR-M8-1: patch_sketch_spec applies deterministic upsert/remove without mutating base."""
+    import pytest
+
+    from cktir_flow.sketch.pipeline import patch_sketch_spec
+    from cktir_flow.sketch.types import PlaceSpec, RailSpec, RouteSpec, SketchSpec, StubSpec
+
+    base = SketchSpec(
+        module_name="PATCH_TEST",
+        places=(PlaceSpec("M1", "R0", at=(100, 100)), PlaceSpec("M2", "MY", at=(200, 100))),
+        rails=(RailSpec("VDD", "power", 40, (80, 220), 150, taps=(("M1", "S"),)),),
+        routes=(RouteSpec("n1", "direct", a=("M1", "D"), b=("M2", "D")),),
+        stubs=(StubSpec("M1", "G", "vin", "left", 20), StubSpec("M2", "G", "vout", "right", 20)),
+    )
+    patched = patch_sketch_spec(
+        base,
+        {
+            "upsert": {
+                "places": [{"ref": "M1", "orient": "MY", "at": [120, 100]}],
+                "stubs": [{"ref": "M2", "pin": "D", "net": "n2", "direction": "up", "length": 20}],
+            },
+            "remove": {
+                "places": ["M2"],
+                "stubs": [["M2", "G", "vout"]],
+                "routes": [0],
+            },
+        },
+    )
+    assert len(base.places) == 2 and base.places[0].orient == "R0"  # base untouched
+    assert len(patched.places) == 1 and patched.places[0].orient == "MY" and patched.places[0].at == (120, 100)
+    assert patched.routes == ()
+    assert [(s.ref, s.pin, s.net) for s in patched.stubs] == [("M1", "G", "vin"), ("M2", "D", "n2")]
+    assert patched.rails == base.rails
+
+    with pytest.raises(ValueError):
+        patch_sketch_spec(base, {"bogus": {}})
+    with pytest.raises(ValueError):
+        patch_sketch_spec(base, {"upsert": {"unknown_coll": []}})

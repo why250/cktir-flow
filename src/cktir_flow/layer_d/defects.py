@@ -4,23 +4,14 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
-from .scene import (
-    ParsedSchematicScene,
-    estimate_text_bbox,
-    parse_schematic_svg_once,
-)
-from .scene import (
-    parse_path_segments as _parse_path_segments,
-)
-from .scene import (
-    svg_tag as _tag,
-)
+from .scene import ParsedSchematicScene, estimate_text_bbox, parse_schematic_svg_once
+from .scene import parse_path_segments as _parse_path_segments
+from .scene import svg_tag as _tag
 
 
 @dataclass(frozen=True)
 class HardGateViolations:
     """Zero-tolerance schematic defects that trigger an immediate Tier-0 score floor of 0.0."""
-
     connectivity_opens: int = 0
     connectivity_shorts: int = 0
     floating_ports: int = 0
@@ -63,7 +54,6 @@ class HardGateViolations:
 @dataclass(frozen=True)
 class DefectVector:
     """8-dimensional non-negative defect rates (0.0 in every dimension == 100.0 perfect score)."""
-
     wire: float = 0.0
     align: float = 0.0
     flow: float = 0.0
@@ -80,16 +70,8 @@ class DefectVector:
                 raise ValueError(f"Defect dimension '{field_name}' must be >= 0.0, got {val}")
 
     def total_weighted(
-        self,
-        *,
-        w_wire: float = 1.0,
-        w_align: float = 1.0,
-        w_flow: float = 1.0,
-        w_power: float = 1.0,
-        w_struct: float = 1.0,
-        w_space: float = 1.0,
-        w_text: float = 1.0,
-        w_conv: float = 1.0,
+        self, *, w_wire: float = 1.0, w_align: float = 1.0, w_flow: float = 1.0, w_power: float = 1.0,
+        w_struct: float = 1.0, w_space: float = 1.0, w_text: float = 1.0, w_conv: float = 1.0,
     ) -> float:
         return (
             self.wire * w_wire
@@ -104,11 +86,7 @@ class DefectVector:
 
 
 def _segment_intersects_bbox(
-    x1: float,
-    y1: float,
-    x2: float,
-    y2: float,
-    bbox: tuple[float, float, float, float],
+    x1: float, y1: float, x2: float, y2: float, bbox: tuple[float, float, float, float],
 ) -> bool:
     bx1, by1, bx2, by2 = bbox
     if max(x1, x2) < bx1 or min(x1, x2) > bx2 or max(y1, y2) < by1 or min(y1, y2) > by2:
@@ -136,35 +114,24 @@ def _segment_intersects_bbox(
     return t0 <= t1
 
 
-def audit_svg_viewbox_clipping(
-    svg: str,
-    *,
-    tol: float = 0.5,
-    scene: ParsedSchematicScene | None = None,
-) -> int:
+def audit_svg_viewbox_clipping(svg: str, *, tol: float = 0.5, scene: ParsedSchematicScene | None = None) -> int:
     """Count wire/shape endpoints or anchors falling outside the SVG viewBox."""
     sc = scene or parse_schematic_svg_once(svg)
     if sc.viewbox is None:
         return 0
     vx, vy, vw, vh = sc.viewbox
     vx2, vy2 = vx + vw, vy + vh
-
     clipped = sum(
         1
         for px, py in sc.shape_points
         if px < vx - tol or px > vx2 + tol or py < vy - tol or py > vy2 + tol
     )
     from .visual_audit import audit_svg_text_clipping
-
     clipped += audit_svg_text_clipping(svg, tol=tol, scene=sc)
     return clipped
 
 
-def audit_vdd_label_crossings(
-    svg: str,
-    *,
-    scene: ParsedSchematicScene | None = None,
-) -> int:
+def audit_vdd_label_crossings(svg: str, *, scene: ParsedSchematicScene | None = None) -> int:
     """Count signal wire segments crossing over any red power-rail label text box (e.g., VDD)."""
     sc = scene or parse_schematic_svg_once(svg)
     crossings = 0
@@ -176,10 +143,7 @@ def audit_vdd_label_crossings(
 
 
 def audit_devices_above_vdd(
-    svg: str,
-    device_bboxes: list[tuple[float, float, float, float]],
-    *,
-    tol: float = 2.0,
+    svg: str, device_bboxes: list[tuple[float, float, float, float]], *, tol: float = 2.0,
     scene: ParsedSchematicScene | None = None,
 ) -> int:
     """Count devices positioned above the unified top red power rail bus."""
@@ -192,9 +156,7 @@ def audit_devices_above_vdd(
 
 
 def extract_svg_device_bboxes(
-    svg: str,
-    *,
-    scene: ParsedSchematicScene | None = None,
+    svg: str, *, scene: ParsedSchematicScene | None = None,
 ) -> list[tuple[float, float, float, float]]:
     """Extract geometric bounding boxes of rendered device/instance groups from SVG."""
     sc = scene or parse_schematic_svg_once(svg)
@@ -202,10 +164,7 @@ def extract_svg_device_bboxes(
 
 
 def _estimate_text_bbox(
-    el: ET.Element,
-    *,
-    pad_x: float = 2.0,
-    pad_y: float = 1.5,
+    el: ET.Element, *, pad_x: float = 2.0, pad_y: float = 1.5,
 ) -> tuple[float, float, float, float] | None:
     """Estimate conservative text bounding box from font-size, text-anchor, and text length."""
     txt = "".join(el.itertext()).strip()
@@ -219,10 +178,7 @@ def _estimate_text_bbox(
 
 
 def extract_symbol_text_obstacles(
-    svg_fragments: list[str],
-    *,
-    include_device_values: bool = False,
-    include_device_refs: bool = False,
+    svg_fragments: list[str], *, include_device_values: bool = False, include_device_refs: bool = False,
 ) -> list[tuple[float, float, float, float]]:
     """Extract conservative text bounding boxes for instance names and optionally device values/refs from symbol SVGs."""
     boxes: list[tuple[float, float, float, float]] = []
@@ -255,26 +211,14 @@ def extract_symbol_text_obstacles(
     return boxes
 
 
-def text_crossing_details(
-    svg: str,
-    *,
-    scene: ParsedSchematicScene | None = None,
-) -> list[dict[str, object]]:
+def text_crossing_details(svg: str, *, scene: ParsedSchematicScene | None = None) -> list[dict[str, object]]:
     """Return detailed signal-wire intersections with header, instance_name, device_value, and dc_op text boxes."""
     sc = scene or parse_schematic_svg_once(svg)
     findings: list[dict[str, object]] = []
     for entry in sc.text_entries:
         if entry.category is None:
             continue
-        tb = estimate_text_bbox(
-            entry.x,
-            entry.y,
-            entry.text,
-            entry.font_size,
-            entry.anchor,
-            pad_x=2.0,
-            pad_y=1.5,
-        )
+        tb = estimate_text_bbox(entry.x, entry.y, entry.text, entry.font_size, entry.anchor, pad_x=2.0, pad_y=1.5)
         for seg in sc.signal_wire_segments:
             if _segment_intersects_bbox(*seg, tb):
                 findings.append(
@@ -289,18 +233,9 @@ def text_crossing_details(
     return findings
 
 
-def audit_text_crossings(
-    svg: str,
-    *,
-    scene: ParsedSchematicScene | None = None,
-) -> dict[str, int]:
+def audit_text_crossings(svg: str, *, scene: ParsedSchematicScene | None = None) -> dict[str, int]:
     """Count signal wire intersections with header, instance_name, device_value, and dc_op text boxes."""
-    counts: dict[str, int] = {
-        "header": 0,
-        "instance_name": 0,
-        "device_value": 0,
-        "dc_op": 0,
-    }
+    counts: dict[str, int] = {"header": 0, "instance_name": 0, "device_value": 0, "dc_op": 0}
     for finding in text_crossing_details(svg, scene=scene):
         cat = str(finding["category"])
         if cat in counts:
@@ -309,15 +244,7 @@ def audit_text_crossings(
 
 
 __all__ = [
-    "DefectVector",
-    "HardGateViolations",
-    "_parse_path_segments",
-    "_tag",
-    "audit_devices_above_vdd",
-    "audit_svg_viewbox_clipping",
-    "audit_text_crossings",
-    "audit_vdd_label_crossings",
-    "extract_svg_device_bboxes",
-    "extract_symbol_text_obstacles",
-    "text_crossing_details",
+    "DefectVector", "HardGateViolations", "_parse_path_segments", "_tag", "audit_devices_above_vdd",
+    "audit_svg_viewbox_clipping", "audit_text_crossings", "audit_vdd_label_crossings", "extract_svg_device_bboxes",
+    "extract_symbol_text_obstacles", "text_crossing_details",
 ]

@@ -192,3 +192,54 @@ def apply_label_overrides(
             raise ValueError(f"Invalid label override for {lb.owner!r}: {ov!r}")
         updated.append(replace(lb, x=nx, y=ny, anchor=nanc, bbox=_est_bbox(lb.text, lb.role, nx, ny, nanc)))
     return replace(lock, labels=tuple(updated))
+
+
+_PATCH_COLLS = ("branches", "mirrors", "repeats", "places", "rails", "routes", "stubs", "markers")
+
+
+def _spec_item_id(coll: str, item: Any) -> Any:
+    if coll in ("branches", "mirrors", "repeats"):
+        return item.id
+    if coll == "places":
+        return item.ref
+    if coll == "rails":
+        return item.net
+    if coll in ("stubs", "markers"):
+        return (item.ref, item.pin, item.net)
+    return (item.net, item.kind, item.a, item.b, item.diode_ref, item.coord)
+
+
+def patch_sketch_spec(base: SketchSpec, patch: Mapping[str, Any]) -> SketchSpec:
+    """Apply deterministic upsert/remove patch onto a SketchSpec without mutating base."""
+    if not isinstance(patch, Mapping) or (set(patch) - {"upsert", "remove"}):
+        raise ValueError(f"Unknown patch keys: {sorted(set(patch) - {'upsert', 'remove'}) if isinstance(patch, Mapping) else type(patch).__name__}")
+    updated: dict[str, tuple[Any, ...]] = {c: getattr(base, c) for c in _PATCH_COLLS}
+    for op in ("remove", "upsert"):
+        section = patch.get(op)
+        if section is None:
+            continue
+        if not isinstance(section, Mapping) or (set(section) - set(_PATCH_COLLS)):
+            raise ValueError(f"Invalid collection in patch.{op}")
+        for coll, entries in section.items():
+            if not isinstance(entries, (list, tuple)):
+                raise ValueError(f"patch.{op}.{coll} must be a list")
+            cur = list(updated[coll])
+            if op == "remove":
+                idx_rm = {e for e in entries if isinstance(e, int) and coll in ("routes", "stubs", "markers")}
+                key_rm = {tuple(e) if isinstance(e, list) else e for e in entries if not (isinstance(e, int) and coll in ("routes", "stubs", "markers"))}
+                cur = [it for i, it in enumerate(cur) if i not in idx_rm and _spec_item_id(coll, it) not in key_rm]
+            else:
+                try:
+                    parsed = getattr(sketch_spec_from_dict({"module_name": base.module_name, coll: entries}), coll)
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError(f"Invalid patch.upsert.{coll}: {exc}") from exc
+                by_id = {_spec_item_id(coll, it): i for i, it in enumerate(cur)}
+                for new_it in parsed:
+                    key = _spec_item_id(coll, new_it)
+                    if key in by_id:
+                        cur[by_id[key]] = new_it
+                    else:
+                        by_id[key] = len(cur)
+                        cur.append(new_it)
+            updated[coll] = tuple(cur)
+    return replace(base, **updated)

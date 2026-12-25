@@ -245,3 +245,48 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock, *, check_port_te
             ))
 
     return tuple(violations)
+
+
+def compute_sketch_area_utilization(lock: SketchGeometryLock) -> float:
+    """Canonical keepout-to-viewbox area utilization ratio in [0.0, 1.0]."""
+    if not lock.elements:
+        return 0.0
+    dev_area = sum(max(0, e.keepout[2] - e.keepout[0]) * max(0, e.keepout[3] - e.keepout[1]) for e in lock.elements)
+    vx1, vy1, vx2, vy2 = lock.viewbox
+    if vx2 > vx1 and vy2 > vy1:
+        vb_area = (vx2 - vx1) * (vy2 - vy1)
+    else:
+        min_x, min_y = min(e.keepout[0] for e in lock.elements), min(e.keepout[1] for e in lock.elements)
+        max_x, max_y = max(e.keepout[2] for e in lock.elements), max(e.keepout[3] for e in lock.elements)
+        vb_area = (max_x - min_x + 48) * (max_y - min_y + 48)
+    return round(min(1.0, dev_area / max(1.0, float(vb_area))), 4)
+
+
+def audit_sketch_aesthetics(module: Module, lock: SketchGeometryLock) -> tuple[GuardViolation, ...]:
+    """Read-only, non-blocking aesthetic diagnostics (crowding, dangling ticks, dup ports, ragged GND)."""
+    from .labels import count_label_collisions, solve_cohort_labels
+
+    warns: list[GuardViolation] = []
+    pnets = frozenset(p for p, pd in module.ports.items() if str(getattr(pd, "category", "signal")) != "power")
+    labels = lock.labels or solve_cohort_labels(lock, port_nets=pnets)
+    ll, _ = count_label_collisions(lock, labels, port_nets=pnets, min_gap=3)
+    if ll > 0:
+        warns.append(GuardViolation("CROWDED_LABELS", f"{ll} adjacent label pair(s) closer than 3px", hint="Increase spacing or adjust label_overrides"))
+    wire_by_net: dict[str, tuple[Segment, ...]] = dict(lock.wires)
+    port_counts: dict[str, int] = defaultdict(int)
+    for e in lock.elements:
+        if e.kind.lower() == "port" and e.ref in pnets:
+            port_counts[e.ref] += 1
+    for idx, (snet, a, b) in enumerate(lock.stubs):
+        flag = lock.stub_port_circles[idx] if idx < len(lock.stub_port_circles) else None
+        if snet in pnets and flag is not False:
+            port_counts[snet] += 1
+        elif snet not in pnets and (abs(b[0] - a[0]) + abs(b[1] - a[1])) <= 10 and any(_on_ortho_seg(a, s) for s in wire_by_net.get(snet, ())):
+            warns.append(GuardViolation("DANGLING_LABEL_TICK", f"Short label-only stub tick on '{snet}' at {a}", refs=(snet,), coords=a, hint=f"Use RouteSpec('{snet}', ..., label=True)"))
+    for pnet, cnt in sorted(port_counts.items()):
+        if cnt > 1:
+            warns.append(GuardViolation("DUPLICATE_PORT_STUB", f"External port '{pnet}' has {cnt} port elements/stubs", refs=(pnet,), hint=f"Set show_port_circle=False on internal '{pnet}' taps"))
+    gnd_m = [m for m in lock.markers if m.role == "ground"]
+    if len({m.anchor[0] for m in gnd_m}) >= 3 and len({m.anchor[1] for m in gnd_m}) >= 2:
+        warns.append(GuardViolation("RAGGED_GROUND_FLOOR", f"{len(gnd_m)} local ground markers span multiple y-levels", refs=tuple(sorted({m.net for m in gnd_m})), hint="Use an aligned bottom VSS RailSpec"))
+    return tuple(warns)
