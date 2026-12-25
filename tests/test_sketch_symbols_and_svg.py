@@ -416,3 +416,61 @@ def test_apply_label_overrides_supports_dx_dy_and_rejects_malformed() -> None:
         apply_label_overrides(lock, {"M1": {"bogus": 1}})
     with pytest.raises(ValueError):
         apply_label_overrides(lock, {"M1": {"dx": 5, "anchor": "center"}})
+
+
+def test_replay_skips_label_solver_byte_identically_and_handles_partial_locks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """PR-M6-1: complete lockfile (including single-ground Option B) skips solve_cohort_labels byte-identically."""
+    from dataclasses import replace
+
+    import cktir_flow.sketch.render_svg as render_mod
+
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "REPLAY_FASTPATH",
+        "ports": {"vin": "in signal", "vout": "out signal", "vbp": "in signal", "VDD": "inout power", "VSS": "inout power"},
+        "devices": {
+            "XMT": "nmos (vout vin VSS B=VSS) w=2u l=180n",
+            "XMBC": "pmos (vout vbp VDD B=VDD) w=4u l=180n",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    spec = SketchSpec(
+        module_name="REPLAY_FASTPATH",
+        branches=(BranchSpec("main", ("XMBC", "XMT"), axis_x=100, top_y=60, gap=20),),
+        places=(PlaceSpec("vin", "R0", at=(40, 140)), PlaceSpec("vout", "MY", at=(150, 110))),
+        routes=(
+            RouteSpec("vin", "direct", a=("vin", "P"), b=("XMT", "G"), label=True),
+            RouteSpec("vout", "direct", a=(100, 110), b=("vout", "P")),
+        ),
+        stubs=(StubSpec("XMBC", "G", "vbp", "left", 20),),
+        markers=(
+            MarkerSpec("XMBC", "S", "VDD", "power", "up", 10),
+            MarkerSpec("XMT", "S", "VSS", "ground", "down", 10),
+        ),
+    )
+    lock, viols = compile_sketch(mod, spec)
+    assert viols == ()
+    lock = replace(lock, labels=solve_cohort_labels(lock, port_nets=frozenset(mod.ports)))
+    compiled_ref = render_sketch_svg(mod, lock)
+    assert any(lp.owner == "route:0" for lp in lock.labels)
+    assert all(lp.owner != "marker:1" for lp in lock.labels)  # single-ground Option B
+
+    # (a) Forced re-solve baseline (empty labels) vs fast-path replay must be byte-identical
+    forced_svg = render_sketch_svg(mod, replace(lock, labels=())).svg
+    assert forced_svg == compiled_ref.svg
+
+    # (b) Complete single-ground lockfile hits fast path without invoking solve_cohort_labels
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("solve_cohort_labels must not run on complete lockfile replay")
+
+    monkeypatch.setattr(render_mod, "solve_cohort_labels", _boom)
+    fast_svg = render_sketch_svg(mod, lock).svg
+    assert fast_svg == compiled_ref.svg
+    monkeypatch.undo()
+
+    # (c) Empty labels, strict subset, and missing route:0 all fall back cleanly without KeyError
+    assert render_sketch_svg(mod, replace(lock, labels=())).svg == compiled_ref.svg
+    subset = tuple(lp for lp in lock.labels if lp.owner != "stub:0")
+    assert render_sketch_svg(mod, replace(lock, labels=subset)).svg
+    no_route = tuple(lp for lp in lock.labels if not lp.owner.startswith("route:"))
+    assert render_sketch_svg(mod, replace(lock, labels=no_route)).svg == compiled_ref.svg

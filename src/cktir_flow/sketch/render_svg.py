@@ -146,11 +146,20 @@ def render_sketch_svg(
             passive_vals[e.ref] = v
 
     port_nets = frozenset(module.ports)
-    solved = solve_cohort_labels(lock, device_values=passive_vals, port_nets=port_nets)
-    by_owner: dict[str, LabelPlacement] = {lp.owner: lp for lp in solved}
-    if lock.labels:
-        for lp in lock.labels:
-            by_owner[lp.owner] = lp
+    by_owner: dict[str, LabelPlacement] = {lp.owner: lp for lp in lock.labels}
+    ground_nets = {r.net for r in lock.rails if r.role == "ground"} | {m.net for m in lock.markers if m.role == "ground"}
+    required = {
+        *(e.ref for e in lock.elements if e.kind.lower() not in ("port", "power", "ground", "vdd", "vss", "gnd")),
+        *(f"port:{e.ref}" for e in lock.elements if e.kind.lower() == "port"),
+        *(f"stub:{i}" for i in range(len(lock.stubs))),
+        *(f"route:{i}" for i in range(len(lock.route_labels))),
+        *(f"rail:{i}" for i, r in enumerate(lock.rails) if not (r.role == "ground" and len(ground_nets) == 1)),
+        *(f"marker:{i}" for i, m in enumerate(lock.markers) if not (m.role == "ground" and len(ground_nets) == 1)),
+    }
+    if not (lock.labels and required <= by_owner.keys()):
+        solved = solve_cohort_labels(lock, device_values=passive_vals, port_nets=port_nets)
+        by_owner = {lp.owner: lp for lp in solved}
+        by_owner.update({lp.owner: lp for lp in lock.labels})
     all_labels = tuple(by_owner.values())
     vx, vy, vw, vh = _compute_viewbox(lock, all_labels)
     implicit_set = {(ref, pin) for ref, pin, _ in lock.implicit_ties}

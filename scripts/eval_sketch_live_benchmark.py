@@ -315,10 +315,15 @@ def run_benchmark(
 
         lock_path = out_dir / f"{name}.geom.json"
         lock_path.write_text(json.dumps(lock.to_dict(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        t0 = time.perf_counter()
+        rerender_ms = 0.0
         if not viols:
-            _ = render_from_lockfile(mod, lock_path)
-        rerender_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            _ = render_from_lockfile(mod, lock_path)  # warm-up
+            samples_ms: list[float] = []
+            for _ in range(5):
+                t0 = time.perf_counter()
+                _ = render_from_lockfile(mod, lock_path)
+                samples_ms.append((time.perf_counter() - t0) * 1000.0)
+            rerender_ms = round(min(samples_ms), 2)
 
         triptych_png = out_dir / f"{name}_triptych.png"
         deltas = compute_metric_deltas(_svg_metrics(sem_svg), _svg_metrics(compiled.svg))
