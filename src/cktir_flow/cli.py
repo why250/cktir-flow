@@ -117,18 +117,61 @@ def _compile_recursive_submodules(
     return compiled_subs
 
 
+def _emit_raster_outputs(svg_text: str, args: argparse.Namespace) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if getattr(args, "png", None) is None and getattr(args, "pdf", None) is None:
+        return out
+    from .sketch.live_synth import rasterize_svg
+
+    for key, fmt in (("png", "png"), ("pdf", "pdf")):
+        path = getattr(args, key, None)
+        if path is not None:
+            ok, backend = rasterize_svg(svg_text, path, fmt=fmt)  # type: ignore[arg-type]
+            out[key] = str(path) if ok else None
+            out["raster_backend"] = backend
+    return out
+
+
 def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Module, dc_op: dict[str, float] | None) -> int:
     from dataclasses import asdict, replace
 
     from . import sketch as sk
 
     geom_path, sketch_path, save_lock = args.geom, args.sketch, args.save_lock
-    if (geom_path and sketch_path) or (save_lock is not None and sketch_path is None):
+    use_llm = bool(getattr(args, "llm", False))
+    if use_llm and geom_path is not None:
+        print("error: --llm and --geom are mutually exclusive", file=sys.stderr)
+        return 2
+    if not use_llm and ((geom_path and sketch_path) or (save_lock is not None and sketch_path is None)):
         print("error: --geom and --sketch are mutually exclusive (--save-lock requires --sketch)", file=sys.stderr)
         return 2
     viols: tuple[Any, ...] = ()
+    extra: dict[str, Any] = {}
     try:
-        if geom_path is not None:
+        if use_llm:
+            from .sketch.live_synth import make_llm_transport
+
+            transport = make_llm_transport(provider=args.provider, base_url=args.base_url, model=args.model)
+            res = sk.run_headless_llm_synthesis(
+                module, llm_transport=transport, max_repairs=int(args.max_repairs), vlm_polish=bool(args.vlm_polish), dc_op=dc_op,
+            )
+            lock, page, viols, audit = res["lock"], res["compiled"], res["violations"], res["audit"]
+            extra = {"attempts": res["attempts"], "vlm_polished": bool(res["vlm_polished"]), "svg_audit_passed": bool(audit.passed)}
+            if args.strict and (viols or not audit.passed):
+                print(
+                    json.dumps({"module": module.name, "violations": [asdict(v) for v in viols], **extra}, ensure_ascii=False)
+                    if args.json
+                    else f"error: sketch LLM synthesis failed ({len(viols)} violations, audit={audit.passed})",
+                    file=sys.stdout if args.json else sys.stderr,
+                )
+                return 2
+            if save_lock is not None:
+                save_lock.parent.mkdir(parents=True, exist_ok=True)
+                save_lock.write_text(json.dumps(lock.to_dict(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            if sketch_path is not None and res["raw_spec"] is not None:
+                sketch_path.parent.mkdir(parents=True, exist_ok=True)
+                sketch_path.write_text(json.dumps(res["raw_spec"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        elif geom_path is not None:
             page = sk.render_from_lockfile(module, geom_path, dc_op=dc_op)
         else:
             spec = sk.sketch_spec_from_dict(json.loads(sketch_path.read_text(encoding="utf-8")))
@@ -158,20 +201,24 @@ def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Modul
             file=sys.stdout if args.json else sys.stderr,
         )
         return 2
-    svg_out = args.output if (args.output is not None or args.html is not None) else Path(f"{input_path.stem}.svg")
+    has_alt = any(getattr(args, f, None) is not None for f in ("output", "html", "png", "pdf"))
+    svg_out = args.output if has_alt else Path(f"{input_path.stem}.svg")
     if svg_out is not None:
         svg_out.parent.mkdir(parents=True, exist_ok=True)
         svg_out.write_text(page.svg, encoding="utf-8")
     if args.html is not None:
         args.html.parent.mkdir(parents=True, exist_ok=True)
         args.html.write_text(build_static_html(module, page, source_label=input_path.name, theme=args.theme), encoding="utf-8")
+    raster = _emit_raster_outputs(page.svg, args)
     summary = {
         "module": module.name,
-        "mode": "geom" if geom_path else "sketch",
+        "mode": "llm" if use_llm else ("geom" if geom_path else "sketch"),
         "violations": len(viols),
         "svg": str(svg_out) if svg_out else None,
         "html": str(args.html) if args.html else None,
         "lock": str(save_lock or geom_path) if (save_lock or geom_path) else None,
+        **raster,
+        **extra,
     }
     print(json.dumps(summary, ensure_ascii=False) if args.json else f"{module.name} mode={summary['mode']} violations={len(viols)} svg={svg_out or '-'}")
     return 0
@@ -196,7 +243,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
         print(f"error: failed to load {input_path}: {exc}", file=sys.stderr)
         return 2
 
-    if any(getattr(args, f, None) is not None for f in ("geom", "sketch", "save_lock")):
+    if any(getattr(args, f, None) is not None for f in ("geom", "sketch", "save_lock")) or getattr(args, "llm", False):
         return _cmd_render_sketch(args, input_path, module, dc_op)
     engine = getattr(args, "engine", "auto")
     use_sem = bool(getattr(args, "use_cktir_semantics", False))
@@ -245,7 +292,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
     rnl_out: Path | None = args.rnl
     eda_out: Path | None = args.eda_source
     eda_dir: Path | None = args.eda_source_dir
-    if svg_out is None and html_out is None and rnl_out is None and eda_out is None and eda_dir is None:
+    if svg_out is None and html_out is None and rnl_out is None and eda_out is None and eda_dir is None and args.png is None and args.pdf is None:
         svg_out = Path(f"{input_path.stem}.svg")
 
     if svg_out is not None:
@@ -258,6 +305,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
             module, page, source_label=input_path.name, submodules=submodules, theme=args.theme
         )
         html_out.write_text(html_doc, encoding="utf-8")
+    raster = _emit_raster_outputs(page.svg, args)
 
     def _ensure_compiled(mod_name: str) -> None:
         if mod_name in compiled_snapshots:
@@ -331,6 +379,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
         "eda_source": str(eda_out) if eda_out is not None else None,
         "eda_source_dir": str(eda_dir) if eda_dir is not None else None,
         "eda_source_files": eda_dir_files if eda_dir is not None else None,
+        **raster,
     }
     if args.json:
         print(json.dumps(summary, ensure_ascii=False))
@@ -357,6 +406,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("input", type=Path, help="Input .ckt.json/.ckt.jsonc/.ckt.yaml or SPICE netlist file.")
     p_render.add_argument("-o", "--output", type=Path, default=None, help="Output SVG path (defaults to <stem>.svg if --html is omitted).")
     p_render.add_argument("--html", type=Path, default=None, help="Output self-contained offline HTML viewer path.")
+    p_render.add_argument("--png", type=Path, default=None, help="Optional rasterized PNG output path.")
+    p_render.add_argument("--pdf", type=Path, default=None, help="Optional vector PDF output path.")
     p_render.add_argument("--subckt", default=None, help="Target subcircuit/module name (defaults to top/root module).")
     p_render.add_argument("--module", default=None, help="Target module/cell name for single-cell --eda-source export.")
     p_render.add_argument("--pdk", default=None, choices=["auto", "sky130", "gf180mcu", "ihp_sg13g2"], help="PDK profile for SPICE import.")
@@ -371,8 +422,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--eda-source", type=Path, default=None, help="Output analog-canvas-eda-source-v3 JSON handoff file.")
     p_render.add_argument("--eda-source-dir", type=Path, default=None, help="Batch-export every module in design.modules as <DIR>/<cellName>.eda.json (maxItems: 1 each).")
     p_render.add_argument("--geom", type=Path, default=None, help="Deterministic *.geom.json sketch lockfile to render directly.")
-    p_render.add_argument("--sketch", type=Path, default=None, help="Relational *.sketch.json spec to compile and render via sketch kernel.")
-    p_render.add_argument("--save-lock", type=Path, default=None, help="Write compiled SketchGeometryLock JSON when using --sketch.")
+    p_render.add_argument("--sketch", type=Path, default=None, help="Relational *.sketch.json spec to compile and render via sketch kernel (or save path with --llm).")
+    p_render.add_argument("--save-lock", type=Path, default=None, help="Write compiled SketchGeometryLock JSON when using --sketch or --llm.")
+    p_render.add_argument("--llm", action="store_true", help="Synthesize a relational sketch via packaged live LLM/VLM loop.")
+    p_render.add_argument("--vlm-polish", action="store_true", help="Run optional 1-shot VLM label polish after --llm synthesis.")
+    p_render.add_argument("--provider", default="auto", choices=["auto", "gemini", "openai"], help="LLM provider for --llm synthesis.")
+    p_render.add_argument("--model", default=None, help="LLM model override for --llm synthesis.")
+    p_render.add_argument("--base-url", default=None, help="LLM API base URL override for --llm synthesis.")
+    p_render.add_argument("--max-repairs", type=int, default=3, help="Max bounded repair turns for --llm synthesis.")
     p_render.add_argument("--use-cktir-semantics", action="store_true", help="Seed zero-coordinate SemanticHints from module.semantics.")
     p_render.add_argument("--dc-op", type=Path, default=None, help="Optional .dc_op.json operating-point sidecar file.")
     p_render.add_argument("--instance", default="", help="Optional hierarchical instance prefix for DC-OP overlay filtering.")

@@ -5,11 +5,17 @@ from .compiler import compile_sketch
 from .corridor import FrozenObstacles, route_bounded_corridor
 from .geom_export import discover_sketch_sidecar, lock_to_geometry_plan
 from .geom_table import SymbolGeometry, resolve_subckt_geometry, resolve_symbol_geometry
-from .guard import audit_sketch_lock
+from .guard import audit_sketch_aesthetics, audit_sketch_lock, compute_sketch_area_utilization
 from .labels import solve_cohort_labels, split_math_identifier
 from .live_synth import load_sketch_prompt_contract, rasterize_svg, run_headless_llm_synthesis
 from .mcp_server import serve_stdio
-from .pipeline import apply_label_overrides, render_from_lockfile, sketch_spec_from_dict, synthesize_sketch_loop
+from .pipeline import (
+    apply_label_overrides,
+    patch_sketch_spec,
+    render_from_lockfile,
+    sketch_spec_from_dict,
+    synthesize_sketch_loop,
+)
 from .priors import extract_synthesis_priors
 from .render_svg import render_sketch_svg
 from .style import TEXTBOOK_STYLE, StyleProfile
@@ -39,9 +45,11 @@ __all__ = [
     "GRID_STEP", "TEXTBOOK_STYLE", "BBox", "BranchSpec", "FrozenObstacles", "GuardViolation",
     "LabelPlacement", "MarkerSpec", "MirrorSpec", "Orient", "PlaceSpec", "PlacedMarker",
     "PlacedSketchElement", "Point", "RailSpec", "RouteSpec", "Segment", "SketchGeometryLock",
-    "SketchSpec", "StubSpec", "StyleProfile", "SymbolGeometry", "apply_label_overrides", "audit_sketch_lock",
-    "compile_sketch", "discover_sketch_sidecar", "extract_synthesis_priors", "lock_to_geometry_plan", "render_from_lockfile", "render_sketch_svg",
-    "render_symbol_svg", "resolve_subckt_geometry", "resolve_symbol_geometry", "route_bounded_corridor", "serve_stdio",
-    "sketch_spec_from_dict", "solve_cohort_labels", "split_math_identifier",
-    "load_sketch_prompt_contract", "rasterize_svg", "run_headless_llm_synthesis", "synthesize_sketch_loop",
+    "SketchSpec", "StubSpec", "StyleProfile", "SymbolGeometry", "apply_label_overrides",
+    "audit_sketch_aesthetics", "audit_sketch_lock", "compile_sketch", "compute_sketch_area_utilization",
+    "discover_sketch_sidecar", "extract_synthesis_priors", "load_sketch_prompt_contract",
+    "lock_to_geometry_plan", "patch_sketch_spec", "rasterize_svg", "render_from_lockfile",
+    "render_sketch_svg", "render_symbol_svg", "resolve_subckt_geometry", "resolve_symbol_geometry",
+    "route_bounded_corridor", "run_headless_llm_synthesis", "serve_stdio", "sketch_spec_from_dict",
+    "solve_cohort_labels", "split_math_identifier", "synthesize_sketch_loop",
 ]

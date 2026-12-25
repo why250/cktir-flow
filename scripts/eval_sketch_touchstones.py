@@ -23,6 +23,7 @@ from cktir_flow.sketch import (
     SketchGeometryLock,
     SketchSpec,
     StubSpec,
+    compute_sketch_area_utilization,
     render_from_lockfile,
     synthesize_sketch_loop,
 )
@@ -485,19 +486,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
 
 
 def compute_area_utilization(lock: SketchGeometryLock) -> float:
-    """Return total element keepout area divided by tight geometry bounding box area."""
-    if not lock.elements:
-        return 0.0
-    xs: list[int] = []
-    ys: list[int] = []
-    dev_area = 0
-    for e in lock.elements:
-        x1, y1, x2, y2 = e.keepout
-        dev_area += max(0, x2 - x1) * max(0, y2 - y1)
-        xs.extend((x1, x2))
-        ys.extend((y1, y2))
-    span_area = max(1, (max(xs) - min(xs)) * (max(ys) - min(ys)))
-    return dev_area / span_area
+    """Return canonical keepout-to-viewbox area utilization ratio."""
+    return compute_sketch_area_utilization(lock)
 
 
 def count_wire_crossings(lock: SketchGeometryLock) -> int:

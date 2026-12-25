@@ -20,7 +20,10 @@ cktir-flow render top.sp --recursive --use-cktir-semantics --html top.html --str
 
 # Compile a relational sketch spec (10*Z^2), save lockfile, or fast re-render from lockfile
 cktir-flow render dut.ckt.json --sketch dut.sketch.json --save-lock dut.geom.json -o dut.svg
-cktir-flow render dut.ckt.json --geom dut.geom.json -o dut.svg
+cktir-flow render dut.ckt.json --geom dut.geom.json -o dut.svg --png dut.png
+
+# Synthesize a relational sketch directly via packaged --llm loop (with optional PNG/PDF)
+cktir-flow render dut.ckt.json --llm --save-lock dut.geom.json -o dut.svg --png dut.png --pdf dut.pdf --strict
 ```
 
 ### Key Flags
@@ -37,6 +40,8 @@ cktir-flow render dut.ckt.json --geom dut.geom.json -o dut.svg
 | `--use-cktir-semantics` | Opt in to seeding zero-coordinate `SemanticHints` (`layer_b/semantics_bridge.py`) from fresh `Module.semantics` (propagated across root, `--recursive --html`, `--rnl`, and `--eda-source*` submodule compilations). |
 | `--sketch PATH` / `--save-lock PATH` | Compile a relational `*.sketch.json` (`SketchSpec`) through the $10\mathbb{Z}^2$ sketch micro-kernel and optionally save the compiled `SketchGeometryLock` (`*.geom.json`). |
 | `--geom PATH` | Deterministically re-render an existing `*.geom.json` sketch lockfile directly (`<20ms`). |
+| `--llm` / `--vlm-polish` | Run packaged stdlib headless LLM/VLM sketch synthesis loop directly inside `cktir-flow render` (`--provider`, `--model`, `--base-url`, `--max-repairs`). |
+| `--png PATH` / `--pdf PATH` | Export rasterized PNG or vector PDF via packaged `rasterize_svg` (`cairosvg` / `rsvg-convert` / `resvg` / headless Chromium). |
 | `--strict` | Exit non-zero if any Layer D hard gate fails. |
 | `--module NAME` | Select a specific subcircuit cell for `--eda-source` export. |
 | `--eda-source PATH` / `--eda-source-dir DIR` | Export single-cell or batch per-cell `analog-canvas-eda-source-v3` JSON files (delegated to `cktir-eda` via lazy shims). |
@@ -58,4 +63,4 @@ Run `cktir-flow mcp` to start the zero-dependency JSON-RPC 2.0 stdio server (`pr
 | Server | Owned Tools / Scope |
 | :--- | :--- |
 | **`cktir mcp`** (`why250/cktir`) | Circuit IR authoring, ERC, `ngspice`/`Xyce` simulation, PVT/MC sizing, SVS, and single-shot `cktir_render_svg`. |
-| **`cktir-flow mcp`** (`why250/cktir-flow`) | Stateful $10\mathbb{Z}^2$ schematic-canvas refinement only: `load_circuit`, `compile_and_guard`, `move_labels`, `render_svg`, `save_lockfile`, and `get_prompt_contract`. |
+| **`cktir-flow mcp`** (`why250/cktir-flow`) | Stateful $10\mathbb{Z}^2$ schematic-canvas refinement only: `load_circuit`, `compile_and_guard`, `patch_sketch`, `move_labels`, `render_svg` (with optional PNG/PDF rasterization), `save_lockfile`, and `get_prompt_contract`. |

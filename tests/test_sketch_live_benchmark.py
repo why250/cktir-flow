@@ -71,7 +71,7 @@ def test_m7_ahuja_dual_rail_parity_port_circles_and_ohm_escaping() -> None:
     """PR-M7-3: ahuja_ota_24dev uses dual-rail VDD/VSS, <=1 port circle per port, &#937; escaping, and min_gap=2 clearance."""
     from scripts.eval_sketch_live_benchmark import _build_ahuja_ota_24dev
 
-    from cktir_flow.sketch import audit_sketch_lock, compile_sketch, render_sketch_svg
+    from cktir_flow.sketch import audit_sketch_aesthetics, audit_sketch_lock, compile_sketch, render_sketch_svg
     from cktir_flow.sketch.labels import count_label_collisions, solve_cohort_labels
     from cktir_flow.sketch.priors import extract_synthesis_priors
 
@@ -82,6 +82,7 @@ def test_m7_ahuja_dual_rail_parity_port_circles_and_ohm_escaping() -> None:
     lock, viols = compile_sketch(mod, spec)
     assert viols == ()
     assert audit_sketch_lock(mod, lock, check_port_terminals=True) == ()
+    assert audit_sketch_aesthetics(mod, lock) == ()
     rail_nets = {r.net for r in lock.rails}
     assert {"VDD", "VSS"} <= rail_nets
 

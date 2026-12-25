@@ -81,7 +81,7 @@ def test_mcp_all_six_tools_in_memory_stdio(tmp_path: Path) -> None:
     assert len(resps) == 4  # notification emits no response
     assert resps[0]["result"]["protocolVersion"] == PROTOCOL_VERSION
     tool_names = {t["name"] for t in resps[1]["result"]["tools"]}
-    assert tool_names == {"load_circuit", "compile_and_guard", "move_labels", "render_svg", "save_lockfile", "get_prompt_contract"}
+    assert tool_names == {"load_circuit", "compile_and_guard", "patch_sketch", "move_labels", "render_svg", "save_lockfile", "get_prompt_contract"}
     assert "10*Z^2" in _tool_payload(resps[2])["contract"]
     loaded = _tool_payload(resps[3])
     assert loaded["module_name"] == "INV_MCP" and loaded["priors"]["device_count"] == 2
@@ -116,10 +116,17 @@ def test_mcp_subprocess_roundtrip_and_cli_render(tmp_path: Path) -> None:
     bad = _tool_payload(_send(_rpc(3, "tools/call", {"name": "compile_and_guard", "arguments": {"session_id": sid, "sketch": {"bad": 1}}})))
     assert bad["ok"] is False and bad["violations"][0]["code"] == "SCHEMA_ERROR"
 
-    # Valid sketch compiles clean with solved labels and port-terminal check
+    # Valid sketch compiles clean with solved labels, port-terminal check, and aesthetic_warnings
     comp = _tool_payload(_send(_rpc(4, "tools/call", {"name": "compile_and_guard", "arguments": {"session_id": sid, "sketch": _INV_SKETCH}})))
     assert comp["ok"] is True and comp["svs_equal"] is True and comp["violations"] == []
+    assert "aesthetic_warnings" in comp and isinstance(comp["aesthetic_warnings"], list)
     assert comp["label_count"] > 0 and comp["label_collisions"] == [0, 0]
+
+    # patch_sketch applies incremental upsert cleanly and returns SCHEMA_ERROR on invalid patch
+    bad_p = _tool_payload(_send(_rpc(40, "tools/call", {"name": "patch_sketch", "arguments": {"session_id": sid, "patch": {"bogus": 1}}})))
+    assert bad_p["ok"] is False and bad_p["violations"][0]["code"] == "SCHEMA_ERROR"
+    patched = _tool_payload(_send(_rpc(401, "tools/call", {"name": "patch_sketch", "arguments": {"session_id": sid, "patch": {"upsert": {"stubs": [{"ref": "MP1", "pin": "D", "net": "vout", "direction": "right", "length": 30}]}}}})))
+    assert patched["ok"] is True and patched["svs_equal"] is True and "aesthetic_warnings" in patched
 
     # Save pre-move lockfile to verify exact (+10, -10) shift and bit-identical wires
     pre_lock = tmp_path / "inv_pre.geom.json"
@@ -132,9 +139,14 @@ def test_mcp_subprocess_roundtrip_and_cli_render(tmp_path: Path) -> None:
     assert mv["ok"] is True and mv["label_count"] == comp["label_count"]
     assert "label_collisions" in mv
 
-    # render_svg emits SVG (+ connectivity audit when host supports unmarked single ground)
-    ren = _tool_payload(_send(_rpc(6, "tools/call", {"name": "render_svg", "arguments": {"session_id": sid}})))
-    assert "<svg" in ren["svg"]
+    # render_svg emits SVG (+ optional PNG/PDF rasterization & connectivity audit)
+    png_path = tmp_path / "inv.png"
+    pdf_path = tmp_path / "inv.pdf"
+    ren = _tool_payload(_send(_rpc(6, "tools/call", {"name": "render_svg", "arguments": {"session_id": sid, "png_path": str(png_path), "pdf_path": str(pdf_path), "scale": 2.0}})))
+    assert "<svg" in ren["svg"] and "raster_backend" in ren
+    if ren["raster_backend"] != "unavailable":
+        assert ren["png_path"] == str(png_path) and png_path.is_file() and png_path.stat().st_size > 100
+        assert ren["pdf_path"] == str(pdf_path) and pdf_path.is_file() and pdf_path.stat().st_size > 100
     if _has_single_ground_svg_audit():
         assert ren["audit"]["passed"] is True, ren["audit"]
 
