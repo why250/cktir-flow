@@ -9,7 +9,7 @@ from typing import Any
 
 from cktir.model import Device, Module
 
-from ..layer_a.primitives import SymbolRender
+from ..layer_a.primitives import SymbolRender, symbol_center_xy
 from .micro_geometry_audit import MicroGeometryAuditReport, audit_micro_geometry
 from .orientation_audit import audit_mirror_gate_orientation
 
@@ -64,11 +64,6 @@ class SemanticReadabilityReport:
         }
 
 
-def _center_xy(sym: SymbolRender) -> tuple[float, float]:
-    x1, y1, x2, y2 = sym.bbox
-    return (0.5 * (x1 + x2), 0.5 * (y1 + y2))
-
-
 def _is_primary_signal_input_port(port_name: str, direction: str, all_rails: set[str]) -> bool:
     if port_name in all_rails:
         return False
@@ -117,7 +112,7 @@ def audit_dc_flow_monotonicity(
         dev_u = module.devices.get(ref_u)
         if dev_u is None:
             continue
-        _, cy_u = _center_xy(placed_devs[ref_u])
+        _, cy_u = symbol_center_xy(placed_devs[ref_u])
         kind_u = dev_u.kind.lower()
 
         if kind_u == "isrc" and _is_vdd_source_device(dev_u, p_rails):
@@ -135,7 +130,7 @@ def audit_dc_flow_monotonicity(
                 if dev_v is None or dev_v.kind.lower() != "pmos":
                     continue
                 if dev_v.pins.get("S") in out_nets:
-                    _, cy_v = _center_xy(placed_devs[ref_v])
+                    _, cy_v = symbol_center_xy(placed_devs[ref_v])
                     if cy_u > cy_v + y_tolerance and (ref_u, ref_v) not in seen:
                         seen.add((ref_u, ref_v))
                         inversions.append((ref_u, ref_v))
@@ -150,7 +145,7 @@ def audit_dc_flow_monotonicity(
                     if dev_v is None or not _is_vss_sink_device(dev_v, g_rails):
                         continue
                     if dev_v.pins.get("D") == d_net:
-                        _, cy_v = _center_xy(placed_devs[ref_v])
+                        _, cy_v = symbol_center_xy(placed_devs[ref_v])
                         if cy_u > cy_v + y_tolerance and (ref_u, ref_v) not in seen:
                             seen.add((ref_u, ref_v))
                             inversions.append((ref_u, ref_v))
@@ -191,7 +186,7 @@ def audit_input_signal_intrusion(
             if net not in all_rails and pin.upper() in {"S", "D", "P", "N"}:
                 input_stage_nets.add(net)
 
-    min_in_x = min(_center_xy(placed_devs[r])[0] for r in input_devs)
+    min_in_x = min(symbol_center_xy(placed_devs[r])[0] for r in input_devs)
     intruders: list[str] = []
     for ref in sorted(placed_devs):
         if ref in input_devs:
@@ -199,7 +194,7 @@ def audit_input_signal_intrusion(
         dev = module.devices.get(ref)
         if dev is None:
             continue
-        cx, _ = _center_xy(placed_devs[ref])
+        cx, _ = symbol_center_xy(placed_devs[ref])
         if cx < min_in_x - x_tolerance:
             if not any(net in input_stage_nets for net in dev.pins.values()):
                 intruders.append(ref)
@@ -293,7 +288,7 @@ def audit_bridge_chord_spans(
         dev = module.devices.get(ref)
         if dev is None or dev.kind.lower() in _TWO_TERM_PASSIVE_KINDS:
             continue
-        cx, _ = _center_xy(sym)
+        cx, _ = symbol_center_xy(sym)
         for net in dev.pins.values():
             if net and net not in all_rails:
                 net_anchor_xs[net].append(cx)
@@ -309,7 +304,7 @@ def audit_bridge_chord_spans(
         for ref in chain_refs:
             if ref not in placed_devs:
                 continue
-            cx, _ = _center_xy(placed_devs[ref])
+            cx, _ = symbol_center_xy(placed_devs[ref])
             if cx < lo_x or cx > hi_x:
                 violations.append(ref)
     return tuple(sorted(set(violations)))
@@ -351,7 +346,7 @@ def audit_common_gate_bias_colinearity(
             continue
         if kind == "nmos" and s_net not in g_rails:
             continue
-        _, cy = _center_xy(placed_devs[ref])
+        _, cy = symbol_center_xy(placed_devs[ref])
         groups[(g_net, kind)].append((ref, cy))
 
     violations: list[tuple[str, tuple[str, ...]]] = []
@@ -411,12 +406,12 @@ def audit_switch_driver_adjacency(
         }
         if not ctrl_nets:
             continue
-        sx, sy = _center_xy(placed_devs[ref])
+        sx, sy = symbol_center_xy(placed_devs[ref])
         for cnet in sorted(ctrl_nets):
             drivers = inst_driven_nets[cnet]
             nearest_iref, nearest_d = min(
                 (
-                    (iref, math.hypot(sx - _center_xy(placed_insts[iref])[0], sy - _center_xy(placed_insts[iref])[1]))
+                    (iref, math.hypot(sx - symbol_center_xy(placed_insts[iref])[0], sy - symbol_center_xy(placed_insts[iref])[1]))
                     for iref in drivers
                 ),
                 key=lambda kv: kv[1],
@@ -475,7 +470,7 @@ def audit_signal_path_monotonicity(
             sv = placed_devs.get(v) or placed_insts.get(v)
             if su is None or sv is None:
                 continue
-            if _center_xy(su)[0] > _center_xy(sv)[0] + x_tolerance and (u, v) not in seen:
+            if symbol_center_xy(su)[0] > symbol_center_xy(sv)[0] + x_tolerance and (u, v) not in seen:
                 seen.add((u, v))
                 reversals.append((u, v))
     return tuple(reversals)

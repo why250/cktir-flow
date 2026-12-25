@@ -6,12 +6,7 @@ from collections.abc import Collection, Mapping, Sequence
 
 from cktir.model import Module
 
-from ..layer_a.primitives import SymbolRender
-
-
-def _center_xy(sym: SymbolRender) -> tuple[float, float]:
-    x1, y1, x2, y2 = sym.bbox
-    return (x1 + x2) * 0.5, (y1 + y2) * 0.5
+from ..layer_a.primitives import SymbolRender, symbol_center_xy
 
 
 def audit_mirror_gate_orientation(
@@ -72,8 +67,8 @@ def audit_mirror_gate_orientation(
         sa, sb = placed_devs[a], placed_devs[b]
         if "G" not in sa.pins or "G" not in sb.pins:
             continue
-        cxa, cya = _center_xy(sa)
-        cxb, cyb = _center_xy(sb)
+        cxa, cya = symbol_center_xy(sa)
+        cxb, cyb = symbol_center_xy(sb)
         if abs(cya - cyb) > band_tol_y or abs(cxa - cxb) < 10.0:
             continue
         if cxa <= cxb:

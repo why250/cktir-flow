@@ -45,20 +45,25 @@ def lock_to_geometry_plan(module: Module, lock: SketchGeometryLock) -> ModuleGeo
         ys.extend((b[1], b[3]))
         placements[el.ref] = PlacedSymbolPlan(
             ref=el.ref, x=float(el.x), y=float(el.y), orient=str(el.orient),
-            role="instance" if el.ref in module.instances else "general", bbox=b,
+            role="instance" if el.is_instance else "general", bbox=b,
             pins=tuple((pn, (float(px), float(py))) for pn, (px, py) in el.pins),
         )
     wires_by_net: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)
+    seen_segs: dict[str, set[tuple[float, float, float, float]]] = defaultdict(set)
     for net, (x1, y1, x2, y2) in (
         [(n, s) for n, segs in lock.wires for s in segs]
         + [(r.net, (r.x_span[0], r.y, r.x_span[1], r.y)) for r in lock.rails]
         + [(n, (a[0], a[1], t[0], t[1])) for n, a, t in lock.stubs]
         + [(m.net, (m.anchor[0], m.anchor[1], m.tip[0], m.tip[1])) for m in lock.markers]
     ):
-        seg = (float(x1), float(y1), float(x2), float(y2))
-        wires_by_net[net].append(seg)
-        xs.extend((seg[0], seg[2]))
-        ys.extend((seg[1], seg[3]))
+        p1, p2 = (float(x1), float(y1)), (float(x2), float(y2))
+        canon = (p1[0], p1[1], p2[0], p2[1]) if p1 <= p2 else (p2[0], p2[1], p1[0], p1[1])
+        if canon in seen_segs[net]:
+            continue
+        seen_segs[net].add(canon)
+        wires_by_net[net].append((p1[0], p1[1], p2[0], p2[1]))
+        xs.extend((p1[0], p2[0]))
+        ys.extend((p1[1], p2[1]))
     vb = (min(xs) - 40.0, min(ys) - 40.0, max(xs) - min(xs) + 80.0, max(ys) - min(ys) + 80.0) if xs and ys else (0.0, 0.0, 0.0, 0.0)
     pwr, gnd = classify_rails(module)
     return ModuleGeometryPlan(

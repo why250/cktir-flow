@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from cktir.model import Module
 
-from ..layer_a.primitives import SymbolRender, count_overlaps, symbol_center
+from ..layer_a.primitives import SymbolRender, count_overlaps, symbol_center_xy
 from ..layer_b.snapshot import SymmetryPair
 from .slot_actions import rerender_shifted_symbol
 
@@ -20,10 +20,6 @@ class SugiyamaSweepResult:
     crossings_before: int
     crossings_after: int
     swaps_applied: int
-
-
-def _center_xy(sym: SymbolRender) -> tuple[float, float]:
-    return symbol_center(sym)
 
 
 def _dc_tier(module: Module, ref: str, power_rails: set[str], ground_rails: set[str]) -> int:
@@ -105,7 +101,7 @@ def minimize_column_crossings_barycenter(
             locked.update(refs)
 
     # Group devices into columns by quantized X center
-    centers = {r: _center_xy(s) for r, s in placed_devs.items()}
+    centers = {r: symbol_center_xy(s) for r, s in placed_devs.items()}
     col_buckets: dict[int, list[str]] = defaultdict(list)
     for ref in sorted(placed_devs):
         col_key = int(round(centers[ref][0] / 80.0))

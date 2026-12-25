@@ -118,11 +118,12 @@ def count_label_collisions(
     labels: tuple[LabelPlacement, ...],
     *,
     port_nets: Collection[str] | None = None,
+    min_gap: int = 0,
 ) -> tuple[int, int]:
     """Return ``(label_label_overlaps, label_wire_or_keepout_hits)`` strictly read-only."""
     all_segs, keepouts, _ = _collect_obstacles(lock, frozenset(port_nets) if port_nets else frozenset())
     ll_overlaps = sum(
-        1 for i, a in enumerate(labels) for b in labels[i + 1 :] if _boxes_overlap(a.bbox, b.bbox)
+        1 for i, a in enumerate(labels) for b in labels[i + 1 :] if _boxes_overlap(a.bbox, b.bbox, pad=min_gap)
     )
     lw_hits = sum(
         1 for lb in labels
@@ -206,8 +207,8 @@ def solve_cohort_labels(
     ) -> int:
         cost = bias + sum(10 for s in all_segs if _seg_hits_box(s, box, pad=1))
         cost += sum(15 for jb in junc_boxes if _boxes_overlap(jb, box))
-        cost += sum(22 for pb in placed_boxes if _boxes_overlap(pb, box, pad=1))
-        cost += sum(22 for eb in extra_boxes if _boxes_overlap(eb, box, pad=1))
+        cost += sum(22 for pb in placed_boxes if _boxes_overlap(pb, box, pad=3))
+        cost += sum(22 for eb in extra_boxes if _boxes_overlap(eb, box, pad=3))
         cost += sum(14 for kb in keepouts if _boxes_overlap(kb, box, pad=1))
         if avoid_stub_tips:
             cost += sum(16 for sb in stub_tip_boxes if _boxes_overlap(sb, box))

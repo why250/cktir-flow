@@ -10,7 +10,7 @@ from cktir.model import Module
 
 from ..config import FlowConfig
 from ..layer_a import snap_to_grid
-from ..layer_a.primitives import SymbolRender, symbol_center
+from ..layer_a.primitives import SymbolRender, symbol_center_xy
 from ..layer_b.snapshot import SymmetryPair
 from .affine_kinematics import (
     AffineInvariantReport,
@@ -60,10 +60,6 @@ def _compute_signal_hpwl(
     return round(total, 4)
 
 
-def _center_xy(sym: SymbolRender) -> tuple[float, float]:
-    return symbol_center(sym)
-
-
 def solve_joint_2d_milp(
     module: Module,
     placed_devs: Mapping[str, SymbolRender],
@@ -88,7 +84,7 @@ def solve_joint_2d_milp(
     cfg = config or FlowConfig()
     rails_set = set(all_rails)
     system = build_affine_kinematic_system(module, placed_devs, symmetry_pairs, rails_set)
-    base_centers = {r: _center_xy(s) for r, s in placed_devs.items()}
+    base_centers = {r: symbol_center_xy(s) for r, s in placed_devs.items()}
     hpwl_before = _compute_signal_hpwl(module, placed_devs, rails_set)
     base_inv = system.verify_invariants(base_centers)
 
@@ -335,7 +331,7 @@ def solve_joint_2d_milp(
             invariants=base_inv,
         )
 
-    final_centers = {r: _center_xy(s) for r, s in updated.items()}
+    final_centers = {r: symbol_center_xy(s) for r, s in updated.items()}
     return JointMilp2DResult(
         placed_devs=updated,
         solver_used="highspy_2d",

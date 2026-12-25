@@ -9,22 +9,13 @@ _TEXT_TAG_RE = re.compile(r"<text\b([^>]*)>([^<]*)</text>")
 _ATTR_KV_RE = re.compile(r'\b([\w-]+)="([^"]*)"')
 
 
-def extract_svg_text_boxes(
-    svg: str,
-    *,
-    scene: ParsedSchematicScene | None = None,
-) -> list[tuple[str, tuple[float, float, float, float]]]:
+def extract_svg_text_boxes(svg: str, *, scene: ParsedSchematicScene | None = None) -> list[tuple[str, tuple[float, float, float, float]]]:
     """Extract estimated bounding boxes for all non-empty ``<text>`` elements in an SVG."""
     sc = scene or parse_schematic_svg_once(svg)
     return list(sc.text_boxes)
 
 
-def audit_svg_text_clipping(
-    svg: str,
-    *,
-    tol: float = 0.5,
-    scene: ParsedSchematicScene | None = None,
-) -> int:
+def audit_svg_text_clipping(svg: str, *, tol: float = 0.5, scene: ParsedSchematicScene | None = None) -> int:
     """Count ``<text>`` elements whose estimated bounding box extends outside the SVG viewBox."""
     sc = scene or parse_schematic_svg_once(svg)
     if sc.viewbox is None:
@@ -39,12 +30,7 @@ def audit_svg_text_clipping(
     return clipped
 
 
-def audit_svg_text_overlaps(
-    svg: str,
-    *,
-    pad: float = 0.5,
-    scene: ParsedSchematicScene | None = None,
-) -> int:
+def audit_svg_text_overlaps(svg: str, *, pad: float = 0.5, scene: ParsedSchematicScene | None = None) -> int:
     """Count pairwise overlapping ``<text>`` bounding boxes in an SVG (excluding empty/title text)."""
     boxes = (scene or parse_schematic_svg_once(svg)).text_boxes
     overlaps = 0
@@ -56,16 +42,6 @@ def audit_svg_text_overlaps(
             if (ax1 + pad < bx2 and bx1 + pad < ax2) and (ay1 + pad < by2 and by1 + pad < ay2):
                 overlaps += 1
     return overlaps
-
-
-def _extract_tagged_wire_segments(
-    svg: str,
-    *,
-    scene: ParsedSchematicScene | None = None,
-) -> list[tuple[str, float, float, float, float]]:
-    """Extract orthogonal wire segments tagged with their ``data-net`` attribute."""
-    sc = scene or parse_schematic_svg_once(svg)
-    return list(sc.tagged_wire_segments)
 
 
 def audit_wire_wire_crossings(
