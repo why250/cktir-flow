@@ -59,10 +59,10 @@ Shared netlist/geometry queries live in `layer_b/netlist_query.py`, and optional
 
 | Dimension | `P1–P7` Pipeline (`layer_a`–`layer_d`) | Relational Sketch Micro-Kernel (`sketch/`) |
 | :--- | :--- | :--- |
-| **Default Entry Points** | `cktir render --compiler flow`, `cktir-flow render`, `FlowSchematicCompiler.compile()` / `compile_geometry()` | `cktir-flow render --sketch` / `--geom` / `--save-lock`, `scripts/synthesize_sketch.py`, `cktir-flow mcp` |
+| **Default Entry Points** | Zero-sidecar circuits (`--engine auto`, default) or explicit `--engine p1p7`, `--use-cktir-semantics`, `--rnl` / `--eda-source*` | Sidecar-first default (`--engine auto` when sibling `.geom.json` / `.sketch.json` exists), explicit `--engine sketch` / `--sketch` / `--geom`, `cktir-flow mcp` |
 | **Coordinate Lattice** | $\Lambda = 20\mathbb{Z}^2$ (`GRID_UNIT = 20`), `ModuleGeometryPlan v1` | $\Lambda = 10\mathbb{Z}^2$ exact-on-lattice symbols, `SketchGeometryLock` (`*.geom.json`, `<20ms` re-render) |
 | **Primary Role** | Zero-LLM deterministic compiler, 20-module `cktir.semantics` ratchet, and multi-EDA geometry handoff (`cktir-eda`) | LLM/agent-driven declarative relational placement (`SketchSpec`), constructive SVS guard, and iterative refinement |
-| **Convergence Freeze** | Scope-frozen on topology heuristics (`ALLOWED_P4_MODULES`); maintained for hard-gate/SVS reliability | New compiler feature expansion across both engines is frozen pending empirical `PR-C3` visual sign-off defect clusters |
+| **Convergence Status (M5)** | Scope-frozen on topology heuristics (`ALLOWED_P4_MODULES`); maintained for hard-gate/SVS reliability | `ModuleGeometryPlan v2` bridge (`sketch/geom_export.py`), `0` crossings / `0` label overlaps / `0` label-wire hits / `0` missing port terminals across `12` touchstones & `8` benchmarks |
 
 ### Dual-MCP Tool Ownership Split
 

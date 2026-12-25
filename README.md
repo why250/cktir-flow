@@ -6,7 +6,7 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 
 > **Foundational Charter:** Read the position paper on **gauge-invariant analog schematic textualization** (`I(S) = E (+) M (+) T (+) G_gauge`, analog visual grammar axioms, and PR semantic/visual diff contracts) in [`why250/cktir`](https://github.com/why250/cktir/blob/main/docs/papers/gauge-invariant-analog-schematic-textualization.md).
 
-`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture — deterministically out of the box (`P1–P7` on $20\mathbb{Z}^2$ with optional zero-coordinate `cktir.semantics` seeding), or via the opt-in $10\mathbb{Z}^2$ relational sketch micro-kernel (`--sketch` / `--geom` / `cktir-flow mcp`).
+`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into publication-grade, zero-trust-audited SVG schematics via a four-layer decoupled architecture — via **Sidecar-First default engine dispatch** (`--engine auto`, default): sibling `<stem>.geom.json` / `<stem>.sketch.json` sidecars dispatch automatically to the $10\mathbb{Z}^2$ relational sketch micro-kernel (`<20ms`, `ModuleGeometryPlan v2`), while zero-sidecar circuits compile deterministically on `P1–P7` ($20\mathbb{Z}^2$, with optional `--use-cktir-semantics`).
 
 ## Three-Repository Ecosystem
 
@@ -84,6 +84,7 @@ Supported `solver` modes:
 - `"default"` / `"flow"` / `"grid"`: Full deterministic flow pipeline (constrained 2D slot refinement + `highspy` MILP jog elimination + negotiated routing).
 - `"milp"`: Forces `highspy` MILP vertical alignment (fails fast if `highspy` is unavailable).
 - `"fast"`: Skips MILP and runs deterministic slot refinement + negotiated routing.
+- `"sketch"`: Forces the $10\mathbb{Z}^2$ relational sketch micro-kernel (requires a sibling `.geom.json` or `.sketch.json` sidecar).
 
 ### `Module.semantics` Seeding & Relational Sketch Workflow (`--sketch`, `--geom`, `cktir-flow mcp`)
 

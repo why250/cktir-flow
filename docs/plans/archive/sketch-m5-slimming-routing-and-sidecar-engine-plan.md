@@ -1,13 +1,13 @@
 # Milestone M5 Plan: Orphan-Module Slimming, Corridor/Label/MCP Convergence & Sidecar-First Default Engine
 
-- **Status:** `Draft (Plan Gate)`
+- **Status:** `Completed (Archived — Option A on PR-M5-1; PRs #178, #179, #180, PR-M5-3)`
 - **PR Classification:** `Milestone` (Plan Gate — plan-only PR)
 - **Target Repository & Compatibility:** `why250/cktir-flow` (`v0.28.0`, `cktir>=4.1.0`, `API_VERSION == 2`; zero changes required in `why250/cktir`, `why250/cktir-eda`, or `pyproject.toml`)
 - **Pinned Baselines (verified `2026-12-25`):**
   - `why250/cktir-flow`: `origin/main@8b70860eb08e` (`v0.28.0`, post-PRs `#162`–`#177`; `100` modules in `src/cktir_flow/`, `26,068 / 26,250` raw LOC [`182` LOC headroom]; `sketch/` = `2,356` raw LOC across `13` modules; max `sketch/` module `labels.py` at `299 / 400` LOC).
   - `why250/cktir`: `origin/main@fa1df71a198c` (post-`v6.0.0`, `API_VERSION == 2`).
 - **Workflow Revision:** `why250/cktir@fa1df71a198c` (`docs/development-workflow.md`, `docs/improvement-plan-template.md`)
-- **Related Docs:** [`README.md`](../../README.md), [`docs/architecture.md`](../architecture.md), [`docs/cli-and-exports.md`](../cli-and-exports.md), [`docs/sketch-synthesis-prompt.md`](../sketch-synthesis-prompt.md), [`archive/post-m3-docs-boundary-and-sketch-validation-plan.md`](archive/post-m3-docs-boundary-and-sketch-validation-plan.md), [`archive/sketch-m3-hierarchy-retirement-and-mcp-plan.md`](archive/sketch-m3-hierarchy-retirement-and-mcp-plan.md), [`archive/sketch-m4-visual-polish-and-port-coverage-plan.md`](archive/sketch-m4-visual-polish-and-port-coverage-plan.md).
+- **Related Docs:** [`README.md`](../../../README.md), [`docs/architecture.md`](../../architecture.md), [`docs/cli-and-exports.md`](../../cli-and-exports.md), [`docs/sketch-synthesis-prompt.md`](../../sketch-synthesis-prompt.md), [`archive/post-m3-docs-boundary-and-sketch-validation-plan.md`](post-m3-docs-boundary-and-sketch-validation-plan.md), [`archive/sketch-m3-hierarchy-retirement-and-mcp-plan.md`](sketch-m3-hierarchy-retirement-and-mcp-plan.md), [`archive/sketch-m4-visual-polish-and-port-coverage-plan.md`](sketch-m4-visual-polish-and-port-coverage-plan.md).
 
 > **Objective:** Reclaim `415` raw LOC by retiring two zero-caller orphan modules (`layer_a/palette.py` and `layer_c/milp_align.py`) and tightening `MAX_SRC_RAW_LOC` from `26,250` to `26,000`; converge `sketch/` corridor routing, residual label clearance, `cktir-flow mcp` label overrides/port guards, and CLI parity; and ship **Sidecar-First default engine dispatch** (`--engine {auto,sketch,p1p7}`, default `auto`) with a `SketchGeometryLock -> ModuleGeometryPlan` bridge — yielding a net **negative** source delta (`~ -230` raw LOC) and `0` crossings, `0` label-label overlaps, `0` label-wire/keepout hits, and `0` missing port terminals across all `12` touchstones and `8` live benchmark fixtures.
 

@@ -12,6 +12,7 @@ MILP_NODE_LIMIT: int = 800
 
 SUPPORTED_THEMES: frozenset[str] = frozenset({"classic", "paper", "dark", "xschem"})
 SUPPORTED_LABEL_STYLES: frozenset[str] = frozenset({"compact", "verbose"})
+SUPPORTED_ENGINES: frozenset[str] = frozenset({"auto", "sketch", "p1p7"})
 
 
 class CrossingStyle(StrEnum):
@@ -44,6 +45,7 @@ class FlowConfig:
     max_power_rail_drop: float = 0.0
     signal_stub_span_threshold: float = 520.0
     label_style: str = "compact"
+    engine: str = "auto"
     optimize_pin_orientation: bool = True
     candidate_search_k: int = 1
 
@@ -86,5 +88,10 @@ class FlowConfig:
 
         if self.signal_stub_span_threshold < 0.0:
             raise ValueError(f"signal_stub_span_threshold must be >= 0.0, got {self.signal_stub_span_threshold}")
+        eng = (self.engine or "auto").strip().lower()
+        if eng not in SUPPORTED_ENGINES:
+            raise ValueError(f"Unknown engine {self.engine!r}. Supported: {', '.join(sorted(SUPPORTED_ENGINES))}")
+        if eng != self.engine:
+            object.__setattr__(self, "engine", eng)
         if not (1 <= self.candidate_search_k <= 4):
             raise ValueError(f"candidate_search_k must be in 1..4, got {self.candidate_search_k}")

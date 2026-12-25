@@ -45,8 +45,9 @@ def test_fixture_benchmark_passes_all_8_circuits_and_emits_gallery(tmp_path: Pat
         assert r["lockfile_rerender_ms"] < 200.0, r  # <20ms typical; generous CI guard
         assert (tmp_path / f"{r['name']}.geom.json").is_file()
 
+    assert summary["total_crossings"] == 0
     assert summary["total_label_label_overlaps"] == 0
-    assert summary["total_label_wire_hits"] <= 1
+    assert summary["total_label_wire_hits"] == 0
     assert (tmp_path / "benchmark_summary.json").is_file()
     assert (tmp_path / "triptych_gallery.html").is_file()
     gallery_html = (tmp_path / "triptych_gallery.html").read_text(encoding="utf-8")

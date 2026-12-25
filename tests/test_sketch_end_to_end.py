@@ -120,6 +120,9 @@ def test_all_12_canonical_touchstones_pass_zero_trust_audit_and_sub_20ms_rerende
     assert tuple(r["name"] for r in rows) == TOUCHSTONE_NAMES
     for r in rows:
         assert r["guard_violations"] == 0, r
+        assert r["crossings"] == 0, r
+        assert r["label_label_overlaps"] == 0, r
+        assert r["label_wire_hits"] == 0, r
         assert r["svg_audit_passed"] is True, r
         assert r["opens"] == () and r["shorts"] == () and r["floating_ports"] == (), r
     med_ms = statistics.median(r["rerender_ms"] for r in rows)

@@ -27,6 +27,7 @@ cktir-flow render dut.ckt.json --geom dut.geom.json -o dut.svg
 
 | Flag | Description |
 | :--- | :--- |
+| `--engine {auto,sketch,p1p7}` | Engine dispatch policy (`auto` = sidecar-first `.geom.json`/`.sketch.json` dispatch with `P1–P7` fallback; `sketch` = require sidecar; `p1p7` = force deterministic `P1–P7`). |
 | `--solver {flow,milp,fast}` | Placement/alignment solver mode (`flow` runs full slot refinement + `highspy` MILP + negotiated routing; `milp` requires `highspy`; `fast` skips MILP). |
 | `--theme {classic,paper,dark,xschem}` | SVG color and styling theme. |
 | `--no-header` | Omit the schematic title/score header banner (`minimal_frame=True`). |
@@ -48,7 +49,7 @@ cktir-flow render dut.ckt.json --geom dut.geom.json -o dut.svg
 
 - **Offline Interactive HTML (`cktir_flow.export.build_static_html`)**: Zero-CDN single-file HTML viewer sharing pan/zoom and `[data-net]` click highlighting (`cktir_flow.viewer_js`) with the local workbench (`cktir_flow.viewer`).
 - **External EDA Exporters (`why250/cktir-eda >= 0.5.0`)**: `FlowCanvasJsonBackend` / `export_snapshot_canvas_json`, `export_eda_source_v3`, and `FlowRnlBackend` / `export_snapshot_rnl` live in `why250/cktir-eda`, with lazy forwarding shims retained in `cktir_flow.export` for backward compatibility.
-- **Geometry Handoff (`FlowSchematicCompiler.compile_geometry`)**: Returns `ModuleGeometryPlan(geometry_plan_version=1)` (with optional zero-coordinate `use_cktir_semantics` kwarg; legacy ordinal `semantic_plan`/`strict_semantic_plan` retired in M3) consumed by external EDA backends such as `cktir-eda` (KiCad, Xschem, LTspice).
+- **Geometry Handoff (`FlowSchematicCompiler.compile_geometry`)**: Returns `ModuleGeometryPlan(geometry_plan_version=2)` (`grid_step=10.0`) when a sketch sidecar is selected in `auto`/`sketch` mode, or `ModuleGeometryPlan(geometry_plan_version=1)` on `P1–P7` (with optional zero-coordinate `use_cktir_semantics` kwarg; legacy ordinal `semantic_plan`/`strict_semantic_plan` retired in M3) consumed by external EDA backends such as `cktir-eda` (KiCad, Xschem, LTspice).
 
 ## Stdio MCP Server (`cktir-flow mcp`) & Dual-MCP Boundary
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from .compiler import compile_sketch
 from .corridor import FrozenObstacles, route_bounded_corridor
+from .geom_export import discover_sketch_sidecar, lock_to_geometry_plan
 from .geom_table import SymbolGeometry, resolve_subckt_geometry, resolve_symbol_geometry
 from .guard import audit_sketch_lock
 from .labels import solve_cohort_labels, split_math_identifier
@@ -38,7 +39,7 @@ __all__ = [
     "LabelPlacement", "MarkerSpec", "MirrorSpec", "Orient", "PlaceSpec", "PlacedMarker",
     "PlacedSketchElement", "Point", "RailSpec", "RouteSpec", "Segment", "SketchGeometryLock",
     "SketchSpec", "StubSpec", "StyleProfile", "SymbolGeometry", "apply_label_overrides", "audit_sketch_lock",
-    "compile_sketch", "extract_synthesis_priors", "render_from_lockfile", "render_sketch_svg",
+    "compile_sketch", "discover_sketch_sidecar", "extract_synthesis_priors", "lock_to_geometry_plan", "render_from_lockfile", "render_sketch_svg",
     "render_symbol_svg", "resolve_subckt_geometry", "resolve_symbol_geometry", "route_bounded_corridor", "serve_stdio",
     "sketch_spec_from_dict", "solve_cohort_labels", "split_math_identifier",
     "synthesize_sketch_loop",

@@ -14,7 +14,7 @@ from .layer_a import GeometricBox, build_device_box, build_instance_box
 from .layer_b import PassSnapshot, run_layer_b_pipeline
 
 # Accept host CLI default ("grid") as well as flow-native solver names.
-SUPPORTED_SOLVERS: frozenset[str] = frozenset({"default", "flow", "grid", "milp", "fast"})
+SUPPORTED_SOLVERS: frozenset[str] = frozenset({"default", "flow", "grid", "milp", "fast", "sketch"})
 
 
 @dataclass(frozen=True)
@@ -259,6 +259,8 @@ class FlowSchematicCompiler:
             raise ValueError(
                 f"Unknown flow solver '{solver}'. Expected one of: {sorted(SUPPORTED_SOLVERS)}."
             )
+        if self.config.engine == "sketch" or s_key == "sketch":
+            raise ValueError("compile_with_snapshot requires P1-P7 PassSnapshot; use compile() or compile_geometry() for sketch engine.")
         if s_key == "milp" and not has_highspy():
             raise RuntimeError("solver='milp' requested, but 'highspy' is not installed.")
 
@@ -301,6 +303,36 @@ class FlowSchematicCompiler:
         best = select_best_candidate(results)
         return best.snapshot, best.compiled
 
+    def _try_compile_sketch_sidecar(self, module: Module, *, dc_op: Mapping[str, float] | None = None, solver: str = "default", use_cktir_semantics: bool = False) -> tuple[object, CompiledSchematic] | None:
+        s_key = (solver or "default").strip().lower()
+        explicit = self.config.engine == "sketch" or s_key == "sketch"
+        if not (explicit or (self.config.engine == "auto" and not use_cktir_semantics and s_key not in {"milp", "fast"})):
+            return None
+        import json
+        from dataclasses import replace
+
+        from . import sketch as sk
+        from .sketch.render_svg import _passive_value_text
+
+        sidecar = sk.discover_sketch_sidecar(getattr(module, "source_path", None))
+        if sidecar is None:
+            if explicit:
+                raise FileNotFoundError(f"No sibling .geom.json or .sketch.json sidecar found for {module.name!r}")
+            return None
+        kind, path = sidecar
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if kind == "geom":
+            lock, viols = sk.SketchGeometryLock.from_dict(raw), ()
+            viols = sk.audit_sketch_lock(module, lock)
+        else:
+            lock, cv = sk.compile_sketch(module, sk.sketch_spec_from_dict(raw))
+            viols = cv + sk.audit_sketch_lock(module, lock)
+            pvals = {e.ref: v for e in lock.elements if (d := module.devices.get(e.ref)) and (v := _passive_value_text(d))}
+            lock = replace(lock, labels=sk.solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(module.ports)))
+        if viols:
+            raise ValueError(f"Sketch sidecar {path} failed audit: {viols[0].code}: {viols[0].message}")
+        return lock, sk.render_sketch_svg(module, lock, dc_op=dc_op)
+
     def compile(
         self,
         module: Module,
@@ -312,32 +344,18 @@ class FlowSchematicCompiler:
         use_cktir_semantics: bool = False,
     ) -> CompiledSchematic:
         """Compile a coordinate-free CktIR Module into a zero-trust audited schematic."""
+        if (side := self._try_compile_sketch_sidecar(module, dc_op=dc_op, solver=solver, use_cktir_semantics=use_cktir_semantics)) is not None:
+            return side[1]
         _, compiled = self.compile_with_snapshot(
-            module,
-            dc_op=dc_op,
-            solver=solver,
-            instance_prefix=instance_prefix,
-            max_stub_span_x=max_stub_span_x,
-            use_cktir_semantics=use_cktir_semantics,
+            module, dc_op=dc_op, solver=solver, instance_prefix=instance_prefix,
+            max_stub_span_x=max_stub_span_x, use_cktir_semantics=use_cktir_semantics,
         )
         return compiled
 
-    def compile_geometry(
-        self,
-        module: Module,
-        *,
-        solver: str = "default",
-        use_cktir_semantics: bool = False,
-    ) -> ModuleGeometryPlan:
-        """Return complete, deterministic module placement and routed wire-segment geometry.
-
-        Placements cover every device and hierarchical instance using the center of each
-        symbol's bounding box. Devices report ``MY`` when gate x exceeds drain x (else ``R0``);
-        hierarchical instances report ``R0`` unless pin geometry proves a horizontal mirror.
-        """
-        snap, _ = self.compile_with_snapshot(
-            module,
-            solver=solver,
-            use_cktir_semantics=use_cktir_semantics,
-        )
+    def compile_geometry(self, module: Module, *, solver: str = "default", use_cktir_semantics: bool = False) -> ModuleGeometryPlan:
+        """Return complete, deterministic module placement and routed wire-segment geometry."""
+        if (side := self._try_compile_sketch_sidecar(module, solver=solver, use_cktir_semantics=use_cktir_semantics)) is not None:
+            from .sketch import lock_to_geometry_plan
+            return lock_to_geometry_plan(module, side[0])  # type: ignore[arg-type]
+        snap, _ = self.compile_with_snapshot(module, solver=solver, use_cktir_semantics=use_cktir_semantics)
         return geometry_plan_from_snapshot(module, snap, grid_step=float(self.config.grid_unit))

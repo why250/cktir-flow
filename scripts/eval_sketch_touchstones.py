@@ -26,6 +26,7 @@ from cktir_flow.sketch import (
     render_from_lockfile,
     synthesize_sketch_loop,
 )
+from cktir_flow.sketch.labels import count_label_collisions
 
 TOUCHSTONE_NAMES: tuple[str, ...] = (
     "current_mirror",
@@ -75,6 +76,10 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
             routes=(
                 RouteSpec("iref", "diode", diode_ref="M1"),
                 RouteSpec("iref", "trunk", axis="h", coord=140, taps=(("M1", "G"), ("M2", "G"))),
+            ),
+            stubs=(
+                StubSpec("M1", "D", "iref", "left", 20),
+                StubSpec("M2", "D", "iout", "right", 20),
             ),
         ),
     ))
@@ -173,7 +178,6 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
             rails=(RailSpec("VDD", "power", 40, (80, 260), 170),),
             markers=(MarkerSpec("M3", "S", "VSS", "ground", "down", 10), MarkerSpec("M5", "S", "VSS", "ground", "down", 10)),
             routes=(
-                RouteSpec("n_g1", "corridor", a=("M2", "D"), b=("M4", "G"), side="auto", pad_grids=4, max_bends=4),
                 RouteSpec("n_cas", "direct", a=("M1", "D"), b=("M2", "S")),
                 RouteSpec("n_cas", "direct", a=("M1", "D"), b=("Cc", "P")),
                 RouteSpec("vout", "corridor", a=("Cc", "N"), b=("M4", "D"), side="auto", pad_grids=4, max_bends=4),
@@ -181,6 +185,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
             stubs=(
                 StubSpec("M1", "G", "vb", "left", 20), StubSpec("M2", "G", "vb", "left", 20),
                 StubSpec("M5", "G", "vb", "left", 20), StubSpec("M3", "G", "vin", "left", 20),
+                StubSpec("M2", "D", "n_g1", "right", 20), StubSpec("M4", "G", "n_g1", "left", 20),
+                StubSpec("M4", "D", "vout", "right", 20),
             ),
         ),
     ))
@@ -218,7 +224,10 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 RouteSpec("n_rc", "direct", a=("Rz", "N"), b=("Cc", "P")),
                 RouteSpec("vout", "corridor", a=("Cc", "N"), b=("M3", "D"), pad_grids=4, max_bends=4),
             ),
-            stubs=(StubSpec("M1", "G", "vb", "left", 20), StubSpec("M4", "G", "vb", "left", 20), StubSpec("M2", "G", "vin", "left", 20)),
+            stubs=(
+                StubSpec("M1", "G", "vb", "left", 20), StubSpec("M4", "G", "vb", "left", 20),
+                StubSpec("M2", "G", "vin", "left", 20), StubSpec("M3", "D", "vout", "right", 20),
+            ),
         ),
     ))
 
@@ -404,6 +413,7 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
             stubs=(
                 StubSpec("M1", "G", "vinp", "left", 20), StubSpec("M2", "G", "vinm", "right", 20),
                 StubSpec("MB1", "G", "vb", "left", 20), StubSpec("MB2", "G", "vb", "right", 20),
+                StubSpec("RD1", "N", "vop", "left", 20), StubSpec("RD2", "N", "von", "right", 20),
             ),
         ),
     ))
@@ -465,6 +475,7 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 StubSpec("MSW", "S", "vin", "left", 20),
                 StubSpec("C0", "N", "b0", "down", 20),
                 StubSpec("CD", "N", "vcm", "down", 20),
+                StubSpec("CD", "P", "vtop", "right", 20),
             ),
         ),
     ))
@@ -489,12 +500,33 @@ def compute_area_utilization(lock: SketchGeometryLock) -> float:
     return dev_area / span_area
 
 
+def count_wire_crossings(lock: SketchGeometryLock) -> int:
+    """Count orthogonal foreign-net wire crossings in a compiled lockfile."""
+    segs = [(n, s) for n, ss in lock.wires for s in ss]
+    hits = 0
+    for i, (n1, (ax1, ay1, ax2, ay2)) in enumerate(segs):
+        ax1, ax2 = min(ax1, ax2), max(ax1, ax2)
+        ay1, ay2 = min(ay1, ay2), max(ay1, ay2)
+        for n2, (bx1, by1, bx2, by2) in segs[i + 1 :]:
+            if n1 == n2:
+                continue
+            bx1, bx2 = min(bx1, bx2), max(bx1, bx2)
+            by1, by2 = min(by1, by2), max(by1, by2)
+            if (ay1 == ay2 and bx1 == bx2 and ax1 < bx1 < ax2 and by1 < ay1 < by2) or (
+                ax1 == ax2 and by1 == by2 and bx1 < ax1 < bx2 and ay1 < by1 < ay2
+            ):
+                hits += 1
+    return hits
+
+
 def evaluate_touchstones(out_dir: Path) -> list[dict[str, Any]]:
     """Run all 12 touchstones end-to-end and return per-circuit telemetry rows."""
     out_dir.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, Any]] = []
     for name, module, spec in build_touchstone_cases():
-        lock, compiled, viols = synthesize_sketch_loop(module, lambda _p, _s=spec: _s, max_repairs=2)
+        lock, compiled, viols = synthesize_sketch_loop(
+            module, lambda _p, _s=spec: _s, max_repairs=2, check_port_terminals=True
+        )
         audit = audit_svg_connectivity(compiled, module)
 
         lock_path = out_dir / f"{name}.geom.json"
@@ -507,6 +539,8 @@ def evaluate_touchstones(out_dir: Path) -> list[dict[str, Any]]:
         rerender_ms = (time.perf_counter() - t0) * 1000.0
         audit_rr = audit_svg_connectivity(rerendered, module)
 
+        ll_ov, lw_hit = count_label_collisions(lock, lock.labels, port_nets=frozenset(module.ports))
+        crossings = count_wire_crossings(lock)
         rows.append({
             "name": name,
             "devices": len(module.devices),
@@ -515,6 +549,9 @@ def evaluate_touchstones(out_dir: Path) -> list[dict[str, Any]]:
             "opens": audit.opens,
             "shorts": audit.shorts,
             "floating_ports": audit.floating_ports,
+            "crossings": crossings,
+            "label_label_overlaps": ll_ov,
+            "label_wire_hits": lw_hit,
             "rerender_ms": round(rerender_ms, 3),
             "area_utilization": round(compute_area_utilization(lock), 3),
         })
@@ -528,11 +565,23 @@ def main(argv: list[str] | None = None) -> int:
 
     rows = evaluate_touchstones(args.out_dir)
     med_ms = statistics.median(r["rerender_ms"] for r in rows)
-    passed = sum(1 for r in rows if r["guard_violations"] == 0 and r["svg_audit_passed"])
+    passed = sum(
+        1 for r in rows
+        if r["guard_violations"] == 0 and r["svg_audit_passed"]
+        and r["crossings"] == 0 and r["label_label_overlaps"] == 0 and r["label_wire_hits"] == 0
+    )
     print(f"Sketch Touchstones: {passed}/{len(rows)} passed | median lockfile re-render: {med_ms:.2f} ms")
     for r in rows:
-        status = "PASS" if r["guard_violations"] == 0 and r["svg_audit_passed"] else "FAIL"
-        print(f"  [{status}] {r['name']:20s} devs={r['devices']:2d} viols={r['guard_violations']} rerender={r['rerender_ms']:5.2f}ms util={r['area_utilization']:.2f}")
+        ok = (
+            r["guard_violations"] == 0 and r["svg_audit_passed"]
+            and r["crossings"] == 0 and r["label_label_overlaps"] == 0 and r["label_wire_hits"] == 0
+        )
+        status = "PASS" if ok else "FAIL"
+        print(
+            f"  [{status}] {r['name']:20s} devs={r['devices']:2d} viols={r['guard_violations']} "
+            f"cross={r['crossings']} ll={r['label_label_overlaps']} lw={r['label_wire_hits']} "
+            f"rerender={r['rerender_ms']:5.2f}ms util={r['area_utilization']:.2f}"
+        )
     return 0 if passed == len(rows) and med_ms < 20.0 else 1
 
 

@@ -133,7 +133,7 @@ def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Modul
         else:
             spec = sk.sketch_spec_from_dict(json.loads(sketch_path.read_text(encoding="utf-8")))
             lock, c_viols = sk.compile_sketch(module, spec)
-            viols = c_viols + sk.audit_sketch_lock(module, lock)
+            viols = c_viols + sk.audit_sketch_lock(module, lock, check_port_terminals=bool(args.strict))
             if args.strict and viols:
                 print(
                     json.dumps({"module": module.name, "violations": [asdict(v) for v in viols]}, ensure_ascii=False)
@@ -142,7 +142,10 @@ def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Modul
                     file=sys.stdout if args.json else sys.stderr,
                 )
                 return 2
-            lock = replace(lock, labels=sk.solve_cohort_labels(lock, port_nets=frozenset(module.ports)))
+            from .sketch.render_svg import _passive_value_text
+
+            pvals = {e.ref: v for e in lock.elements if (d := module.devices.get(e.ref)) and (v := _passive_value_text(d))}
+            lock = replace(lock, labels=sk.solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(module.ports)))
             if save_lock is not None:
                 save_lock.parent.mkdir(parents=True, exist_ok=True)
                 save_lock.write_text(json.dumps(lock.to_dict(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -195,14 +198,27 @@ def _cmd_render(args: argparse.Namespace) -> int:
 
     if any(getattr(args, f, None) is not None for f in ("geom", "sketch", "save_lock")):
         return _cmd_render_sketch(args, input_path, module, dc_op)
+    engine = getattr(args, "engine", "auto")
+    use_sem = bool(getattr(args, "use_cktir_semantics", False))
+    snap_only = any(getattr(args, f, None) is not None for f in ("rnl", "eda_source", "eda_source_dir"))
+    if engine == "sketch" or (engine == "auto" and not use_sem and args.solver not in {"milp", "fast"} and not snap_only):
+        from .sketch import discover_sketch_sidecar
+
+        sidecar = discover_sketch_sidecar(input_path)
+        if sidecar is not None:
+            setattr(args, sidecar[0], sidecar[1])
+            return _cmd_render_sketch(args, input_path, module, dc_op)
+        if engine == "sketch":
+            print(f"error: --engine sketch requested but no sibling .geom.json or .sketch.json found for {input_path}", file=sys.stderr)
+            return 2
     cfg = FlowConfig(
         theme=args.theme,
         minimal_frame=bool(args.no_header),
         label_style=args.label_style,
+        engine=engine,
         candidate_search_k=int(getattr(args, "candidates", 1)),
     )
     compiler = FlowSchematicCompiler(config=cfg)
-    use_sem = bool(getattr(args, "use_cktir_semantics", False))
     snapshot, page = compiler.compile_with_snapshot(
         module,
         solver=args.solver,
@@ -345,6 +361,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--module", default=None, help="Target module/cell name for single-cell --eda-source export.")
     p_render.add_argument("--pdk", default=None, choices=["auto", "sky130", "gf180mcu", "ihp_sg13g2"], help="PDK profile for SPICE import.")
     p_render.add_argument("--solver", default="flow", choices=["flow", "milp", "fast"], help="Placement/alignment solver mode.")
+    p_render.add_argument("--engine", default="auto", choices=["auto", "sketch", "p1p7"], help="Layout engine dispatch: auto (sidecar-first), sketch, or p1p7.")
     p_render.add_argument("--theme", default="classic", choices=list(VALID_THEMES), help="SVG visual theme skin (classic, paper, dark, xschem).")
     p_render.add_argument("--no-header", action="store_true", help="Omit schematic title banner and outer frame border (publication/slide mode).")
     p_render.add_argument("--label-style", default="compact", choices=["compact", "verbose"], help="Device label density style (compact textbook or verbose full PDK text).")
