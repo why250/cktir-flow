@@ -78,8 +78,7 @@ def sketch_spec_from_dict(data: Mapping[str, Any]) -> SketchSpec:
             RouteSpec(
                 str(rt["net"]), rt["kind"], _ep(rt.get("a")), _ep(rt.get("b")),
                 tuple((int(v[0]), int(v[1])) for v in rt.get("via", ())),
-                rt.get("axis", "h"), int(rt.get("coord", 0)),
-                tuple(_ep(t) for t in rt.get("taps", ())),
+                rt.get("axis", "h"), int(rt.get("coord", 0)), tuple(_ep(t) for t in rt.get("taps", ())),
                 str(rt.get("diode_ref", "")), rt.get("diode_side", "inner"),
                 rt.get("side", "auto"), int(rt.get("pad_grids", 4)), int(rt.get("max_bends", 4)), bool(rt.get("label", False)),
             )
@@ -101,13 +100,8 @@ def sketch_spec_from_dict(data: Mapping[str, Any]) -> SketchSpec:
 
 
 def synthesize_sketch_loop(
-    module: Module,
-    transport: Callable[[dict[str, Any]], Mapping[str, Any] | SketchSpec],
-    *,
-    max_repairs: int = 2,
-    dc_op: Mapping[str, float] | None = None,
-    show_values: bool = False,
-    check_port_terminals: bool = False,
+    module: Module, transport: Callable[[dict[str, Any]], Mapping[str, Any] | SketchSpec], *, max_repairs: int = 2,
+    dc_op: Mapping[str, float] | None = None, show_values: bool = False, check_port_terminals: bool = False,
 ) -> tuple[SketchGeometryLock, CompiledSchematic, tuple[GuardViolation, ...]]:
     """Run generate -> compile -> guard -> repair (<= max_repairs) -> cohort labels -> monochrome SVG."""
     priors = extract_synthesis_priors(module)
@@ -149,11 +143,8 @@ def synthesize_sketch_loop(
 
 
 def render_from_lockfile(
-    module: Module,
-    lock_path: Path,
-    *,
-    dc_op: Mapping[str, float] | None = None,
-    show_values: bool = False,
+    module: Module, lock_path: Path, *, dc_op: Mapping[str, float] | None = None, show_values: bool = False,
+    theme: str | None = None,
 ) -> CompiledSchematic:
     """Deterministically load, audit, and render a locked ``*.geom.json`` with zero LLM tokens."""
     data = json.loads(Path(lock_path).read_text(encoding="utf-8"))
@@ -162,13 +153,10 @@ def render_from_lockfile(
     if viols:
         summary = "; ".join(f"{v.code}: {v.message}" for v in viols[:3])
         raise ValueError(f"Lockfile {lock_path} failed sketch guard audit: {summary}")
-    return render_sketch_svg(module, lock, dc_op=dc_op, show_values=show_values)
+    return render_sketch_svg(module, lock, dc_op=dc_op, show_values=show_values, theme=theme)
 
 
-def apply_label_overrides(
-    lock: SketchGeometryLock,
-    overrides: Mapping[str, Any],
-) -> SketchGeometryLock:
+def apply_label_overrides(lock: SketchGeometryLock, overrides: Mapping[str, Any]) -> SketchGeometryLock:
     """Update only matching LabelPlacement entries while keeping all non-label geometry bit-identical."""
     if not overrides:
         return lock

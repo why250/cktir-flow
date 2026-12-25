@@ -141,8 +141,7 @@ def _route_net_orthogonal(
     elif len(uniq) == 2:
         (x1, y1), (x2, y2) = uniq
         trunk_y = _pick_clear_trunk_y(
-            (y1 + y2) / 2.0, min_x, max_x, obs, uniq,
-            other_pins=opins, prior_segs=psegs, aux_obstacles=aobs,
+            (y1 + y2) / 2.0, min_x, max_x, obs, uniq, other_pins=opins, prior_segs=psegs, aux_obstacles=aobs,
             crossing_penalty_weight=crossing_penalty_weight,
         )
         subpaths.append(f"M {x1:.1f} {y1:.1f} L {x1:.1f} {trunk_y:.1f} L {x2:.1f} {trunk_y:.1f} L {x2:.1f} {y2:.1f}")

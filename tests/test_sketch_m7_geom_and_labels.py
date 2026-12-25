@@ -1,6 +1,8 @@
 """Tests for Milestone M7 Track PR-M7-1 (geom_export dedup/is_instance & label breathing gap)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from cktir import parse_design_dict
 
 from cktir_flow.layer_a.primitives import SymbolRender, symbol_center_xy
@@ -81,3 +83,60 @@ def test_label_solver_enforces_breathing_gap_on_mirrored_diff_pair() -> None:
 def test_symbol_center_xy_matches_bbox_midpoint() -> None:
     sym = SymbolRender(svg="", pins={}, bbox=(10.0, 20.0, 50.0, 80.0))
     assert symbol_center_xy(sym) == (30.0, 50.0)
+
+
+def test_m9_multi_theme_style_profiles_and_lockfile_replay(tmp_path: Path) -> None:
+    """PR-M9-1: resolve_style_profile + render_sketch_svg/render_from_lockfile support classic/paper/dark/xschem."""
+    import json
+
+    import pytest
+    from cktir import parse_design_dict
+    from cktir.schematic import audit_svg_connectivity
+
+    from cktir_flow.sketch import (
+        BranchSpec,
+        MarkerSpec,
+        RailSpec,
+        RouteSpec,
+        SketchSpec,
+        StubSpec,
+        compile_sketch,
+        render_from_lockfile,
+        render_sketch_svg,
+    )
+    from cktir_flow.sketch.style import SKETCH_THEMES, TEXTBOOK_STYLE, resolve_style_profile
+
+    assert resolve_style_profile(None) == TEXTBOOK_STYLE
+    assert resolve_style_profile("classic") == TEXTBOOK_STYLE
+    assert resolve_style_profile(TEXTBOOK_STYLE) == TEXTBOOK_STYLE
+    with pytest.raises(ValueError, match="Unknown sketch theme"):
+        resolve_style_profile("neon-invalid")
+
+    mod = parse_design_dict({
+        "$schema": "cktir/v0.2",
+        "module": "THEME_CS",
+        "ports": {"vin": "in signal", "vout": "out signal", "VDD": "inout power", "VSS": "inout power"},
+        "devices": {"R1": "res (VDD vout) value=10k", "M1": "nmos (vout vin VSS B=VSS) w=2u l=180n"},
+    }).root
+    assert mod is not None
+    spec = SketchSpec(
+        "THEME_CS",
+        branches=(BranchSpec("main", ("R1", "M1"), axis_x=100, top_y=60, gap=20),),
+        rails=(RailSpec("VDD", "power", 20, (60, 140), 100, (("R1", "P"),)),),
+        routes=(RouteSpec("vout", "direct", a=("R1", "N"), b=("M1", "D")),),
+        stubs=(StubSpec("M1", "G", "vin", "left", 20), StubSpec("M1", "D", "vout", "right", 20)),
+        markers=(MarkerSpec("M1", "S", "VSS", "ground", "down", 10),),
+    )
+    lock, viols = compile_sketch(mod, spec)
+    assert viols == ()
+    lock_p = tmp_path / "theme_cs.geom.json"
+    lock_p.write_text(json.dumps(lock.to_dict()), encoding="utf-8")
+
+    for tname in ("classic", "paper", "dark", "xschem"):
+        st = SKETCH_THEMES[tname]
+        comp = render_sketch_svg(mod, lock, theme=tname)
+        assert f'fill="{st.bg}"' in comp.svg
+        assert f'stroke="{st.fg}"' in comp.svg
+        assert audit_svg_connectivity(comp, mod).passed is True
+        comp_rr = render_from_lockfile(mod, lock_p, theme=tname)
+        assert f'fill="{st.bg}"' in comp_rr.svg and f'stroke="{st.fg}"' in comp_rr.svg

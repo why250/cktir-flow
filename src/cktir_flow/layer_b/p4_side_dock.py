@@ -37,8 +37,7 @@ _NET_PATH_ALT_RE = re.compile(r'<path\b[^>]*\bdata-net="([^"]+)"[^>]*\bd="([^"]+
 _FIRST_XY_RE = re.compile(r"M\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)")
 _ML_COORD_RE = re.compile(r"[ML]\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)")
 _RAIL_NAME_RE = re.compile(
-    r"^(?:vdd|vcc|vss|gnd|avdd|avss|dvdd|dvss|vpwr|vgnd|vdda|vssa|vdd[a-z0-9_]*|vss[a-z0-9_]*|0)$",
-    re.IGNORECASE,
+    r"^(?:vdd|vcc|vss|gnd|avdd|avss|dvdd|dvss|vpwr|vgnd|vdda|vssa|vdd[a-z0-9_]*|vss[a-z0-9_]*|0)$", re.IGNORECASE,
 )
 
 
@@ -324,8 +323,7 @@ def build_core_without_taps(module: Module, tap_refs: frozenset[str], tap_only_p
     if not tap_refs and not tap_only_ports:
         return module
     return replace(
-        module,
-        devices={r: d for r, d in sorted(module.devices.items()) if r not in tap_refs},
+        module, devices={r: d for r, d in sorted(module.devices.items()) if r not in tap_refs},
         ports={p: v for p, v in module.ports.items() if p not in tap_only_ports},
     )
 
