@@ -101,7 +101,7 @@ def sketch_spec_from_dict(data: Mapping[str, Any]) -> SketchSpec:
 
 def synthesize_sketch_loop(
     module: Module, transport: Callable[[dict[str, Any]], Mapping[str, Any] | SketchSpec], *, max_repairs: int = 2,
-    dc_op: Mapping[str, float] | None = None, show_values: bool = False, check_port_terminals: bool = False,
+    dc_op: Mapping[str, float] | None = None, show_values: bool = False, check_port_terminals: bool = False, theme: str | None = None,
 ) -> tuple[SketchGeometryLock, CompiledSchematic, tuple[GuardViolation, ...]]:
     """Run generate -> compile -> guard -> repair (<= max_repairs) -> cohort labels -> monochrome SVG."""
     priors = extract_synthesis_priors(module)
@@ -138,7 +138,7 @@ def synthesize_sketch_loop(
     pvals = {e.ref: v for e in lock.elements if (d := module.devices.get(e.ref)) and (v := _passive_value_text(d))}
     labels = solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(module.ports))
     final_lock = replace(lock, labels=labels)
-    compiled = render_sketch_svg(module, final_lock, dc_op=dc_op, show_values=show_values)
+    compiled = render_sketch_svg(module, final_lock, dc_op=dc_op, show_values=show_values, theme=theme)
     return final_lock, compiled, violations
 
 

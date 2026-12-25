@@ -132,6 +132,11 @@ def _compute_viewbox(lock: SketchGeometryLock, labels: tuple[LabelPlacement, ...
     return (min(xs) - pad, min(ys) - pad, max(xs) - min(xs) + 2 * pad, max(ys) - min(ys) + 2 * pad)
 
 
+def _format_dc_voltage(v: float) -> str:
+    av = abs(v)
+    return "0V" if av == 0.0 else (f"{v * 1e6:.0f}uV" if av < 1e-3 else (f"{v * 1e3:.0f}mV" if av < 1.0 else f"{v:.2f}V"))
+
+
 def _recolor(svg_frag: str, st: StyleProfile) -> str:
     if st == TEXTBOOK_STYLE:
         return svg_frag
@@ -312,12 +317,22 @@ def render_sketch_svg(
         elif lp.owner.startswith("route:"):
             lbl_svg_parts.append(_recolor(format_math_text_svg(lp.text, "net", x=lp.x, y=lp.y, anchor=lp.anchor), st))
 
+    badge_parts: list[str] = []
+    seen_dc: set[str] = set()
+    for lp in (all_labels if dc_op else ()):
+        if lp.role in ("net", "port") and lp.text in dc_op and lp.text not in seen_dc:  # type: ignore[operator]
+            seen_dc.add(lp.text)
+            txt = _format_dc_voltage(float(dc_op[lp.text]))  # type: ignore[index]
+            bw = max(28, int(len(txt) * 5.8 + 8))
+            bx, by = (lp.x if lp.anchor == "start" else (lp.x - bw if lp.anchor == "end" else lp.x - bw / 2)), lp.y + 4
+            badge_parts.append(f'<g class="dc-op-badge" data-dc-net="{escape(lp.text)}"><rect x="{bx:.1f}" y="{by:.1f}" width="{bw}" height="12" rx="3" fill="{st.badge_bg}" stroke="{st.badge_border}" stroke-width="0.8"/><text x="{bx + bw / 2:.1f}" y="{by + 9.2:.1f}" text-anchor="middle" font-family="{st.font_family}" font-size="8.5" font-weight="700" fill="{st.badge_fg}">{escape(txt)}</text></g>')
+    dc_grp = f'<g class="dc-op-badges">{"".join(badge_parts)}</g>' if badge_parts else ""
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vx} {vy} {vw} {vh}">'
         f'<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="{st.bg}"/>'
         f'<g class="wires">{"".join(wire_paths)}{junc_svg}</g>'
         f'{"".join(stub_svg_parts)}{"".join(rail_svg_parts)}{"".join(marker_svg_parts)}'
         f'{"".join(dev_svg_parts)}{"".join(port_svg_parts)}'
-        f'<g class="labels">{"".join(lbl_svg_parts)}</g></svg>'
+        f'<g class="labels">{"".join(lbl_svg_parts)}</g>{dc_grp}</svg>'
     )
     return CompiledSchematic(svg=svg.replace("Ω", "&#937;"), pin_coords=pin_coords)
