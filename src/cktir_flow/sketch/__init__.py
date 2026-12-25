@@ -7,6 +7,7 @@ from .geom_export import discover_sketch_sidecar, lock_to_geometry_plan
 from .geom_table import SymbolGeometry, resolve_subckt_geometry, resolve_symbol_geometry
 from .guard import audit_sketch_lock
 from .labels import solve_cohort_labels, split_math_identifier
+from .live_synth import load_sketch_prompt_contract, rasterize_svg, run_headless_llm_synthesis
 from .mcp_server import serve_stdio
 from .pipeline import apply_label_overrides, render_from_lockfile, sketch_spec_from_dict, synthesize_sketch_loop
 from .priors import extract_synthesis_priors
@@ -42,5 +43,5 @@ __all__ = [
     "compile_sketch", "discover_sketch_sidecar", "extract_synthesis_priors", "lock_to_geometry_plan", "render_from_lockfile", "render_sketch_svg",
     "render_symbol_svg", "resolve_subckt_geometry", "resolve_symbol_geometry", "route_bounded_corridor", "serve_stdio",
     "sketch_spec_from_dict", "solve_cohort_labels", "split_math_identifier",
-    "synthesize_sketch_loop",
+    "load_sketch_prompt_contract", "rasterize_svg", "run_headless_llm_synthesis", "synthesize_sketch_loop",
 ]
