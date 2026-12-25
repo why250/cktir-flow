@@ -143,6 +143,8 @@ def test_mcp_subprocess_roundtrip_and_cli_render(tmp_path: Path) -> None:
     png_path = tmp_path / "inv.png"
     pdf_path = tmp_path / "inv.pdf"
     ren = _tool_payload(_send(_rpc(6, "tools/call", {"name": "render_svg", "arguments": {"session_id": sid, "png_path": str(png_path), "pdf_path": str(pdf_path), "scale": 2.0}})))
+    ren_dark = _tool_payload(_send(_rpc(61, "tools/call", {"name": "render_svg", "arguments": {"session_id": sid, "theme": "dark"}})))
+    assert "#0f172a" in ren_dark["svg"]
     assert "<svg" in ren["svg"] and "raster_backend" in ren
     if ren["raster_backend"] != "unavailable":
         assert ren["png_path"] == str(png_path) and png_path.is_file() and png_path.stat().st_size > 100
