@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .types import BBox, Orient, Point
+from .types import BBox, Orient, Point, SymbolHint
 
 
 @dataclass(frozen=True)
@@ -20,12 +20,15 @@ _CANONICAL_R0: dict[str, tuple[tuple[tuple[str, Point], ...], BBox]] = {
     "npn": ((("C", (10, -20)), ("B", (-20, 0)), ("E", (10, 20))), (-20, -20, 16, 20)),
     "pnp": ((("E", (10, -20)), ("B", (-20, 0)), ("C", (10, 20))), (-20, -20, 16, 20)),
     "passive": ((("P", (0, -20)), ("N", (0, 20))), (-8, -20, 8, 20)),
+    "diode": ((("A", (0, -20)), ("K", (0, 20))), (-8, -20, 8, 20)),
+    "mutual": ((), (-10, -10, 10, 10)),
+    "vswitch": ((("P", (0, -20)), ("N", (0, 20)), ("CP", (-20, -10)), ("CN", (-20, 10))), (-20, -20, 10, 20)),
     "terminal": ((("P", (0, 0)),), (-6, -6, 6, 6)),
 }
 _KIND_ALIASES = {
     "nmos": "nmos", "nfet": "nmos", "nmos4": "nmos", "pmos": "pmos", "pfet": "pmos", "pmos4": "pmos",
     "npn": "npn", "pnp": "pnp", "res": "passive", "r": "passive", "cap": "passive", "c": "passive",
-    "ind": "passive", "l": "passive", "diode": "passive", "d": "passive", "vsrc": "passive",
+    "ind": "passive", "l": "passive", "diode": "diode", "d": "diode", "mutual": "mutual", "k": "mutual", "vswitch": "vswitch", "sw": "vswitch", "vsrc": "passive",
     "v": "passive", "isrc": "passive", "i": "passive", "port": "terminal", "power": "terminal",
     "ground": "terminal", "vdd": "terminal", "vss": "terminal", "gnd": "terminal",
 }
@@ -59,7 +62,7 @@ def _spread_axis(n: int, step: int = 20) -> list[int]:
     return [_snap_up_10(start + i * step) for i in range(n)]
 
 
-def resolve_subckt_geometry(pin_layout: object, orient: Orient = "R0") -> SymbolGeometry:
+def resolve_subckt_geometry(pin_layout: object, orient: Orient = "R0", *, symbol_hint: SymbolHint = "box") -> SymbolGeometry:
     """Return exact 10*Z^2 pin offsets and body keepout for a hierarchical subcircuit."""
     op = _ORIENT_OPS.get(orient)
     if op is None:
@@ -68,6 +71,13 @@ def resolve_subckt_geometry(pin_layout: object, orient: Orient = "R0") -> Symbol
     right = tuple(getattr(pin_layout, "right_outputs", ()))
     top = tuple(getattr(pin_layout, "top_power", ()))
     bot = tuple(getattr(pin_layout, "bottom_ground_neg", ()))
+    if symbol_hint in ("inv", "buf") and len(left) == 1 and len(right) == 1:
+        pins_r0 = [(left[0], (-20, 0)), (right[0], (20, 0))]
+        pins_r0.extend((pname, (px, -20)) for pname, px in zip(top, _spread_axis(len(top)), strict=False))
+        pins_r0.extend((pname, (px, 20)) for pname, px in zip(bot, _spread_axis(len(bot)), strict=False))
+        pins = tuple((name, op(px, py)) for name, (px, py) in pins_r0)
+        x1, y1, x2, y2 = (*op(-20, -15), *op(20, 15))
+        return SymbolGeometry("subckt", orient, pins, (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)))
     max_v = max(len(left), len(right), 1)
     max_h = max(len(top), len(bot), 1)
     half_h = max(30, _snap_up_10(((max_v + 1) * 20) // 2))

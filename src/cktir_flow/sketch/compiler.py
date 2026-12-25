@@ -22,6 +22,7 @@ from .types import (
     Segment,
     SketchGeometryLock,
     SketchSpec,
+    SymbolHint,
 )
 
 _ECCENTRIC_KINDS = frozenset({"nmos", "nfet", "nmos4", "pmos", "pfet", "pmos4", "npn", "pnp"})
@@ -29,6 +30,7 @@ _MIRROR_ORIENT: dict[Orient, Orient] = {
     "R0": "MY", "MY": "R0", "R90": "R270", "R270": "R90", "R180": "MX", "MX": "R180",
 }
 _DIR_VEC = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
+_IMPLICIT_TIE_PINS = ("B", "SUB", "DNW", "ISO")
 
 
 def _infer_kind(module: Module, ref: str) -> str:
@@ -46,18 +48,21 @@ def _pin_sides_from_layout(layout: object) -> tuple[tuple[str, str], ...]:
 
 
 def _make_element(
-    module: Module, ref: str, kind: str, x: int, y: int, orient: Orient, *, cohort: str = "", explicit_bulk: bool = False,
+    module: Module, ref: str, kind: str, x: int, y: int, orient: Orient,
+    *, cohort: str = "", explicit_bulk: bool = False, symbol_hint: SymbolHint = "box",
 ) -> PlacedSketchElement:
     inst = module.instances.get(ref)
     if inst is not None:
         p_rails, g_rails = classify_rails(module)
         layout = classify_subckt_pins(inst.pin_bindings, module_name=inst.module_name, power_rails=p_rails, ground_rails=g_rails, module_ports=module.ports)
-        g = resolve_subckt_geometry(layout, orient)
+        g = resolve_subckt_geometry(layout, orient, symbol_hint=symbol_hint)
         pins = tuple((p, (x + dx, y + dy)) for p, (dx, dy) in g.pins)
         kb = (x + g.keepout[0], y + g.keepout[1], x + g.keepout[2], y + g.keepout[3])
-        return PlacedSketchElement(ref, "subckt", x, y, orient, pins, kb, cohort, False, True, str(inst.module_name), _pin_sides_from_layout(layout))
+        return PlacedSketchElement(ref, "subckt", x, y, orient, pins, kb, cohort, False, True, str(inst.module_name), _pin_sides_from_layout(layout), symbol_hint)
     g = resolve_symbol_geometry(kind, orient, explicit_bulk=explicit_bulk)
-    pins = tuple((p, (x + dx, y + dy)) for p, (dx, dy) in g.pins)
+    dev = module.devices.get(ref)
+    pin_map = {"A": "P", "K": "N"} if (kind.lower() in ("diode", "d") and dev is not None and "P" in dev.pins and "A" not in dev.pins) else {}
+    pins = tuple((pin_map.get(p, p), (x + dx, y + dy)) for p, (dx, dy) in g.pins)
     kb = (x + g.keepout[0], y + g.keepout[1], x + g.keepout[2], y + g.keepout[3])
     return PlacedSketchElement(ref, kind, x, y, orient, pins, kb, cohort, explicit_bulk)
 
@@ -122,6 +127,7 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
     branch_members: dict[str, list[str]] = {}
     wires: dict[str, list[Segment]] = defaultdict(list)
     stubs: list[tuple[str, Point, Point]] = []
+    stub_port_circles: list[bool | None] = []
     markers: list[PlacedMarker] = []
     route_labels: list[tuple[str, Point]] = []
     violations: list[GuardViolation] = []
@@ -169,7 +175,13 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
             px, py = tgt_pt[0] + dx - my_off[0], tgt_pt[1] + dy - my_off[1]
         else:
             continue
-        elems[pl.ref] = _make_element(module, pl.ref, kind, px, py, pl.orient, explicit_bulk=pl.explicit_bulk)
+        elems[pl.ref] = _make_element(module, pl.ref, kind, px, py, pl.orient, explicit_bulk=pl.explicit_bulk, symbol_hint=pl.symbol_hint)
+
+    for rep in sketch.repeats:
+        for idx, ref in enumerate(rep.refs):
+            kind = _infer_kind(module, ref)
+            elems[ref] = _make_element(module, ref, kind, rep.start_x + idx * rep.dx, rep.start_y + idx * rep.dy, rep.orient, cohort=rep.id, symbol_hint=rep.symbol_hint)
+        branch_members[rep.id] = list(rep.refs)
 
     for r in sketch.rails:
         wires[r.net].append((r.x_span[0], r.y, r.x_span[1], r.y))
@@ -188,6 +200,7 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
             continue
         vx, vy = _DIR_VEC[st.direction]
         stubs.append((st.net, pt, (pt[0] + vx * st.length, pt[1] + vy * st.length)))
+        stub_port_circles.append(st.show_port_circle)
 
     for mk in sketch.markers:
         if (pt := _resolve_ep((mk.ref, mk.pin), elems)) is None:
@@ -274,13 +287,18 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
             route_labels.append((rt.net, ((best[0] + best[2]) // 2, (best[1] + best[3]) // 2)))
 
     implicit_ties = tuple(
-        (ref, "B", dev.pins["B"]) for ref, el in elems.items()
-        if (dev := module.devices.get(ref)) is not None and not el.explicit_bulk and "B" in dev.pins and "B" not in dict(el.pins)
+        (ref, pname, dev.pins[pname])
+        for ref, el in elems.items()
+        if (dev := module.devices.get(ref)) is not None
+        for pname in _IMPLICIT_TIE_PINS
+        if pname in dev.pins and pname not in dict(el.pins) and not (pname == "B" and el.explicit_bulk)
     )
+    spc = tuple(stub_port_circles) if any(v is not None for v in stub_port_circles) else ()
     lock = SketchGeometryLock(
         module_name=sketch.module_name, grid_step=GRID_STEP, elements=tuple(elems.values()),
         wires=tuple((n, tuple(segs)) for n, segs in sorted(wires.items()) if segs),
         junctions=_compute_junctions(wires), stubs=tuple(stubs), rails=sketch.rails,
         implicit_ties=implicit_ties, markers=tuple(markers), route_labels=tuple(route_labels),
+        stub_port_circles=spc,
     )
     return lock, tuple(violations)

@@ -22,6 +22,7 @@ from .types import (
     MirrorSpec,
     PlaceSpec,
     RailSpec,
+    RepeatSpec,
     RouteSpec,
     SketchGeometryLock,
     SketchSpec,
@@ -62,6 +63,7 @@ def sketch_spec_from_dict(data: Mapping[str, Any]) -> SketchSpec:
                 (str(p["align_pin"][0]), str(p["align_pin"][1]), str(p["align_pin"][2]), int(p["align_pin"][3]), int(p["align_pin"][4]))
                 if p.get("align_pin") is not None else None,
                 bool(p.get("explicit_bulk", False)),
+                p.get("symbol_hint", "box"),
             )
             for p in data.get("places", ())
         ),
@@ -84,12 +86,16 @@ def sketch_spec_from_dict(data: Mapping[str, Any]) -> SketchSpec:
             for rt in data.get("routes", ())
         ),
         stubs=tuple(
-            StubSpec(str(s["ref"]), str(s["pin"]), str(s["net"]), s.get("direction", "left"), int(s.get("length", 20)))
+            StubSpec(str(s["ref"]), str(s["pin"]), str(s["net"]), s.get("direction", "left"), int(s.get("length", 20)), None if s.get("show_port_circle") is None else bool(s["show_port_circle"]))
             for s in data.get("stubs", ())
         ),
         markers=tuple(
             MarkerSpec(str(m["ref"]), str(m["pin"]), str(m["net"]), m["role"], m.get("direction", "down"), int(m.get("length", 10)))
             for m in data.get("markers", ())
+        ),
+        repeats=tuple(
+            RepeatSpec(str(rp["id"]), tuple(str(x) for x in rp["refs"]), int(rp["start_x"]), int(rp["start_y"]), int(rp.get("dx", 80)), int(rp.get("dy", 0)), rp.get("orient", "R0"), rp.get("symbol_hint", "box"))
+            for rp in data.get("repeats", ())
         ),
     )
 

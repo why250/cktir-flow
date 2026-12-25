@@ -164,8 +164,10 @@ def test_render_sketch_svg_passes_zero_trust_connectivity_audit() -> None:
     root = ET.fromstring(compiled.svg)
     wires_g = next(el for el in root if el.attrib.get("class") == "wires")
     dots = [c for c in wires_g if c.tag.endswith("circle")]
-    assert len(dots) == 1
-    assert (dots[0].attrib["cx"], dots[0].attrib["cy"]) == ("100", "120")
+    dot_pts = {(c.attrib["cx"], c.attrib["cy"]) for c in dots}
+    assert ("100", "120") in dot_pts  # v_out T-junction
+    assert {("100", "40"), ("200", "40"), ("100", "200")} <= dot_pts  # VDD/VSS rail T-taps
+    assert ("170", "80") in dot_pts  # diode-tie + stub T-junction at M3.G
 
 
 @pytest.mark.skipif(not _has_pr0a_svg_audit(), reason="Requires cktir PR-0A (<tspan> & theme-neutral SVG audit)")
@@ -278,7 +280,7 @@ def test_route_midpoint_label_and_passive_value_sublabel() -> None:
     assert len(lock.route_labels) == 1
     assert lock.route_labels[0][0] == "vout"
     compiled = render_sketch_svg(mod, lock)
-    assert "10kΩ" in compiled.svg
+    assert "10k&#937;" in compiled.svg and "Ω" not in compiled.svg
     assert "2pF" in compiled.svg
     assert 'font-weight="700"' in compiled.svg
 
@@ -474,3 +476,126 @@ def test_replay_skips_label_solver_byte_identically_and_handles_partial_locks(mo
     assert render_sketch_svg(mod, replace(lock, labels=subset)).svg
     no_route = tuple(lp for lp in lock.labels if not lp.owner.startswith("route:"))
     assert render_sketch_svg(mod, replace(lock, labels=no_route)).svg == compiled_ref.svg
+
+
+def test_m7_port_circle_dedup_and_legacy_lockfile_compat() -> None:
+    """PR-M7-2: at most one port-terminal circle per external port net; legacy 3-tuple lockfiles stay valid."""
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "IREF_DEDUP",
+        "ports": {"iref": "in signal", "vout": "out signal", "VDD": "inout power", "VSS": "inout power"},
+        "devices": {
+            "MB1": "nmos (iref iref VSS B=VSS) w=2u l=180n",
+            "MT": "nmos (vout iref VSS B=VSS) w=2u l=180n",
+            "ML": "pmos (vout vout VDD B=VDD) w=4u l=180n",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    spec = SketchSpec(
+        module_name="IREF_DEDUP",
+        branches=(
+            BranchSpec("b1", ("MB1",), axis_x=100, top_y=120),
+            BranchSpec("b2", ("ML", "MT"), axis_x=220, top_y=60, gap=20),
+        ),
+        rails=(
+            RailSpec("VDD", "power", 40, (80, 260), 170, taps=(("ML", "S"),)),
+            RailSpec("VSS", "ground", 220, (80, 260), 170, taps=(("MB1", "S"), ("MT", "S"))),
+        ),
+        routes=(RouteSpec("vout", "diode", diode_ref="ML"),),
+        stubs=(
+            StubSpec("MB1", "D", "iref", "up", 20),
+            StubSpec("MB1", "G", "iref", "left", 20),
+            StubSpec("MT", "G", "iref", "left", 20),
+            StubSpec("MT", "D", "vout", "right", 20),
+        ),
+    )
+    lock, viols = compile_sketch(mod, spec)
+    assert viols == ()
+    assert audit_sketch_lock(mod, lock, check_port_terminals=True) == ()
+    svg = render_sketch_svg(mod, lock).svg
+    # 3 stubs on iref -> exactly 1 port-terminal circle for iref + 1 for vout = 2 total
+    assert svg.count('class="port-terminal"') == 2
+
+    # Legacy pre-M7 lockfile dict (without stub_port_circles / symbol_hint) loads and renders identically
+    d = lock.to_dict()
+    d.pop("stub_port_circles", None)
+    for e in d["elements"]:
+        e.pop("symbol_hint", None)
+    lock_legacy = SketchGeometryLock.from_dict(d)
+    assert render_sketch_svg(mod, lock_legacy).svg == svg
+
+    # Explicit show_port_circle=False suppresses circle even for a single stub
+    spec_no_circle = SketchSpec(
+        module_name=spec.module_name, branches=spec.branches, rails=spec.rails, routes=spec.routes,
+        stubs=(
+            StubSpec("MB1", "D", "iref", "up", 20, show_port_circle=False),
+            StubSpec("MB1", "G", "iref", "left", 20, show_port_circle=True),
+            StubSpec("MT", "G", "iref", "left", 20),
+            StubSpec("MT", "D", "vout", "right", 20),
+        ),
+    )
+    lock2, _ = compile_sketch(mod, spec_no_circle)
+    svg2 = render_sketch_svg(mod, lock2).svg
+    assert svg2.count('class="port-terminal"') == 2
+
+
+def test_m7_serdes_primitives_diode_sub_ties_mutual_and_vswitch() -> None:
+    """PR-M7-2: diode A/K (+ P/N alias), SUB/DNW/ISO implicit ties, zero-pin mutual, and 4-pin vswitch on 10*Z^2."""
+    from cktir.model import Device, Module, Port
+
+    mod = Module(
+        name="SERDES_PRIMS",
+        ports={
+            "in0": Port("in0", "in", "signal"),
+            "out0": Port("out0", "out", "signal"),
+            "ctrl": Port("ctrl", "in", "signal"),
+            "VSS": Port("VSS", "inout", "power"),
+        },
+        devices={
+            "D1": Device("D1", "diode", "d", {"A": "in0", "K": "out0", "SUB": "VSS"}),
+            "S1": Device("S1", "vswitch", "sw", {"P": "out0", "N": "VSS", "CP": "ctrl", "CN": "VSS"}),
+            "K1": Device("K1", "mutual", "k", {}),
+        },
+    )
+    spec = SketchSpec(
+        module_name="SERDES_PRIMS",
+        places=(
+            PlaceSpec("D1", "R0", at=(100, 100)),
+            PlaceSpec("S1", "R0", at=(200, 100)),
+            PlaceSpec("K1", "R0", at=(300, 100)),
+        ),
+        routes=(
+            RouteSpec("out0", "ortho", a=("D1", "K"), b=("S1", "P"), via=((100, 140), (150, 140), (150, 60), (200, 60))),
+        ),
+        stubs=(
+            StubSpec("D1", "A", "in0", "up", 20),
+            StubSpec("S1", "CP", "ctrl", "left", 20),
+        ),
+        markers=(
+            MarkerSpec("S1", "N", "VSS", "ground", "down", 10),
+            MarkerSpec("S1", "CN", "VSS", "ground", "left", 10),
+        ),
+    )
+    lock, viols = compile_sketch(mod, spec)
+    assert viols == ()
+    assert ("D1", "SUB", "VSS") in lock.implicit_ties
+    assert audit_sketch_lock(mod, lock) == ()
+    svg = render_sketch_svg(mod, lock).svg
+    assert 'data-ref="D1"' in svg and 'data-ref="S1"' in svg and 'data-ref="K1"' in svg
+    assert 'stroke-dasharray="2,2"' in svg  # vswitch control arrow
+
+    # Diode P/N alias also compiles cleanly via canonical A/K mapping
+    mod_pn = Module(
+        name="DIODE_PN",
+        ports={"in0": Port("in0", "in", "signal"), "VSS": Port("VSS", "inout", "power")},
+        devices={"D2": Device("D2", "diode", "d", {"P": "in0", "N": "VSS", "DNW": "VSS"})},
+    )
+    spec_pn = SketchSpec(
+        module_name="DIODE_PN",
+        places=(PlaceSpec("D2", "R0", at=(100, 100)),),
+        stubs=(StubSpec("D2", "P", "in0", "up", 20),),
+        markers=(MarkerSpec("D2", "N", "VSS", "ground", "down", 10),),
+    )
+    lock_pn, viols_pn = compile_sketch(mod_pn, spec_pn)
+    assert viols_pn == () and ("D2", "DNW", "VSS") in lock_pn.implicit_ties
+    assert audit_sketch_lock(mod_pn, lock_pn) == ()
