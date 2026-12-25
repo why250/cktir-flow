@@ -14,7 +14,7 @@ from .compiler import compile_sketch
 from .guard import audit_sketch_lock
 from .labels import _est_bbox, solve_cohort_labels
 from .priors import extract_synthesis_priors
-from .render_svg import render_sketch_svg
+from .render_svg import _passive_value_text, render_sketch_svg
 from .types import (
     BranchSpec,
     GuardViolation,
@@ -101,6 +101,7 @@ def synthesize_sketch_loop(
     max_repairs: int = 2,
     dc_op: Mapping[str, float] | None = None,
     show_values: bool = False,
+    check_port_terminals: bool = False,
 ) -> tuple[SketchGeometryLock, CompiledSchematic, tuple[GuardViolation, ...]]:
     """Run generate -> compile -> guard -> repair (<= max_repairs) -> cohort labels -> monochrome SVG."""
     priors = extract_synthesis_priors(module)
@@ -129,12 +130,13 @@ def synthesize_sketch_loop(
                 )
                 continue
         lock, comp_viols = compile_sketch(module, spec)
-        guard_viols = audit_sketch_lock(module, lock)
+        guard_viols = audit_sketch_lock(module, lock, check_port_terminals=check_port_terminals)
         violations = comp_viols + guard_viols
         if not violations:
             break
 
-    labels = solve_cohort_labels(lock)
+    pvals = {e.ref: v for e in lock.elements if (d := module.devices.get(e.ref)) and (v := _passive_value_text(d))}
+    labels = solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(module.ports))
     final_lock = replace(lock, labels=labels)
     compiled = render_sketch_svg(module, final_lock, dc_op=dc_op, show_values=show_values)
     return final_lock, compiled, violations

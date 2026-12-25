@@ -1,6 +1,6 @@
 # Milestone M4 Plan: `sketch/` Label Collision Avoidance, Port-Terminal Coverage Guard & 8-Circuit Visual Polish
 
-- **Status:** `Proposed (Plan Gate)`
+- **Status:** `Completed (Archived)`
 - **PR Classification:** `Milestone` (Plan Gate — plan-only PR)
 - **Target Repository & Compatibility:** `why250/cktir-flow` (`v0.28.0`, `cktir>=4.1.0`, `API_VERSION == 2`; zero changes required in `why250/cktir` or `why250/cktir-eda`)
 - **Pinned Baselines (verified `2026-12-24`):**
@@ -151,3 +151,13 @@ EOF
 - **Track M4A (`feat/sketch-label-collision-avoidance`)**: Checkout `origin/main@b9582500`; edit only `src/cktir_flow/sketch/labels.py` (`<= +70` LOC) and `tests/test_sketch_symbols_and_svg.py`; implement intra-cohort overlap penalty, per-member stepped fallback on `cost >= 10`, and `count_label_collisions(lock, labels)`; verify `ruff check` + `pytest -q tests/test_sketch*.py`.
 - **Track M4B (`feat/sketch-port-stub-coverage-guard`)**: Checkout `origin/main@b9582500`; edit only `src/cktir_flow/sketch/types.py`, `src/cktir_flow/sketch/guard.py`, `src/cktir_flow/sketch/priors.py` (`<= +60` LOC total), and `tests/test_sketch_guard.py`; add `MISSING_PORT_TERMINAL` with `check_port_terminals: bool = False` default and connected-non-rail filtering; verify `ruff check` + `pytest -q tests/test_sketch*.py`.
 - **Track M4C (`bench/sketch-m4-visual-signoff-and-fixtures`)**: Start after `PR-M4A` and `PR-M4B` merge to `main`; wire `check_port_terminals=True` + `count_label_collisions` into `pipeline.py`, `eval_sketch_live_benchmark.py`, and `tests/test_sketch_live_benchmark.py`; fix touchstone stubs & `bandgap_startup` BJT tails in `eval_sketch_touchstones.py`; visually inspect all 8 regenerated triptychs, update `README.md`, and `git mv` this plan to `docs/plans/archive/`.
+
+---
+
+## 7. Empirical M4 Sign-Off Results (Verified `2026-12-24`)
+
+- **PRs Landed:** Plan Gate `#174` (`72c6ae4`), Wave 1A `PR-M4A` `#175` (`26fc217`), Wave 1B `PR-M4B` `#176` (`0c32ba8`), Wave 2 `PR-M4C`.
+- **8-Circuit Benchmark (`scripts/eval_sketch_live_benchmark.py --mode fixture`, `check_port_terminals=True`):**
+  - `8/8` pass (`100.0%` first-pass), `0` guard violations (including `0` `MISSING_PORT_TERMINAL`), `8/8` `audit_svg_connectivity` pass.
+  - `total_label_label_overlaps = 0` (`8/8` circuits), `total_label_wire_hits = 1` (`strongarm_comp` `2 -> 0`, `ahuja_ota_24dev` `4 -> 1`, `7/8` circuits at `(0, 0)`).
+  - Visual inspection confirmed: `strongarm_comp` (`v_op`/`v_on` clear of drain-source wires), `bandgap_startup` (`v_bg` port terminal added + dangling BJT `VSS` tails removed), `ota_5t` (`v_out` port terminal added), `sky130_ldo_hv18` (`v_out` + `v_fb` port terminals added), `ahuja_ota_24dev` (`C_C 3.3pF` / `C_BP 5pF` clear of wires).
