@@ -1,6 +1,6 @@
 # Post-M3 Plan: Entry-Doc Sync, Dual-Engine/MCP Boundary Freeze & Sketch Visual Sign-Off
 
-- **Status:** `Draft (Plan Gate)`
+- **Status:** `Completed (Archived)`
 - **PR Classification:** `Milestone` (Plan Gate — plan-only PR)
 - **Target Repository & Compatibility:** `why250/cktir-flow` (`v0.28.0`, `cktir>=4.1.0`, `API_VERSION == 2`; zero changes required in `why250/cktir` or `why250/cktir-eda`)
 - **Pinned Baselines (verified `2026-12-24`):**
@@ -129,3 +129,29 @@ print("DOCS HYGIENE OK")
 | GitHub repository `description` | `None` | Populated and aligned with `pyproject.toml` |
 | `src/cktir_flow/` raw LOC | `25,984 / 26,250` (`100` files) | **`25,984 / 26,250`** (`0` LOC growth) |
 | Post-M3 `sketch/` empirical visual sign-off | Not recorded | Verified 8-circuit + side-by-side comparison metrics & ranked defect clusters recorded |
+
+---
+
+## 6. Empirical Visual Sign-Off Results (`PR-C3`, verified on `main@91fa708f`)
+
+Executed `PYTHONPATH=.:src:../cktir/src python3 scripts/eval_sketch_live_benchmark.py --mode fixture --out-dir /tmp/pr_c3_bench` across all 8 non-blind circuits (`ahuja_ota_24dev`, `ota_5t`, `folded_cascode_ota`, `strongarm_comp`, `bandgap_startup`, `sg13g2_lc_vco_noind`, `sg13g2_loop_filter`, `sky130_ldo_hv18`) and visually inspected all 8 side-by-side triptych PNGs (`Legacy Auto` | `Legacy Semantics` | `Sketch`).
+
+### 6.1 Quantitative Summary
+
+| Circuit | Devices | First-Pass | Violations | `audit_svg_connectivity` | Area Util. | Lockfile Re-Render |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `ahuja_ota_24dev` | 24 | Yes | 0 | Pass | 0.123 | 11.95 ms |
+| `ota_5t` | 5 | Yes | 0 | Pass | 0.139 | 1.11 ms |
+| `folded_cascode_ota` | 6 | Yes | 0 | Pass | 0.182 | 1.41 ms |
+| `strongarm_comp` | 7 | Yes | 0 | Pass | 0.154 | 1.98 ms |
+| `bandgap_startup` | 5 | Yes | 0 | Pass | 0.135 | 1.09 ms |
+| `sg13g2_lc_vco_noind` | 6 | Yes | 0 | Pass | 0.152 | 1.67 ms |
+| `sg13g2_loop_filter` | 5 | Yes | 0 | Pass | 0.084 | 0.65 ms |
+| `sky130_ldo_hv18` | 4 | Yes | 0 | Pass | 0.097 | 0.68 ms |
+| **Aggregate (`8/8`)** | **62** | **`100.0%`** | **`0`** | **`8/8` Pass** | **0.084–0.182** | **`max 11.95 ms (<20 ms)`** |
+
+### 6.2 Ranked Visual Defect Clusters (Next Compiler Milestone Input)
+
+1. **`LABEL_OVERLAP` / Inner-Channel Text Collision (`support = 3/8`: `strongarm_comp`, `ahuja_ota_24dev`, `sg13g2_lc_vco_noind`):** Tight inner-branch net/device labels (`v_on` touching the right drain-source wire in `strongarm_comp`; `M_1`/`M_2` colliding in the center of `ahuja_ota_24dev` and `C_C 3.3pF` / `C_BP 5pF` sitting on wires). Highest-leverage target for deterministic label-box collision avoidance in `sketch/render_svg.py`.
+2. **`PORT_STUB_MISSING` / Omitted Output Port Terminals (`support = 3/8`: `ota_5t`, `bandgap_startup`, `sky130_ldo_hv18`):** Input/bias ports render hollow `port-terminal` circles, whereas output/feedback ports (`vout`, `vbg`, `vfb`) are omitted when not explicitly declared as `StubSpec` entries. Candidate for an opt-in coverage guard or auto-stub synthesis in `sketch/`.
+3. **BJT Tie-Tail Polish (`support = 1/8`: `bandgap_startup`):** Diode-connected BJT base-collector tie lines extend slightly below ground symbols with open vertical tails; track as secondary polish under `sketch/` symbol routing.
