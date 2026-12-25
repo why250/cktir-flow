@@ -111,3 +111,41 @@ def test_guard_svs_net_diff_open() -> None:
     )
     viols = [v for v in audit_sketch_lock(mod, bad) if v.code == "SVS_NET_DIFF"]
     assert viols and "vout" in viols[0].message
+
+
+def test_guard_missing_port_terminal_flags_only_connected_non_rail_ports() -> None:
+    from cktir_flow.sketch.priors import extract_synthesis_priors
+
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "PORT_GUARD_STAGE",
+        "ports": {"vin": "in", "vout": "out", "unused_aux": "in", "VDD": "inout", "VSS": "inout"},
+        "devices": {
+            "M1": "nmos (vout vin VSS B=VSS) w=2u l=180n",
+            "R1": "res (VDD vout) 10k",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    lock = _clean_lock()
+    # Backward-compatible default does not fail existing minimal locks without stubs.
+    assert audit_sketch_lock(mod, lock) == ()
+    # Opt-in port coverage flags connected signal ports (vin, vout) but ignores rails (VDD/VSS) & unused_aux.
+    viols = audit_sketch_lock(mod, lock, check_port_terminals=True)
+    missing = {v.refs[0] for v in viols if v.code == "MISSING_PORT_TERMINAL"}
+    assert missing == {"vin", "vout"}
+    # Adding stubs for vin and vout clears all MISSING_PORT_TERMINAL violations.
+    with_stubs = SketchGeometryLock(
+        module_name=lock.module_name,
+        elements=lock.elements,
+        wires=lock.wires,
+        rails=lock.rails,
+        implicit_ties=lock.implicit_ties,
+        stubs=(
+            ("vin", (70, 140), (50, 140)),
+            ("vout", (100, 110), (120, 110)),
+        ),
+    )
+    assert [v for v in audit_sketch_lock(mod, with_stubs, check_port_terminals=True) if v.code == "MISSING_PORT_TERMINAL"] == []
+    # Priors explicitly list connected non-rail ports requiring stubs.
+    priors = extract_synthesis_priors(mod)
+    assert priors["required_port_stubs"] == ["vin", "vout"]

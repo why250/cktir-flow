@@ -112,6 +112,7 @@ def extract_synthesis_priors(module: Module, *, high_fanout_threshold: int = 8) 
             "tier3_stub": sorted(tier3_stubs),
         },
         "ports": port_roles,
+        "required_port_stubs": sorted(p for p, role in port_roles.items() if role != "rail" and p in net_refs),
         "signal_adjacency": {net: sorted(refs) for net, refs in sorted(net_refs.items())},
         "semantics": semantics,
     }
