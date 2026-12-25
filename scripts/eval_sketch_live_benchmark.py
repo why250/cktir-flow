@@ -29,6 +29,7 @@ from cktir_flow.sketch import (
     render_from_lockfile,
     synthesize_sketch_loop,
 )
+from cktir_flow.sketch.labels import count_label_collisions
 from scripts._common.llm_client import make_multimodal_transport
 from scripts.eval_sketch_touchstones import build_touchstone_cases
 from scripts.synthesize_sketch import run_live_synthesis
@@ -299,7 +300,9 @@ def run_benchmark(
         sem_svg = compiler.compile(mod, use_cktir_semantics=True).svg
 
         if mode == "fixture":
-            lock, compiled, viols = synthesize_sketch_loop(mod, lambda _p, _s=fixture_spec: _s, max_repairs=0)
+            lock, compiled, viols = synthesize_sketch_loop(
+                mod, lambda _p, _s=fixture_spec: _s, max_repairs=0, check_port_terminals=True,
+            )
             attempts = 1
             audit = audit_svg_connectivity(compiled, mod)
         else:
@@ -327,6 +330,7 @@ def run_benchmark(
             title=f"{name} ({len(mod.devices)} dev)",
             deltas=deltas,
         )
+        ll_ov, lw_hits = count_label_collisions(lock, lock.labels, port_nets=frozenset(mod.ports))
         passed = (len(viols) == 0) and bool(audit.passed)
         rows.append(
             {
@@ -338,6 +342,8 @@ def run_benchmark(
                 "passed": passed,
                 "violations": len(viols),
                 "svg_audit_passed": bool(audit.passed),
+                "label_label_overlaps": ll_ov,
+                "label_wire_hits": lw_hits,
                 "area_utilization": _area_utilization(lock),
                 "lockfile_rerender_ms": rerender_ms,
                 "triptych_png": str(triptych_png) if png_ok else None,
@@ -355,6 +361,8 @@ def run_benchmark(
         "first_pass_rate": round(first_pass_cnt / max(1, total), 4),
         "post_repair_pass_rate": round(passed_cnt / max(1, total), 4),
         "max_lockfile_rerender_ms": max((r["lockfile_rerender_ms"] for r in rows), default=0.0),
+        "total_label_label_overlaps": sum(r["label_label_overlaps"] for r in rows),
+        "total_label_wire_hits": sum(r["label_wire_hits"] for r in rows),
         "rows": rows,
     }
     (out_dir / "benchmark_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

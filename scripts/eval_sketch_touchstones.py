@@ -109,6 +109,7 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 StubSpec("M1", "G", "vinp", "left", 20),
                 StubSpec("M2", "G", "vinm", "right", 20),
                 StubSpec("M5", "G", "vb", "left", 20),
+                StubSpec("M4", "D", "vout", "right", 20),
             ),
         ),
     ))
@@ -142,6 +143,7 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 StubSpec("M1", "G", "vbp", "left", 20), StubSpec("M2", "G", "vbp", "right", 20),
                 StubSpec("M3", "G", "vbp", "left", 20), StubSpec("M4", "G", "vbp", "right", 20),
                 StubSpec("M5", "G", "vbn", "left", 20), StubSpec("M6", "G", "vbn", "right", 20),
+                StubSpec("M4", "D", "vout", "right", 20),
             ),
         ),
     ))
@@ -285,9 +287,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 RouteSpec("VSS", "ortho", a=("Q2", "B"), b=("Q2", "C"), via=((250, 220),)),
                 RouteSpec("vbg", "diode", diode_ref="MP2"),
                 RouteSpec("vbg", "trunk", axis="h", coord=80, taps=(("MP1", "G"), ("MP2", "G"))),
-                RouteSpec("VSS", "direct", a=("Q1", "B"), b=(70, 260)),
-                RouteSpec("VSS", "direct", a=("Q2", "B"), b=(250, 260)),
             ),
+            stubs=(StubSpec("MP2", "D", "vbg", "right", 20),),
         ),
     ))
 
@@ -360,6 +361,10 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 RouteSpec("icp", "trunk", axis="h", coord=60, taps=(("C1", "P"), ("R1", "P"), ("R2", "P"))),
                 RouteSpec("vctrl", "direct", a=("R2", "N"), b=("C3", "P")),
             ),
+            stubs=(
+                StubSpec("C1", "P", "icp", "left", 20),
+                StubSpec("C3", "P", "vctrl", "right", 20),
+            ),
         ),
     ))
 
@@ -425,7 +430,11 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
             rails=(RailSpec("VDD", "power", 40, (80, 200), 140),),
             markers=(MarkerSpec("RF2", "N", "VSS", "ground", "down", 10), MarkerSpec("CL", "N", "VSS", "ground", "down", 10)),
             routes=(RouteSpec("vout", "direct", a=("MPASS", "D"), b=("CL", "P")),),
-            stubs=(StubSpec("MPASS", "G", "vgate", "left", 20),),
+            stubs=(
+                StubSpec("MPASS", "G", "vgate", "left", 20),
+                StubSpec("CL", "P", "vout", "right", 20),
+                StubSpec("RF1", "N", "vfb", "left", 20),
+            ),
         ),
     ))
 
