@@ -34,7 +34,7 @@ cktir-flow render dut.ckt.json --llm --save-lock dut.geom.json -o dut.svg --png 
 | `--solver {flow,milp,fast}` | Placement/alignment solver mode (`flow` runs full slot refinement + `highspy` MILP + negotiated routing; `milp` requires `highspy`; `fast` skips MILP). |
 | `--theme {classic,paper,dark,xschem}` | SVG color and styling theme (supported on both `P1–P7` and `10*Z^2` sketch `--sketch` / `--geom` / `--llm` modes). |
 | `--no-header` | Omit the schematic title/score header banner (`minimal_frame=True`). |
-| `--label-style {compact,verbose}` | Device label density style (`compact` textbook or `verbose` full PDK text). |
+| `--label-style {compact,verbose}` | Device label density style (`compact` textbook or `verbose` full PDK text / device parameters across both `P1–P7` and `10*Z^2` sketch modes). |
 | `--candidates {1,2,3,4}` | Number of deterministic layout candidates to evaluate (`1` = fast single-pass, `2..4` = golden-calibrated selection). |
 | `--subckt NAME` / `--pdk {auto,sky130,gf180mcu,ihp_sg13g2}` | Target subcircuit/module name and optional PDK profile for SPICE import. |
 | `--use-cktir-semantics` | Opt in to seeding zero-coordinate `SemanticHints` (`layer_b/semantics_bridge.py`) from fresh `Module.semantics` (propagated across root, `--recursive --html`, `--rnl`, and `--eda-source*` submodule compilations). |
@@ -47,7 +47,7 @@ cktir-flow render dut.ckt.json --llm --save-lock dut.geom.json -o dut.svg --png 
 | `--eda-source PATH` / `--eda-source-dir DIR` | Export single-cell or batch per-cell `analog-canvas-eda-source-v3` JSON files (delegated to `cktir-eda` via lazy shims). |
 | `--rnl PATH` | Export strict RNL 0.4 annotated SPICE netlist (delegated to `cktir-eda` via lazy shims). |
 | `--html PATH` / `--recursive` | Emit a 100% offline, zero-CDN interactive single-file HTML viewer (with hierarchical drill-down when `--recursive` is enabled). |
-| `--dc-op PATH` / `--instance PREFIX` | Overlay DC operating-point voltages/currents (optionally scoped to one hierarchical instance prefix). |
+| `--dc-op PATH` / `--instance PREFIX` | Overlay DC operating-point voltages/currents (themed `<g class="dc-op-badges">` voltage pills on `10*Z^2` sketch SVGs, optionally scoped to one hierarchical instance prefix). |
 | `--json` | Emit machine-readable compilation metrics and paths to stdout. |
 
 ## Export Backends & Python API
@@ -63,4 +63,4 @@ Run `cktir-flow mcp` to start the zero-dependency JSON-RPC 2.0 stdio server (`pr
 | Server | Owned Tools / Scope |
 | :--- | :--- |
 | **`cktir mcp`** (`why250/cktir`) | Circuit IR authoring, ERC, `ngspice`/`Xyce` simulation, PVT/MC sizing, SVS, and single-shot `cktir_render_svg`. |
-| **`cktir-flow mcp`** (`why250/cktir-flow`) | Stateful $10\mathbb{Z}^2$ schematic-canvas refinement only: `load_circuit`, `compile_and_guard`, `patch_sketch`, `move_labels`, `render_svg` (with optional `theme` and PNG/PDF rasterization), `save_lockfile`, and `get_prompt_contract`. |
+| **`cktir-flow mcp`** (`why250/cktir-flow`) | Stateful $10\mathbb{Z}^2$ schematic-canvas refinement only: `load_circuit`, `compile_and_guard`, `patch_sketch`, `move_labels`, `render_svg` (with optional `theme` and PNG/PDF rasterization), `save_lockfile` (with optional `theme`, `show_values`, `dc_op`, and zero-CDN `html_path`), and `get_prompt_contract`. |
