@@ -314,3 +314,82 @@ def test_port_stub_emits_hollow_circle_while_internal_stub_omits_it() -> None:
     if _has_pr0a_svg_audit():
         rep = audit_svg_connectivity(compiled, mod)
         assert rep.passed is True, (rep.opens, rep.shorts, rep.floating_ports)
+
+
+def test_solve_cohort_labels_avoids_intra_cohort_mirrored_overlap() -> None:
+    from cktir_flow.sketch.labels import count_label_collisions, solve_cohort_labels
+    from cktir_flow.sketch.types import BranchSpec, MirrorSpec
+
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "TIGHT_PAIR",
+        "ports": {"VDD": "inout", "VSS": "inout"},
+        "devices": {
+            "M1": "nmos (d1 g1 VSS B=VSS) w=2u l=180n",
+            "M2": "nmos (d2 g2 VSS B=VSS) w=2u l=180n",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    # Tight symmetry axis where inner slots of M1/M2 collide if intra-cohort overlap is ignored.
+    spec = SketchSpec(
+        "TIGHT_PAIR",
+        branches=(BranchSpec("left", ("M1",), axis_x=100, top_y=60, gap=20, orients=("MY",)),),
+        mirrors=(MirrorSpec("right", "left", symmetry_x=120, ref_map=(("M1", "M2"),)),),
+    )
+    lock, viols = compile_sketch(mod, spec)
+    assert viols == ()
+    labels = solve_cohort_labels(lock, port_nets=frozenset(mod.ports))
+    ll, lw = count_label_collisions(lock, labels, port_nets=frozenset(mod.ports))
+    assert ll == 0 and lw == 0
+
+
+def test_solve_cohort_labels_stepped_fallback_clears_stub_wire_collision() -> None:
+    from cktir_flow.sketch.labels import count_label_collisions, solve_cohort_labels
+    from cktir_flow.sketch.types import BranchSpec, MirrorSpec, RouteSpec
+
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "STUB_NEAR_WIRE",
+        "ports": {"vop": "out", "von": "out", "VDD": "inout", "VSS": "inout"},
+        "devices": {
+            "MP1": "pmos (vop von VDD B=VDD) w=4u l=180n",
+            "MP2": "pmos (von vop VDD B=VDD) w=4u l=180n",
+            "MN1": "nmos (vop von VSS B=VSS) w=2u l=180n",
+            "MN2": "nmos (von vop VSS B=VSS) w=2u l=180n",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    spec = SketchSpec(
+        "STUB_NEAR_WIRE",
+        branches=(BranchSpec("left", ("MP1", "MN1"), axis_x=100, top_y=60, gap=20),),
+        mirrors=(MirrorSpec("right", "left", symmetry_x=160, ref_map=(("MP1", "MP2"), ("MN1", "MN2"))),),
+        routes=(
+            RouteSpec("vop", "direct", a=("MP1", "D"), b=("MN1", "D")),
+            RouteSpec("von", "direct", a=("MP2", "D"), b=("MN2", "D")),
+        ),
+        stubs=(
+            StubSpec("MP1", "D", "vop", "left", 20),
+            StubSpec("MP2", "D", "von", "right", 20),
+        ),
+    )
+    lock, viols = compile_sketch(mod, spec)
+    assert viols == ()
+    labels = solve_cohort_labels(lock, port_nets=frozenset(mod.ports))
+    ll, lw = count_label_collisions(lock, labels, port_nets=frozenset(mod.ports))
+    assert ll == 0 and lw == 0
+
+
+def test_count_label_collisions_detects_injected_overlap_and_wire_hit() -> None:
+    from cktir_flow.sketch.labels import count_label_collisions
+    from cktir_flow.sketch.types import LabelPlacement, SketchGeometryLock
+
+    lock = SketchGeometryLock(
+        module_name="COLLISION_CHECK",
+        wires=(("net1", ((0, 50, 100, 50),)),),
+    )
+    overlapping = (
+        LabelPlacement("a", "M1", "device", 20, 50, "start", (20, 40, 40, 55)),
+        LabelPlacement("b", "M2", "device", 30, 50, "start", (30, 40, 50, 55)),
+    )
+    ll, lw = count_label_collisions(lock, overlapping)
+    assert ll == 1 and lw == 2

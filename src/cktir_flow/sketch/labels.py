@@ -15,6 +15,11 @@ Anchor = Literal["start", "middle", "end"]
 _DEV_SPLIT_RE = re.compile(r"^([A-Za-z]+)([0-9].*)$")
 _DEV_CLASS_PREFIXES = frozenset("MQRCLDVI")
 _SIG_QTY_PREFIXES = frozenset("vViI")
+_FALLBACK_NUDGES: tuple[tuple[int, int], ...] = (
+    (0, -10), (0, 10), (-10, 0), (10, 0),
+    (-10, -10), (10, -10), (-10, 10), (10, 10),
+    (0, -18), (0, 18), (-18, 0), (18, 0),
+)
 
 
 def split_math_identifier(raw: str, role: LabelRole) -> tuple[str, str]:
@@ -76,13 +81,51 @@ def _est_bbox(raw: str, role: LabelRole, x: int, y: int, anchor: Anchor, *, valu
     return (x1, y - ascent, x1 + w, y + descent)
 
 
-def _boxes_overlap(a: BBox, b: BBox) -> bool:
-    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+def _boxes_overlap(a: BBox, b: BBox, *, pad: int = 0) -> bool:
+    return a[0] - pad < b[2] and b[0] < a[2] + pad and a[1] - pad < b[3] and b[1] < a[3] + pad
 
 
-def _seg_hits_box(seg: Segment, box: BBox) -> bool:
+def _seg_hits_box(seg: Segment, box: BBox, *, pad: int = 0) -> bool:
     sx1, sy1, sx2, sy2 = min(seg[0], seg[2]), min(seg[1], seg[3]), max(seg[0], seg[2]), max(seg[1], seg[3])
-    return sx1 <= box[2] and box[0] <= sx2 and sy1 <= box[3] and box[1] <= sy2
+    return sx1 <= box[2] + pad and box[0] - pad <= sx2 and sy1 <= box[3] + pad and box[1] - pad <= sy2
+
+
+def _collect_obstacles(
+    lock: SketchGeometryLock, pnets: frozenset[str],
+) -> tuple[list[Segment], list[BBox], list[BBox]]:
+    all_segs: list[Segment] = [s for _, segs in lock.wires for s in segs]
+    all_segs.extend((a[0], a[1], b[0], b[1]) for _, a, b in lock.stubs)
+    all_segs.extend((m.anchor[0], m.anchor[1], m.tip[0], m.tip[1]) for m in lock.markers)
+    all_segs.extend((r.x_span[0], r.y, r.x_span[1], r.y) for r in lock.rails)
+    keepouts: list[BBox] = [e.keepout for e in lock.elements]
+    for r in lock.rails:
+        keepouts.append((r.marker_x - 9, r.y - 2, r.marker_x + 9, r.y + 14 if r.role == "ground" else r.y + 2))
+    for m in lock.markers:
+        tx, ty = m.tip
+        keepouts.append((tx - 9, ty - 2, tx + 9, ty + (12 if m.role == "ground" else 2)))
+    for net, _, (tx, ty) in lock.stubs:
+        if net in pnets:
+            keepouts.append((tx - 4, ty - 4, tx + 4, ty + 4))
+    junc_boxes = [(px - 4, py - 4, px + 4, py + 4) for _, (px, py) in lock.junctions]
+    return all_segs, keepouts, junc_boxes
+
+
+def count_label_collisions(
+    lock: SketchGeometryLock,
+    labels: tuple[LabelPlacement, ...],
+    *,
+    port_nets: Collection[str] | None = None,
+) -> tuple[int, int]:
+    """Return ``(label_label_overlaps, label_wire_or_keepout_hits)`` strictly read-only."""
+    all_segs, keepouts, _ = _collect_obstacles(lock, frozenset(port_nets) if port_nets else frozenset())
+    ll_overlaps = sum(
+        1 for i, a in enumerate(labels) for b in labels[i + 1 :] if _boxes_overlap(a.bbox, b.bbox)
+    )
+    lw_hits = sum(
+        1 for lb in labels
+        if any(_seg_hits_box(s, lb.bbox) for s in all_segs) or any(_boxes_overlap(kb, lb.bbox) for kb in keepouts)
+    )
+    return (ll_overlaps, lw_hits)
 
 
 def _device_slots(el: PlacedSketchElement, *, has_value: bool = False) -> list[tuple[str, int, int, Anchor]]:
@@ -125,6 +168,18 @@ def _route_candidates(mx: int, my: int) -> list[tuple[int, int, Anchor]]:
     return [(mx, my - 6, "middle"), (mx, my + 14, "middle"), (mx + 5, my + 4, "start"), (mx - 5, my + 4, "end"), (mx, my - 14, "middle")]
 
 
+def _expand_candidates(cands: list[tuple[int, int, Anchor]]) -> list[tuple[int, int, Anchor]]:
+    seen = set(cands)
+    out: list[tuple[int, int, Anchor]] = []
+    for dx, dy in _FALLBACK_NUDGES:
+        for lx, ly, anc in cands:
+            pt = (lx + dx, ly + dy, anc)
+            if pt not in seen:
+                seen.add(pt)
+                out.append(pt)
+    return out
+
+
 def solve_cohort_labels(
     lock: SketchGeometryLock,
     *,
@@ -134,24 +189,7 @@ def solve_cohort_labels(
     """Place device, port, stub, route, rail, and marker labels without mutating lock geometry."""
     vals = device_values or {}
     pnets = frozenset(port_nets) if port_nets else frozenset()
-    all_segs: list[Segment] = [s for _, segs in lock.wires for s in segs]
-    for _, a, b in lock.stubs:
-        all_segs.append((a[0], a[1], b[0], b[1]))
-    for m in lock.markers:
-        all_segs.append((m.anchor[0], m.anchor[1], m.tip[0], m.tip[1]))
-    for r in lock.rails:
-        all_segs.append((r.x_span[0], r.y, r.x_span[1], r.y))
-
-    keepouts: list[BBox] = [e.keepout for e in lock.elements]
-    for r in lock.rails:
-        keepouts.append((r.marker_x - 9, r.y - 2, r.marker_x + 9, r.y + 14 if r.role == "ground" else r.y + 2))
-    for m in lock.markers:
-        tx, ty = m.tip
-        keepouts.append((tx - 9, ty - 2, tx + 9, ty + (12 if m.role == "ground" else 2)))
-    for net, _, (tx, ty) in lock.stubs:
-        if net in pnets:
-            keepouts.append((tx - 4, ty - 4, tx + 4, ty + 4))
-    junc_boxes = [(px - 4, py - 4, px + 4, py + 4) for _, (px, py) in lock.junctions]
+    all_segs, keepouts, junc_boxes = _collect_obstacles(lock, pnets)
     stub_tip_boxes = [
         _est_bbox(net, "net", *(_stub_candidates(ax, ay, tx, ty, is_port=(net in pnets))[0]))
         for net, (ax, ay), (tx, ty) in lock.stubs
@@ -160,27 +198,38 @@ def solve_cohort_labels(
     placed_boxes: list[BBox] = []
     out: list[LabelPlacement] = []
 
-    def _score(box: BBox, bias: int = 0, *, avoid_stub_tips: bool = False) -> int:
-        cost = bias + sum(10 for s in all_segs if _seg_hits_box(s, box))
+    def _score(
+        box: BBox, bias: int = 0, *, avoid_stub_tips: bool = False, extra_boxes: Collection[BBox] = (),
+    ) -> int:
+        cost = bias + sum(10 for s in all_segs if _seg_hits_box(s, box, pad=1))
         cost += sum(15 for jb in junc_boxes if _boxes_overlap(jb, box))
-        cost += sum(22 for pb in placed_boxes if _boxes_overlap(pb, box))
-        cost += sum(14 for kb in keepouts if _boxes_overlap(kb, box))
+        cost += sum(22 for pb in placed_boxes if _boxes_overlap(pb, box, pad=1))
+        cost += sum(22 for eb in extra_boxes if _boxes_overlap(eb, box, pad=1))
+        cost += sum(14 for kb in keepouts if _boxes_overlap(kb, box, pad=1))
         if avoid_stub_tips:
             cost += sum(16 for sb in stub_tip_boxes if _boxes_overlap(sb, box))
         return cost
 
-    def _pick(owner: str, text: str, role: LabelRole, cands: list[tuple[int, int, Anchor]]) -> None:
+    def _pick(
+        owner: str, text: str, role: LabelRole, cands: list[tuple[int, int, Anchor]],
+        *, value_text: str = "", avoid_stub_tips: bool = False, extra_boxes: Collection[BBox] = (),
+    ) -> LabelPlacement | None:
         best_lp: LabelPlacement | None = None
         best_cost = 10**9
         for idx, (lx, ly, anc) in enumerate(cands):
-            box = _est_bbox(text, role, lx, ly, anc)
-            cost = _score(box, bias=idx)
+            box = _est_bbox(text, role, lx, ly, anc, value_text=value_text)
+            cost = _score(box, bias=idx, avoid_stub_tips=avoid_stub_tips, extra_boxes=extra_boxes)
             if cost < best_cost:
                 best_cost = cost
                 best_lp = LabelPlacement(owner, text, role, lx, ly, anc, box)
-        if best_lp is not None:
-            out.append(best_lp)
-            placed_boxes.append(best_lp.bbox)
+        if best_cost >= 10:
+            for idx, (lx, ly, anc) in enumerate(_expand_candidates(cands)):
+                box = _est_bbox(text, role, lx, ly, anc, value_text=value_text)
+                cost = _score(box, bias=len(cands) + idx // len(cands) + 2, avoid_stub_tips=avoid_stub_tips, extra_boxes=extra_boxes)
+                if cost < best_cost:
+                    best_cost = cost
+                    best_lp = LabelPlacement(owner, text, role, lx, ly, anc, box)
+        return best_lp
 
     devices = [e for e in lock.elements if e.kind.lower() not in ("port", "power", "ground", "vdd", "vss", "gnd")]
     cohorts: dict[str, list[PlacedSketchElement]] = {}
@@ -193,28 +242,43 @@ def solve_cohort_labels(
         best_cost = 10**9
         for idx, sname in enumerate(slot_order):
             trial: list[LabelPlacement] = []
+            trial_boxes: list[BBox] = []
             cost = idx
             for el in members:
                 vtxt = vals.get(el.ref, "")
                 _, lx, ly, anc = next(s for s in _device_slots(el, has_value=bool(vtxt)) if s[0] == sname)
                 box = _est_bbox(el.ref, "device", lx, ly, anc, value_text=vtxt)
-                cost += _score(box, avoid_stub_tips=True)
+                cost += _score(box, avoid_stub_tips=True, extra_boxes=trial_boxes)
                 trial.append(LabelPlacement(el.ref, el.ref, "device", lx, ly, anc, box))
+                trial_boxes.append(box)
             if cost < best_cost:
                 best_cost = cost
                 best_choice = trial
+        for i, (el, lp) in enumerate(zip(members, best_choice, strict=False)):
+            peers = [other.bbox for j, other in enumerate(best_choice) if j != i]
+            if _score(lp.bbox, avoid_stub_tips=True, extra_boxes=peers) >= 10:
+                vtxt = vals.get(el.ref, "")
+                cands = [(lx, ly, anc) for _, lx, ly, anc in _device_slots(el, has_value=bool(vtxt))]
+                better = _pick(el.ref, el.ref, "device", cands, value_text=vtxt, avoid_stub_tips=True, extra_boxes=peers)
+                if better is not None:
+                    best_choice[i] = better
         out.extend(best_choice)
         placed_boxes.extend(lp.bbox for lp in best_choice)
 
+    def _commit(owner: str, text: str, role: LabelRole, cands: list[tuple[int, int, Anchor]]) -> None:
+        if (lp := _pick(owner, text, role, cands)) is not None:
+            out.append(lp)
+            placed_boxes.append(lp.bbox)
+
     for el in lock.elements:
         if el.kind.lower() == "port":
-            _pick(f"port:{el.ref}", el.ref, "port", _port_candidates(el))
+            _commit(f"port:{el.ref}", el.ref, "port", _port_candidates(el))
 
     for idx, (net, (ax, ay), (tx, ty)) in enumerate(lock.stubs):
-        _pick(f"stub:{idx}", net, "net", _stub_candidates(ax, ay, tx, ty, is_port=(net in pnets)))
+        _commit(f"stub:{idx}", net, "net", _stub_candidates(ax, ay, tx, ty, is_port=(net in pnets)))
 
     for idx, (net, (mx, my)) in enumerate(lock.route_labels):
-        _pick(f"route:{idx}", net, "net", _route_candidates(mx, my))
+        _commit(f"route:{idx}", net, "net", _route_candidates(mx, my))
 
     ground_nets = {r.net for r in lock.rails if r.role == "ground"} | {m.net for m in lock.markers if m.role == "ground"}
     for idx, r in enumerate(lock.rails):
@@ -225,11 +289,11 @@ def solve_cohort_labels(
             if r.role == "power"
             else [(r.marker_x, r.y + 24, "middle"), (r.x_span[1] + 8, r.y + 4, "start"), (r.marker_x + 12, r.y + 12, "start")]
         )
-        _pick(f"rail:{idx}", r.net, "power", cands)
+        _commit(f"rail:{idx}", r.net, "power", cands)
 
     for idx, m in enumerate(lock.markers):
         if m.role == "ground" and len(ground_nets) == 1:
             continue
-        _pick(f"marker:{idx}", m.net, "power", _marker_candidates(m.role, m.tip[0], m.tip[1]))
+        _commit(f"marker:{idx}", m.net, "power", _marker_candidates(m.role, m.tip[0], m.tip[1]))
 
     return tuple(out)
