@@ -15,9 +15,10 @@ from cktir.parser import load_design
 from cktir.schematic import audit_svg_connectivity
 
 from .compiler import compile_sketch
-from .guard import audit_sketch_lock
+from .guard import audit_sketch_aesthetics, audit_sketch_lock, compute_sketch_area_utilization
 from .labels import count_label_collisions, solve_cohort_labels
-from .pipeline import apply_label_overrides, render_from_lockfile, sketch_spec_from_dict
+from .live_synth import load_sketch_prompt_contract, rasterize_svg
+from .pipeline import apply_label_overrides, patch_sketch_spec, render_from_lockfile, sketch_spec_from_dict
 from .priors import extract_synthesis_priors
 from .render_svg import _passive_value_text, render_sketch_svg
 from .types import SketchGeometryLock, SketchSpec
@@ -33,24 +34,6 @@ class _Session:
     spec: SketchSpec | None = None
 
 
-def _prompt_contract_text() -> str:
-    prompt_path = Path(__file__).resolve().parents[3] / "docs" / "sketch-synthesis-prompt.md"
-    rules = "Lattice: 10*Z^2. Zero overlaps/crossings/shorts. Output JSON SketchSpec matching priors."
-    if prompt_path.is_file():
-        return f"{rules}\n\n{prompt_path.read_text(encoding='utf-8')}"
-    return rules
-
-
-def _area_utilization(lock: SketchGeometryLock) -> float:
-    if not lock.elements:
-        return 0.0
-    xs = [c for e in lock.elements for c in (e.keepout[0], e.keepout[2])]
-    ys = [c for e in lock.elements for c in (e.keepout[1], e.keepout[3])]
-    total = max(1, (max(xs) - min(xs)) * (max(ys) - min(ys)))
-    used = sum(max(0, e.keepout[2] - e.keepout[0]) * max(0, e.keepout[3] - e.keepout[1]) for e in lock.elements)
-    return round(min(1.0, used / total), 4)
-
-
 def _select_module(design: Any, subckt: str | None) -> Module:
     if subckt and subckt in getattr(design, "modules", {}):
         return design.modules[subckt]
@@ -62,16 +45,25 @@ def _select_module(design: Any, subckt: str | None) -> Module:
 def _tool_defs() -> list[dict[str, Any]]:
     return [
         {"name": "load_circuit", "description": "Load a SPICE or CktIR circuit into a session and return structural priors.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "spice_text": {"type": "string"}, "subckt": {"type": "string"}, "pdk": {"type": "string"}}}},
-        {"name": "compile_and_guard", "description": "Compile a SketchSpec JSON and audit lattice, keepout, crossing, short, port-terminal, and SVS invariants.", "inputSchema": {"type": "object", "required": ["session_id", "sketch"], "properties": {"session_id": {"type": "string"}, "sketch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}}}},
+        {"name": "compile_and_guard", "description": "Compile a SketchSpec JSON and audit lattice, keepout, crossing, short, port-terminal, SVS, and aesthetic invariants.", "inputSchema": {"type": "object", "required": ["session_id", "sketch"], "properties": {"session_id": {"type": "string"}, "sketch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}}}},
+        {"name": "patch_sketch", "description": "Apply incremental upsert/remove patch onto the current session SketchSpec and re-run hard + aesthetic audits.", "inputSchema": {"type": "object", "required": ["session_id", "patch"], "properties": {"session_id": {"type": "string"}, "patch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}}}},
         {"name": "move_labels", "description": "Apply frozen-topology label overrides with zero wire or device churn.", "inputSchema": {"type": "object", "required": ["session_id", "label_overrides"], "properties": {"session_id": {"type": "string"}, "label_overrides": {"type": "object"}}}},
-        {"name": "render_svg", "description": "Render current session lockfile to monochrome textbook SVG and run connectivity audit.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "dc_op": {"type": "object"}, "show_values": {"type": "boolean"}}}},
+        {"name": "render_svg", "description": "Render current session lockfile to monochrome textbook SVG (plus optional PNG/PDF) and run connectivity audit.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "dc_op": {"type": "object"}, "show_values": {"type": "boolean"}, "png_path": {"type": "string"}, "pdf_path": {"type": "string"}, "scale": {"type": "number"}}}},
         {"name": "save_lockfile", "description": "Save *.geom.json lockfile (and optional SVG/sketch JSON) and verify <20ms reload.", "inputSchema": {"type": "object", "required": ["session_id", "lock_path"], "properties": {"session_id": {"type": "string"}, "lock_path": {"type": "string"}, "svg_path": {"type": "string"}, "sketch_path": {"type": "string"}}}},
         {"name": "get_prompt_contract", "description": "Return concise 10*Z^2 sketch synthesis rules and prompt contract.", "inputSchema": {"type": "object", "properties": {}}},
     ]
 
 
+def _schema_error_payload(exc: Exception) -> dict[str, Any]:
+    return {
+        "ok": False, "svs_equal": False,
+        "violations": [{"code": "SCHEMA_ERROR", "message": str(exc), "refs": [], "coords": [], "hint": "Fix SketchSpec or patch fields"}],
+        "aesthetic_warnings": [], "area_utilization": 0.0, "label_count": 0, "label_collisions": [0, 0],
+    }
+
+
 class SketchMCPServer:
-    """Stateful in-memory handler for the 6 cktir-flow sketch MCP tools."""
+    """Stateful in-memory handler for the 7 cktir-flow sketch MCP tools."""
 
     def __init__(self) -> None:
         self._sessions: dict[str, _Session] = {}
@@ -81,9 +73,28 @@ class SketchMCPServer:
             raise ValueError(f"Unknown session_id: {sid!r}")
         return self._sessions[sid]
 
+    def _compile_session(self, sess: _Session, spec: SketchSpec, check_ports: bool) -> dict[str, Any]:
+        lock, comp_v = compile_sketch(sess.module, spec)
+        pvals = {e.ref: v for e in lock.elements if (d := sess.module.devices.get(e.ref)) and (v := _passive_value_text(d))}
+        pnets = frozenset(sess.module.ports)
+        lock = replace(lock, labels=solve_cohort_labels(lock, device_values=pvals, port_nets=pnets))
+        viols = (*comp_v, *audit_sketch_lock(sess.module, lock, check_port_terminals=check_ports))
+        warns = audit_sketch_aesthetics(sess.module, lock)
+        sess.spec, sess.lock = spec, lock
+        ll_ov, lw_hit = count_label_collisions(lock, lock.labels, port_nets=pnets)
+        return {
+            "ok": len(viols) == 0,
+            "svs_equal": not any(v.code == "SVS_NET_DIFF" for v in viols),
+            "violations": [asdict(v) for v in viols],
+            "aesthetic_warnings": [asdict(w) for w in warns],
+            "area_utilization": compute_sketch_area_utilization(lock),
+            "label_count": len(lock.labels),
+            "label_collisions": [ll_ov, lw_hit],
+        }
+
     def call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         if name == "get_prompt_contract":
-            return {"protocol_version": PROTOCOL_VERSION, "contract": _prompt_contract_text()}
+            return {"protocol_version": PROTOCOL_VERSION, "contract": f"Lattice: 10*Z^2.\n\n{load_sketch_prompt_contract()}"}
 
         if name == "load_circuit":
             subckt, pdk = args.get("subckt"), args.get("pdk")
@@ -110,17 +121,17 @@ class SketchMCPServer:
             try:
                 spec = sketch_spec_from_dict(args["sketch"])
             except Exception as exc:
-                return {"ok": False, "svs_equal": False, "violations": [{"code": "SCHEMA_ERROR", "message": str(exc), "refs": [], "coords": [], "hint": "Fix SketchSpec fields"}], "area_utilization": 0.0, "label_count": 0, "label_collisions": [0, 0]}
-            lock, comp_v = compile_sketch(sess.module, spec)
-            pvals = {e.ref: v for e in lock.elements if (d := sess.module.devices.get(e.ref)) and (v := _passive_value_text(d))}
-            pnets = frozenset(sess.module.ports)
-            lock = replace(lock, labels=solve_cohort_labels(lock, device_values=pvals, port_nets=pnets))
-            check_ports = bool(args.get("check_port_terminals", True))
-            viols = (*comp_v, *audit_sketch_lock(sess.module, lock, check_port_terminals=check_ports))
-            sess.spec, sess.lock = spec, lock
-            svs_eq = not any(v.code == "SVS_NET_DIFF" for v in viols)
-            ll_ov, lw_hit = count_label_collisions(lock, lock.labels, port_nets=pnets)
-            return {"ok": len(viols) == 0, "svs_equal": svs_eq, "violations": [asdict(v) for v in viols], "area_utilization": _area_utilization(lock), "label_count": len(lock.labels), "label_collisions": [ll_ov, lw_hit]}
+                return _schema_error_payload(exc)
+            return self._compile_session(sess, spec, bool(args.get("check_port_terminals", True)))
+
+        if name == "patch_sketch":
+            if sess.spec is None:
+                raise ValueError("No compiled SketchSpec in session; call compile_and_guard first")
+            try:
+                patched = patch_sketch_spec(sess.spec, args["patch"])
+            except Exception as exc:
+                return _schema_error_payload(exc)
+            return self._compile_session(sess, patched, bool(args.get("check_port_terminals", True)))
 
         if sess.lock is None:
             raise ValueError("No compiled lockfile in session; call compile_and_guard first")
@@ -139,7 +150,13 @@ class SketchMCPServer:
         if name == "render_svg":
             compiled = render_sketch_svg(sess.module, sess.lock, dc_op=args.get("dc_op"), show_values=bool(args.get("show_values", False)))
             rep = audit_svg_connectivity(compiled, sess.module)
-            return {"svg": compiled.svg, "audit": {"passed": bool(rep.passed), "opens": list(rep.opens), "shorts": list(rep.shorts), "floating_ports": list(rep.floating_ports)}}
+            out: dict[str, Any] = {"svg": compiled.svg, "audit": {"passed": bool(rep.passed), "opens": list(rep.opens), "shorts": list(rep.shorts), "floating_ports": list(rep.floating_ports)}}
+            scale = float(args.get("scale", 2.0))
+            for key, fmt in (("png_path", "png"), ("pdf_path", "pdf")):
+                if args.get(key):
+                    ok, backend = rasterize_svg(compiled.svg, Path(str(args[key])), fmt=fmt, scale=scale)  # type: ignore[arg-type]
+                    out[key], out["raster_backend"] = (str(args[key]) if ok else None), backend
+            return out
 
         if name == "save_lockfile":
             lock_path = Path(str(args["lock_path"]))

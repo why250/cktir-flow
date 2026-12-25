@@ -69,4 +69,4 @@ Shared netlist/geometry queries live in `layer_b/netlist_query.py`, and optional
 | Server | Command | Owned Scope |
 | :--- | :--- | :--- |
 | **Host IR & Simulation MCP** | `cktir mcp` (`why250/cktir`) | Circuit IR authoring, ERC, `ngspice`/`Xyce` simulation, PVT/MC sizing, SVS, and single-shot `cktir_render_svg` |
-| **Schematic Sketch MCP** | `cktir-flow mcp` (`src/cktir_flow/sketch/mcp_server.py`) | Strictly the 6 stateful schematic-canvas tools (`load_circuit`, `compile_and_guard`, `move_labels`, `render_svg`, `save_lockfile`, `get_prompt_contract`) for iterative layout refinement |
+| **Schematic Sketch MCP** | `cktir-flow mcp` (`src/cktir_flow/sketch/mcp_server.py`) | Strictly the 7 stateful schematic-canvas tools (`load_circuit`, `compile_and_guard`, `patch_sketch`, `move_labels`, `render_svg` with optional PNG/PDF rasterization, `save_lockfile`, `get_prompt_contract`) for iterative layout refinement |

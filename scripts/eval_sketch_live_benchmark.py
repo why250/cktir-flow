@@ -23,9 +23,9 @@ from cktir_flow.sketch import (
     PlaceSpec,
     RailSpec,
     RouteSpec,
-    SketchGeometryLock,
     SketchSpec,
     StubSpec,
+    compute_sketch_area_utilization,
     render_from_lockfile,
     synthesize_sketch_loop,
 )
@@ -149,18 +149,18 @@ def _build_ahuja_ota_24dev() -> tuple[Module, SketchSpec]:
             RouteSpec("net6", "ortho", a=(720, 170), b=("XM8", "G"), via=((810, 170), (810, 260))),
         ),
         stubs=(
-            StubSpec("XMT", "G", "iref", "left", 20),
-            StubSpec("XMB1", "G", "iref", "down", 10),
-            StubSpec("XMBC", "D", "vbp", "left", 10),
-            StubSpec("XM3", "G", "vbp", "down", 10),
+            StubSpec("XMT", "G", "iref", "left", 20, show_port_circle=False),
+            StubSpec("XMB1", "G", "iref", "down", 20, show_port_circle=False),
+            StubSpec("XMBC", "D", "vbp", "right", 20),
+            StubSpec("XM3", "G", "vbp", "down", 20),
             StubSpec("XM9", "G", "vbp", "left", 20),
-            StubSpec("XMS1", "D", "vcp", "right", 10),
+            StubSpec("XMS1", "D", "vcp", "right", 20),
             StubSpec("XM3C", "G", "vcp", "left", 20),
             StubSpec("XM4C", "G", "vcp", "right", 20),
-            StubSpec("XMS2", "D", "vcn", "right", 10),
+            StubSpec("XMS2", "D", "vcn", "right", 20),
             StubSpec("XM5C", "G", "vcn", "left", 20),
             StubSpec("XM6C", "G", "vcn", "right", 20),
-            StubSpec("XM3C", "D", "g1", "right", 10),
+            StubSpec("XM3C", "D", "g1", "right", 20),
             StubSpec("XM5", "G", "g1", "left", 20),
             StubSpec("XM6", "G", "g1", "right", 20),
         ),
@@ -233,19 +233,6 @@ def build_benchmark_cases(sg13g2_repo: Path | None = None) -> list[tuple[str, Mo
             mod, spec = ts_map[name]
         cases.append((name, mod, spec))
     return cases
-
-
-def _area_utilization(lock: SketchGeometryLock) -> float:
-    vx, vy, vw, vh = lock.viewbox
-    if vw <= 0 or vh <= 0:
-        xs = [c for e in lock.elements for c in (e.keepout[0], e.keepout[2])]
-        ys = [c for e in lock.elements for c in (e.keepout[1], e.keepout[3])]
-        if not xs or not ys:
-            return 0.0
-        vw = max(1, max(xs) - min(xs) + 48)
-        vh = max(1, max(ys) - min(ys) + 48)
-    dev_area = sum(max(0, e.keepout[2] - e.keepout[0]) * max(0, e.keepout[3] - e.keepout[1]) for e in lock.elements)
-    return round(dev_area / max(1.0, float(vw * vh)), 4)
 
 
 def _write_gallery_html(out_path: Path, summary: dict[str, Any], rows: list[dict[str, Any]], svgs: dict[str, tuple[str, str, str]]) -> None:
@@ -349,7 +336,7 @@ def run_benchmark(
                 "crossings": crossings,
                 "label_label_overlaps": ll_ov,
                 "label_wire_hits": lw_hits,
-                "area_utilization": _area_utilization(lock),
+                "area_utilization": compute_sketch_area_utilization(lock),
                 "lockfile_rerender_ms": rerender_ms,
                 "triptych_png": str(triptych_png) if png_ok else None,
             }

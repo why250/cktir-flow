@@ -22,7 +22,7 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 
 - **Upward-Open Control (3-Level Progressive Override):** Smoothly scales from zero-coordinate macro semantics (`Level 1`), to optional fine-grained geometric/routing overrides where `cktir-flow` acts as a Legalizer + Completer (`Level 2`), to VLM-in-the-loop visual critique & incremental refinement (`Level 3`).
 - **Deterministic Guarantees That Models Cannot Replace:** Strict integer-grid snapping (`GRID_UNIT = 20`), zero-overlap legalization, negotiated orthogonal routing, zero-trust Layer D SVS verification (`0` opens / `0` shorts / `0` crossings), and deterministic `ModuleGeometryPlan` handoff into real EDA tools (`Xschem`, `KiCad`, `LTspice`, `RNL`, `Canvas JSON`).
-- **Scope & Ring-3 Boundary (`v0.29.0`, `2026-12-25`):** `cktir-flow` owns deterministic layout/routing (`ModuleGeometryPlan` + audited SVG/HTML) under a strict unified raw LOC budget (`26,120 / 26,250` raw LOC across `100` files). External EDA interchange exporters (`flow-rnl`, `flow-canvas`, and `eda_source_v3`) live in [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`), with lazy forwarding shims kept in `cktir_flow.export` for backward compatibility.
+- **Scope & Ring-3 Boundary (`v0.29.0`, `2026-12-25`):** `cktir-flow` owns deterministic layout/routing (`ModuleGeometryPlan` + audited SVG/HTML) under a strict unified raw LOC budget (`26,173 / 26,250` raw LOC across `101` files). External EDA interchange exporters (`flow-rnl`, `flow-canvas`, and `eda_source_v3`) live in [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`), with lazy forwarding shims kept in `cktir_flow.export` for backward compatibility.
 
 See [Architecture Overview](docs/architecture.md), [CLI & Export Formats](docs/cli-and-exports.md), and the archived [v0.27+ Progressive Override & VLM-in-the-Loop Roadmap](docs/plans/archive/v027-progressive-override-and-vlm-loop-plan.md).
 
@@ -104,8 +104,8 @@ cktir-flow render dut.ckt.json --sketch dut.sketch.json --save-lock dut.geom.jso
 # Fast deterministic re-render from a saved lockfile (<20ms)
 cktir-flow render dut.ckt.json --geom dut.geom.json -o dut.svg
 
-# Synthesize, verify, and repair a relational sketch via an LLM + cktir-flow guard loop
-python scripts/synthesize_sketch.py dut.ckt.json --out-dir /tmp/sketch_out
+# Synthesize, verify, and repair a relational sketch directly from the packaged CLI (with optional PNG/PDF)
+cktir-flow render dut.ckt.json --llm --save-lock dut.geom.json -o dut.svg --png dut.png --strict
 
 # Start the zero-dependency JSON-RPC 2.0 Stdio MCP server for iterative sketch refinement
 cktir-flow mcp
@@ -160,8 +160,8 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
 
 | Evaluation Suite | Scope / Sample Size | Result | Key Metrics |
 | :--- | :---: | :--- | :--- |
-| **Sketch Touchstone Suite (`M7`)** | `n=12` | **`12/12` pass** | `0` crossings, `0` label-label overlaps, `0` label-wire hits, `0` `MISSING_PORT_TERMINAL`, `0.86 ms` median lockfile re-render |
-| **8-Circuit Sketch Benchmark (`fixture`, `M7`)** | `n=8` | **`8/8` pass (`100%` first-pass)** | `0` violations (`check_port_terminals=True`), `8/8` `audit_svg_connectivity` pass, dual-rail `VDD`/`VSS` `ahuja_ota_24dev` parity (`<=1` port circle/port, `&#937;`, `min_gap=2` `0` overlaps), `7.40 ms` max lockfile re-render |
+| **Sketch Touchstone Suite (`M8`)** | `n=12` | **`12/12` pass** | `0` crossings, `0` label-label overlaps, `0` label-wire hits, `0` `MISSING_PORT_TERMINAL`, `<1 ms` median lockfile re-render |
+| **8-Circuit Sketch Benchmark (`fixture`, `M8`)** | `n=8` | **`8/8` pass (`100%` first-pass)** | `0` violations (`check_port_terminals=True`), `8/8` `audit_svg_connectivity` pass, dual-rail `VDD`/`VSS` `ahuja_ota_24dev` parity (`0` `audit_sketch_aesthetics` warnings, `<=1` port circle/port, `&#937;`, `min_gap=2` `0` overlaps), `<10 ms` max lockfile re-render |
 | **Hierarchical Sketch & MCP E2E (`SAR_ADC_8B_TOP`, `M3`)** | `n=1` (`7` instances) | **`hard_gates_passed`** | `0` overlaps, hierarchical `module.instances` + folded arrays on $10\mathbb{Z}^2$ via `cktir-flow mcp` |
 
 ### Historical Release Baseline (`v0.28.0`, `2026-12-17`)
@@ -189,11 +189,12 @@ Apache-2.0
 - [v0.26 Semantic Layout Plan v2, Structured Rulebook & Golden Prompt Eval Plan (archived)](docs/plans/archive/v026-semantic-plan-v2-rulebook-and-golden-eval-plan.md)
 - [Algorithm Learning Roadmap (archived)](docs/plans/archive/algorithm-learning-roadmap.md)
 - [SAR12 Routing & Host Compatibility Plan (archived)](docs/plans/archive/sar12-routing-and-compatibility-plan.md)
+- [Milestone M8 Dual-Entry Agent MCP & Packaged CLI `--llm` Synthesis Plan (archived)](docs/plans/archive/sketch-m8-dual-entry-mcp-png-and-cli-llm-plan.md)
 - [Milestone M7 Analog Canvas Visual Parity & SKY130 SerDes Primitives Plan (archived)](docs/plans/archive/sketch-m7-analog-canvas-visual-parity-and-serdes-primitives-plan.md)
 - [Analog Canvas Geometry Bridge (`flow-rnl` & `flow-canvas`, archived)](docs/plans/archive/analog-canvas-bridge-plan.md)
 
 ### Milestone M3 Quickstart (`cktir-flow mcp` & Hierarchical Sketch)
 
-- **Zero-dependency Stdio MCP Server:** Run `cktir-flow mcp` to expose 6 stateful JSON-RPC 2.0 tools (`load_circuit`, `compile_and_guard`, `move_labels`, `render_svg`, `save_lockfile`, `get_prompt_contract`).
+- **Zero-dependency Stdio MCP Server:** Run `cktir-flow mcp` to expose 7 stateful JSON-RPC 2.0 tools (`load_circuit`, `compile_and_guard`, `patch_sketch`, `move_labels`, `render_svg` with optional PNG/PDF rasterization, `save_lockfile`, `get_prompt_contract`).
 - **Hierarchical & Folded Arrays:** `cktir_flow.sketch` supports `module.instances` (`resolve_subckt_geometry`), `DeviceArray`/`InstanceArray`/`PortBus` folding, and thickened vector-bus leads on the $10\mathbb{Z}^2$ lattice.
 - **Retired Legacy Plan Stack:** All 9 ordinal `semantic-layout-plan-v1..v3` modules have been retired in favor of zero-coordinate `SemanticHints` (`use_cktir_semantics=True`) and the unified `MAX_SRC_RAW_LOC = 26,250` ceiling.

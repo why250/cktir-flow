@@ -185,3 +185,48 @@ def test_sidecar_first_auto_engine_dispatch_cli_and_compiler_geometry_v2(tmp_pat
     lone_ckt.write_text(ckt_path.read_text(encoding="utf-8"), encoding="utf-8")
     assert main(["render", str(lone_ckt), "--engine", "sketch"]) == 2
     assert "no sibling" in capsys.readouterr().err.lower()
+
+
+def test_cli_llm_synthesis_and_png_pdf_export(tmp_path: Path, monkeypatch, capsys) -> None:
+    ckt_path, sketch_path, _ = _write_sample_files(tmp_path)
+    spec_text = sketch_path.read_text(encoding="utf-8")
+    lock_path = tmp_path / "llm_out.geom.json"
+    out_sketch = tmp_path / "llm_out.sketch.json"
+    out_svg = tmp_path / "llm_out.svg"
+    out_png = tmp_path / "llm_out.png"
+    out_pdf = tmp_path / "llm_out.pdf"
+
+    import cktir_flow.sketch.live_synth as ls
+
+    monkeypatch.setattr(ls, "make_llm_transport", lambda **_kw: (lambda _msgs: spec_text))
+    rc = main([
+        "render", str(ckt_path), "--llm",
+        "--save-lock", str(lock_path),
+        "--sketch", str(out_sketch),
+        "-o", str(out_svg),
+        "--png", str(out_png),
+        "--pdf", str(out_pdf),
+        "--strict", "--json",
+    ])
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["mode"] == "llm" and payload["violations"] == 0 and payload["attempts"] == 1
+    assert payload["svg_audit_passed"] is True
+    assert lock_path.is_file() and out_sketch.is_file() and out_svg.is_file()
+    if payload.get("raster_backend") != "unavailable":
+        assert out_png.is_file() and out_png.stat().st_size > 100
+        assert out_pdf.is_file() and out_pdf.stat().st_size > 100
+
+    # Mutual exclusion between --llm and --geom
+    rc_bad = main(["render", str(ckt_path), "--llm", "--geom", str(lock_path)])
+    assert rc_bad == 2
+    assert "mutually exclusive" in capsys.readouterr().err
+
+    # --geom + --png rasterizes without requiring -o
+    geom_png = tmp_path / "from_geom.png"
+    rc_gp = main(["render", str(ckt_path), "--geom", str(lock_path), "--png", str(geom_png), "--json"])
+    assert rc_gp == 0
+    gp_payload = json.loads(capsys.readouterr().out)
+    assert gp_payload["mode"] == "geom"
+    if gp_payload.get("raster_backend") != "unavailable":
+        assert geom_png.is_file()
