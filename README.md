@@ -22,7 +22,7 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 
 - **Upward-Open Control (3-Level Progressive Override):** Smoothly scales from zero-coordinate macro semantics (`Level 1`), to optional fine-grained geometric/routing overrides where `cktir-flow` acts as a Legalizer + Completer (`Level 2`), to VLM-in-the-loop visual critique & incremental refinement (`Level 3`).
 - **Deterministic Guarantees That Models Cannot Replace:** Strict integer-grid snapping (`GRID_UNIT = 20`), zero-overlap legalization, negotiated orthogonal routing, zero-trust Layer D SVS verification (`0` opens / `0` shorts / `0` crossings), and deterministic `ModuleGeometryPlan` handoff into real EDA tools (`Xschem`, `KiCad`, `LTspice`, `RNL`, `Canvas JSON`).
-- **Scope & Ring-3 Boundary (`main@8234fe36c475`, `2026-12-25`):** `cktir-flow` owns deterministic layout/routing (`ModuleGeometryPlan` + audited SVG/HTML) under a strict unified raw LOC budget (`26,127 / 26,250` raw LOC across `100` files). External EDA interchange exporters (`flow-rnl`, `flow-canvas`, and `eda_source_v3`) live in [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`), with lazy forwarding shims kept in `cktir_flow.export` for backward compatibility.
+- **Scope & Ring-3 Boundary (`v0.29.0`, `2026-12-25`):** `cktir-flow` owns deterministic layout/routing (`ModuleGeometryPlan` + audited SVG/HTML) under a strict unified raw LOC budget (`26,136 / 26,250` raw LOC across `100` files). External EDA interchange exporters (`flow-rnl`, `flow-canvas`, and `eda_source_v3`) live in [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`), with lazy forwarding shims kept in `cktir_flow.export` for backward compatibility.
 
 See [Architecture Overview](docs/architecture.md), [CLI & Export Formats](docs/cli-and-exports.md), and the archived [v0.27+ Progressive Override & VLM-in-the-Loop Roadmap](docs/plans/archive/v027-progressive-override-and-vlm-loop-plan.md).
 
@@ -156,12 +156,12 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
 
 ## Benchmarks & Golden Calibration
 
-### Current `main` Snapshot (`main@8234fe36c475`, `2026-12-25`)
+### Current Release (`v0.29.0`, `2026-12-25`)
 
 | Evaluation Suite | Scope / Sample Size | Result | Key Metrics |
 | :--- | :---: | :--- | :--- |
-| **Sketch Touchstone Suite (`M5`)** | `n=12` | **`12/12` pass** | `0` crossings, `0` label-label overlaps, `0` label-wire hits, `0` `MISSING_PORT_TERMINAL`, `1.43 ms` median lockfile re-render |
-| **8-Circuit Sketch Benchmark (`fixture`, `M5`)** | `n=8` | **`8/8` pass (`100%` first-pass)** | `0` violations (`check_port_terminals=True`), `8/8` `audit_svg_connectivity` pass, `0` crossings, `0` label-label overlaps, `0` label-wire hits |
+| **Sketch Touchstone Suite (`M6`)** | `n=12` | **`12/12` pass** | `0` crossings, `0` label-label overlaps, `0` label-wire hits, `0` `MISSING_PORT_TERMINAL`, `0.71 ms` median lockfile re-render |
+| **8-Circuit Sketch Benchmark (`fixture`, `M6`)** | `n=8` | **`8/8` pass (`100%` first-pass)** | `0` violations (`check_port_terminals=True`), `8/8` `audit_svg_connectivity` pass, `0` crossings, `0` label-label overlaps, `0` label-wire hits, `6.42 ms` max lockfile re-render (`ahuja_ota_24dev`) |
 | **Hierarchical Sketch & MCP E2E (`SAR_ADC_8B_TOP`, `M3`)** | `n=1` (`7` instances) | **`hard_gates_passed`** | `0` overlaps, hierarchical `module.instances` + folded arrays on $10\mathbb{Z}^2$ via `cktir-flow mcp` |
 
 ### Historical Release Baseline (`v0.28.0`, `2026-12-17`)
