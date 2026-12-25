@@ -140,3 +140,59 @@ def test_m9_multi_theme_style_profiles_and_lockfile_replay(tmp_path: Path) -> No
         assert audit_svg_connectivity(comp, mod).passed is True
         comp_rr = render_from_lockfile(mod, lock_p, theme=tname)
         assert f'fill="{st.bg}"' in comp_rr.svg and f'stroke="{st.fg}"' in comp_rr.svg
+
+
+def test_m10_dc_op_badges_and_synthesize_loop_theme() -> None:
+    """PR-M10-1: dc_op emits themed node-voltage pills passing audit_svg_connectivity; synthesize_sketch_loop forwards theme."""
+    from cktir import parse_design_dict
+    from cktir.schematic import audit_svg_connectivity
+
+    from cktir_flow.sketch import (
+        SKETCH_THEMES,
+        BranchSpec,
+        MarkerSpec,
+        RailSpec,
+        RouteSpec,
+        SketchSpec,
+        StubSpec,
+        compile_sketch,
+        render_sketch_svg,
+        synthesize_sketch_loop,
+    )
+
+    mod = parse_design_dict({
+        "$schema": "cktir/v0.2",
+        "module": "DCOP_CS",
+        "ports": {"vin": "in signal", "vout": "out signal", "VDD": "inout power", "VSS": "inout power"},
+        "devices": {"R1": "res (VDD vout) value=10k", "M1": "nmos (vout vin VSS B=VSS) w=2u l=180n"},
+    }).root
+    assert mod is not None
+    spec = SketchSpec(
+        "DCOP_CS",
+        branches=(BranchSpec("main", ("R1", "M1"), axis_x=100, top_y=60, gap=20),),
+        rails=(RailSpec("VDD", "power", 20, (60, 140), 100, (("R1", "P"),)),),
+        routes=(RouteSpec("vout", "direct", a=("R1", "N"), b=("M1", "D")),),
+        stubs=(StubSpec("M1", "G", "vin", "left", 20), StubSpec("M1", "D", "vout", "right", 20)),
+        markers=(MarkerSpec("M1", "S", "VSS", "ground", "down", 10),),
+    )
+    lock, viols = compile_sketch(mod, spec)
+    assert viols == ()
+
+    # Default dc_op=None emits zero badges
+    base = render_sketch_svg(mod, lock)
+    assert "dc-op-badges" not in base.svg
+
+    # Non-empty dc_op renders themed voltage pills passing connectivity audit
+    dc_op = {"vout": 1.25, "vin": 0.45}
+    for tname in ("classic", "paper", "dark", "xschem"):
+        st = SKETCH_THEMES[tname]
+        comp = render_sketch_svg(mod, lock, dc_op=dc_op, theme=tname)
+        assert 'class="dc-op-badges"' in comp.svg
+        assert 'data-dc-net="vout"' in comp.svg and "1.25V" in comp.svg
+        assert 'data-dc-net="vin"' in comp.svg and "450mV" in comp.svg
+        assert f'fill="{st.badge_bg}"' in comp.svg and f'fill="{st.badge_fg}"' in comp.svg
+        assert audit_svg_connectivity(comp, mod).passed is True
+
+    # synthesize_sketch_loop forwards theme
+    _, loop_dark, lviols = synthesize_sketch_loop(mod, lambda _p: spec, max_repairs=0, theme="dark")
+    assert lviols == () and "#0f172a" in loop_dark.svg

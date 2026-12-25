@@ -14,6 +14,9 @@ class StyleProfile:
     bg: str = "#ffffff"
     fg: str = "#000000"
     value_fg: str = "#000000"
+    badge_bg: str = "#eff6ff"
+    badge_fg: str = "#1d4ed8"
+    badge_border: str = "#93c5fd"
     linecap: Literal["butt"] = "butt"
     linejoin: Literal["miter"] = "miter"
     miterlimit: int = 4
@@ -38,9 +41,9 @@ TEXTBOOK_STYLE = StyleProfile()
 SKETCH_THEMES: dict[str, StyleProfile] = {
     "classic": TEXTBOOK_STYLE,
     "textbook-v1": TEXTBOOK_STYLE,
-    "paper": StyleProfile(name="paper", bg="#fdfbf7", fg="#1e1b18", value_fg="#3f3a34"),
-    "dark": StyleProfile(name="dark", bg="#0f172a", fg="#e2e8f0", value_fg="#94a3b8"),
-    "xschem": StyleProfile(name="xschem", bg="#ffffff", fg="#0f2942", value_fg="#1d4ed8"),
+    "paper": StyleProfile(name="paper", bg="#fdfbf7", fg="#1e1b18", value_fg="#3f3a34", badge_bg="#fef3c7", badge_fg="#92400e", badge_border="#fcd34d"),
+    "dark": StyleProfile(name="dark", bg="#0f172a", fg="#e2e8f0", value_fg="#94a3b8", badge_bg="#1e293b", badge_fg="#7dd3fc", badge_border="#0284c7"),
+    "xschem": StyleProfile(name="xschem", bg="#ffffff", fg="#0f2942", value_fg="#1d4ed8", badge_bg="#ecfeff", badge_fg="#0f766e", badge_border="#5eead4"),
 }
 
 _NARROW_CHARS = frozenset("ilI1jtfr.,:;|!()[]")
