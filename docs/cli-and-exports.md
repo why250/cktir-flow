@@ -24,6 +24,9 @@ cktir-flow render dut.ckt.json --geom dut.geom.json -o dut.svg --png dut.png
 
 # Synthesize a relational sketch directly via packaged --llm loop (with optional PNG/PDF)
 cktir-flow render dut.ckt.json --llm --save-lock dut.geom.json -o dut.svg --png dut.png --pdf dut.pdf --strict
+
+# Audit a circuit + sidecar (or explicit --geom / --sketch) against all 4 zero-trust gates without emitting files
+cktir-flow audit dut.ckt.json --fail-on-warnings --json
 ```
 
 ### Key Flags

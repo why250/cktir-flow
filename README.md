@@ -160,7 +160,7 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
 
 | Evaluation Suite | Scope / Sample Size | Result | Key Metrics |
 | :--- | :---: | :--- | :--- |
-| **Sketch Touchstone Suite (`M10`)** | `n=12` | **`12/12` pass** | `0` crossings, `0` label-label overlaps, `0` label-wire hits, `0` `MISSING_PORT_TERMINAL`, `0` `audit_sketch_aesthetics` warnings, 4-theme + DC-OP badge parity, `<1 ms` median lockfile re-render |
+| **Sketch Touchstone Suite (`M11`)** | `n=12` | **`12/12` pass** | `0` crossings, `0` label-label overlaps, `0` label-wire hits, `0` `MISSING_PORT_TERMINAL`, `0` `audit_sketch_aesthetics` warnings, 4-theme + DC-OP badge + `[data-net]` parity, `cktir-flow audit` CI gate, `<1 ms` median lockfile re-render |
 | **8-Circuit Sketch Benchmark (`fixture`, `M9`)** | `n=8` | **`8/8` pass (`100%` first-pass)** | `0` violations (`check_port_terminals=True`), `8/8` `audit_svg_connectivity` pass, `0` `audit_sketch_aesthetics` warnings across all 8 circuits, 4-theme (`classic`/`paper`/`dark`/`xschem`) parity + Pages `sketch_showcase.html`, `<10 ms` max lockfile re-render |
 | **Hierarchical Sketch & MCP E2E (`SAR_ADC_8B_TOP`, `M3`)** | `n=1` (`7` instances) | **`hard_gates_passed`** | `0` overlaps, hierarchical `module.instances` + folded arrays on $10\mathbb{Z}^2$ via `cktir-flow mcp` |
 
@@ -189,6 +189,7 @@ Apache-2.0
 - [v0.26 Semantic Layout Plan v2, Structured Rulebook & Golden Prompt Eval Plan (archived)](docs/plans/archive/v026-semantic-plan-v2-rulebook-and-golden-eval-plan.md)
 - [Algorithm Learning Roadmap (archived)](docs/plans/archive/algorithm-learning-roadmap.md)
 - [SAR12 Routing & Host Compatibility Plan (archived)](docs/plans/archive/sar12-routing-and-compatibility-plan.md)
+- [Milestone M11 `cktir-flow audit` CI Gate, Interactive `[data-net]` Highlighting, Pages DC-OP Toggle & `v0.29.0` Changelog Plan (archived)](docs/plans/archive/sketch-m11-audit-cli-interactive-datanet-and-v029-changelog-plan.md)
 - [Milestone M10 DC-OP Visual Badges, Full Theme/Label-Style Propagation & MCP Offline HTML Parity Plan (archived)](docs/plans/archive/sketch-m10-dcop-badges-theme-parity-and-mcp-html-plan.md)
 - [Milestone M9 Multi-Theme Sketch Parity, Zero-Warning Aesthetic Ratchet & Pages Showcase Plan (archived)](docs/plans/archive/sketch-m9-themes-aesthetics-ratchet-and-pages-showcase-plan.md)
 - [Milestone M8 Dual-Entry Agent MCP & Packaged CLI `--llm` Synthesis Plan (archived)](docs/plans/archive/sketch-m8-dual-entry-mcp-png-and-cli-llm-plan.md)
