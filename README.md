@@ -22,7 +22,7 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 
 - **Upward-Open Control (3-Level Progressive Override):** Smoothly scales from zero-coordinate macro semantics (`Level 1`), to optional fine-grained geometric/routing overrides where `cktir-flow` acts as a Legalizer + Completer (`Level 2`), to VLM-in-the-loop visual critique & incremental refinement (`Level 3`).
 - **Deterministic Guarantees That Models Cannot Replace:** Strict integer-grid snapping (`GRID_UNIT = 20`), zero-overlap legalization, negotiated orthogonal routing, zero-trust Layer D SVS verification (`0` opens / `0` shorts / `0` crossings), and deterministic `ModuleGeometryPlan` handoff into real EDA tools (`Xschem`, `KiCad`, `LTspice`, `RNL`, `Canvas JSON`).
-- **Scope & Ring-3 Boundary (`v0.28.0`):** `cktir-flow` owns deterministic layout/routing (`ModuleGeometryPlan` + audited SVG/HTML) under a strict unified raw LOC budget (`<= 26,250` raw LOC across `100` files). External EDA interchange exporters (`flow-rnl`, `flow-canvas`, and `eda_source_v3`) live in [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`), with lazy forwarding shims kept in `cktir_flow.export` for backward compatibility.
+- **Scope & Ring-3 Boundary (`main@8234fe36c475`, `2026-12-25`):** `cktir-flow` owns deterministic layout/routing (`ModuleGeometryPlan` + audited SVG/HTML) under a strict unified raw LOC budget (`26,127 / 26,250` raw LOC across `100` files). External EDA interchange exporters (`flow-rnl`, `flow-canvas`, and `eda_source_v3`) live in [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`), with lazy forwarding shims kept in `cktir_flow.export` for backward compatibility.
 
 See [Architecture Overview](docs/architecture.md), [CLI & Export Formats](docs/cli-and-exports.md), and the archived [v0.27+ Progressive Override & VLM-in-the-Loop Roadmap](docs/plans/archive/v027-progressive-override-and-vlm-loop-plan.md).
 
@@ -154,16 +154,24 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
    - Single-parse `ParsedSchematicScene` (`layer_d/scene.py`) powering non-negative defect rates (`wire`, `align`, `flow`, `power`, `struct`, `space`, `text`, `conv`) where zero defects = 100.0, paired with zero-floor hard gates (opens, shorts, overlaps, label/VDD text crossings, inverted devices above VDD, floating ports, `viewBox` clipping).
    - Micro-geometry, orientation, semantic, and routing-aesthetics audits (`short_jog_stubs`, `parallel_double_lines`) calibrated against the 165-circuit CC0-1.0 [Human Golden Schematic Corpus](https://github.com/why250/cktir-golden-schematics).
 
-## Benchmarks & Golden Calibration (`v0.28.0`)
+## Benchmarks & Golden Calibration
 
-| Evaluation Suite | Result | Key Metrics |
-| :--- | :--- | :--- |
-| **Internal Core (`analog_ip` + `sar_adc`)** | **`23/23` pass** | 100% hard gates, 0 overlaps, 0 clipping, 0 VDD crossings |
-| **Internal Tier 2 & Tier 3 (`sar12`, mixed-signal)** | **`16/16` pass** | `12/12` Tier 2 + `4/4` Tier 3 (`39/39` total internal suite) |
-| **Real-World Semantics Closed Loop (`external_rf`)** | **`20` modules** | `12` SKY130 SerDes 5G + `8` SG13G2 FPLL driven by SSOT `cktir.semantics` overlays (`cktir#138`, `cktir-flow#128–#129`) |
-| **Held-Out Golden Calibration (`n=49`, CC0-1.0)** | **`93.9%` pairwise** | Calibrated against `why250/cktir-golden-schematics` (`Mean Gap +16.85`) |
-| **Hierarchical Sketch & MCP E2E (`SAR_ADC_8B_TOP`)** | **`hard_gates_passed`** | `0` overlaps, hierarchical `module.instances` + folded arrays on $10\mathbb{Z}^2$ via `cktir-flow mcp` |
-| **8-Circuit Sketch Benchmark (`fixture`, M4)** | **`8/8` pass (`100%` first-pass)** | `0` violations (`check_port_terminals=True`), `8/8` `audit_svg_connectivity` pass, `0` label-label overlaps (`7/8` zero label-wire hits) |
+### Current `main` Snapshot (`main@8234fe36c475`, `2026-12-25`)
+
+| Evaluation Suite | Scope / Sample Size | Result | Key Metrics |
+| :--- | :---: | :--- | :--- |
+| **Sketch Touchstone Suite (`M5`)** | `n=12` | **`12/12` pass** | `0` crossings, `0` label-label overlaps, `0` label-wire hits, `0` `MISSING_PORT_TERMINAL`, `1.43 ms` median lockfile re-render |
+| **8-Circuit Sketch Benchmark (`fixture`, `M5`)** | `n=8` | **`8/8` pass (`100%` first-pass)** | `0` violations (`check_port_terminals=True`), `8/8` `audit_svg_connectivity` pass, `0` crossings, `0` label-label overlaps, `0` label-wire hits |
+| **Hierarchical Sketch & MCP E2E (`SAR_ADC_8B_TOP`, `M3`)** | `n=1` (`7` instances) | **`hard_gates_passed`** | `0` overlaps, hierarchical `module.instances` + folded arrays on $10\mathbb{Z}^2$ via `cktir-flow mcp` |
+
+### Historical Release Baseline (`v0.28.0`, `2026-12-17`)
+
+| Evaluation Suite | Scope / Sample Size | Result | Key Metrics |
+| :--- | :---: | :--- | :--- |
+| **Internal Core (`analog_ip` + `sar_adc`)** | `n=23` | **`23/23` pass** | 100% hard gates, 0 overlaps, 0 clipping, 0 VDD crossings |
+| **Internal Tier 2 & Tier 3 (`sar12`, mixed-signal)** | `n=16` (`12` + `4`) | **`16/16` pass** | `39/39` total internal suite pass |
+| **Real-World Semantics Closed Loop (`external_rf`)** | `n=20` (`12` + `8`) | **`20/20` modules** | `12` SKY130 SerDes 5G + `8` SG13G2 FPLL driven by SSOT `cktir.semantics` overlays (`cktir#138`, `cktir-flow#128–#129`) |
+| **Held-Out Golden Calibration (CC0-1.0)** | `n=49` | **`93.9%` pairwise** | Calibrated against `why250/cktir-golden-schematics` (`Mean Gap +16.85`) |
 
 ## License
 

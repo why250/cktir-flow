@@ -5,12 +5,19 @@ All notable changes to **cktir-flow** are documented in this file.
 ## [Unreleased]
 
 ### Added
-- **Optional `cktir.semantics -> semantic-layout-plan-v3` Bridge (`layer_b/semantics_bridge.py`, `compiler.py`, `cli.py`, #122):** Opt-in `--use-cktir-semantics` / `use_cktir_semantics=True` hook that dynamically imports `cktir.semantics.filter_fresh_semantics` (preserving `cktir>=4.1.0` compatibility) and seeds a partial v3 plan while keeping explicit `--plan` / sidecar plans higher priority.
+- **Relational Sketch Micro-Kernel (`cktir_flow.sketch`, M1–M5, `#148`–`#181`):** Deterministic relational schematic micro-kernel on $\Lambda = 10\mathbb{Z}^2$ with immutable `SketchGeometryLock` (`*.geom.json`), unit-lattice negotiated corridor router (`sketch/corridor.py`), unified cohort label solver (`sketch/labels.py`), and textbook-v1 monochrome SVG renderer (`sketch/render_svg.py`).
+- **CLI Sketch & Lockfile Workflow (`cktir-flow render`):** Added `--sketch PATH`, `--save-lock PATH`, `--geom PATH` fast lockfile replay, and Sidecar-First `--engine {auto,sketch,p1p7}` default engine dispatch (`auto` dispatches sibling `.geom.json`/`.sketch.json` sidecars to `sketch/` and falls back to `P1–P7`).
+- **Stdio MCP Server (`cktir-flow mcp`, M3):** Zero-dependency JSON-RPC 2.0 stdio server (`protocolVersion: "2024-11-05"`) exposing 6 stateful schematic-canvas tools (`load_circuit`, `compile_and_guard`, `move_labels`, `render_svg`, `save_lockfile`, `get_prompt_contract`).
+- **Hierarchical Instances, Folded Arrays & `ModuleGeometryPlan` v2 Bridge (`sketch/geom_table.py`, `sketch/geom_export.py`):** Support for `module.instances`, folded `DeviceArray`/`InstanceArray`/`PortBus` vector-bus leads on $10\mathbb{Z}^2$, `MISSING_PORT_TERMINAL` guard, and `ModuleGeometryPlan(geometry_plan_version=2, grid_step=10.0)` EDA handoff.
+- **Synthesis & Evaluation Tooling (`scripts/`):** Added `scripts/synthesize_sketch.py`, the 12-circuit touchstone evaluator (`scripts/eval_sketch_touchstones.py`), and the 8-circuit live/fixture triptych benchmark (`scripts/eval_sketch_live_benchmark.py`).
 
 ### Changed
-- **Anchor-Free Constraint Seeding & `signal_paths` Port-Side Extraction (`layer_b/semantic_plan.py`, `layer_b/semantics_bridge.py`, `layer_b/p4_placement.py`, `layer_b/__init__.py`):** Allows `partial=True` `v2`/`v3` plans with empty/omitted `placements` when at least one semantic constraint is declared, merges `feedback_nets` into P1 `feedback_cuts` and `symmetry_pairs` into P2 symmetry axes before native placement, preserves post-P4 refinement/repair when no explicit slots are pinned, removes synthetic anchor coordinate generation from `seed_plan_from_semantics`, and extracts leading/trailing non-rail port tokens in `signal_paths` into `port_sides`.
-- **Multi-Module CLI & `compile_geometry` Propagation (`cli.py`, `compiler.py`):** Forwards `use_cktir_semantics` across `--recursive --html`, `--rnl`, `--eda-source`, and `--eda-source-dir` submodule compilations, and adds optional `semantic_plan`, `strict_semantic_plan`, and `use_cktir_semantics` kwargs to `FlowSchematicCompiler.compile_geometry`.
-- **Codebase Audit & Refactoring (`PR-0..PR-5`, #116..#121):** Completed blind-set compliance fixes, deterministic MILP node cap, single-compile CLI export, dead-code pruning & `scipy` removal, `SymbolRender` pose contract & `device_catalog.py`, shared Layer B/C primitives with acyclic routing, single-parse `ParsedSchematicScene` & single-pass P7 annotation, `scripts/_common/`, shared `viewer_js.py`, session test fixtures, docs archiving, and orphaned `demo/` cleanup.
+- **Zero-Coordinate `Module.semantics` Bridge (`layer_b/semantics_bridge.py`):** `use_cktir_semantics` now populates zero-coordinate `SemanticHints` directly (rail, symmetry, stage-band, and signal-flow hints) instead of generating an intermediate ordinal layout plan.
+- **Unified Source LOC Ceiling (`tests/test_packaging_hygiene.py`):** Consolidated the raw LOC gate to `MAX_SRC_RAW_LOC = 26,250` with per-module caps (`<= 600` for `src/cktir_flow/*.py`, `<= 400` for `sketch/*.py`).
+
+### Removed (Breaking, Pre-1.0)
+- **Retired Ordinal Semantic Layout Plan Stack (`M3`):** Removed `semantic-layout-plan-v1..v3`, `SemanticLayoutPlan`, `parse_semantic_plan`, CLI flags `--plan`, `--export-plan`, `--strict-plan`, `--plan-dir`, `--no-auto-plan`, `semantic_plan`/`strict_semantic_plan` kwargs on `FlowSchematicCompiler.compile_geometry`, and the associated legacy plan-v2/v3 evaluation scripts.
+- **Dead-Code Pruning (`PR-M5-1`, `#180`):** Removed unreferenced `src/cktir_flow/layer_a/palette.py`.
 
 ## [0.28.0] - 2026-12-17
 
