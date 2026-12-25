@@ -153,7 +153,10 @@ def test_mcp_subprocess_roundtrip_and_cli_render(tmp_path: Path) -> None:
         assert ren["audit"]["passed"] is True, ren["audit"]
 
     # save_lockfile writes non-empty labels with exact (+10, -10) shift and bit-identical wires
-    saved = _tool_payload(_send(_rpc(7, "tools/call", {"name": "save_lockfile", "arguments": {"session_id": sid, "lock_path": str(lock_path), "svg_path": str(svg_path), "sketch_path": str(sketch_path)}})))
+    html_path = tmp_path / "inv.html"
+    saved = _tool_payload(_send(_rpc(7, "tools/call", {"name": "save_lockfile", "arguments": {"session_id": sid, "lock_path": str(lock_path), "svg_path": str(svg_path), "html_path": str(html_path), "sketch_path": str(sketch_path), "theme": "dark", "show_values": True}})))
+    assert saved["html_path"] == str(html_path) and html_path.is_file() and "<svg" in html_path.read_text(encoding="utf-8")
+    assert "#0f172a" in svg_path.read_text(encoding="utf-8") and "w=4u" in svg_path.read_text(encoding="utf-8")
     assert lock_path.is_file() and svg_path.is_file() and sketch_path.is_file()
     assert saved["reload_ms"] < 200.0
     post_data = json.loads(lock_path.read_text(encoding="utf-8"))

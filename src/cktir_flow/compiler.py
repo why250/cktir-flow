@@ -331,7 +331,7 @@ class FlowSchematicCompiler:
             lock = replace(lock, labels=sk.solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(module.ports)))
         if viols:
             raise ValueError(f"Sketch sidecar {path} failed audit: {viols[0].code}: {viols[0].message}")
-        return lock, sk.render_sketch_svg(module, lock, dc_op=dc_op)
+        return lock, sk.render_sketch_svg(module, lock, dc_op=dc_op, show_values=(self.config.label_style == "verbose"), theme=self.config.theme)
 
     def compile(
         self,

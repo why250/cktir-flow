@@ -49,7 +49,7 @@ def _tool_defs() -> list[dict[str, Any]]:
         {"name": "patch_sketch", "description": "Apply incremental upsert/remove patch onto the current session SketchSpec and re-run hard + aesthetic audits.", "inputSchema": {"type": "object", "required": ["session_id", "patch"], "properties": {"session_id": {"type": "string"}, "patch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}}}},
         {"name": "move_labels", "description": "Apply frozen-topology label overrides with zero wire or device churn.", "inputSchema": {"type": "object", "required": ["session_id", "label_overrides"], "properties": {"session_id": {"type": "string"}, "label_overrides": {"type": "object"}}}},
         {"name": "render_svg", "description": "Render current session lockfile to themed textbook SVG (plus optional PNG/PDF) and run connectivity audit.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "dc_op": {"type": "object"}, "show_values": {"type": "boolean"}, "theme": {"type": "string"}, "png_path": {"type": "string"}, "pdf_path": {"type": "string"}, "scale": {"type": "number"}}}},
-        {"name": "save_lockfile", "description": "Save *.geom.json lockfile (and optional SVG/sketch JSON) and verify <20ms reload.", "inputSchema": {"type": "object", "required": ["session_id", "lock_path"], "properties": {"session_id": {"type": "string"}, "lock_path": {"type": "string"}, "svg_path": {"type": "string"}, "sketch_path": {"type": "string"}}}},
+        {"name": "save_lockfile", "description": "Save *.geom.json lockfile (and optional themed SVG/HTML/sketch JSON) and verify <20ms reload.", "inputSchema": {"type": "object", "required": ["session_id", "lock_path"], "properties": {"session_id": {"type": "string"}, "lock_path": {"type": "string"}, "svg_path": {"type": "string"}, "html_path": {"type": "string"}, "sketch_path": {"type": "string"}, "theme": {"type": "string"}, "show_values": {"type": "boolean"}, "dc_op": {"type": "object"}}}},
         {"name": "get_prompt_contract", "description": "Return concise 10*Z^2 sketch synthesis rules and prompt contract.", "inputSchema": {"type": "object", "properties": {}}},
     ]
 
@@ -167,13 +167,21 @@ class SketchMCPServer:
                 sp.parent.mkdir(parents=True, exist_ok=True)
                 sp.write_text(json.dumps(asdict(sess.spec), indent=2), encoding="utf-8")
             t0 = time.perf_counter()
-            reloaded = render_from_lockfile(sess.module, lock_path)
+            reloaded = render_from_lockfile(sess.module, lock_path, dc_op=args.get("dc_op"), show_values=bool(args.get("show_values", False)), theme=args.get("theme"))
             reload_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            res: dict[str, Any] = {"lock_path": str(lock_path), "reload_ms": reload_ms, "reload_under_20ms": reload_ms < 20.0}
             if args.get("svg_path"):
                 svg_p = Path(str(args["svg_path"]))
                 svg_p.parent.mkdir(parents=True, exist_ok=True)
                 svg_p.write_text(reloaded.svg, encoding="utf-8")
-            return {"lock_path": str(lock_path), "reload_ms": reload_ms, "reload_under_20ms": reload_ms < 20.0}
+            if args.get("html_path"):
+                from ..export.static_html import build_static_html
+
+                hp = Path(str(args["html_path"]))
+                hp.parent.mkdir(parents=True, exist_ok=True)
+                hp.write_text(build_static_html(sess.module, reloaded, source_label=sess.module.name, theme=str(args.get("theme") or "classic")), encoding="utf-8")
+                res["html_path"] = str(hp)
+            return res
 
         raise ValueError(f"Unknown tool: {name!r}")
 

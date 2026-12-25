@@ -110,3 +110,28 @@ def test_rasterize_svg_png_and_pdf(tmp_path: Path) -> None:
     ok_pdf, _ = rasterize_svg(svg, pdf_p, fmt="pdf")
     if ok_pdf:
         assert pdf_p.is_file() and pdf_p.read_bytes()[:4] == b"%PDF"
+
+
+def test_m10_live_synth_and_compiler_sidecar_theme_and_show_values(tmp_path: Path) -> None:
+    """PR-M10-2: run_headless_llm_synthesis and FlowSchematicCompiler sidecar forward theme and show_values."""
+    from cktir import load_design
+
+    from cktir_flow import FlowConfig, FlowSchematicCompiler
+
+    mod = _sample_cs_module()
+    spec_str = json.dumps(_valid_cs_spec())
+    res = run_headless_llm_synthesis(mod, llm_transport=lambda _m: spec_str, max_repairs=0, theme="dark", show_values=True)
+    assert res["violations"] == () and res["audit"].passed is True
+    assert "#0f172a" in res["compiled"].svg and "w=2u" in res["compiled"].svg
+
+    ckt_p = tmp_path / "cs.ckt.json"
+    ckt_p.write_text(json.dumps({
+        "$schema": "cktir/v0.2", "module": "SYNTH_CS",
+        "ports": {"vin": "in signal", "vout": "out signal", "VDD": "inout power", "VSS": "inout power"},
+        "devices": {"R1": "res (VDD vout) value=10k", "M1": "nmos (vout vin VSS B=VSS) w=2u l=180n"},
+    }), encoding="utf-8")
+    (tmp_path / "cs.sketch.json").write_text(spec_str, encoding="utf-8")
+    loaded = load_design(ckt_p).root
+    assert loaded is not None
+    comp = FlowSchematicCompiler(FlowConfig(engine="auto", theme="dark", label_style="verbose")).compile(loaded)
+    assert "#0f172a" in comp.svg and "w=2u" in comp.svg

@@ -93,7 +93,7 @@ def make_llm_transport(*, provider: str = "auto", api_key: str | None = None, ba
     return _oai
 
 
-def run_headless_llm_synthesis(module: Module, *, llm_transport: Callable[[list[dict[str, Any]]], str], vlm_transport: Callable[[list[dict[str, Any]]], str] | None = None, max_repairs: int = 3, vlm_polish: bool = False, prompt_path: Path | None = None, dc_op: Mapping[str, float] | None = None) -> dict[str, Any]:
+def run_headless_llm_synthesis(module: Module, *, llm_transport: Callable[[list[dict[str, Any]]], str], vlm_transport: Callable[[list[dict[str, Any]]], str] | None = None, max_repairs: int = 3, vlm_polish: bool = False, prompt_path: Path | None = None, dc_op: Mapping[str, float] | None = None, theme: str | None = None, show_values: bool = False) -> dict[str, Any]:
     hist, attempts, last_raw = [{"role": "system", "content": load_sketch_prompt_contract(prompt_path)}], 0, None
     def _tr(payload: dict[str, Any]) -> Mapping[str, Any] | SketchSpec:
         nonlocal attempts, last_raw
@@ -103,7 +103,9 @@ def run_headless_llm_synthesis(module: Module, *, llm_transport: Callable[[list[
         hist.append({"role": "assistant", "content": reply})
         last_raw = extract_json_object(reply, source="sketch-llm")
         return last_raw
-    lock, compiled, viols = synthesize_sketch_loop(module, _tr, max_repairs=max_repairs, dc_op=dc_op, check_port_terminals=True)
+    lock, compiled, viols = synthesize_sketch_loop(module, _tr, max_repairs=max_repairs, dc_op=dc_op, show_values=show_values, check_port_terminals=True)
+    if theme is not None:
+        compiled = render_sketch_svg(module, lock, dc_op=dc_op, show_values=show_values, theme=theme)
     audit, warns, vlm_ok = audit_svg_connectivity(compiled, module), audit_sketch_aesthetics(module, lock), False
     if vlm_polish and not viols and audit.passed:
         parts: list[dict[str, Any]] = [{"type": "text", "text": json.dumps({"module_name": module.name, "labels": [asdict(lb) for lb in lock.labels], "aesthetic_warnings": [asdict(w) for w in warns]}, ensure_ascii=False)}]
@@ -115,7 +117,7 @@ def run_headless_llm_synthesis(module: Module, *, llm_transport: Callable[[list[
             ov = extract_json_object((vlm_transport or llm_transport)([{"role": "system", "content": _VLM_PROMPT}, {"role": "user", "content": parts}]), source="sketch-vlm").get("label_overrides", {})
             if isinstance(ov, Mapping) and ov:
                 pnets, cand_lock = frozenset(module.ports), apply_label_overrides(lock, ov)
-                cand_comp = render_sketch_svg(module, cand_lock, dc_op=dc_op)
+                cand_comp = render_sketch_svg(module, cand_lock, dc_op=dc_op, show_values=show_values, theme=theme)
                 cand_aud = audit_svg_connectivity(cand_comp, module)
                 if cand_aud.passed and sum(count_label_collisions(cand_lock, cand_lock.labels, port_nets=pnets)) <= sum(count_label_collisions(lock, lock.labels, port_nets=pnets)):
                     lock, compiled, audit, warns, vlm_ok = cand_lock, cand_comp, cand_aud, audit_sketch_aesthetics(module, cand_lock), True
