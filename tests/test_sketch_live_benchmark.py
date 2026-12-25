@@ -40,6 +40,7 @@ def test_fixture_benchmark_passes_all_8_circuits_and_emits_gallery(tmp_path: Pat
 
     for r in summary["rows"]:
         assert r["violations"] == 0, r
+        assert r["aesthetic_warnings"] == 0, r
         assert r["svg_audit_passed"] is True, r
         assert r["label_label_overlaps"] == 0, r
         if r["devices"] <= 8:
@@ -94,3 +95,19 @@ def test_m7_ahuja_dual_rail_parity_port_circles_and_ohm_escaping() -> None:
     assert "&#937;" in svg and "Ω" not in svg
     # Explicit port elements cover all 4 external signal ports; stub port-terminal circles are fully deduplicated
     assert svg.count('class="port-terminal"') == 0
+
+
+def test_m9_all_12_touchstones_zero_aesthetic_warnings() -> None:
+    """PR-M9-2: All 12/12 touchstones compile with 0 guard violations and 0 aesthetic warnings."""
+    from dataclasses import replace
+
+    from scripts.eval_sketch_touchstones import build_touchstone_cases
+
+    from cktir_flow.sketch import audit_sketch_aesthetics, audit_sketch_lock, compile_sketch, solve_cohort_labels
+
+    for name, mod, spec in build_touchstone_cases():
+        lock, cv = compile_sketch(mod, spec)
+        assert cv == (), name
+        lock = replace(lock, labels=solve_cohort_labels(lock, port_nets=frozenset(mod.ports)))
+        assert audit_sketch_lock(mod, lock, check_port_terminals=True) == (), name
+        assert audit_sketch_aesthetics(mod, lock) == (), name
