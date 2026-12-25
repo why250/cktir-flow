@@ -298,3 +298,37 @@ def test_cli_m10_dcop_badges_and_verbose_label_style(tmp_path: Path, monkeypatch
     capsys.readouterr()
     llm_txt = llm_svg.read_text(encoding="utf-8")
     assert 'class="dc-op-badges"' in llm_txt and "900mV" in llm_txt and "w=2u" in llm_txt and "#0f172a" in llm_txt
+
+
+def test_cli_m11_audit_subcommand_sidecar_geom_and_failure_gates(tmp_path: Path, capsys) -> None:
+    """PR-M11-2: cktir-flow audit validates sidecar/explicit sketch & lockfile against all 4 zero-trust gates."""
+    ckt_path, sketch_path, _ = _write_sample_files(tmp_path)
+    lock_path = tmp_path / "cs_amp.geom.json"
+
+    # 1. Auto-discovers sibling .sketch.json and passes all 4 gates
+    rc1 = main(["audit", str(ckt_path), "--fail-on-warnings", "--json"])
+    assert rc1 == 0
+    out1 = json.loads(capsys.readouterr().out)
+    assert out1["passed"] is True and out1["mode"] == "sketch"
+    assert out1["violations"] == 0 and out1["aesthetic_warnings"] == 0
+    assert out1["svg_audit_passed"] is True and out1["label_collisions"] == [0, 0]
+    assert out1["area_utilization"] > 0 and out1["reload_ms"] < 200.0
+
+    # 2. Save lockfile -> audit --geom passes
+    assert main(["render", str(ckt_path), "--sketch", str(sketch_path), "--save-lock", str(lock_path), "-o", str(tmp_path / "a.svg"), "--json"]) == 0
+    capsys.readouterr()
+    rc2 = main(["audit", str(ckt_path), "--geom", str(lock_path), "--fail-on-warnings", "--json"])
+    assert rc2 == 0
+    out2 = json.loads(capsys.readouterr().out)
+    assert out2["passed"] is True and out2["mode"] == "geom" and out2["violations"] == 0
+
+    # 3. Invalid sketch exits 2 with passed=False
+    bad_sketch = tmp_path / "bad_audit.sketch.json"
+    bad_sketch.write_text(json.dumps({
+        "module_name": "CLI_CS_AMP",
+        "branches": [{"id": "main", "items": ["M2", "M1"], "axis_x": 100, "top_y": 60, "gap": 20}],
+    }), encoding="utf-8")
+    rc3 = main(["audit", str(ckt_path), "--sketch", str(bad_sketch), "--json"])
+    assert rc3 == 2
+    out3 = json.loads(capsys.readouterr().out)
+    assert out3["passed"] is False and out3["violations"] > 0

@@ -213,17 +213,7 @@ def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Modul
         args.html.parent.mkdir(parents=True, exist_ok=True)
         args.html.write_text(build_static_html(module, page, source_label=input_path.name, theme=args.theme), encoding="utf-8")
     raster = _emit_raster_outputs(page.svg, args)
-    summary = {
-        "module": module.name,
-        "mode": "llm" if use_llm else ("geom" if geom_path else "sketch"),
-        "theme": args.theme,
-        "violations": len(viols),
-        "svg": str(svg_out) if svg_out else None,
-        "html": str(args.html) if args.html else None,
-        "lock": str(save_lock or geom_path) if (save_lock or geom_path) else None,
-        **raster,
-        **extra,
-    }
+    summary = {"module": module.name, "mode": "llm" if use_llm else ("geom" if geom_path else "sketch"), "theme": args.theme, "violations": len(viols), "svg": str(svg_out) if svg_out else None, "html": str(args.html) if args.html else None, "lock": str(save_lock or geom_path) if (save_lock or geom_path) else None, **raster, **extra}
     print(json.dumps(summary, ensure_ascii=False) if args.json else f"{module.name} mode={summary['mode']} violations={len(viols)} svg={svg_out or '-'}")
     return 0
 
@@ -402,6 +392,43 @@ def _cmd_render(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_audit(args: argparse.Namespace) -> int:
+    import time
+    from dataclasses import replace
+
+    from cktir.schematic import audit_svg_connectivity
+
+    from . import sketch as sk
+    from .sketch.labels import count_label_collisions
+    from .sketch.render_svg import _passive_value_text
+
+    if not args.input.exists() or (args.geom and args.sketch):
+        print("error: input missing or --geom/--sketch mutually exclusive", file=sys.stderr)
+        return 2
+    try:
+        _, module, _ = _load_modules(args.input, subckt=args.subckt, pdk=args.pdk)
+        kind, src_p = ("geom", args.geom) if args.geom else (("sketch", args.sketch) if args.sketch else (sk.discover_sketch_sidecar(args.input) or ("", None)))
+        if src_p is None:
+            raise FileNotFoundError(f"No sibling .geom.json or .sketch.json sidecar found for {args.input}")
+        raw = json.loads(src_p.read_text(encoding="utf-8"))
+        lock, c_viols = (sk.SketchGeometryLock.from_dict(raw), ()) if kind == "geom" else sk.compile_sketch(module, sk.sketch_spec_from_dict(raw))
+        if kind != "geom":
+            pvals = {e.ref: v for e in lock.elements if (d := module.devices.get(e.ref)) and (v := _passive_value_text(d))}
+            lock = replace(lock, labels=sk.solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(module.ports)))
+        viols, warns = c_viols + sk.audit_sketch_lock(module, lock, check_port_terminals=True), sk.audit_sketch_aesthetics(module, lock)
+        t0 = time.perf_counter()
+        page = sk.render_sketch_svg(module, lock)
+        reload_ms, rep = round((time.perf_counter() - t0) * 1000.0, 2), audit_svg_connectivity(page, module)
+        ll_ov, lw_hit = count_label_collisions(lock, lock.labels, port_nets=frozenset(module.ports))
+        passed = not viols and bool(rep.passed) and (not args.fail_on_warnings or not warns)
+        payload = {"module": module.name, "mode": kind, "source": str(src_p), "passed": passed, "violations": len(viols), "aesthetic_warnings": len(warns), "svg_audit_passed": bool(rep.passed), "label_collisions": [ll_ov, lw_hit], "area_utilization": round(sk.compute_sketch_area_utilization(lock), 3), "reload_ms": reload_ms}
+    except Exception as exc:
+        print(json.dumps({"error": str(exc)}, ensure_ascii=False) if args.json else f"error: {exc}", file=sys.stdout if args.json else sys.stderr)
+        return 2
+    print(json.dumps(payload, ensure_ascii=False) if args.json else f"{module.name} audit={'PASS' if passed else 'FAIL'} mode={kind} viols={len(viols)} warns={len(warns)} svg={rep.passed} reload={reload_ms}ms")
+    return 0 if passed else 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cktir-flow", description="Standalone SPICE/CktIR deterministic schematic compiler.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -440,6 +467,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--strict", action="store_true", help="Exit with code 1 if any schematic hard gate fails.")
     p_render.add_argument("--json", action="store_true", help="Emit machine-readable single-line JSON summary.")
     p_render.set_defaults(func=_cmd_render)
+    p_audit = sub.add_parser("audit", help="Audit a circuit + sketch/lockfile against SVS, lattice, aesthetics, and SVG connectivity gates.")
+    p_audit.add_argument("input", type=Path, help="Input .ckt.json/.ckt.jsonc/.ckt.yaml or SPICE netlist file.")
+    p_audit.add_argument("--geom", type=Path, default=None, help="Explicit *.geom.json lockfile to audit.")
+    p_audit.add_argument("--sketch", type=Path, default=None, help="Explicit *.sketch.json spec to compile and audit.")
+    p_audit.add_argument("--subckt", default=None, help="Target subcircuit/module name.")
+    p_audit.add_argument("--pdk", default=None, choices=["auto", "sky130", "gf180mcu", "ihp_sg13g2"], help="PDK profile for SPICE import.")
+    p_audit.add_argument("--fail-on-warnings", action="store_true", help="Exit 2 if any aesthetic warning is reported.")
+    p_audit.add_argument("--json", action="store_true", help="Emit machine-readable single-line JSON audit summary.")
+    p_audit.set_defaults(func=_cmd_audit)
     p_mcp = sub.add_parser("mcp", help="Run zero-dependency JSON-RPC 2.0 Stdio MCP server for sketch synthesis.")
     p_mcp.set_defaults(func=lambda _args: __import__("cktir_flow.sketch.mcp_server", fromlist=["serve_stdio"]).serve_stdio())
     return parser
