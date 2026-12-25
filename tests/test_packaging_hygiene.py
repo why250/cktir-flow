@@ -202,3 +202,64 @@ def test_ring3_exporters_migrated_to_cktir_eda_with_lazy_shims() -> None:
     with pytest.warns(DeprecationWarning, match="cktir-eda"):
         cls = cktir_flow.FlowCanvasJsonBackend
     assert cls is not None
+
+
+def test_every_src_module_is_imported_somewhere() -> None:
+    """AST import-graph guard: fail if any non-entry-point module under src/cktir_flow/ has zero importers."""
+    import ast
+    import tomllib
+
+    src_root = REPO_ROOT / "src" / "cktir_flow"
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    project = pyproject.get("project", {})
+
+    entry_modules: set[str] = {"cktir_flow.cli"}
+    for target in project.get("scripts", {}).values():
+        entry_modules.add(str(target).split(":", 1)[0])
+    for group in project.get("entry-points", {}).values():
+        if isinstance(group, dict):
+            for target in group.values():
+                entry_modules.add(str(target).split(":", 1)[0])
+
+    all_modules: dict[str, Path] = {}
+    imported: set[str] = set()
+
+    for py_file in sorted(src_root.rglob("*.py")):
+        rel = py_file.relative_to(REPO_ROOT / "src").with_suffix("")
+        parts = list(rel.parts)
+        is_pkg = parts[-1] == "__init__"
+        pkg_parts = parts[:-1]
+        if not is_pkg:
+            mod_name = ".".join(parts)
+            all_modules[mod_name] = py_file
+
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.startswith("cktir_flow"):
+                        imported.add(alias.name)
+            elif isinstance(node, ast.ImportFrom):
+                if node.level > 0:
+                    up = node.level - 1
+                    base = pkg_parts if up == 0 else pkg_parts[:-up]
+                    mod_parts = base + (node.module.split(".") if node.module else [])
+                else:
+                    mod_parts = node.module.split(".") if node.module else []
+                if not mod_parts or mod_parts[0] != "cktir_flow":
+                    continue
+                pkg = ".".join(mod_parts)
+                imported.add(pkg)
+                for alias in node.names:
+                    if alias.name != "*":
+                        imported.add(f"{pkg}.{alias.name}")
+
+    unreferenced = sorted(
+        (mod, len(path.read_text(encoding="utf-8").splitlines()))
+        for mod, path in all_modules.items()
+        if mod not in imported and mod not in entry_modules
+    )
+    assert not unreferenced, (
+        "Unreferenced src/cktir_flow modules (not imported anywhere and not declared as an entry point): "
+        + ", ".join(f"{mod} ({loc} LOC)" for mod, loc in unreferenced)
+    )

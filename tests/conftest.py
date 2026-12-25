@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+import cktir
 import pytest
 from cktir import load_design
 from cktir.model import Device, Module, Port
@@ -37,16 +38,38 @@ def five_t_ota_module() -> Module:
     )
 
 
-@pytest.fixture(scope="session")
-def cktir_benchmarks_dir() -> Path | None:
-    """Optional path to the cktir 23-benchmark directory if available in the environment."""
+def host_cktir_src() -> Path:
+    """Return the import root containing the currently imported ``cktir`` package."""
+    cktir_file = getattr(cktir, "__file__", None)
+    if not cktir_file:
+        raise RuntimeError("Imported cktir package has no __file__ attribute")
+    return Path(cktir_file).resolve().parent.parent
+
+
+def host_benchmarks_dir() -> Path | None:
+    """Resolve the cktir benchmarks directory from ``CKTIR_BENCHMARKS_DIR`` or the imported host."""
     env_dir = os.environ.get("CKTIR_BENCHMARKS_DIR")
     if env_dir and Path(env_dir).is_dir():
         return Path(env_dir)
-    sibling = Path(__file__).resolve().parents[2] / "cktir" / "benchmarks"
-    if sibling.is_dir():
-        return sibling
+    cand = host_cktir_src().parent / "benchmarks"
+    if cand.is_dir():
+        return cand
     return None
+
+
+def subprocess_pythonpath(existing: str | None = None) -> str:
+    """Build a deterministic PYTHONPATH using this repo's ``src/`` and the imported ``cktir`` host."""
+    repo_src = Path(__file__).resolve().parents[1] / "src"
+    parts = [str(repo_src), str(host_cktir_src())]
+    if existing:
+        parts.append(existing)
+    return os.pathsep.join(parts)
+
+
+@pytest.fixture(scope="session")
+def cktir_benchmarks_dir() -> Path | None:
+    """Optional path to the cktir 23-benchmark directory if available in the environment."""
+    return host_benchmarks_dir()
 
 
 @pytest.fixture(scope="session")

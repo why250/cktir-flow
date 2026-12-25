@@ -1,7 +1,6 @@
 """Wave 2A tests: hierarchical module.instances and folded arrays in sketch/."""
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
@@ -20,6 +19,7 @@ from cktir_flow.sketch import (
     render_sketch_svg,
 )
 from cktir_flow.sketch.geom_table import resolve_subckt_geometry
+from conftest import host_benchmarks_dir
 
 
 def _has_pr0a_svg_audit() -> bool:
@@ -29,14 +29,11 @@ def _has_pr0a_svg_audit() -> bool:
 
 
 def _bench_path(*parts: str) -> Path | None:
-    env_root = os.environ.get("CKTIR_BENCHMARKS_DIR")
-    roots = [Path(env_root)] if env_root else []
-    roots.append(Path(__file__).resolve().parents[2] / "cktir" / "benchmarks")
-    for root in roots:
-        cand = root.joinpath(*parts)
-        if cand.is_file():
-            return cand
-    return None
+    root = host_benchmarks_dir()
+    if root is None:
+        return None
+    cand = root.joinpath(*parts)
+    return cand if cand.is_file() else None
 
 
 def _stub_all_instances_spec(mod, *, spacing_x: int = 320, spacing_y: int = 420) -> SketchSpec:
