@@ -156,7 +156,9 @@ def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Modul
                 module, llm_transport=transport, max_repairs=int(args.max_repairs), vlm_polish=bool(args.vlm_polish), dc_op=dc_op,
             )
             lock, page, viols, audit = res["lock"], res["compiled"], res["violations"], res["audit"]
-            extra = {"attempts": res["attempts"], "vlm_polished": bool(res["vlm_polished"]), "svg_audit_passed": bool(audit.passed)}
+            if args.theme != "classic":
+                page = sk.render_sketch_svg(module, lock, dc_op=dc_op, theme=args.theme)
+            extra = {"attempts": res["attempts"], "vlm_polished": bool(res["vlm_polished"]), "svg_audit_passed": bool(audit.passed), "aesthetic_warnings": len(res.get("aesthetic_warnings", ()))}
             if args.strict and (viols or not audit.passed):
                 print(
                     json.dumps({"module": module.name, "violations": [asdict(v) for v in viols], **extra}, ensure_ascii=False)
@@ -172,7 +174,7 @@ def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Modul
                 sketch_path.parent.mkdir(parents=True, exist_ok=True)
                 sketch_path.write_text(json.dumps(res["raw_spec"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         elif geom_path is not None:
-            page = sk.render_from_lockfile(module, geom_path, dc_op=dc_op)
+            page = sk.render_from_lockfile(module, geom_path, dc_op=dc_op, theme=args.theme)
         else:
             spec = sk.sketch_spec_from_dict(json.loads(sketch_path.read_text(encoding="utf-8")))
             lock, c_viols = sk.compile_sketch(module, spec)
@@ -192,7 +194,8 @@ def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Modul
             if save_lock is not None:
                 save_lock.parent.mkdir(parents=True, exist_ok=True)
                 save_lock.write_text(json.dumps(lock.to_dict(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            page = sk.render_sketch_svg(module, lock, dc_op=dc_op)
+            extra["aesthetic_warnings"] = len(sk.audit_sketch_aesthetics(module, lock))
+            page = sk.render_sketch_svg(module, lock, dc_op=dc_op, theme=args.theme)
     except Exception as exc:
         print(
             json.dumps({"module": module.name, "error": str(exc)}, ensure_ascii=False)
@@ -213,6 +216,7 @@ def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Modul
     summary = {
         "module": module.name,
         "mode": "llm" if use_llm else ("geom" if geom_path else "sketch"),
+        "theme": args.theme,
         "violations": len(viols),
         "svg": str(svg_out) if svg_out else None,
         "html": str(args.html) if args.html else None,

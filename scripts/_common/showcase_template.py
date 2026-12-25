@@ -202,6 +202,7 @@ def render_golden_vs_flow_html(
   <div class="topbar">
     <div class="view-switch" role="navigation" aria-label="Showcase views">
       <a class="active" href="index.html">Golden Calibration</a>
+      <a href="sketch_showcase.html">10*Z² Sketch</a>
       <a href="real_world_semantics.html">20-Module Real-World</a>
     </div>
     <div class="chips" id="chips"></div>

@@ -32,7 +32,7 @@ cktir-flow render dut.ckt.json --llm --save-lock dut.geom.json -o dut.svg --png 
 | :--- | :--- |
 | `--engine {auto,sketch,p1p7}` | Engine dispatch policy (`auto` = sidecar-first `.geom.json`/`.sketch.json` dispatch with `P1–P7` fallback; `sketch` = require sidecar; `p1p7` = force deterministic `P1–P7`). |
 | `--solver {flow,milp,fast}` | Placement/alignment solver mode (`flow` runs full slot refinement + `highspy` MILP + negotiated routing; `milp` requires `highspy`; `fast` skips MILP). |
-| `--theme {classic,paper,dark,xschem}` | SVG color and styling theme. |
+| `--theme {classic,paper,dark,xschem}` | SVG color and styling theme (supported on both `P1–P7` and `10*Z^2` sketch `--sketch` / `--geom` / `--llm` modes). |
 | `--no-header` | Omit the schematic title/score header banner (`minimal_frame=True`). |
 | `--label-style {compact,verbose}` | Device label density style (`compact` textbook or `verbose` full PDK text). |
 | `--candidates {1,2,3,4}` | Number of deterministic layout candidates to evaluate (`1` = fast single-pass, `2..4` = golden-calibrated selection). |
@@ -63,4 +63,4 @@ Run `cktir-flow mcp` to start the zero-dependency JSON-RPC 2.0 stdio server (`pr
 | Server | Owned Tools / Scope |
 | :--- | :--- |
 | **`cktir mcp`** (`why250/cktir`) | Circuit IR authoring, ERC, `ngspice`/`Xyce` simulation, PVT/MC sizing, SVS, and single-shot `cktir_render_svg`. |
-| **`cktir-flow mcp`** (`why250/cktir-flow`) | Stateful $10\mathbb{Z}^2$ schematic-canvas refinement only: `load_circuit`, `compile_and_guard`, `patch_sketch`, `move_labels`, `render_svg` (with optional PNG/PDF rasterization), `save_lockfile`, and `get_prompt_contract`. |
+| **`cktir-flow mcp`** (`why250/cktir-flow`) | Stateful $10\mathbb{Z}^2$ schematic-canvas refinement only: `load_circuit`, `compile_and_guard`, `patch_sketch`, `move_labels`, `render_svg` (with optional `theme` and PNG/PDF rasterization), `save_lockfile`, and `get_prompt_contract`. |

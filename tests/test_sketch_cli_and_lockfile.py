@@ -70,6 +70,8 @@ def test_cli_sketch_save_lock_and_geom_roundtrip_under_20ms(tmp_path: Path, caps
     out1 = json.loads(capsys.readouterr().out)
     assert out1["mode"] == "sketch"
     assert out1["violations"] == 0
+    assert out1["aesthetic_warnings"] == 0
+    assert out1["theme"] == "classic"
     assert lock_path.is_file()
     assert svg1.is_file()
 
@@ -211,6 +213,7 @@ def test_cli_llm_synthesis_and_png_pdf_export(tmp_path: Path, monkeypatch, capsy
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["mode"] == "llm" and payload["violations"] == 0 and payload["attempts"] == 1
+    assert payload["aesthetic_warnings"] == 0
     assert payload["svg_audit_passed"] is True
     assert lock_path.is_file() and out_sketch.is_file() and out_svg.is_file()
     if payload.get("raster_backend") != "unavailable":
@@ -230,3 +233,28 @@ def test_cli_llm_synthesis_and_png_pdf_export(tmp_path: Path, monkeypatch, capsy
     assert gp_payload["mode"] == "geom"
     if gp_payload.get("raster_backend") != "unavailable":
         assert geom_png.is_file()
+
+
+def test_cli_sketch_and_geom_multi_theme_parity(tmp_path: Path, capsys) -> None:
+    ckt_path, sketch_path, _ = _write_sample_files(tmp_path)
+    lock_path = tmp_path / "themed.geom.json"
+    sk_dark = tmp_path / "sketch_dark.svg"
+    gm_xschem = tmp_path / "geom_xschem.svg"
+
+    rc1 = main([
+        "render", str(ckt_path), "--sketch", str(sketch_path),
+        "--save-lock", str(lock_path), "--theme", "dark", "-o", str(sk_dark), "--json",
+    ])
+    assert rc1 == 0
+    out1 = json.loads(capsys.readouterr().out)
+    assert out1["theme"] == "dark" and out1["aesthetic_warnings"] == 0
+    assert "#0f172a" in sk_dark.read_text(encoding="utf-8")
+
+    rc2 = main([
+        "render", str(ckt_path), "--geom", str(lock_path),
+        "--theme", "xschem", "-o", str(gm_xschem), "--json",
+    ])
+    assert rc2 == 0
+    out2 = json.loads(capsys.readouterr().out)
+    assert out2["theme"] == "xschem"
+    assert "#0f2942" in gm_xschem.read_text(encoding="utf-8")

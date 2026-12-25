@@ -91,6 +91,19 @@ def test_build_pages_showcase_generates_milestone_comparison_homepage(tmp_path: 
     assert "golden_vs_flow.html" in index_html
     for theme in ("classic", "paper", "dark", "xschem"):
         assert f'"{theme}"' in index_html
+    assert "sketch_showcase.html" in index_html
+
+    sketch_page = out_dir / "sketch_showcase.html"
+    assert sketch_page.is_file()
+    sketch_html = sketch_page.read_text(encoding="utf-8")
+    assert "Aesthetic Warnings: 0" in sketch_html
+    assert "Benchmarks: 8/8 SVS" in sketch_html
+    for name in ("ahuja_ota_24dev", "ota_5t", "folded_cascode_ota", "strongarm_comp", "bandgap_startup", "sg13g2_lc_vco_noind", "sg13g2_loop_filter", "sky130_ldo_hv18"):
+        assert name in sketch_html
+    for theme in ("classic", "paper", "dark", "xschem"):
+        assert f'"{theme}"' in sketch_html
+    for cdn in ("cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com", "fonts.googleapis.com"):
+        assert cdn not in sketch_html
 
 
 def test_pages_workflow_builds_from_golden_corpus_without_vendoring() -> None:

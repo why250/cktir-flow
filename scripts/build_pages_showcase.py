@@ -25,6 +25,7 @@ from _common.showcase_data import (
     ShowcaseSpec,
 )
 from _common.showcase_template import render_golden_vs_flow_html
+from _common.sketch_showcase_template import render_sketch_showcase_html
 from cktir_flow import FlowConfig, FlowSchematicCompiler, __version__
 from cktir_flow.layer_d import (
     DEFAULT_CALIBRATION_WEIGHTS,
@@ -259,6 +260,54 @@ def _rebuild_demo_benchmarks(benchmarks_dir: Path, out_dir: Path) -> dict[str, f
     return scores
 
 
+def _build_sketch_showcase_records(sg13g2_repo: Path | None = None) -> list[dict[str, object]]:
+    """Compile the 8 M8/M9 benchmark circuits across all 4 themes for sketch_showcase.html."""
+    import tempfile
+    import time
+
+    from cktir.schematic import audit_svg_connectivity
+
+    from cktir_flow.sketch import (
+        audit_sketch_aesthetics,
+        compute_sketch_area_utilization,
+        render_from_lockfile,
+        render_sketch_svg,
+        synthesize_sketch_loop,
+    )
+    from eval_sketch_live_benchmark import build_benchmark_cases
+
+    records: list[dict[str, object]] = []
+    compilers = {t: FlowSchematicCompiler(FlowConfig(theme=t)) for t in THEMES}
+    with tempfile.TemporaryDirectory() as td:
+        td_path = Path(td)
+        for name, mod, spec in build_benchmark_cases(sg13g2_repo):
+            lock, compiled, viols = synthesize_sketch_loop(
+                mod, lambda _p, _s=spec: _s, max_repairs=0, check_port_terminals=True,
+            )
+            warns = audit_sketch_aesthetics(mod, lock)
+            audit = audit_svg_connectivity(compiled, mod)
+            lock_path = td_path / f"{name}.geom.json"
+            lock_path.write_text(json.dumps(lock.to_dict()), encoding="utf-8")
+            _ = render_from_lockfile(mod, lock_path)
+            t0 = time.perf_counter()
+            _ = render_from_lockfile(mod, lock_path)
+            rerender_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            records.append(
+                {
+                    "name": name,
+                    "devices": len(mod.devices),
+                    "svsPassed": bool(audit.passed and not viols),
+                    "violations": len(viols),
+                    "aestheticWarnings": len(warns),
+                    "rerenderMs": rerender_ms,
+                    "areaUtilization": round(compute_sketch_area_utilization(lock), 3),
+                    "flowSvgs": {t: compilers[t].compile(mod).svg for t in THEMES},
+                    "sketchSvgs": {t: render_sketch_svg(mod, lock, theme=t).svg for t in THEMES},
+                }
+            )
+    return records
+
+
 def build_showcase(
     manifest_path: Path,
     out_dir: Path,
@@ -330,6 +379,15 @@ def build_showcase(
         heldout_summary=heldout_summary,
         real_world_summary=real_world_agg,
     )
+
+    sketch_records = _build_sketch_showcase_records(sg13g2_repo)
+    sketch_html = render_sketch_showcase_html(
+        sketch_records,
+        version=__version__,
+        git_sha=sha_val,
+        built_at=built_val,
+    )
+    (out_dir / "sketch_showcase.html").write_text(sketch_html, encoding="utf-8")
 
     (out_dir / "index.html").write_text(rendered, encoding="utf-8")
     out_html = out_dir / "golden_vs_flow.html"
