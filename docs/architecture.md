@@ -6,9 +6,9 @@
 
 Aligned with `why250/cktir/docs/architecture.md` Section 1.4, `src/cktir_flow/` remains a single Apache-2.0 package within the three-repository ecosystem (`why250/cktir`, `why250/cktir-flow`, `why250/cktir-eda`), while internal modules are governed in three concentric rings:
 
-- **Ring 1 — Core Layout Engine, Semantic Protocol & Zero-Trust Verification (Active Core):** Deterministic Box IR (`layer_a/*`), compiler facade and solver plugins (`compiler.py`, `config.py`, `solvers.py`), offline SVG/HTML preview (`viewer.py`, `viewer_js.py`, `export/static_html.py`), core immutable pipeline (`layer_b/{__init__,snapshot,netlist_query,p1_topology,p2_symmetry,p3_boxing,p4_placement,p4_semantic,p4_orient,p4_hierarchical,p4_parallel_fold,p6_*,p7_annotate,semantic_plan*,semantics_bridge,plan_*,rulebook,legalizer,candidates}`), core discrete optimization and routing (`layer_c/*`), and single-parse scene/defect verification (`layer_d/{__init__,scene,scorer*,defects,visual_audit,routing_aesthetics,micro_geometry_audit,semantic_audit,orientation_audit}`). Primary investment zone: strengthen the `cktir.semantics` / `semantic-layout-plan-v1..v3` -> deterministic legalization & routing -> `SVG` / `ModuleGeometryPlan` backbone rather than adding ad-hoc topology recognizers.
-- **Ring 2 — Zero-Hint Topology Auto-Placer Stdlib (Scope-Frozen):** `layer_b/p4_cmos_comb.py`, `layer_b/p4_digital.py`, `layer_b/p4_arrays.py`, and side-docking (`layer_b/p4_side_dock.py`). Vertical domain-expansion freeze: `src/cktir_flow/layer_b/` accepts **zero** new topology-specific `p4_*.py` files; Ring-2 modules are maintained strictly for hard-gate correctness (`0` opens / `0` shorts / `0` overlaps / SVS parity). Complex or non-standard layout intents must be expressed declaratively via `cktir.semantics` or `semantic-layout-plan-v3`.
-- **Ring 3 — External Editor Format Bridges & Corpus Calibration Tooling (Format-Frozen & Staged Migration):** `export/rnl.py`, `export/canvas_json.py`, `export/eda_source_v3.py`, `layer_d/golden_calibration.py`, `layer_d/golden_metrics.py`, and `scripts/*`. Format-expansion freeze: `src/cktir_flow/export/` accepts **zero** new external editor or third-party EDA exporters. `rnl.py`, `canvas_json.py`, and `eda_source_v3.py` consume `ModuleGeometryPlan` exclusively and are staged for migration into `why250/cktir-eda` with zero-breakage lazy forwarding shims during transition.
+- **Ring 1 — Core Layout Engine, Semantic Protocol & Zero-Trust Verification (Active Core):** Deterministic Box IR (`layer_a/*`), compiler facade and solver plugins (`compiler.py`, `config.py`, `solvers.py`), offline SVG/HTML preview (`viewer.py`, `viewer_js.py`, `export/static_html.py`), core immutable pipeline (`layer_b/{__init__,snapshot,netlist_query,p1_topology,p2_symmetry,p3_boxing,p4_placement,p4_orient,p4_hierarchical,p4_parallel_fold,p6_*,p7_annotate,semantics_bridge,candidates}`), $10\mathbb{Z}^2$ relational sketch micro-kernel (`sketch/*`), core discrete optimization and routing (`layer_c/*`), and single-parse scene/defect verification (`layer_d/{__init__,scene,scorer*,defects,visual_audit,routing_aesthetics,micro_geometry_audit,semantic_audit,orientation_audit}`). Primary investment zone: strengthen the zero-coordinate `cktir.semantics` (`SemanticHints`) + `sketch/` relational micro-kernel -> deterministic legalization & routing -> `SVG` / `ModuleGeometryPlan` backbone rather than adding ad-hoc topology recognizers.
+- **Ring 2 — Zero-Hint Topology Auto-Placer Stdlib (Scope-Frozen):** `layer_b/p4_cmos_comb.py`, `layer_b/p4_digital.py`, `layer_b/p4_arrays.py`, and side-docking (`layer_b/p4_side_dock.py`). Vertical domain-expansion freeze: `src/cktir_flow/layer_b/` accepts **zero** new topology-specific `p4_*.py` files; Ring-2 modules are maintained strictly for hard-gate correctness (`0` opens / `0` shorts / `0` overlaps / SVS parity). Complex or non-standard layout intents must be expressed declaratively via `cktir.semantics` (`SemanticHints`) or relational `SketchSpec` (`sketch/`).
+- **Ring 3 — External Editor Format Bridges & Corpus Calibration Tooling (Format-Frozen & Migrated):** External EDA interchange exporters (`rnl.py`, `canvas_json.py`, `eda_source_v3.py`) have completed migration to [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`, PR `#126`), leaving only zero-breakage lazy forwarding shims in `src/cktir_flow/export/__init__.py` alongside `layer_d/golden_calibration.py`, `layer_d/golden_metrics.py`, and `scripts/*`. Format-expansion freeze: `src/cktir_flow/export/` accepts **zero** new external editor or third-party EDA exporters.
 
 ### Automated Guardrails & Weekly Loop Stopping Rule
 
@@ -29,11 +29,11 @@ The pipeline evolves an immutable `PassSnapshot` (`snapshot.py`) monotonically f
 1. **P1 (`p1_topology.py`)**: Canonical ordering, rail classification, and symmetry-safe Tarjan SCC feedback edge cuts.
 2. **P2 (`p2_symmetry.py`)**: Differential-pair / mirror symmetry axes and `hints.flow` propagation.
 3. **P3 (`p3_boxing.py`)**: Passive quotient boxing, parallel-finger folding, and multi-row differential array folding.
-4. **P4 (`p4_placement.py`, `p4_semantic.py`, `p4_hierarchical.py`, `p4_cmos_comb.py`, `p4_orient.py`)**: Causal DAG / CMOS combinational / hierarchical / `semantic-layout-plan-v1..v3` placement with declarative `density` presets, progressive override legalizer, side-docking for dummy/tap devices, and orientation optimization.
+4. **P4 (`p4_placement.py`, `p4_hierarchical.py`, `p4_cmos_comb.py`, `p4_orient.py`)**: Causal DAG / CMOS combinational / hierarchical placement with optional zero-coordinate `SemanticHints` stage-band spacing (`semantics_bridge.py`), side-docking for dummy/tap devices, and orientation optimization.
 5. **P6 (`p6_closure.py`, `p6_ports.py`, `p6_tension.py`, `p6_svg_emit.py`)**: 3-tier CMOS visual net stratification (Tier-1 signal wires, Tier-2 local pin micro-tie L-hooks retaining nearest-neighbor endpoints, and Tier-3 substrate/well/clock stubs compatible with folded arrays while protecting vector bus signals), feedback corridor closure, VDD-label-safe routing, port-badge placement, and SVG wire emission.
 6. **P7 (`p7_annotate.py`)**: Single-pass SVG assembly (`_build_svg`), label collision reflow, and in-place header score patching (`_patch_header_score`).
 
-Shared netlist/geometry queries live in `layer_b/netlist_query.py`, coordinate-free semantic plan parsing/serialization/rulebooks live in `semantic_plan.py`, `semantic_plan_io.py`, and `rulebook.py`, and optional `cktir.semantics` seeding lives in `semantics_bridge.py`.
+Shared netlist/geometry queries live in `layer_b/netlist_query.py`, and optional zero-coordinate `cktir.semantics` seeding (`SemanticHints`) lives in `layer_b/semantics_bridge.py`.
 
 ## Layer C — Discrete Optimization & Negotiated Routing (`src/cktir_flow/layer_c/`)
 
@@ -54,3 +54,19 @@ Shared netlist/geometry queries live in `layer_b/netlist_query.py`, coordinate-f
 
 - Supports hierarchical `module.instances` (`resolve_subckt_geometry`) and folded `DeviceArray`/`InstanceArray`/`PortBus` parity with `(f"inst:{ref}", pin)` `pin_coords` for `audit_svg_connectivity`.
 - Exposes zero-dependency stdlib JSON-RPC 2.0 Stdio MCP server (`mcp_server.py`, `serve_stdio`, `cktir-flow mcp`).
+
+## Dual-Engine (`P1–P7` vs. `sketch/`) & Dual-MCP Boundary & Convergence Policy
+
+| Dimension | `P1–P7` Pipeline (`layer_a`–`layer_d`) | Relational Sketch Micro-Kernel (`sketch/`) |
+| :--- | :--- | :--- |
+| **Default Entry Points** | `cktir render --compiler flow`, `cktir-flow render`, `FlowSchematicCompiler.compile()` / `compile_geometry()` | `cktir-flow render --sketch` / `--geom` / `--save-lock`, `scripts/synthesize_sketch.py`, `cktir-flow mcp` |
+| **Coordinate Lattice** | $\Lambda = 20\mathbb{Z}^2$ (`GRID_UNIT = 20`), `ModuleGeometryPlan v1` | $\Lambda = 10\mathbb{Z}^2$ exact-on-lattice symbols, `SketchGeometryLock` (`*.geom.json`, `<20ms` re-render) |
+| **Primary Role** | Zero-LLM deterministic compiler, 20-module `cktir.semantics` ratchet, and multi-EDA geometry handoff (`cktir-eda`) | LLM/agent-driven declarative relational placement (`SketchSpec`), constructive SVS guard, and iterative refinement |
+| **Convergence Freeze** | Scope-frozen on topology heuristics (`ALLOWED_P4_MODULES`); maintained for hard-gate/SVS reliability | New compiler feature expansion across both engines is frozen pending empirical `PR-C3` visual sign-off defect clusters |
+
+### Dual-MCP Tool Ownership Split
+
+| Server | Command | Owned Scope |
+| :--- | :--- | :--- |
+| **Host IR & Simulation MCP** | `cktir mcp` (`why250/cktir`) | Circuit IR authoring, ERC, `ngspice`/`Xyce` simulation, PVT/MC sizing, SVS, and single-shot `cktir_render_svg` |
+| **Schematic Sketch MCP** | `cktir-flow mcp` (`src/cktir_flow/sketch/mcp_server.py`) | Strictly the 6 stateful schematic-canvas tools (`load_circuit`, `compile_and_guard`, `move_labels`, `render_svg`, `save_lockfile`, `get_prompt_contract`) for iterative layout refinement |
