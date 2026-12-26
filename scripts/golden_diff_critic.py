@@ -30,7 +30,6 @@ from _common import (
     make_multimodal_transport as _common_make_multimodal_transport,
 )
 from cktir_flow import FlowSchematicCompiler
-from cktir_flow.layer_b.snapshot import PassSnapshot
 from cktir_flow.layer_d import (
     DEFAULT_CALIBRATION_WEIGHTS,
     evaluate_calibration_pairs,
@@ -140,7 +139,7 @@ def _load_plan_for_circuit(
     return None
 
 
-def _hotspots_from_snapshot(snap: PassSnapshot, *, grid_unit: int) -> list[dict[str, float | int]]:
+def _hotspots_from_snapshot(snap: Any, *, grid_unit: int) -> list[dict[str, float | int]]:
     step = float(grid_unit)
     return [
         {
