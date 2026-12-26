@@ -1,0 +1,753 @@
+{
+  "module_name": "vco5g_lc_div2_oct_pdk",
+  "grid_step": 10,
+  "geometry_plan_version": 2,
+  "elements": [
+    {
+      "ref": "Xcore",
+      "kind": "subckt",
+      "x": 250,
+      "y": 270,
+      "orient": "R0",
+      "pins": [
+        [
+          "vctrl",
+          [
+            210,
+            230
+          ]
+        ],
+        [
+          "b0",
+          [
+            210,
+            250
+          ]
+        ],
+        [
+          "b1",
+          [
+            210,
+            270
+          ]
+        ],
+        [
+          "b2",
+          [
+            210,
+            290
+          ]
+        ],
+        [
+          "b3",
+          [
+            210,
+            310
+          ]
+        ],
+        [
+          "vp",
+          [
+            290,
+            260
+          ]
+        ],
+        [
+          "vn",
+          [
+            290,
+            280
+          ]
+        ],
+        [
+          "vdd",
+          [
+            250,
+            210
+          ]
+        ],
+        [
+          "vss",
+          [
+            250,
+            330
+          ]
+        ]
+      ],
+      "keepout": [
+        210,
+        210,
+        290,
+        330
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": true,
+      "module_name": "vco5g_lc_core_oct_pdk",
+      "pin_sides": [
+        [
+          "vctrl",
+          "left"
+        ],
+        [
+          "b0",
+          "left"
+        ],
+        [
+          "b1",
+          "left"
+        ],
+        [
+          "b2",
+          "left"
+        ],
+        [
+          "b3",
+          "left"
+        ],
+        [
+          "vp",
+          "right"
+        ],
+        [
+          "vn",
+          "right"
+        ],
+        [
+          "vdd",
+          "top"
+        ],
+        [
+          "vss",
+          "bottom"
+        ]
+      ],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xdiv2",
+      "kind": "subckt",
+      "x": 470,
+      "y": 270,
+      "orient": "R0",
+      "pins": [
+        [
+          "clkp",
+          [
+            430,
+            260
+          ]
+        ],
+        [
+          "clkn",
+          [
+            430,
+            280
+          ]
+        ],
+        [
+          "ip",
+          [
+            510,
+            240
+          ]
+        ],
+        [
+          "in",
+          [
+            510,
+            260
+          ]
+        ],
+        [
+          "qp",
+          [
+            510,
+            280
+          ]
+        ],
+        [
+          "qn",
+          [
+            510,
+            300
+          ]
+        ],
+        [
+          "vdd",
+          [
+            470,
+            220
+          ]
+        ],
+        [
+          "vss",
+          [
+            470,
+            320
+          ]
+        ]
+      ],
+      "keepout": [
+        430,
+        220,
+        510,
+        320
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": true,
+      "module_name": "vco5g_oct_div2_quad",
+      "pin_sides": [
+        [
+          "clkp",
+          "left"
+        ],
+        [
+          "clkn",
+          "left"
+        ],
+        [
+          "ip",
+          "right"
+        ],
+        [
+          "in",
+          "right"
+        ],
+        [
+          "qp",
+          "right"
+        ],
+        [
+          "qn",
+          "right"
+        ],
+        [
+          "vdd",
+          "top"
+        ],
+        [
+          "vss",
+          "bottom"
+        ]
+      ],
+      "symbol_hint": "box"
+    }
+  ],
+  "wires": [
+    [
+      "vdd",
+      [
+        [
+          160,
+          180,
+          560,
+          180
+        ],
+        [
+          250,
+          210,
+          250,
+          180
+        ],
+        [
+          470,
+          220,
+          470,
+          180
+        ]
+      ]
+    ],
+    [
+      "vss",
+      [
+        [
+          160,
+          360,
+          560,
+          360
+        ],
+        [
+          250,
+          330,
+          250,
+          360
+        ],
+        [
+          470,
+          320,
+          470,
+          360
+        ]
+      ]
+    ]
+  ],
+  "junctions": [
+    [
+      "vdd",
+      [
+        250,
+        180
+      ]
+    ],
+    [
+      "vdd",
+      [
+        470,
+        180
+      ]
+    ],
+    [
+      "vss",
+      [
+        250,
+        360
+      ]
+    ],
+    [
+      "vss",
+      [
+        470,
+        360
+      ]
+    ]
+  ],
+  "stubs": [
+    [
+      "vctrl",
+      [
+        210,
+        230
+      ],
+      [
+        190,
+        230
+      ]
+    ],
+    [
+      "b0",
+      [
+        210,
+        250
+      ],
+      [
+        190,
+        250
+      ]
+    ],
+    [
+      "b1",
+      [
+        210,
+        270
+      ],
+      [
+        190,
+        270
+      ]
+    ],
+    [
+      "b2",
+      [
+        210,
+        290
+      ],
+      [
+        190,
+        290
+      ]
+    ],
+    [
+      "b3",
+      [
+        210,
+        310
+      ],
+      [
+        190,
+        310
+      ]
+    ],
+    [
+      "vp",
+      [
+        290,
+        260
+      ],
+      [
+        310,
+        260
+      ]
+    ],
+    [
+      "vn",
+      [
+        290,
+        280
+      ],
+      [
+        310,
+        280
+      ]
+    ],
+    [
+      "vp",
+      [
+        430,
+        260
+      ],
+      [
+        410,
+        260
+      ]
+    ],
+    [
+      "vn",
+      [
+        430,
+        280
+      ],
+      [
+        410,
+        280
+      ]
+    ],
+    [
+      "ip",
+      [
+        510,
+        240
+      ],
+      [
+        530,
+        240
+      ]
+    ],
+    [
+      "in",
+      [
+        510,
+        260
+      ],
+      [
+        530,
+        260
+      ]
+    ],
+    [
+      "qp",
+      [
+        510,
+        280
+      ],
+      [
+        530,
+        280
+      ]
+    ],
+    [
+      "qn",
+      [
+        510,
+        300
+      ],
+      [
+        530,
+        300
+      ]
+    ]
+  ],
+  "rails": [
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 180,
+      "x_span": [
+        160,
+        560
+      ],
+      "marker_x": 470,
+      "taps": [
+        [
+          "Xcore",
+          "vdd"
+        ],
+        [
+          "Xdiv2",
+          "vdd"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 360,
+      "x_span": [
+        160,
+        560
+      ],
+      "marker_x": 470,
+      "taps": [
+        [
+          "Xcore",
+          "vss"
+        ],
+        [
+          "Xdiv2",
+          "vss"
+        ]
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "owner": "Xcore",
+      "text": "Xcore",
+      "role": "device",
+      "x": 232,
+      "y": 204,
+      "anchor": "middle",
+      "bbox": [
+        220,
+        192,
+        244,
+        209
+      ]
+    },
+    {
+      "owner": "Xdiv2",
+      "text": "Xdiv2",
+      "role": "device",
+      "x": 452,
+      "y": 214,
+      "anchor": "middle",
+      "bbox": [
+        440,
+        202,
+        464,
+        219
+      ]
+    },
+    {
+      "owner": "stub:0",
+      "text": "vctrl",
+      "role": "net",
+      "x": 182,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        157,
+        222,
+        182,
+        239
+      ]
+    },
+    {
+      "owner": "stub:1",
+      "text": "b0",
+      "role": "net",
+      "x": 182,
+      "y": 254,
+      "anchor": "end",
+      "bbox": [
+        167,
+        242,
+        182,
+        259
+      ]
+    },
+    {
+      "owner": "stub:2",
+      "text": "b1",
+      "role": "net",
+      "x": 182,
+      "y": 274,
+      "anchor": "end",
+      "bbox": [
+        170,
+        262,
+        182,
+        279
+      ]
+    },
+    {
+      "owner": "stub:3",
+      "text": "b2",
+      "role": "net",
+      "x": 182,
+      "y": 294,
+      "anchor": "end",
+      "bbox": [
+        167,
+        282,
+        182,
+        299
+      ]
+    },
+    {
+      "owner": "stub:4",
+      "text": "b3",
+      "role": "net",
+      "x": 182,
+      "y": 314,
+      "anchor": "end",
+      "bbox": [
+        167,
+        302,
+        182,
+        319
+      ]
+    },
+    {
+      "owner": "stub:5",
+      "text": "vp",
+      "role": "net",
+      "x": 318,
+      "y": 264,
+      "anchor": "start",
+      "bbox": [
+        318,
+        252,
+        333,
+        269
+      ]
+    },
+    {
+      "owner": "stub:6",
+      "text": "vn",
+      "role": "net",
+      "x": 318,
+      "y": 284,
+      "anchor": "start",
+      "bbox": [
+        318,
+        272,
+        333,
+        289
+      ]
+    },
+    {
+      "owner": "stub:7",
+      "text": "vp",
+      "role": "net",
+      "x": 402,
+      "y": 264,
+      "anchor": "end",
+      "bbox": [
+        387,
+        252,
+        402,
+        269
+      ]
+    },
+    {
+      "owner": "stub:8",
+      "text": "vn",
+      "role": "net",
+      "x": 402,
+      "y": 284,
+      "anchor": "end",
+      "bbox": [
+        387,
+        272,
+        402,
+        289
+      ]
+    },
+    {
+      "owner": "stub:9",
+      "text": "ip",
+      "role": "net",
+      "x": 538,
+      "y": 244,
+      "anchor": "start",
+      "bbox": [
+        538,
+        232,
+        550,
+        249
+      ]
+    },
+    {
+      "owner": "stub:10",
+      "text": "in",
+      "role": "net",
+      "x": 538,
+      "y": 264,
+      "anchor": "start",
+      "bbox": [
+        538,
+        252,
+        550,
+        269
+      ]
+    },
+    {
+      "owner": "stub:11",
+      "text": "qp",
+      "role": "net",
+      "x": 538,
+      "y": 284,
+      "anchor": "start",
+      "bbox": [
+        538,
+        272,
+        554,
+        289
+      ]
+    },
+    {
+      "owner": "stub:12",
+      "text": "qn",
+      "role": "net",
+      "x": 538,
+      "y": 304,
+      "anchor": "start",
+      "bbox": [
+        538,
+        292,
+        554,
+        309
+      ]
+    },
+    {
+      "owner": "rail:0",
+      "text": "vdd",
+      "role": "power",
+      "x": 568,
+      "y": 184,
+      "anchor": "start",
+      "bbox": [
+        568,
+        172,
+        588,
+        189
+      ]
+    }
+  ],
+  "implicit_ties": [],
+  "viewbox": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "markers": [],
+  "route_labels": [],
+  "stub_port_circles": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true
+  ]
+}

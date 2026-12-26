@@ -1,0 +1,9983 @@
+{
+  "module_name": "cp_5g_prog_pdk",
+  "grid_step": 10,
+  "geometry_plan_version": 2,
+  "elements": [
+    {
+      "ref": "Xg_dn_pa",
+      "kind": "pmos",
+      "x": 230,
+      "y": 230,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            240,
+            210
+          ]
+        ],
+        [
+          "G",
+          [
+            210,
+            230
+          ]
+        ],
+        [
+          "D",
+          [
+            240,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        210,
+        210,
+        246,
+        250
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_dnb_pa",
+      "kind": "pmos",
+      "x": 410,
+      "y": 230,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            420,
+            210
+          ]
+        ],
+        [
+          "G",
+          [
+            390,
+            230
+          ]
+        ],
+        [
+          "D",
+          [
+            420,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        390,
+        210,
+        426,
+        250
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_dnb_pb",
+      "kind": "pmos",
+      "x": 590,
+      "y": 230,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            600,
+            210
+          ]
+        ],
+        [
+          "G",
+          [
+            570,
+            230
+          ]
+        ],
+        [
+          "D",
+          [
+            600,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        570,
+        210,
+        606,
+        250
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_up_pa",
+      "kind": "pmos",
+      "x": 770,
+      "y": 230,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            780,
+            210
+          ]
+        ],
+        [
+          "G",
+          [
+            750,
+            230
+          ]
+        ],
+        [
+          "D",
+          [
+            780,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        750,
+        210,
+        786,
+        250
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_upb_pa",
+      "kind": "pmos",
+      "x": 950,
+      "y": 230,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            960,
+            210
+          ]
+        ],
+        [
+          "G",
+          [
+            930,
+            230
+          ]
+        ],
+        [
+          "D",
+          [
+            960,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        930,
+        210,
+        966,
+        250
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_upb_pb",
+      "kind": "pmos",
+      "x": 1130,
+      "y": 230,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1140,
+            210
+          ]
+        ],
+        [
+          "G",
+          [
+            1110,
+            230
+          ]
+        ],
+        [
+          "D",
+          [
+            1140,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        1110,
+        210,
+        1146,
+        250
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xicpen_p",
+      "kind": "pmos",
+      "x": 1310,
+      "y": 230,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1320,
+            210
+          ]
+        ],
+        [
+          "G",
+          [
+            1290,
+            230
+          ]
+        ],
+        [
+          "D",
+          [
+            1320,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        1290,
+        210,
+        1326,
+        250
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xisel0_p",
+      "kind": "pmos",
+      "x": 1490,
+      "y": 230,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1500,
+            210
+          ]
+        ],
+        [
+          "G",
+          [
+            1470,
+            230
+          ]
+        ],
+        [
+          "D",
+          [
+            1500,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        1470,
+        210,
+        1506,
+        250
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xisel1_p",
+      "kind": "pmos",
+      "x": 1670,
+      "y": 230,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1680,
+            210
+          ]
+        ],
+        [
+          "G",
+          [
+            1650,
+            230
+          ]
+        ],
+        [
+          "D",
+          [
+            1680,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        1650,
+        210,
+        1686,
+        250
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xps0",
+      "kind": "pmos",
+      "x": 1850,
+      "y": 230,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1860,
+            210
+          ]
+        ],
+        [
+          "G",
+          [
+            1830,
+            230
+          ]
+        ],
+        [
+          "D",
+          [
+            1860,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        1830,
+        210,
+        1866,
+        250
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xps1",
+      "kind": "pmos",
+      "x": 2030,
+      "y": 230,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            2040,
+            210
+          ]
+        ],
+        [
+          "G",
+          [
+            2010,
+            230
+          ]
+        ],
+        [
+          "D",
+          [
+            2040,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        2010,
+        210,
+        2046,
+        250
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xps2",
+      "kind": "pmos",
+      "x": 230,
+      "y": 410,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            240,
+            390
+          ]
+        ],
+        [
+          "G",
+          [
+            210,
+            410
+          ]
+        ],
+        [
+          "D",
+          [
+            240,
+            430
+          ]
+        ]
+      ],
+      "keepout": [
+        210,
+        390,
+        246,
+        430
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs1_ngp",
+      "kind": "pmos",
+      "x": 410,
+      "y": 410,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            420,
+            390
+          ]
+        ],
+        [
+          "G",
+          [
+            390,
+            410
+          ]
+        ],
+        [
+          "D",
+          [
+            420,
+            430
+          ]
+        ]
+      ],
+      "keepout": [
+        390,
+        390,
+        426,
+        430
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs1_pgo",
+      "kind": "pmos",
+      "x": 590,
+      "y": 410,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            600,
+            390
+          ]
+        ],
+        [
+          "G",
+          [
+            570,
+            410
+          ]
+        ],
+        [
+          "D",
+          [
+            600,
+            430
+          ]
+        ]
+      ],
+      "keepout": [
+        570,
+        390,
+        606,
+        430
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs2_ngp",
+      "kind": "pmos",
+      "x": 770,
+      "y": 410,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            780,
+            390
+          ]
+        ],
+        [
+          "G",
+          [
+            750,
+            410
+          ]
+        ],
+        [
+          "D",
+          [
+            780,
+            430
+          ]
+        ]
+      ],
+      "keepout": [
+        750,
+        390,
+        786,
+        430
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs2_pgo",
+      "kind": "pmos",
+      "x": 950,
+      "y": 410,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            960,
+            390
+          ]
+        ],
+        [
+          "G",
+          [
+            930,
+            410
+          ]
+        ],
+        [
+          "D",
+          [
+            960,
+            430
+          ]
+        ]
+      ],
+      "keepout": [
+        930,
+        390,
+        966,
+        430
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xa",
+      "kind": "nmos",
+      "x": 1130,
+      "y": 410,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1140,
+            390
+          ]
+        ],
+        [
+          "G",
+          [
+            1110,
+            410
+          ]
+        ],
+        [
+          "S",
+          [
+            1140,
+            430
+          ]
+        ]
+      ],
+      "keepout": [
+        1110,
+        390,
+        1146,
+        430
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xbd_n",
+      "kind": "nmos",
+      "x": 1310,
+      "y": 410,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1320,
+            390
+          ]
+        ],
+        [
+          "G",
+          [
+            1290,
+            410
+          ]
+        ],
+        [
+          "S",
+          [
+            1320,
+            430
+          ]
+        ]
+      ],
+      "keepout": [
+        1290,
+        390,
+        1326,
+        430
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_dn_na",
+      "kind": "nmos",
+      "x": 1490,
+      "y": 410,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1500,
+            390
+          ]
+        ],
+        [
+          "G",
+          [
+            1470,
+            410
+          ]
+        ],
+        [
+          "S",
+          [
+            1500,
+            430
+          ]
+        ]
+      ],
+      "keepout": [
+        1470,
+        390,
+        1506,
+        430
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_dnb_na",
+      "kind": "nmos",
+      "x": 1670,
+      "y": 410,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1680,
+            390
+          ]
+        ],
+        [
+          "G",
+          [
+            1650,
+            410
+          ]
+        ],
+        [
+          "S",
+          [
+            1680,
+            430
+          ]
+        ]
+      ],
+      "keepout": [
+        1650,
+        390,
+        1686,
+        430
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_dnb_nb",
+      "kind": "nmos",
+      "x": 1850,
+      "y": 410,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1860,
+            390
+          ]
+        ],
+        [
+          "G",
+          [
+            1830,
+            410
+          ]
+        ],
+        [
+          "S",
+          [
+            1860,
+            430
+          ]
+        ]
+      ],
+      "keepout": [
+        1830,
+        390,
+        1866,
+        430
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_up_na",
+      "kind": "nmos",
+      "x": 2030,
+      "y": 410,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            2040,
+            390
+          ]
+        ],
+        [
+          "G",
+          [
+            2010,
+            410
+          ]
+        ],
+        [
+          "S",
+          [
+            2040,
+            430
+          ]
+        ]
+      ],
+      "keepout": [
+        2010,
+        390,
+        2046,
+        430
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_upb_na",
+      "kind": "nmos",
+      "x": 230,
+      "y": 590,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            240,
+            570
+          ]
+        ],
+        [
+          "G",
+          [
+            210,
+            590
+          ]
+        ],
+        [
+          "S",
+          [
+            240,
+            610
+          ]
+        ]
+      ],
+      "keepout": [
+        210,
+        570,
+        246,
+        610
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_upb_nb",
+      "kind": "nmos",
+      "x": 410,
+      "y": 590,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            420,
+            570
+          ]
+        ],
+        [
+          "G",
+          [
+            390,
+            590
+          ]
+        ],
+        [
+          "S",
+          [
+            420,
+            610
+          ]
+        ]
+      ],
+      "keepout": [
+        390,
+        570,
+        426,
+        610
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xicpen_n",
+      "kind": "nmos",
+      "x": 590,
+      "y": 590,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            600,
+            570
+          ]
+        ],
+        [
+          "G",
+          [
+            570,
+            590
+          ]
+        ],
+        [
+          "S",
+          [
+            600,
+            610
+          ]
+        ]
+      ],
+      "keepout": [
+        570,
+        570,
+        606,
+        610
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xisel0_n",
+      "kind": "nmos",
+      "x": 770,
+      "y": 590,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            780,
+            570
+          ]
+        ],
+        [
+          "G",
+          [
+            750,
+            590
+          ]
+        ],
+        [
+          "S",
+          [
+            780,
+            610
+          ]
+        ]
+      ],
+      "keepout": [
+        750,
+        570,
+        786,
+        610
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xisel1_n",
+      "kind": "nmos",
+      "x": 950,
+      "y": 590,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            960,
+            570
+          ]
+        ],
+        [
+          "G",
+          [
+            930,
+            590
+          ]
+        ],
+        [
+          "S",
+          [
+            960,
+            610
+          ]
+        ]
+      ],
+      "keepout": [
+        930,
+        570,
+        966,
+        610
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xn0",
+      "kind": "nmos",
+      "x": 1130,
+      "y": 590,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1140,
+            570
+          ]
+        ],
+        [
+          "G",
+          [
+            1110,
+            590
+          ]
+        ],
+        [
+          "S",
+          [
+            1140,
+            610
+          ]
+        ]
+      ],
+      "keepout": [
+        1110,
+        570,
+        1146,
+        610
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xnr",
+      "kind": "nmos",
+      "x": 1310,
+      "y": 590,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1320,
+            570
+          ]
+        ],
+        [
+          "G",
+          [
+            1290,
+            590
+          ]
+        ],
+        [
+          "S",
+          [
+            1320,
+            610
+          ]
+        ]
+      ],
+      "keepout": [
+        1290,
+        570,
+        1326,
+        610
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xns0",
+      "kind": "nmos",
+      "x": 1490,
+      "y": 590,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1500,
+            570
+          ]
+        ],
+        [
+          "G",
+          [
+            1470,
+            590
+          ]
+        ],
+        [
+          "S",
+          [
+            1500,
+            610
+          ]
+        ]
+      ],
+      "keepout": [
+        1470,
+        570,
+        1506,
+        610
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xns1",
+      "kind": "nmos",
+      "x": 1670,
+      "y": 590,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1680,
+            570
+          ]
+        ],
+        [
+          "G",
+          [
+            1650,
+            590
+          ]
+        ],
+        [
+          "S",
+          [
+            1680,
+            610
+          ]
+        ]
+      ],
+      "keepout": [
+        1650,
+        570,
+        1686,
+        610
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xns2",
+      "kind": "nmos",
+      "x": 1850,
+      "y": 590,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1860,
+            570
+          ]
+        ],
+        [
+          "G",
+          [
+            1830,
+            590
+          ]
+        ],
+        [
+          "S",
+          [
+            1860,
+            610
+          ]
+        ]
+      ],
+      "keepout": [
+        1830,
+        570,
+        1866,
+        610
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs1_ngn",
+      "kind": "nmos",
+      "x": 2030,
+      "y": 590,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            2040,
+            570
+          ]
+        ],
+        [
+          "G",
+          [
+            2010,
+            590
+          ]
+        ],
+        [
+          "S",
+          [
+            2040,
+            610
+          ]
+        ]
+      ],
+      "keepout": [
+        2010,
+        570,
+        2046,
+        610
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs1_pgn",
+      "kind": "nmos",
+      "x": 230,
+      "y": 770,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            240,
+            750
+          ]
+        ],
+        [
+          "G",
+          [
+            210,
+            770
+          ]
+        ],
+        [
+          "S",
+          [
+            240,
+            790
+          ]
+        ]
+      ],
+      "keepout": [
+        210,
+        750,
+        246,
+        790
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs2_ngn",
+      "kind": "nmos",
+      "x": 410,
+      "y": 770,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            420,
+            750
+          ]
+        ],
+        [
+          "G",
+          [
+            390,
+            770
+          ]
+        ],
+        [
+          "S",
+          [
+            420,
+            790
+          ]
+        ]
+      ],
+      "keepout": [
+        390,
+        750,
+        426,
+        790
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs2_pgn",
+      "kind": "nmos",
+      "x": 590,
+      "y": 770,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            600,
+            750
+          ]
+        ],
+        [
+          "G",
+          [
+            570,
+            770
+          ]
+        ],
+        [
+          "S",
+          [
+            600,
+            790
+          ]
+        ]
+      ],
+      "keepout": [
+        570,
+        750,
+        606,
+        790
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xsb",
+      "kind": "nmos",
+      "x": 770,
+      "y": 770,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            780,
+            750
+          ]
+        ],
+        [
+          "G",
+          [
+            750,
+            770
+          ]
+        ],
+        [
+          "S",
+          [
+            780,
+            790
+          ]
+        ]
+      ],
+      "keepout": [
+        750,
+        750,
+        786,
+        790
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xst",
+      "kind": "nmos",
+      "x": 950,
+      "y": 770,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            960,
+            750
+          ]
+        ],
+        [
+          "G",
+          [
+            930,
+            770
+          ]
+        ],
+        [
+          "S",
+          [
+            960,
+            790
+          ]
+        ]
+      ],
+      "keepout": [
+        930,
+        750,
+        966,
+        790
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xt",
+      "kind": "nmos",
+      "x": 1130,
+      "y": 770,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1140,
+            750
+          ]
+        ],
+        [
+          "G",
+          [
+            1110,
+            770
+          ]
+        ],
+        [
+          "S",
+          [
+            1140,
+            790
+          ]
+        ]
+      ],
+      "keepout": [
+        1110,
+        750,
+        1146,
+        790
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_dn_pb",
+      "kind": "pmos",
+      "x": 1310,
+      "y": 770,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1320,
+            750
+          ]
+        ],
+        [
+          "G",
+          [
+            1290,
+            770
+          ]
+        ],
+        [
+          "D",
+          [
+            1320,
+            790
+          ]
+        ]
+      ],
+      "keepout": [
+        1290,
+        750,
+        1326,
+        790
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_up_pb",
+      "kind": "pmos",
+      "x": 1490,
+      "y": 770,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1500,
+            750
+          ]
+        ],
+        [
+          "G",
+          [
+            1470,
+            770
+          ]
+        ],
+        [
+          "D",
+          [
+            1500,
+            790
+          ]
+        ]
+      ],
+      "keepout": [
+        1470,
+        750,
+        1506,
+        790
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xla",
+      "kind": "pmos",
+      "x": 1670,
+      "y": 770,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1680,
+            750
+          ]
+        ],
+        [
+          "G",
+          [
+            1650,
+            770
+          ]
+        ],
+        [
+          "D",
+          [
+            1680,
+            790
+          ]
+        ]
+      ],
+      "keepout": [
+        1650,
+        750,
+        1686,
+        790
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xlb",
+      "kind": "pmos",
+      "x": 1850,
+      "y": 770,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1860,
+            750
+          ]
+        ],
+        [
+          "G",
+          [
+            1830,
+            770
+          ]
+        ],
+        [
+          "D",
+          [
+            1860,
+            790
+          ]
+        ]
+      ],
+      "keepout": [
+        1830,
+        750,
+        1866,
+        790
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xp0",
+      "kind": "pmos",
+      "x": 2030,
+      "y": 770,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            2040,
+            750
+          ]
+        ],
+        [
+          "G",
+          [
+            2010,
+            770
+          ]
+        ],
+        [
+          "D",
+          [
+            2040,
+            790
+          ]
+        ]
+      ],
+      "keepout": [
+        2010,
+        750,
+        2046,
+        790
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xp1",
+      "kind": "pmos",
+      "x": 230,
+      "y": 950,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            240,
+            930
+          ]
+        ],
+        [
+          "G",
+          [
+            210,
+            950
+          ]
+        ],
+        [
+          "D",
+          [
+            240,
+            970
+          ]
+        ]
+      ],
+      "keepout": [
+        210,
+        930,
+        246,
+        970
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xp2",
+      "kind": "pmos",
+      "x": 410,
+      "y": 950,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            420,
+            930
+          ]
+        ],
+        [
+          "G",
+          [
+            390,
+            950
+          ]
+        ],
+        [
+          "D",
+          [
+            420,
+            970
+          ]
+        ]
+      ],
+      "keepout": [
+        390,
+        930,
+        426,
+        970
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xpd0",
+      "kind": "pmos",
+      "x": 590,
+      "y": 950,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            600,
+            930
+          ]
+        ],
+        [
+          "G",
+          [
+            570,
+            950
+          ]
+        ],
+        [
+          "D",
+          [
+            600,
+            970
+          ]
+        ]
+      ],
+      "keepout": [
+        570,
+        930,
+        606,
+        970
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xpd1",
+      "kind": "pmos",
+      "x": 770,
+      "y": 950,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            780,
+            930
+          ]
+        ],
+        [
+          "G",
+          [
+            750,
+            950
+          ]
+        ],
+        [
+          "D",
+          [
+            780,
+            970
+          ]
+        ]
+      ],
+      "keepout": [
+        750,
+        930,
+        786,
+        970
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xpd2",
+      "kind": "pmos",
+      "x": 950,
+      "y": 950,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            960,
+            930
+          ]
+        ],
+        [
+          "G",
+          [
+            930,
+            950
+          ]
+        ],
+        [
+          "D",
+          [
+            960,
+            970
+          ]
+        ]
+      ],
+      "keepout": [
+        930,
+        930,
+        966,
+        970
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xpr",
+      "kind": "pmos",
+      "x": 1130,
+      "y": 950,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1140,
+            930
+          ]
+        ],
+        [
+          "G",
+          [
+            1110,
+            950
+          ]
+        ],
+        [
+          "D",
+          [
+            1140,
+            970
+          ]
+        ]
+      ],
+      "keepout": [
+        1110,
+        930,
+        1146,
+        970
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs1_pgp",
+      "kind": "pmos",
+      "x": 1310,
+      "y": 950,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1320,
+            930
+          ]
+        ],
+        [
+          "G",
+          [
+            1290,
+            950
+          ]
+        ],
+        [
+          "D",
+          [
+            1320,
+            970
+          ]
+        ]
+      ],
+      "keepout": [
+        1290,
+        930,
+        1326,
+        970
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs2_pgp",
+      "kind": "pmos",
+      "x": 1490,
+      "y": 950,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1500,
+            930
+          ]
+        ],
+        [
+          "G",
+          [
+            1470,
+            950
+          ]
+        ],
+        [
+          "D",
+          [
+            1500,
+            970
+          ]
+        ]
+      ],
+      "keepout": [
+        1470,
+        930,
+        1506,
+        970
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xslb",
+      "kind": "pmos",
+      "x": 1670,
+      "y": 950,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1680,
+            930
+          ]
+        ],
+        [
+          "G",
+          [
+            1650,
+            950
+          ]
+        ],
+        [
+          "D",
+          [
+            1680,
+            970
+          ]
+        ]
+      ],
+      "keepout": [
+        1650,
+        930,
+        1686,
+        970
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xslc",
+      "kind": "pmos",
+      "x": 1850,
+      "y": 950,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            1860,
+            930
+          ]
+        ],
+        [
+          "G",
+          [
+            1830,
+            950
+          ]
+        ],
+        [
+          "D",
+          [
+            1860,
+            970
+          ]
+        ]
+      ],
+      "keepout": [
+        1830,
+        930,
+        1866,
+        970
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xsld",
+      "kind": "pmos",
+      "x": 2030,
+      "y": 950,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            2040,
+            930
+          ]
+        ],
+        [
+          "G",
+          [
+            2010,
+            950
+          ]
+        ],
+        [
+          "D",
+          [
+            2040,
+            970
+          ]
+        ]
+      ],
+      "keepout": [
+        2010,
+        930,
+        2046,
+        970
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xcsrv",
+      "kind": "cap",
+      "x": 230,
+      "y": 1130,
+      "orient": "R0",
+      "pins": [
+        [
+          "P",
+          [
+            230,
+            1110
+          ]
+        ],
+        [
+          "N",
+          [
+            230,
+            1150
+          ]
+        ]
+      ],
+      "keepout": [
+        222,
+        1110,
+        238,
+        1150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xb",
+      "kind": "nmos",
+      "x": 410,
+      "y": 1130,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            420,
+            1110
+          ]
+        ],
+        [
+          "G",
+          [
+            390,
+            1130
+          ]
+        ],
+        [
+          "S",
+          [
+            420,
+            1150
+          ]
+        ]
+      ],
+      "keepout": [
+        390,
+        1110,
+        426,
+        1150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_dn_nb",
+      "kind": "nmos",
+      "x": 590,
+      "y": 1130,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            600,
+            1110
+          ]
+        ],
+        [
+          "G",
+          [
+            570,
+            1130
+          ]
+        ],
+        [
+          "S",
+          [
+            600,
+            1150
+          ]
+        ]
+      ],
+      "keepout": [
+        570,
+        1110,
+        606,
+        1150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xg_up_nb",
+      "kind": "nmos",
+      "x": 770,
+      "y": 1130,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            780,
+            1110
+          ]
+        ],
+        [
+          "G",
+          [
+            750,
+            1130
+          ]
+        ],
+        [
+          "S",
+          [
+            780,
+            1150
+          ]
+        ]
+      ],
+      "keepout": [
+        750,
+        1110,
+        786,
+        1150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xn1",
+      "kind": "nmos",
+      "x": 950,
+      "y": 1130,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            960,
+            1110
+          ]
+        ],
+        [
+          "G",
+          [
+            930,
+            1130
+          ]
+        ],
+        [
+          "S",
+          [
+            960,
+            1150
+          ]
+        ]
+      ],
+      "keepout": [
+        930,
+        1110,
+        966,
+        1150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xn2",
+      "kind": "nmos",
+      "x": 1130,
+      "y": 1130,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1140,
+            1110
+          ]
+        ],
+        [
+          "G",
+          [
+            1110,
+            1130
+          ]
+        ],
+        [
+          "S",
+          [
+            1140,
+            1150
+          ]
+        ]
+      ],
+      "keepout": [
+        1110,
+        1110,
+        1146,
+        1150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xnd0",
+      "kind": "nmos",
+      "x": 1310,
+      "y": 1130,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1320,
+            1110
+          ]
+        ],
+        [
+          "G",
+          [
+            1290,
+            1130
+          ]
+        ],
+        [
+          "S",
+          [
+            1320,
+            1150
+          ]
+        ]
+      ],
+      "keepout": [
+        1290,
+        1110,
+        1326,
+        1150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xnd1",
+      "kind": "nmos",
+      "x": 1490,
+      "y": 1130,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1500,
+            1110
+          ]
+        ],
+        [
+          "G",
+          [
+            1470,
+            1130
+          ]
+        ],
+        [
+          "S",
+          [
+            1500,
+            1150
+          ]
+        ]
+      ],
+      "keepout": [
+        1470,
+        1110,
+        1506,
+        1150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xnd2",
+      "kind": "nmos",
+      "x": 1670,
+      "y": 1130,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1680,
+            1110
+          ]
+        ],
+        [
+          "G",
+          [
+            1650,
+            1130
+          ]
+        ],
+        [
+          "S",
+          [
+            1680,
+            1150
+          ]
+        ]
+      ],
+      "keepout": [
+        1650,
+        1110,
+        1686,
+        1150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xnsr",
+      "kind": "nmos",
+      "x": 1850,
+      "y": 1130,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1860,
+            1110
+          ]
+        ],
+        [
+          "G",
+          [
+            1830,
+            1130
+          ]
+        ],
+        [
+          "S",
+          [
+            1860,
+            1150
+          ]
+        ]
+      ],
+      "keepout": [
+        1830,
+        1110,
+        1866,
+        1150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs1_ngo",
+      "kind": "nmos",
+      "x": 2030,
+      "y": 1130,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            2040,
+            1110
+          ]
+        ],
+        [
+          "G",
+          [
+            2010,
+            1130
+          ]
+        ],
+        [
+          "S",
+          [
+            2040,
+            1150
+          ]
+        ]
+      ],
+      "keepout": [
+        2010,
+        1110,
+        2046,
+        1150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xs2_ngo",
+      "kind": "nmos",
+      "x": 230,
+      "y": 1310,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            240,
+            1290
+          ]
+        ],
+        [
+          "G",
+          [
+            210,
+            1310
+          ]
+        ],
+        [
+          "S",
+          [
+            240,
+            1330
+          ]
+        ]
+      ],
+      "keepout": [
+        210,
+        1290,
+        246,
+        1330
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xsa",
+      "kind": "nmos",
+      "x": 410,
+      "y": 1310,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            420,
+            1290
+          ]
+        ],
+        [
+          "G",
+          [
+            390,
+            1310
+          ]
+        ],
+        [
+          "S",
+          [
+            420,
+            1330
+          ]
+        ]
+      ],
+      "keepout": [
+        390,
+        1290,
+        426,
+        1330
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xsn2",
+      "kind": "nmos",
+      "x": 590,
+      "y": 1310,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            600,
+            1290
+          ]
+        ],
+        [
+          "G",
+          [
+            570,
+            1310
+          ]
+        ],
+        [
+          "S",
+          [
+            600,
+            1330
+          ]
+        ]
+      ],
+      "keepout": [
+        570,
+        1290,
+        606,
+        1330
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xpsr",
+      "kind": "pmos",
+      "x": 770,
+      "y": 1310,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            780,
+            1290
+          ]
+        ],
+        [
+          "G",
+          [
+            750,
+            1310
+          ]
+        ],
+        [
+          "D",
+          [
+            780,
+            1330
+          ]
+        ]
+      ],
+      "keepout": [
+        750,
+        1290,
+        786,
+        1330
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xsla",
+      "kind": "pmos",
+      "x": 950,
+      "y": 1310,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            960,
+            1290
+          ]
+        ],
+        [
+          "G",
+          [
+            930,
+            1310
+          ]
+        ],
+        [
+          "D",
+          [
+            960,
+            1330
+          ]
+        ]
+      ],
+      "keepout": [
+        930,
+        1290,
+        966,
+        1330
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xcdum",
+      "kind": "cap",
+      "x": 1130,
+      "y": 1310,
+      "orient": "R0",
+      "pins": [
+        [
+          "P",
+          [
+            1130,
+            1290
+          ]
+        ],
+        [
+          "N",
+          [
+            1130,
+            1330
+          ]
+        ]
+      ],
+      "keepout": [
+        1122,
+        1290,
+        1138,
+        1330
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xsn1",
+      "kind": "nmos",
+      "x": 1310,
+      "y": 1310,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            1320,
+            1290
+          ]
+        ],
+        [
+          "G",
+          [
+            1290,
+            1310
+          ]
+        ],
+        [
+          "S",
+          [
+            1320,
+            1330
+          ]
+        ]
+      ],
+      "keepout": [
+        1290,
+        1290,
+        1326,
+        1330
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    }
+  ],
+  "wires": [
+    [
+      "vdd",
+      [
+        [
+          160,
+          180,
+          2100,
+          180
+        ],
+        [
+          240,
+          210,
+          240,
+          180
+        ],
+        [
+          420,
+          210,
+          420,
+          180
+        ],
+        [
+          600,
+          210,
+          600,
+          180
+        ],
+        [
+          780,
+          210,
+          780,
+          180
+        ],
+        [
+          960,
+          210,
+          960,
+          180
+        ],
+        [
+          1140,
+          210,
+          1140,
+          180
+        ],
+        [
+          1320,
+          210,
+          1320,
+          180
+        ],
+        [
+          1500,
+          210,
+          1500,
+          180
+        ],
+        [
+          1680,
+          210,
+          1680,
+          180
+        ],
+        [
+          160,
+          360,
+          2100,
+          360
+        ],
+        [
+          600,
+          390,
+          600,
+          360
+        ],
+        [
+          960,
+          390,
+          960,
+          360
+        ],
+        [
+          160,
+          720,
+          2100,
+          720
+        ],
+        [
+          1680,
+          750,
+          1680,
+          720
+        ],
+        [
+          1860,
+          750,
+          1860,
+          720
+        ],
+        [
+          2040,
+          750,
+          2040,
+          720
+        ],
+        [
+          160,
+          900,
+          2100,
+          900
+        ],
+        [
+          240,
+          930,
+          240,
+          900
+        ],
+        [
+          420,
+          930,
+          420,
+          900
+        ],
+        [
+          1140,
+          930,
+          1140,
+          900
+        ],
+        [
+          1680,
+          930,
+          1680,
+          900
+        ],
+        [
+          1860,
+          930,
+          1860,
+          900
+        ],
+        [
+          2040,
+          930,
+          2040,
+          900
+        ],
+        [
+          160,
+          1260,
+          2100,
+          1260
+        ],
+        [
+          960,
+          1290,
+          960,
+          1260
+        ]
+      ]
+    ],
+    [
+      "vss",
+      [
+        [
+          160,
+          460,
+          2100,
+          460
+        ],
+        [
+          1320,
+          430,
+          1320,
+          460
+        ],
+        [
+          1500,
+          430,
+          1500,
+          460
+        ],
+        [
+          1860,
+          430,
+          1860,
+          460
+        ],
+        [
+          2040,
+          430,
+          2040,
+          460
+        ],
+        [
+          160,
+          640,
+          2100,
+          640
+        ],
+        [
+          420,
+          610,
+          420,
+          640
+        ],
+        [
+          600,
+          610,
+          600,
+          640
+        ],
+        [
+          780,
+          610,
+          780,
+          640
+        ],
+        [
+          960,
+          610,
+          960,
+          640
+        ],
+        [
+          1140,
+          610,
+          1140,
+          640
+        ],
+        [
+          1320,
+          610,
+          1320,
+          640
+        ],
+        [
+          160,
+          820,
+          2100,
+          820
+        ],
+        [
+          960,
+          790,
+          960,
+          820
+        ],
+        [
+          1140,
+          790,
+          1140,
+          820
+        ],
+        [
+          160,
+          1180,
+          2100,
+          1180
+        ],
+        [
+          600,
+          1150,
+          600,
+          1180
+        ],
+        [
+          780,
+          1150,
+          780,
+          1180
+        ],
+        [
+          960,
+          1150,
+          960,
+          1180
+        ],
+        [
+          1140,
+          1150,
+          1140,
+          1180
+        ],
+        [
+          2040,
+          1150,
+          2040,
+          1180
+        ],
+        [
+          160,
+          1360,
+          2100,
+          1360
+        ],
+        [
+          240,
+          1330,
+          240,
+          1360
+        ],
+        [
+          600,
+          1330,
+          600,
+          1360
+        ],
+        [
+          1130,
+          1330,
+          1130,
+          1360
+        ],
+        [
+          1320,
+          1330,
+          1320,
+          1360
+        ]
+      ]
+    ]
+  ],
+  "junctions": [
+    [
+      "vdd",
+      [
+        240,
+        180
+      ]
+    ],
+    [
+      "vdd",
+      [
+        240,
+        900
+      ]
+    ],
+    [
+      "vdd",
+      [
+        420,
+        180
+      ]
+    ],
+    [
+      "vdd",
+      [
+        420,
+        900
+      ]
+    ],
+    [
+      "vdd",
+      [
+        600,
+        180
+      ]
+    ],
+    [
+      "vdd",
+      [
+        600,
+        360
+      ]
+    ],
+    [
+      "vdd",
+      [
+        780,
+        180
+      ]
+    ],
+    [
+      "vdd",
+      [
+        960,
+        180
+      ]
+    ],
+    [
+      "vdd",
+      [
+        960,
+        360
+      ]
+    ],
+    [
+      "vdd",
+      [
+        960,
+        1260
+      ]
+    ],
+    [
+      "vdd",
+      [
+        1140,
+        180
+      ]
+    ],
+    [
+      "vdd",
+      [
+        1140,
+        900
+      ]
+    ],
+    [
+      "vdd",
+      [
+        1320,
+        180
+      ]
+    ],
+    [
+      "vdd",
+      [
+        1500,
+        180
+      ]
+    ],
+    [
+      "vdd",
+      [
+        1680,
+        180
+      ]
+    ],
+    [
+      "vdd",
+      [
+        1680,
+        720
+      ]
+    ],
+    [
+      "vdd",
+      [
+        1680,
+        900
+      ]
+    ],
+    [
+      "vdd",
+      [
+        1860,
+        720
+      ]
+    ],
+    [
+      "vdd",
+      [
+        1860,
+        900
+      ]
+    ],
+    [
+      "vdd",
+      [
+        2040,
+        720
+      ]
+    ],
+    [
+      "vdd",
+      [
+        2040,
+        900
+      ]
+    ],
+    [
+      "vss",
+      [
+        240,
+        1360
+      ]
+    ],
+    [
+      "vss",
+      [
+        420,
+        640
+      ]
+    ],
+    [
+      "vss",
+      [
+        600,
+        640
+      ]
+    ],
+    [
+      "vss",
+      [
+        600,
+        1180
+      ]
+    ],
+    [
+      "vss",
+      [
+        600,
+        1360
+      ]
+    ],
+    [
+      "vss",
+      [
+        780,
+        640
+      ]
+    ],
+    [
+      "vss",
+      [
+        780,
+        1180
+      ]
+    ],
+    [
+      "vss",
+      [
+        960,
+        640
+      ]
+    ],
+    [
+      "vss",
+      [
+        960,
+        820
+      ]
+    ],
+    [
+      "vss",
+      [
+        960,
+        1180
+      ]
+    ],
+    [
+      "vss",
+      [
+        1130,
+        1360
+      ]
+    ],
+    [
+      "vss",
+      [
+        1140,
+        640
+      ]
+    ],
+    [
+      "vss",
+      [
+        1140,
+        820
+      ]
+    ],
+    [
+      "vss",
+      [
+        1140,
+        1180
+      ]
+    ],
+    [
+      "vss",
+      [
+        1320,
+        460
+      ]
+    ],
+    [
+      "vss",
+      [
+        1320,
+        640
+      ]
+    ],
+    [
+      "vss",
+      [
+        1320,
+        1360
+      ]
+    ],
+    [
+      "vss",
+      [
+        1500,
+        460
+      ]
+    ],
+    [
+      "vss",
+      [
+        1860,
+        460
+      ]
+    ],
+    [
+      "vss",
+      [
+        2040,
+        460
+      ]
+    ],
+    [
+      "vss",
+      [
+        2040,
+        1180
+      ]
+    ]
+  ],
+  "stubs": [
+    [
+      "dn_b",
+      [
+        210,
+        230
+      ],
+      [
+        190,
+        230
+      ]
+    ],
+    [
+      "gdn2",
+      [
+        240,
+        250
+      ],
+      [
+        240,
+        270
+      ]
+    ],
+    [
+      "dn",
+      [
+        390,
+        230
+      ],
+      [
+        370,
+        230
+      ]
+    ],
+    [
+      "dn_en_b",
+      [
+        420,
+        250
+      ],
+      [
+        420,
+        270
+      ]
+    ],
+    [
+      "cp_en",
+      [
+        570,
+        230
+      ],
+      [
+        550,
+        230
+      ]
+    ],
+    [
+      "dn_en_b",
+      [
+        600,
+        250
+      ],
+      [
+        600,
+        270
+      ]
+    ],
+    [
+      "up_b",
+      [
+        750,
+        230
+      ],
+      [
+        730,
+        230
+      ]
+    ],
+    [
+      "gup2",
+      [
+        780,
+        250
+      ],
+      [
+        780,
+        270
+      ]
+    ],
+    [
+      "up",
+      [
+        930,
+        230
+      ],
+      [
+        910,
+        230
+      ]
+    ],
+    [
+      "up_en_b",
+      [
+        960,
+        250
+      ],
+      [
+        960,
+        270
+      ]
+    ],
+    [
+      "cp_en",
+      [
+        1110,
+        230
+      ],
+      [
+        1090,
+        230
+      ]
+    ],
+    [
+      "up_en_b",
+      [
+        1140,
+        250
+      ],
+      [
+        1140,
+        270
+      ]
+    ],
+    [
+      "cp_en",
+      [
+        1290,
+        230
+      ],
+      [
+        1270,
+        230
+      ]
+    ],
+    [
+      "cp_en_b",
+      [
+        1320,
+        250
+      ],
+      [
+        1320,
+        270
+      ]
+    ],
+    [
+      "icp_sel0",
+      [
+        1470,
+        230
+      ],
+      [
+        1450,
+        230
+      ]
+    ],
+    [
+      "sel0_b",
+      [
+        1500,
+        250
+      ],
+      [
+        1500,
+        270
+      ]
+    ],
+    [
+      "icp_sel1",
+      [
+        1650,
+        230
+      ],
+      [
+        1630,
+        230
+      ]
+    ],
+    [
+      "sel1_b",
+      [
+        1680,
+        250
+      ],
+      [
+        1680,
+        270
+      ]
+    ],
+    [
+      "ps0",
+      [
+        1860,
+        210
+      ],
+      [
+        1860,
+        190
+      ]
+    ],
+    [
+      "up_en_b",
+      [
+        1830,
+        230
+      ],
+      [
+        1810,
+        230
+      ]
+    ],
+    [
+      "vctrl",
+      [
+        1860,
+        250
+      ],
+      [
+        1860,
+        270
+      ]
+    ],
+    [
+      "ps1",
+      [
+        2040,
+        210
+      ],
+      [
+        2040,
+        190
+      ]
+    ],
+    [
+      "up_en_b",
+      [
+        2010,
+        230
+      ],
+      [
+        1990,
+        230
+      ]
+    ],
+    [
+      "vctrl",
+      [
+        2040,
+        250
+      ],
+      [
+        2040,
+        270
+      ]
+    ],
+    [
+      "ps2",
+      [
+        240,
+        390
+      ],
+      [
+        240,
+        370
+      ]
+    ],
+    [
+      "up_en_b",
+      [
+        210,
+        410
+      ],
+      [
+        190,
+        410
+      ]
+    ],
+    [
+      "vctrl",
+      [
+        240,
+        430
+      ],
+      [
+        240,
+        450
+      ]
+    ],
+    [
+      "gn1",
+      [
+        420,
+        390
+      ],
+      [
+        420,
+        370
+      ]
+    ],
+    [
+      "sel0_b",
+      [
+        390,
+        410
+      ],
+      [
+        370,
+        410
+      ]
+    ],
+    [
+      "ibias",
+      [
+        420,
+        430
+      ],
+      [
+        420,
+        450
+      ]
+    ],
+    [
+      "icp_sel0",
+      [
+        570,
+        410
+      ],
+      [
+        550,
+        410
+      ]
+    ],
+    [
+      "gp1",
+      [
+        600,
+        430
+      ],
+      [
+        600,
+        450
+      ]
+    ],
+    [
+      "gn2",
+      [
+        780,
+        390
+      ],
+      [
+        780,
+        370
+      ]
+    ],
+    [
+      "sel1_b",
+      [
+        750,
+        410
+      ],
+      [
+        730,
+        410
+      ]
+    ],
+    [
+      "ibias",
+      [
+        780,
+        430
+      ],
+      [
+        780,
+        450
+      ]
+    ],
+    [
+      "icp_sel1",
+      [
+        930,
+        410
+      ],
+      [
+        910,
+        410
+      ]
+    ],
+    [
+      "gp2",
+      [
+        960,
+        430
+      ],
+      [
+        960,
+        450
+      ]
+    ],
+    [
+      "da",
+      [
+        1140,
+        390
+      ],
+      [
+        1140,
+        370
+      ]
+    ],
+    [
+      "vctrl",
+      [
+        1110,
+        410
+      ],
+      [
+        1090,
+        410
+      ]
+    ],
+    [
+      "tail",
+      [
+        1140,
+        430
+      ],
+      [
+        1140,
+        450
+      ]
+    ],
+    [
+      "ibias",
+      [
+        1320,
+        390
+      ],
+      [
+        1320,
+        370
+      ]
+    ],
+    [
+      "ibias",
+      [
+        1290,
+        410
+      ],
+      [
+        1270,
+        410
+      ]
+    ],
+    [
+      "dn_en",
+      [
+        1500,
+        390
+      ],
+      [
+        1500,
+        370
+      ]
+    ],
+    [
+      "dn_b",
+      [
+        1470,
+        410
+      ],
+      [
+        1450,
+        410
+      ]
+    ],
+    [
+      "dn_en_b",
+      [
+        1680,
+        390
+      ],
+      [
+        1680,
+        370
+      ]
+    ],
+    [
+      "dn",
+      [
+        1650,
+        410
+      ],
+      [
+        1630,
+        410
+      ]
+    ],
+    [
+      "gdnm",
+      [
+        1680,
+        430
+      ],
+      [
+        1680,
+        450
+      ]
+    ],
+    [
+      "gdnm",
+      [
+        1860,
+        390
+      ],
+      [
+        1860,
+        370
+      ]
+    ],
+    [
+      "cp_en",
+      [
+        1830,
+        410
+      ],
+      [
+        1810,
+        410
+      ]
+    ],
+    [
+      "up_en",
+      [
+        2040,
+        390
+      ],
+      [
+        2040,
+        370
+      ]
+    ],
+    [
+      "up_b",
+      [
+        2010,
+        410
+      ],
+      [
+        1990,
+        410
+      ]
+    ],
+    [
+      "up_en_b",
+      [
+        240,
+        570
+      ],
+      [
+        240,
+        550
+      ]
+    ],
+    [
+      "up",
+      [
+        210,
+        590
+      ],
+      [
+        190,
+        590
+      ]
+    ],
+    [
+      "gupm",
+      [
+        240,
+        610
+      ],
+      [
+        240,
+        630
+      ]
+    ],
+    [
+      "gupm",
+      [
+        420,
+        570
+      ],
+      [
+        420,
+        550
+      ]
+    ],
+    [
+      "cp_en",
+      [
+        390,
+        590
+      ],
+      [
+        370,
+        590
+      ]
+    ],
+    [
+      "cp_en_b",
+      [
+        600,
+        570
+      ],
+      [
+        600,
+        550
+      ]
+    ],
+    [
+      "cp_en",
+      [
+        570,
+        590
+      ],
+      [
+        550,
+        590
+      ]
+    ],
+    [
+      "sel0_b",
+      [
+        780,
+        570
+      ],
+      [
+        780,
+        550
+      ]
+    ],
+    [
+      "icp_sel0",
+      [
+        750,
+        590
+      ],
+      [
+        730,
+        590
+      ]
+    ],
+    [
+      "sel1_b",
+      [
+        960,
+        570
+      ],
+      [
+        960,
+        550
+      ]
+    ],
+    [
+      "icp_sel1",
+      [
+        930,
+        590
+      ],
+      [
+        910,
+        590
+      ]
+    ],
+    [
+      "ns0",
+      [
+        1140,
+        570
+      ],
+      [
+        1140,
+        550
+      ]
+    ],
+    [
+      "ibias",
+      [
+        1110,
+        590
+      ],
+      [
+        1090,
+        590
+      ]
+    ],
+    [
+      "nsr",
+      [
+        1320,
+        570
+      ],
+      [
+        1320,
+        550
+      ]
+    ],
+    [
+      "ibias",
+      [
+        1290,
+        590
+      ],
+      [
+        1270,
+        590
+      ]
+    ],
+    [
+      "vctrl",
+      [
+        1500,
+        570
+      ],
+      [
+        1500,
+        550
+      ]
+    ],
+    [
+      "dn_en",
+      [
+        1470,
+        590
+      ],
+      [
+        1450,
+        590
+      ]
+    ],
+    [
+      "ns0",
+      [
+        1500,
+        610
+      ],
+      [
+        1500,
+        630
+      ]
+    ],
+    [
+      "vctrl",
+      [
+        1680,
+        570
+      ],
+      [
+        1680,
+        550
+      ]
+    ],
+    [
+      "dn_en",
+      [
+        1650,
+        590
+      ],
+      [
+        1630,
+        590
+      ]
+    ],
+    [
+      "ns1",
+      [
+        1680,
+        610
+      ],
+      [
+        1680,
+        630
+      ]
+    ],
+    [
+      "vctrl",
+      [
+        1860,
+        570
+      ],
+      [
+        1860,
+        550
+      ]
+    ],
+    [
+      "dn_en",
+      [
+        1830,
+        590
+      ],
+      [
+        1810,
+        590
+      ]
+    ],
+    [
+      "ns2",
+      [
+        1860,
+        610
+      ],
+      [
+        1860,
+        630
+      ]
+    ],
+    [
+      "ibias",
+      [
+        2040,
+        570
+      ],
+      [
+        2040,
+        550
+      ]
+    ],
+    [
+      "icp_sel0",
+      [
+        2010,
+        590
+      ],
+      [
+        1990,
+        590
+      ]
+    ],
+    [
+      "gn1",
+      [
+        2040,
+        610
+      ],
+      [
+        2040,
+        630
+      ]
+    ],
+    [
+      "vbp_srv",
+      [
+        240,
+        750
+      ],
+      [
+        240,
+        730
+      ]
+    ],
+    [
+      "icp_sel0",
+      [
+        210,
+        770
+      ],
+      [
+        190,
+        770
+      ]
+    ],
+    [
+      "gp1",
+      [
+        240,
+        790
+      ],
+      [
+        240,
+        810
+      ]
+    ],
+    [
+      "ibias",
+      [
+        420,
+        750
+      ],
+      [
+        420,
+        730
+      ]
+    ],
+    [
+      "icp_sel1",
+      [
+        390,
+        770
+      ],
+      [
+        370,
+        770
+      ]
+    ],
+    [
+      "gn2",
+      [
+        420,
+        790
+      ],
+      [
+        420,
+        810
+      ]
+    ],
+    [
+      "vbp_srv",
+      [
+        600,
+        750
+      ],
+      [
+        600,
+        730
+      ]
+    ],
+    [
+      "icp_sel1",
+      [
+        570,
+        770
+      ],
+      [
+        550,
+        770
+      ]
+    ],
+    [
+      "gp2",
+      [
+        600,
+        790
+      ],
+      [
+        600,
+        810
+      ]
+    ],
+    [
+      "sdb",
+      [
+        780,
+        750
+      ],
+      [
+        780,
+        730
+      ]
+    ],
+    [
+      "vctrl",
+      [
+        750,
+        770
+      ],
+      [
+        730,
+        770
+      ]
+    ],
+    [
+      "stail",
+      [
+        780,
+        790
+      ],
+      [
+        780,
+        810
+      ]
+    ],
+    [
+      "stail",
+      [
+        960,
+        750
+      ],
+      [
+        960,
+        730
+      ]
+    ],
+    [
+      "ibias",
+      [
+        930,
+        770
+      ],
+      [
+        910,
+        770
+      ]
+    ],
+    [
+      "tail",
+      [
+        1140,
+        750
+      ],
+      [
+        1140,
+        730
+      ]
+    ],
+    [
+      "ibias",
+      [
+        1110,
+        770
+      ],
+      [
+        1090,
+        770
+      ]
+    ],
+    [
+      "gdn2",
+      [
+        1320,
+        750
+      ],
+      [
+        1320,
+        730
+      ]
+    ],
+    [
+      "cp_en_b",
+      [
+        1290,
+        770
+      ],
+      [
+        1270,
+        770
+      ]
+    ],
+    [
+      "dn_en",
+      [
+        1320,
+        790
+      ],
+      [
+        1320,
+        810
+      ]
+    ],
+    [
+      "gup2",
+      [
+        1500,
+        750
+      ],
+      [
+        1500,
+        730
+      ]
+    ],
+    [
+      "cp_en_b",
+      [
+        1470,
+        770
+      ],
+      [
+        1450,
+        770
+      ]
+    ],
+    [
+      "up_en",
+      [
+        1500,
+        790
+      ],
+      [
+        1500,
+        810
+      ]
+    ],
+    [
+      "da",
+      [
+        1650,
+        770
+      ],
+      [
+        1630,
+        770
+      ]
+    ],
+    [
+      "da",
+      [
+        1680,
+        790
+      ],
+      [
+        1680,
+        810
+      ]
+    ],
+    [
+      "da",
+      [
+        1830,
+        770
+      ],
+      [
+        1810,
+        770
+      ]
+    ],
+    [
+      "dum",
+      [
+        1860,
+        790
+      ],
+      [
+        1860,
+        810
+      ]
+    ],
+    [
+      "vbp_srv",
+      [
+        2010,
+        770
+      ],
+      [
+        1990,
+        770
+      ]
+    ],
+    [
+      "ps0",
+      [
+        2040,
+        790
+      ],
+      [
+        2040,
+        810
+      ]
+    ],
+    [
+      "gp1",
+      [
+        210,
+        950
+      ],
+      [
+        190,
+        950
+      ]
+    ],
+    [
+      "ps1",
+      [
+        240,
+        970
+      ],
+      [
+        240,
+        990
+      ]
+    ],
+    [
+      "gp2",
+      [
+        390,
+        950
+      ],
+      [
+        370,
+        950
+      ]
+    ],
+    [
+      "ps2",
+      [
+        420,
+        970
+      ],
+      [
+        420,
+        990
+      ]
+    ],
+    [
+      "ps0",
+      [
+        600,
+        930
+      ],
+      [
+        600,
+        910
+      ]
+    ],
+    [
+      "up_en",
+      [
+        570,
+        950
+      ],
+      [
+        550,
+        950
+      ]
+    ],
+    [
+      "dum",
+      [
+        600,
+        970
+      ],
+      [
+        600,
+        990
+      ]
+    ],
+    [
+      "ps1",
+      [
+        780,
+        930
+      ],
+      [
+        780,
+        910
+      ]
+    ],
+    [
+      "up_en",
+      [
+        750,
+        950
+      ],
+      [
+        730,
+        950
+      ]
+    ],
+    [
+      "dum",
+      [
+        780,
+        970
+      ],
+      [
+        780,
+        990
+      ]
+    ],
+    [
+      "ps2",
+      [
+        960,
+        930
+      ],
+      [
+        960,
+        910
+      ]
+    ],
+    [
+      "up_en",
+      [
+        930,
+        950
+      ],
+      [
+        910,
+        950
+      ]
+    ],
+    [
+      "dum",
+      [
+        960,
+        970
+      ],
+      [
+        960,
+        990
+      ]
+    ],
+    [
+      "vbp_srv",
+      [
+        1110,
+        950
+      ],
+      [
+        1090,
+        950
+      ]
+    ],
+    [
+      "psr",
+      [
+        1140,
+        970
+      ],
+      [
+        1140,
+        990
+      ]
+    ],
+    [
+      "gp1",
+      [
+        1320,
+        930
+      ],
+      [
+        1320,
+        910
+      ]
+    ],
+    [
+      "sel0_b",
+      [
+        1290,
+        950
+      ],
+      [
+        1270,
+        950
+      ]
+    ],
+    [
+      "vbp_srv",
+      [
+        1320,
+        970
+      ],
+      [
+        1320,
+        990
+      ]
+    ],
+    [
+      "gp2",
+      [
+        1500,
+        930
+      ],
+      [
+        1500,
+        910
+      ]
+    ],
+    [
+      "sel1_b",
+      [
+        1470,
+        950
+      ],
+      [
+        1450,
+        950
+      ]
+    ],
+    [
+      "vbp_srv",
+      [
+        1500,
+        970
+      ],
+      [
+        1500,
+        990
+      ]
+    ],
+    [
+      "sdb",
+      [
+        1650,
+        950
+      ],
+      [
+        1630,
+        950
+      ]
+    ],
+    [
+      "sdb",
+      [
+        1680,
+        970
+      ],
+      [
+        1680,
+        990
+      ]
+    ],
+    [
+      "sda",
+      [
+        1830,
+        950
+      ],
+      [
+        1810,
+        950
+      ]
+    ],
+    [
+      "vbp_srv",
+      [
+        1860,
+        970
+      ],
+      [
+        1860,
+        990
+      ]
+    ],
+    [
+      "sdb",
+      [
+        2010,
+        950
+      ],
+      [
+        1990,
+        950
+      ]
+    ],
+    [
+      "snm",
+      [
+        2040,
+        970
+      ],
+      [
+        2040,
+        990
+      ]
+    ],
+    [
+      "vbp_srv",
+      [
+        230,
+        1110
+      ],
+      [
+        230,
+        1090
+      ]
+    ],
+    [
+      "rep",
+      [
+        230,
+        1150
+      ],
+      [
+        230,
+        1170
+      ]
+    ],
+    [
+      "dum",
+      [
+        420,
+        1110
+      ],
+      [
+        420,
+        1090
+      ]
+    ],
+    [
+      "dum",
+      [
+        390,
+        1130
+      ],
+      [
+        370,
+        1130
+      ]
+    ],
+    [
+      "tail",
+      [
+        420,
+        1150
+      ],
+      [
+        420,
+        1170
+      ]
+    ],
+    [
+      "dn_en",
+      [
+        600,
+        1110
+      ],
+      [
+        600,
+        1090
+      ]
+    ],
+    [
+      "cp_en_b",
+      [
+        570,
+        1130
+      ],
+      [
+        550,
+        1130
+      ]
+    ],
+    [
+      "up_en",
+      [
+        780,
+        1110
+      ],
+      [
+        780,
+        1090
+      ]
+    ],
+    [
+      "cp_en_b",
+      [
+        750,
+        1130
+      ],
+      [
+        730,
+        1130
+      ]
+    ],
+    [
+      "ns1",
+      [
+        960,
+        1110
+      ],
+      [
+        960,
+        1090
+      ]
+    ],
+    [
+      "gn1",
+      [
+        930,
+        1130
+      ],
+      [
+        910,
+        1130
+      ]
+    ],
+    [
+      "ns2",
+      [
+        1140,
+        1110
+      ],
+      [
+        1140,
+        1090
+      ]
+    ],
+    [
+      "gn2",
+      [
+        1110,
+        1130
+      ],
+      [
+        1090,
+        1130
+      ]
+    ],
+    [
+      "dum",
+      [
+        1320,
+        1110
+      ],
+      [
+        1320,
+        1090
+      ]
+    ],
+    [
+      "dn_en_b",
+      [
+        1290,
+        1130
+      ],
+      [
+        1270,
+        1130
+      ]
+    ],
+    [
+      "ns0",
+      [
+        1320,
+        1150
+      ],
+      [
+        1320,
+        1170
+      ]
+    ],
+    [
+      "dum",
+      [
+        1500,
+        1110
+      ],
+      [
+        1500,
+        1090
+      ]
+    ],
+    [
+      "dn_en_b",
+      [
+        1470,
+        1130
+      ],
+      [
+        1450,
+        1130
+      ]
+    ],
+    [
+      "ns1",
+      [
+        1500,
+        1150
+      ],
+      [
+        1500,
+        1170
+      ]
+    ],
+    [
+      "dum",
+      [
+        1680,
+        1110
+      ],
+      [
+        1680,
+        1090
+      ]
+    ],
+    [
+      "dn_en_b",
+      [
+        1650,
+        1130
+      ],
+      [
+        1630,
+        1130
+      ]
+    ],
+    [
+      "ns2",
+      [
+        1680,
+        1150
+      ],
+      [
+        1680,
+        1170
+      ]
+    ],
+    [
+      "rep",
+      [
+        1860,
+        1110
+      ],
+      [
+        1860,
+        1090
+      ]
+    ],
+    [
+      "nsr",
+      [
+        1860,
+        1150
+      ],
+      [
+        1860,
+        1170
+      ]
+    ],
+    [
+      "gn1",
+      [
+        2040,
+        1110
+      ],
+      [
+        2040,
+        1090
+      ]
+    ],
+    [
+      "sel0_b",
+      [
+        2010,
+        1130
+      ],
+      [
+        1990,
+        1130
+      ]
+    ],
+    [
+      "gn2",
+      [
+        240,
+        1290
+      ],
+      [
+        240,
+        1270
+      ]
+    ],
+    [
+      "sel1_b",
+      [
+        210,
+        1310
+      ],
+      [
+        190,
+        1310
+      ]
+    ],
+    [
+      "sda",
+      [
+        420,
+        1290
+      ],
+      [
+        420,
+        1270
+      ]
+    ],
+    [
+      "rep",
+      [
+        390,
+        1310
+      ],
+      [
+        370,
+        1310
+      ]
+    ],
+    [
+      "stail",
+      [
+        420,
+        1330
+      ],
+      [
+        420,
+        1350
+      ]
+    ],
+    [
+      "vbp_srv",
+      [
+        600,
+        1290
+      ],
+      [
+        600,
+        1270
+      ]
+    ],
+    [
+      "snm",
+      [
+        570,
+        1310
+      ],
+      [
+        550,
+        1310
+      ]
+    ],
+    [
+      "psr",
+      [
+        780,
+        1290
+      ],
+      [
+        780,
+        1270
+      ]
+    ],
+    [
+      "rep",
+      [
+        780,
+        1330
+      ],
+      [
+        780,
+        1350
+      ]
+    ],
+    [
+      "sda",
+      [
+        930,
+        1310
+      ],
+      [
+        910,
+        1310
+      ]
+    ],
+    [
+      "sda",
+      [
+        960,
+        1330
+      ],
+      [
+        960,
+        1350
+      ]
+    ],
+    [
+      "dum",
+      [
+        1130,
+        1290
+      ],
+      [
+        1130,
+        1270
+      ]
+    ],
+    [
+      "snm",
+      [
+        1320,
+        1290
+      ],
+      [
+        1320,
+        1270
+      ]
+    ],
+    [
+      "snm",
+      [
+        1290,
+        1310
+      ],
+      [
+        1270,
+        1310
+      ]
+    ]
+  ],
+  "rails": [
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 180,
+      "x_span": [
+        160,
+        2100
+      ],
+      "marker_x": 1130,
+      "taps": [
+        [
+          "Xg_dn_pa",
+          "S"
+        ],
+        [
+          "Xg_dnb_pa",
+          "S"
+        ],
+        [
+          "Xg_dnb_pb",
+          "S"
+        ],
+        [
+          "Xg_up_pa",
+          "S"
+        ],
+        [
+          "Xg_upb_pa",
+          "S"
+        ],
+        [
+          "Xg_upb_pb",
+          "S"
+        ],
+        [
+          "Xicpen_p",
+          "S"
+        ],
+        [
+          "Xisel0_p",
+          "S"
+        ],
+        [
+          "Xisel1_p",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 360,
+      "x_span": [
+        160,
+        2100
+      ],
+      "marker_x": 1130,
+      "taps": [
+        [
+          "Xs1_pgo",
+          "S"
+        ],
+        [
+          "Xs2_pgo",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 460,
+      "x_span": [
+        160,
+        2100
+      ],
+      "marker_x": 1130,
+      "taps": [
+        [
+          "Xbd_n",
+          "S"
+        ],
+        [
+          "Xg_dn_na",
+          "S"
+        ],
+        [
+          "Xg_dnb_nb",
+          "S"
+        ],
+        [
+          "Xg_up_na",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 640,
+      "x_span": [
+        160,
+        2100
+      ],
+      "marker_x": 1130,
+      "taps": [
+        [
+          "Xg_upb_nb",
+          "S"
+        ],
+        [
+          "Xicpen_n",
+          "S"
+        ],
+        [
+          "Xisel0_n",
+          "S"
+        ],
+        [
+          "Xisel1_n",
+          "S"
+        ],
+        [
+          "Xn0",
+          "S"
+        ],
+        [
+          "Xnr",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 720,
+      "x_span": [
+        160,
+        2100
+      ],
+      "marker_x": 1130,
+      "taps": [
+        [
+          "Xla",
+          "S"
+        ],
+        [
+          "Xlb",
+          "S"
+        ],
+        [
+          "Xp0",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 820,
+      "x_span": [
+        160,
+        2100
+      ],
+      "marker_x": 1130,
+      "taps": [
+        [
+          "Xst",
+          "S"
+        ],
+        [
+          "Xt",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 900,
+      "x_span": [
+        160,
+        2100
+      ],
+      "marker_x": 1130,
+      "taps": [
+        [
+          "Xp1",
+          "S"
+        ],
+        [
+          "Xp2",
+          "S"
+        ],
+        [
+          "Xpr",
+          "S"
+        ],
+        [
+          "Xslb",
+          "S"
+        ],
+        [
+          "Xslc",
+          "S"
+        ],
+        [
+          "Xsld",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 1180,
+      "x_span": [
+        160,
+        2100
+      ],
+      "marker_x": 1130,
+      "taps": [
+        [
+          "Xg_dn_nb",
+          "S"
+        ],
+        [
+          "Xg_up_nb",
+          "S"
+        ],
+        [
+          "Xn1",
+          "S"
+        ],
+        [
+          "Xn2",
+          "S"
+        ],
+        [
+          "Xs1_ngo",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 1260,
+      "x_span": [
+        160,
+        2100
+      ],
+      "marker_x": 1130,
+      "taps": [
+        [
+          "Xsla",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 1360,
+      "x_span": [
+        160,
+        2100
+      ],
+      "marker_x": 1130,
+      "taps": [
+        [
+          "Xs2_ngo",
+          "S"
+        ],
+        [
+          "Xsn2",
+          "S"
+        ],
+        [
+          "Xcdum",
+          "N"
+        ],
+        [
+          "Xsn1",
+          "S"
+        ]
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "owner": "Xg_dn_pa",
+      "text": "Xg_dn_pa",
+      "role": "device",
+      "x": 251,
+      "y": 234,
+      "anchor": "start",
+      "bbox": [
+        251,
+        222,
+        283,
+        239
+      ]
+    },
+    {
+      "owner": "Xg_dnb_pa",
+      "text": "Xg_dnb_pa",
+      "role": "device",
+      "x": 431,
+      "y": 234,
+      "anchor": "start",
+      "bbox": [
+        431,
+        222,
+        469,
+        239
+      ]
+    },
+    {
+      "owner": "Xg_dnb_pb",
+      "text": "Xg_dnb_pb",
+      "role": "device",
+      "x": 611,
+      "y": 234,
+      "anchor": "start",
+      "bbox": [
+        611,
+        222,
+        649,
+        239
+      ]
+    },
+    {
+      "owner": "Xg_up_pa",
+      "text": "Xg_up_pa",
+      "role": "device",
+      "x": 791,
+      "y": 234,
+      "anchor": "start",
+      "bbox": [
+        791,
+        222,
+        823,
+        239
+      ]
+    },
+    {
+      "owner": "Xg_upb_pa",
+      "text": "Xg_upb_pa",
+      "role": "device",
+      "x": 971,
+      "y": 234,
+      "anchor": "start",
+      "bbox": [
+        971,
+        222,
+        1009,
+        239
+      ]
+    },
+    {
+      "owner": "Xg_upb_pb",
+      "text": "Xg_upb_pb",
+      "role": "device",
+      "x": 1151,
+      "y": 234,
+      "anchor": "start",
+      "bbox": [
+        1151,
+        222,
+        1189,
+        239
+      ]
+    },
+    {
+      "owner": "Xicpen_p",
+      "text": "Xicpen_p",
+      "role": "device",
+      "x": 1331,
+      "y": 234,
+      "anchor": "start",
+      "bbox": [
+        1331,
+        222,
+        1374,
+        239
+      ]
+    },
+    {
+      "owner": "Xisel0_p",
+      "text": "Xisel0_p",
+      "role": "device",
+      "x": 1511,
+      "y": 234,
+      "anchor": "start",
+      "bbox": [
+        1511,
+        222,
+        1551,
+        239
+      ]
+    },
+    {
+      "owner": "Xisel1_p",
+      "text": "Xisel1_p",
+      "role": "device",
+      "x": 1691,
+      "y": 234,
+      "anchor": "start",
+      "bbox": [
+        1691,
+        222,
+        1728,
+        239
+      ]
+    },
+    {
+      "owner": "Xps0",
+      "text": "Xps0",
+      "role": "device",
+      "x": 1871,
+      "y": 234,
+      "anchor": "start",
+      "bbox": [
+        1871,
+        222,
+        1893,
+        239
+      ]
+    },
+    {
+      "owner": "Xps1",
+      "text": "Xps1",
+      "role": "device",
+      "x": 2051,
+      "y": 234,
+      "anchor": "start",
+      "bbox": [
+        2051,
+        222,
+        2071,
+        239
+      ]
+    },
+    {
+      "owner": "Xps2",
+      "text": "Xps2",
+      "role": "device",
+      "x": 251,
+      "y": 414,
+      "anchor": "start",
+      "bbox": [
+        251,
+        402,
+        273,
+        419
+      ]
+    },
+    {
+      "owner": "Xs1_ngp",
+      "text": "Xs1_ngp",
+      "role": "device",
+      "x": 431,
+      "y": 414,
+      "anchor": "start",
+      "bbox": [
+        431,
+        402,
+        462,
+        419
+      ]
+    },
+    {
+      "owner": "Xs1_pgo",
+      "text": "Xs1_pgo",
+      "role": "device",
+      "x": 611,
+      "y": 414,
+      "anchor": "start",
+      "bbox": [
+        611,
+        402,
+        642,
+        419
+      ]
+    },
+    {
+      "owner": "Xs2_ngp",
+      "text": "Xs2_ngp",
+      "role": "device",
+      "x": 791,
+      "y": 414,
+      "anchor": "start",
+      "bbox": [
+        791,
+        402,
+        825,
+        419
+      ]
+    },
+    {
+      "owner": "Xs2_pgo",
+      "text": "Xs2_pgo",
+      "role": "device",
+      "x": 971,
+      "y": 414,
+      "anchor": "start",
+      "bbox": [
+        971,
+        402,
+        1005,
+        419
+      ]
+    },
+    {
+      "owner": "Xa",
+      "text": "Xa",
+      "role": "device",
+      "x": 1151,
+      "y": 414,
+      "anchor": "start",
+      "bbox": [
+        1151,
+        402,
+        1159,
+        419
+      ]
+    },
+    {
+      "owner": "Xbd_n",
+      "text": "Xbd_n",
+      "role": "device",
+      "x": 1331,
+      "y": 414,
+      "anchor": "start",
+      "bbox": [
+        1331,
+        402,
+        1353,
+        419
+      ]
+    },
+    {
+      "owner": "Xg_dn_na",
+      "text": "Xg_dn_na",
+      "role": "device",
+      "x": 1511,
+      "y": 414,
+      "anchor": "start",
+      "bbox": [
+        1511,
+        402,
+        1543,
+        419
+      ]
+    },
+    {
+      "owner": "Xg_dnb_na",
+      "text": "Xg_dnb_na",
+      "role": "device",
+      "x": 1691,
+      "y": 414,
+      "anchor": "start",
+      "bbox": [
+        1691,
+        402,
+        1729,
+        419
+      ]
+    },
+    {
+      "owner": "Xg_dnb_nb",
+      "text": "Xg_dnb_nb",
+      "role": "device",
+      "x": 1871,
+      "y": 414,
+      "anchor": "start",
+      "bbox": [
+        1871,
+        402,
+        1909,
+        419
+      ]
+    },
+    {
+      "owner": "Xg_up_na",
+      "text": "Xg_up_na",
+      "role": "device",
+      "x": 2051,
+      "y": 414,
+      "anchor": "start",
+      "bbox": [
+        2051,
+        402,
+        2083,
+        419
+      ]
+    },
+    {
+      "owner": "Xg_upb_na",
+      "text": "Xg_upb_na",
+      "role": "device",
+      "x": 251,
+      "y": 594,
+      "anchor": "start",
+      "bbox": [
+        251,
+        582,
+        289,
+        599
+      ]
+    },
+    {
+      "owner": "Xg_upb_nb",
+      "text": "Xg_upb_nb",
+      "role": "device",
+      "x": 431,
+      "y": 594,
+      "anchor": "start",
+      "bbox": [
+        431,
+        582,
+        469,
+        599
+      ]
+    },
+    {
+      "owner": "Xicpen_n",
+      "text": "Xicpen_n",
+      "role": "device",
+      "x": 611,
+      "y": 594,
+      "anchor": "start",
+      "bbox": [
+        611,
+        582,
+        654,
+        599
+      ]
+    },
+    {
+      "owner": "Xisel0_n",
+      "text": "Xisel0_n",
+      "role": "device",
+      "x": 791,
+      "y": 594,
+      "anchor": "start",
+      "bbox": [
+        791,
+        582,
+        831,
+        599
+      ]
+    },
+    {
+      "owner": "Xisel1_n",
+      "text": "Xisel1_n",
+      "role": "device",
+      "x": 971,
+      "y": 594,
+      "anchor": "start",
+      "bbox": [
+        971,
+        582,
+        1008,
+        599
+      ]
+    },
+    {
+      "owner": "Xn0",
+      "text": "Xn0",
+      "role": "device",
+      "x": 1151,
+      "y": 594,
+      "anchor": "start",
+      "bbox": [
+        1151,
+        582,
+        1166,
+        599
+      ]
+    },
+    {
+      "owner": "Xnr",
+      "text": "Xnr",
+      "role": "device",
+      "x": 1331,
+      "y": 594,
+      "anchor": "start",
+      "bbox": [
+        1331,
+        582,
+        1344,
+        599
+      ]
+    },
+    {
+      "owner": "Xns0",
+      "text": "Xns0",
+      "role": "device",
+      "x": 1511,
+      "y": 594,
+      "anchor": "start",
+      "bbox": [
+        1511,
+        582,
+        1533,
+        599
+      ]
+    },
+    {
+      "owner": "Xns1",
+      "text": "Xns1",
+      "role": "device",
+      "x": 1691,
+      "y": 594,
+      "anchor": "start",
+      "bbox": [
+        1691,
+        582,
+        1711,
+        599
+      ]
+    },
+    {
+      "owner": "Xns2",
+      "text": "Xns2",
+      "role": "device",
+      "x": 1871,
+      "y": 594,
+      "anchor": "start",
+      "bbox": [
+        1871,
+        582,
+        1893,
+        599
+      ]
+    },
+    {
+      "owner": "Xs1_ngn",
+      "text": "Xs1_ngn",
+      "role": "device",
+      "x": 2051,
+      "y": 594,
+      "anchor": "start",
+      "bbox": [
+        2051,
+        582,
+        2082,
+        599
+      ]
+    },
+    {
+      "owner": "Xs1_pgn",
+      "text": "Xs1_pgn",
+      "role": "device",
+      "x": 251,
+      "y": 774,
+      "anchor": "start",
+      "bbox": [
+        251,
+        762,
+        282,
+        779
+      ]
+    },
+    {
+      "owner": "Xs2_ngn",
+      "text": "Xs2_ngn",
+      "role": "device",
+      "x": 431,
+      "y": 774,
+      "anchor": "start",
+      "bbox": [
+        431,
+        762,
+        465,
+        779
+      ]
+    },
+    {
+      "owner": "Xs2_pgn",
+      "text": "Xs2_pgn",
+      "role": "device",
+      "x": 611,
+      "y": 774,
+      "anchor": "start",
+      "bbox": [
+        611,
+        762,
+        645,
+        779
+      ]
+    },
+    {
+      "owner": "Xsb",
+      "text": "Xsb",
+      "role": "device",
+      "x": 791,
+      "y": 774,
+      "anchor": "start",
+      "bbox": [
+        791,
+        762,
+        807,
+        779
+      ]
+    },
+    {
+      "owner": "Xst",
+      "text": "Xst",
+      "role": "device",
+      "x": 971,
+      "y": 774,
+      "anchor": "start",
+      "bbox": [
+        971,
+        762,
+        984,
+        779
+      ]
+    },
+    {
+      "owner": "Xt",
+      "text": "Xt",
+      "role": "device",
+      "x": 1151,
+      "y": 774,
+      "anchor": "start",
+      "bbox": [
+        1151,
+        762,
+        1159,
+        779
+      ]
+    },
+    {
+      "owner": "Xg_dn_pb",
+      "text": "Xg_dn_pb",
+      "role": "device",
+      "x": 1331,
+      "y": 774,
+      "anchor": "start",
+      "bbox": [
+        1331,
+        762,
+        1363,
+        779
+      ]
+    },
+    {
+      "owner": "Xg_up_pb",
+      "text": "Xg_up_pb",
+      "role": "device",
+      "x": 1511,
+      "y": 774,
+      "anchor": "start",
+      "bbox": [
+        1511,
+        762,
+        1543,
+        779
+      ]
+    },
+    {
+      "owner": "Xla",
+      "text": "Xla",
+      "role": "device",
+      "x": 1691,
+      "y": 774,
+      "anchor": "start",
+      "bbox": [
+        1691,
+        762,
+        1703,
+        779
+      ]
+    },
+    {
+      "owner": "Xlb",
+      "text": "Xlb",
+      "role": "device",
+      "x": 1871,
+      "y": 774,
+      "anchor": "start",
+      "bbox": [
+        1871,
+        762,
+        1883,
+        779
+      ]
+    },
+    {
+      "owner": "Xp0",
+      "text": "Xp0",
+      "role": "device",
+      "x": 2051,
+      "y": 774,
+      "anchor": "start",
+      "bbox": [
+        2051,
+        762,
+        2066,
+        779
+      ]
+    },
+    {
+      "owner": "Xp1",
+      "text": "Xp1",
+      "role": "device",
+      "x": 251,
+      "y": 954,
+      "anchor": "start",
+      "bbox": [
+        251,
+        942,
+        263,
+        959
+      ]
+    },
+    {
+      "owner": "Xp2",
+      "text": "Xp2",
+      "role": "device",
+      "x": 431,
+      "y": 954,
+      "anchor": "start",
+      "bbox": [
+        431,
+        942,
+        446,
+        959
+      ]
+    },
+    {
+      "owner": "Xpd0",
+      "text": "Xpd0",
+      "role": "device",
+      "x": 611,
+      "y": 954,
+      "anchor": "start",
+      "bbox": [
+        611,
+        942,
+        633,
+        959
+      ]
+    },
+    {
+      "owner": "Xpd1",
+      "text": "Xpd1",
+      "role": "device",
+      "x": 791,
+      "y": 954,
+      "anchor": "start",
+      "bbox": [
+        791,
+        942,
+        811,
+        959
+      ]
+    },
+    {
+      "owner": "Xpd2",
+      "text": "Xpd2",
+      "role": "device",
+      "x": 971,
+      "y": 954,
+      "anchor": "start",
+      "bbox": [
+        971,
+        942,
+        993,
+        959
+      ]
+    },
+    {
+      "owner": "Xpr",
+      "text": "Xpr",
+      "role": "device",
+      "x": 1151,
+      "y": 954,
+      "anchor": "start",
+      "bbox": [
+        1151,
+        942,
+        1164,
+        959
+      ]
+    },
+    {
+      "owner": "Xs1_pgp",
+      "text": "Xs1_pgp",
+      "role": "device",
+      "x": 1331,
+      "y": 954,
+      "anchor": "start",
+      "bbox": [
+        1331,
+        942,
+        1362,
+        959
+      ]
+    },
+    {
+      "owner": "Xs2_pgp",
+      "text": "Xs2_pgp",
+      "role": "device",
+      "x": 1511,
+      "y": 954,
+      "anchor": "start",
+      "bbox": [
+        1511,
+        942,
+        1545,
+        959
+      ]
+    },
+    {
+      "owner": "Xslb",
+      "text": "Xslb",
+      "role": "device",
+      "x": 1691,
+      "y": 954,
+      "anchor": "start",
+      "bbox": [
+        1691,
+        942,
+        1712,
+        959
+      ]
+    },
+    {
+      "owner": "Xslc",
+      "text": "Xslc",
+      "role": "device",
+      "x": 1871,
+      "y": 954,
+      "anchor": "start",
+      "bbox": [
+        1871,
+        942,
+        1892,
+        959
+      ]
+    },
+    {
+      "owner": "Xsld",
+      "text": "Xsld",
+      "role": "device",
+      "x": 2051,
+      "y": 954,
+      "anchor": "start",
+      "bbox": [
+        2051,
+        942,
+        2072,
+        959
+      ]
+    },
+    {
+      "owner": "Xcsrv",
+      "text": "Xcsrv",
+      "role": "device",
+      "x": 243,
+      "y": 1130,
+      "anchor": "start",
+      "bbox": [
+        243,
+        1118,
+        267,
+        1149
+      ]
+    },
+    {
+      "owner": "Xb",
+      "text": "Xb",
+      "role": "device",
+      "x": 431,
+      "y": 1134,
+      "anchor": "start",
+      "bbox": [
+        431,
+        1122,
+        439,
+        1139
+      ]
+    },
+    {
+      "owner": "Xg_dn_nb",
+      "text": "Xg_dn_nb",
+      "role": "device",
+      "x": 611,
+      "y": 1134,
+      "anchor": "start",
+      "bbox": [
+        611,
+        1122,
+        643,
+        1139
+      ]
+    },
+    {
+      "owner": "Xg_up_nb",
+      "text": "Xg_up_nb",
+      "role": "device",
+      "x": 791,
+      "y": 1134,
+      "anchor": "start",
+      "bbox": [
+        791,
+        1122,
+        823,
+        1139
+      ]
+    },
+    {
+      "owner": "Xn1",
+      "text": "Xn1",
+      "role": "device",
+      "x": 971,
+      "y": 1134,
+      "anchor": "start",
+      "bbox": [
+        971,
+        1122,
+        983,
+        1139
+      ]
+    },
+    {
+      "owner": "Xn2",
+      "text": "Xn2",
+      "role": "device",
+      "x": 1151,
+      "y": 1134,
+      "anchor": "start",
+      "bbox": [
+        1151,
+        1122,
+        1166,
+        1139
+      ]
+    },
+    {
+      "owner": "Xnd0",
+      "text": "Xnd0",
+      "role": "device",
+      "x": 1331,
+      "y": 1134,
+      "anchor": "start",
+      "bbox": [
+        1331,
+        1122,
+        1353,
+        1139
+      ]
+    },
+    {
+      "owner": "Xnd1",
+      "text": "Xnd1",
+      "role": "device",
+      "x": 1511,
+      "y": 1134,
+      "anchor": "start",
+      "bbox": [
+        1511,
+        1122,
+        1531,
+        1139
+      ]
+    },
+    {
+      "owner": "Xnd2",
+      "text": "Xnd2",
+      "role": "device",
+      "x": 1691,
+      "y": 1134,
+      "anchor": "start",
+      "bbox": [
+        1691,
+        1122,
+        1713,
+        1139
+      ]
+    },
+    {
+      "owner": "Xnsr",
+      "text": "Xnsr",
+      "role": "device",
+      "x": 1871,
+      "y": 1134,
+      "anchor": "start",
+      "bbox": [
+        1871,
+        1122,
+        1892,
+        1139
+      ]
+    },
+    {
+      "owner": "Xs1_ngo",
+      "text": "Xs1_ngo",
+      "role": "device",
+      "x": 2051,
+      "y": 1134,
+      "anchor": "start",
+      "bbox": [
+        2051,
+        1122,
+        2082,
+        1139
+      ]
+    },
+    {
+      "owner": "Xs2_ngo",
+      "text": "Xs2_ngo",
+      "role": "device",
+      "x": 251,
+      "y": 1314,
+      "anchor": "start",
+      "bbox": [
+        251,
+        1302,
+        285,
+        1319
+      ]
+    },
+    {
+      "owner": "Xsa",
+      "text": "Xsa",
+      "role": "device",
+      "x": 431,
+      "y": 1314,
+      "anchor": "start",
+      "bbox": [
+        431,
+        1302,
+        447,
+        1319
+      ]
+    },
+    {
+      "owner": "Xsn2",
+      "text": "Xsn2",
+      "role": "device",
+      "x": 611,
+      "y": 1314,
+      "anchor": "start",
+      "bbox": [
+        611,
+        1302,
+        633,
+        1319
+      ]
+    },
+    {
+      "owner": "Xpsr",
+      "text": "Xpsr",
+      "role": "device",
+      "x": 791,
+      "y": 1314,
+      "anchor": "start",
+      "bbox": [
+        791,
+        1302,
+        812,
+        1319
+      ]
+    },
+    {
+      "owner": "Xsla",
+      "text": "Xsla",
+      "role": "device",
+      "x": 971,
+      "y": 1314,
+      "anchor": "start",
+      "bbox": [
+        971,
+        1302,
+        992,
+        1319
+      ]
+    },
+    {
+      "owner": "Xcdum",
+      "text": "Xcdum",
+      "role": "device",
+      "x": 1143,
+      "y": 1310,
+      "anchor": "start",
+      "bbox": [
+        1143,
+        1298,
+        1180,
+        1329
+      ]
+    },
+    {
+      "owner": "Xsn1",
+      "text": "Xsn1",
+      "role": "device",
+      "x": 1331,
+      "y": 1314,
+      "anchor": "start",
+      "bbox": [
+        1331,
+        1302,
+        1351,
+        1319
+      ]
+    },
+    {
+      "owner": "stub:0",
+      "text": "dn_b",
+      "role": "net",
+      "x": 182,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        160,
+        222,
+        182,
+        239
+      ]
+    },
+    {
+      "owner": "stub:1",
+      "text": "gdn2",
+      "role": "net",
+      "x": 245,
+      "y": 274,
+      "anchor": "start",
+      "bbox": [
+        245,
+        262,
+        275,
+        279
+      ]
+    },
+    {
+      "owner": "stub:2",
+      "text": "dn",
+      "role": "net",
+      "x": 362,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        346,
+        222,
+        362,
+        239
+      ]
+    },
+    {
+      "owner": "stub:3",
+      "text": "dn_en_b",
+      "role": "net",
+      "x": 425,
+      "y": 274,
+      "anchor": "start",
+      "bbox": [
+        425,
+        262,
+        459,
+        279
+      ]
+    },
+    {
+      "owner": "stub:4",
+      "text": "cp_en",
+      "role": "net",
+      "x": 542,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        514,
+        222,
+        542,
+        239
+      ]
+    },
+    {
+      "owner": "stub:5",
+      "text": "dn_en_b",
+      "role": "net",
+      "x": 605,
+      "y": 274,
+      "anchor": "start",
+      "bbox": [
+        605,
+        262,
+        639,
+        279
+      ]
+    },
+    {
+      "owner": "stub:6",
+      "text": "up_b",
+      "role": "net",
+      "x": 722,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        700,
+        222,
+        722,
+        239
+      ]
+    },
+    {
+      "owner": "stub:7",
+      "text": "gup2",
+      "role": "net",
+      "x": 785,
+      "y": 274,
+      "anchor": "start",
+      "bbox": [
+        785,
+        262,
+        815,
+        279
+      ]
+    },
+    {
+      "owner": "stub:8",
+      "text": "up",
+      "role": "net",
+      "x": 902,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        886,
+        222,
+        902,
+        239
+      ]
+    },
+    {
+      "owner": "stub:9",
+      "text": "up_en_b",
+      "role": "net",
+      "x": 965,
+      "y": 274,
+      "anchor": "start",
+      "bbox": [
+        965,
+        262,
+        999,
+        279
+      ]
+    },
+    {
+      "owner": "stub:10",
+      "text": "cp_en",
+      "role": "net",
+      "x": 1082,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        1054,
+        222,
+        1082,
+        239
+      ]
+    },
+    {
+      "owner": "stub:11",
+      "text": "up_en_b",
+      "role": "net",
+      "x": 1145,
+      "y": 274,
+      "anchor": "start",
+      "bbox": [
+        1145,
+        262,
+        1179,
+        279
+      ]
+    },
+    {
+      "owner": "stub:12",
+      "text": "cp_en",
+      "role": "net",
+      "x": 1262,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        1234,
+        222,
+        1262,
+        239
+      ]
+    },
+    {
+      "owner": "stub:13",
+      "text": "cp_en_b",
+      "role": "net",
+      "x": 1325,
+      "y": 274,
+      "anchor": "start",
+      "bbox": [
+        1325,
+        262,
+        1359,
+        279
+      ]
+    },
+    {
+      "owner": "stub:14",
+      "text": "icp_sel0",
+      "role": "net",
+      "x": 1442,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        1400,
+        222,
+        1442,
+        239
+      ]
+    },
+    {
+      "owner": "stub:15",
+      "text": "sel0_b",
+      "role": "net",
+      "x": 1505,
+      "y": 274,
+      "anchor": "start",
+      "bbox": [
+        1505,
+        262,
+        1540,
+        279
+      ]
+    },
+    {
+      "owner": "stub:16",
+      "text": "icp_sel1",
+      "role": "net",
+      "x": 1622,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        1582,
+        222,
+        1622,
+        239
+      ]
+    },
+    {
+      "owner": "stub:17",
+      "text": "sel1_b",
+      "role": "net",
+      "x": 1685,
+      "y": 274,
+      "anchor": "start",
+      "bbox": [
+        1685,
+        262,
+        1717,
+        279
+      ]
+    },
+    {
+      "owner": "stub:18",
+      "text": "ps0",
+      "role": "net",
+      "x": 1865,
+      "y": 204,
+      "anchor": "start",
+      "bbox": [
+        1865,
+        192,
+        1887,
+        209
+      ]
+    },
+    {
+      "owner": "stub:19",
+      "text": "up_en_b",
+      "role": "net",
+      "x": 1805,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        1771,
+        222,
+        1805,
+        239
+      ]
+    },
+    {
+      "owner": "stub:20",
+      "text": "vctrl",
+      "role": "net",
+      "x": 1860,
+      "y": 287,
+      "anchor": "middle",
+      "bbox": [
+        1848,
+        275,
+        1873,
+        292
+      ]
+    },
+    {
+      "owner": "stub:21",
+      "text": "ps1",
+      "role": "net",
+      "x": 2045,
+      "y": 204,
+      "anchor": "start",
+      "bbox": [
+        2045,
+        192,
+        2065,
+        209
+      ]
+    },
+    {
+      "owner": "stub:22",
+      "text": "up_en_b",
+      "role": "net",
+      "x": 1985,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        1951,
+        222,
+        1985,
+        239
+      ]
+    },
+    {
+      "owner": "stub:23",
+      "text": "vctrl",
+      "role": "net",
+      "x": 2040,
+      "y": 287,
+      "anchor": "middle",
+      "bbox": [
+        2028,
+        275,
+        2053,
+        292
+      ]
+    },
+    {
+      "owner": "stub:24",
+      "text": "ps2",
+      "role": "net",
+      "x": 245,
+      "y": 384,
+      "anchor": "start",
+      "bbox": [
+        245,
+        372,
+        267,
+        389
+      ]
+    },
+    {
+      "owner": "stub:25",
+      "text": "up_en_b",
+      "role": "net",
+      "x": 185,
+      "y": 414,
+      "anchor": "end",
+      "bbox": [
+        151,
+        402,
+        185,
+        419
+      ]
+    },
+    {
+      "owner": "stub:26",
+      "text": "vctrl",
+      "role": "net",
+      "x": 248,
+      "y": 444,
+      "anchor": "start",
+      "bbox": [
+        248,
+        432,
+        273,
+        449
+      ]
+    },
+    {
+      "owner": "stub:27",
+      "text": "gn1",
+      "role": "net",
+      "x": 425,
+      "y": 384,
+      "anchor": "start",
+      "bbox": [
+        425,
+        372,
+        445,
+        389
+      ]
+    },
+    {
+      "owner": "stub:28",
+      "text": "sel0_b",
+      "role": "net",
+      "x": 365,
+      "y": 414,
+      "anchor": "end",
+      "bbox": [
+        330,
+        402,
+        365,
+        419
+      ]
+    },
+    {
+      "owner": "stub:29",
+      "text": "ibias",
+      "role": "net",
+      "x": 428,
+      "y": 444,
+      "anchor": "start",
+      "bbox": [
+        428,
+        432,
+        455,
+        449
+      ]
+    },
+    {
+      "owner": "stub:30",
+      "text": "icp_sel0",
+      "role": "net",
+      "x": 542,
+      "y": 414,
+      "anchor": "end",
+      "bbox": [
+        500,
+        402,
+        542,
+        419
+      ]
+    },
+    {
+      "owner": "stub:31",
+      "text": "gp1",
+      "role": "net",
+      "x": 605,
+      "y": 444,
+      "anchor": "start",
+      "bbox": [
+        605,
+        432,
+        625,
+        449
+      ]
+    },
+    {
+      "owner": "stub:32",
+      "text": "gn2",
+      "role": "net",
+      "x": 785,
+      "y": 384,
+      "anchor": "start",
+      "bbox": [
+        785,
+        372,
+        807,
+        389
+      ]
+    },
+    {
+      "owner": "stub:33",
+      "text": "sel1_b",
+      "role": "net",
+      "x": 725,
+      "y": 414,
+      "anchor": "end",
+      "bbox": [
+        693,
+        402,
+        725,
+        419
+      ]
+    },
+    {
+      "owner": "stub:34",
+      "text": "ibias",
+      "role": "net",
+      "x": 788,
+      "y": 444,
+      "anchor": "start",
+      "bbox": [
+        788,
+        432,
+        815,
+        449
+      ]
+    },
+    {
+      "owner": "stub:35",
+      "text": "icp_sel1",
+      "role": "net",
+      "x": 902,
+      "y": 414,
+      "anchor": "end",
+      "bbox": [
+        862,
+        402,
+        902,
+        419
+      ]
+    },
+    {
+      "owner": "stub:36",
+      "text": "gp2",
+      "role": "net",
+      "x": 965,
+      "y": 444,
+      "anchor": "start",
+      "bbox": [
+        965,
+        432,
+        987,
+        449
+      ]
+    },
+    {
+      "owner": "stub:37",
+      "text": "da",
+      "role": "net",
+      "x": 1145,
+      "y": 384,
+      "anchor": "start",
+      "bbox": [
+        1145,
+        372,
+        1161,
+        389
+      ]
+    },
+    {
+      "owner": "stub:38",
+      "text": "vctrl",
+      "role": "net",
+      "x": 1082,
+      "y": 414,
+      "anchor": "end",
+      "bbox": [
+        1057,
+        402,
+        1082,
+        419
+      ]
+    },
+    {
+      "owner": "stub:39",
+      "text": "tail",
+      "role": "net",
+      "x": 1145,
+      "y": 444,
+      "anchor": "start",
+      "bbox": [
+        1145,
+        432,
+        1167,
+        449
+      ]
+    },
+    {
+      "owner": "stub:40",
+      "text": "ibias",
+      "role": "net",
+      "x": 1320,
+      "y": 351,
+      "anchor": "middle",
+      "bbox": [
+        1307,
+        339,
+        1334,
+        356
+      ]
+    },
+    {
+      "owner": "stub:41",
+      "text": "ibias",
+      "role": "net",
+      "x": 1262,
+      "y": 414,
+      "anchor": "end",
+      "bbox": [
+        1235,
+        402,
+        1262,
+        419
+      ]
+    },
+    {
+      "owner": "stub:42",
+      "text": "dn_en",
+      "role": "net",
+      "x": 1505,
+      "y": 384,
+      "anchor": "start",
+      "bbox": [
+        1505,
+        372,
+        1533,
+        389
+      ]
+    },
+    {
+      "owner": "stub:43",
+      "text": "dn_b",
+      "role": "net",
+      "x": 1442,
+      "y": 414,
+      "anchor": "end",
+      "bbox": [
+        1420,
+        402,
+        1442,
+        419
+      ]
+    },
+    {
+      "owner": "stub:44",
+      "text": "dn_en_b",
+      "role": "net",
+      "x": 1685,
+      "y": 384,
+      "anchor": "start",
+      "bbox": [
+        1685,
+        372,
+        1719,
+        389
+      ]
+    },
+    {
+      "owner": "stub:45",
+      "text": "dn",
+      "role": "net",
+      "x": 1622,
+      "y": 414,
+      "anchor": "end",
+      "bbox": [
+        1606,
+        402,
+        1622,
+        419
+      ]
+    },
+    {
+      "owner": "stub:46",
+      "text": "gdnm",
+      "role": "net",
+      "x": 1685,
+      "y": 444,
+      "anchor": "start",
+      "bbox": [
+        1685,
+        432,
+        1720,
+        449
+      ]
+    },
+    {
+      "owner": "stub:47",
+      "text": "gdnm",
+      "role": "net",
+      "x": 1865,
+      "y": 384,
+      "anchor": "start",
+      "bbox": [
+        1865,
+        372,
+        1900,
+        389
+      ]
+    },
+    {
+      "owner": "stub:48",
+      "text": "cp_en",
+      "role": "net",
+      "x": 1802,
+      "y": 414,
+      "anchor": "end",
+      "bbox": [
+        1774,
+        402,
+        1802,
+        419
+      ]
+    },
+    {
+      "owner": "stub:49",
+      "text": "up_en",
+      "role": "net",
+      "x": 2045,
+      "y": 384,
+      "anchor": "start",
+      "bbox": [
+        2045,
+        372,
+        2073,
+        389
+      ]
+    },
+    {
+      "owner": "stub:50",
+      "text": "up_b",
+      "role": "net",
+      "x": 1982,
+      "y": 414,
+      "anchor": "end",
+      "bbox": [
+        1960,
+        402,
+        1982,
+        419
+      ]
+    },
+    {
+      "owner": "stub:51",
+      "text": "up_en_b",
+      "role": "net",
+      "x": 245,
+      "y": 554,
+      "anchor": "start",
+      "bbox": [
+        245,
+        542,
+        279,
+        559
+      ]
+    },
+    {
+      "owner": "stub:52",
+      "text": "up",
+      "role": "net",
+      "x": 182,
+      "y": 594,
+      "anchor": "end",
+      "bbox": [
+        166,
+        582,
+        182,
+        599
+      ]
+    },
+    {
+      "owner": "stub:53",
+      "text": "gupm",
+      "role": "net",
+      "x": 245,
+      "y": 624,
+      "anchor": "start",
+      "bbox": [
+        245,
+        612,
+        280,
+        629
+      ]
+    },
+    {
+      "owner": "stub:54",
+      "text": "gupm",
+      "role": "net",
+      "x": 425,
+      "y": 554,
+      "anchor": "start",
+      "bbox": [
+        425,
+        542,
+        460,
+        559
+      ]
+    },
+    {
+      "owner": "stub:55",
+      "text": "cp_en",
+      "role": "net",
+      "x": 362,
+      "y": 594,
+      "anchor": "end",
+      "bbox": [
+        334,
+        582,
+        362,
+        599
+      ]
+    },
+    {
+      "owner": "stub:56",
+      "text": "cp_en_b",
+      "role": "net",
+      "x": 605,
+      "y": 554,
+      "anchor": "start",
+      "bbox": [
+        605,
+        542,
+        639,
+        559
+      ]
+    },
+    {
+      "owner": "stub:57",
+      "text": "cp_en",
+      "role": "net",
+      "x": 542,
+      "y": 594,
+      "anchor": "end",
+      "bbox": [
+        514,
+        582,
+        542,
+        599
+      ]
+    },
+    {
+      "owner": "stub:58",
+      "text": "sel0_b",
+      "role": "net",
+      "x": 785,
+      "y": 554,
+      "anchor": "start",
+      "bbox": [
+        785,
+        542,
+        820,
+        559
+      ]
+    },
+    {
+      "owner": "stub:59",
+      "text": "icp_sel0",
+      "role": "net",
+      "x": 722,
+      "y": 594,
+      "anchor": "end",
+      "bbox": [
+        680,
+        582,
+        722,
+        599
+      ]
+    },
+    {
+      "owner": "stub:60",
+      "text": "sel1_b",
+      "role": "net",
+      "x": 965,
+      "y": 554,
+      "anchor": "start",
+      "bbox": [
+        965,
+        542,
+        997,
+        559
+      ]
+    },
+    {
+      "owner": "stub:61",
+      "text": "icp_sel1",
+      "role": "net",
+      "x": 902,
+      "y": 594,
+      "anchor": "end",
+      "bbox": [
+        862,
+        582,
+        902,
+        599
+      ]
+    },
+    {
+      "owner": "stub:62",
+      "text": "ns0",
+      "role": "net",
+      "x": 1145,
+      "y": 554,
+      "anchor": "start",
+      "bbox": [
+        1145,
+        542,
+        1167,
+        559
+      ]
+    },
+    {
+      "owner": "stub:63",
+      "text": "ibias",
+      "role": "net",
+      "x": 1082,
+      "y": 594,
+      "anchor": "end",
+      "bbox": [
+        1055,
+        582,
+        1082,
+        599
+      ]
+    },
+    {
+      "owner": "stub:64",
+      "text": "nsr",
+      "role": "net",
+      "x": 1325,
+      "y": 554,
+      "anchor": "start",
+      "bbox": [
+        1325,
+        542,
+        1346,
+        559
+      ]
+    },
+    {
+      "owner": "stub:65",
+      "text": "ibias",
+      "role": "net",
+      "x": 1262,
+      "y": 594,
+      "anchor": "end",
+      "bbox": [
+        1235,
+        582,
+        1262,
+        599
+      ]
+    },
+    {
+      "owner": "stub:66",
+      "text": "vctrl",
+      "role": "net",
+      "x": 1508,
+      "y": 554,
+      "anchor": "start",
+      "bbox": [
+        1508,
+        542,
+        1533,
+        559
+      ]
+    },
+    {
+      "owner": "stub:67",
+      "text": "dn_en",
+      "role": "net",
+      "x": 1445,
+      "y": 594,
+      "anchor": "end",
+      "bbox": [
+        1417,
+        582,
+        1445,
+        599
+      ]
+    },
+    {
+      "owner": "stub:68",
+      "text": "ns0",
+      "role": "net",
+      "x": 1505,
+      "y": 624,
+      "anchor": "start",
+      "bbox": [
+        1505,
+        612,
+        1527,
+        629
+      ]
+    },
+    {
+      "owner": "stub:69",
+      "text": "vctrl",
+      "role": "net",
+      "x": 1688,
+      "y": 554,
+      "anchor": "start",
+      "bbox": [
+        1688,
+        542,
+        1713,
+        559
+      ]
+    },
+    {
+      "owner": "stub:70",
+      "text": "dn_en",
+      "role": "net",
+      "x": 1625,
+      "y": 594,
+      "anchor": "end",
+      "bbox": [
+        1597,
+        582,
+        1625,
+        599
+      ]
+    },
+    {
+      "owner": "stub:71",
+      "text": "ns1",
+      "role": "net",
+      "x": 1685,
+      "y": 624,
+      "anchor": "start",
+      "bbox": [
+        1685,
+        612,
+        1705,
+        629
+      ]
+    },
+    {
+      "owner": "stub:72",
+      "text": "vctrl",
+      "role": "net",
+      "x": 1868,
+      "y": 554,
+      "anchor": "start",
+      "bbox": [
+        1868,
+        542,
+        1893,
+        559
+      ]
+    },
+    {
+      "owner": "stub:73",
+      "text": "dn_en",
+      "role": "net",
+      "x": 1805,
+      "y": 594,
+      "anchor": "end",
+      "bbox": [
+        1777,
+        582,
+        1805,
+        599
+      ]
+    },
+    {
+      "owner": "stub:74",
+      "text": "ns2",
+      "role": "net",
+      "x": 1865,
+      "y": 624,
+      "anchor": "start",
+      "bbox": [
+        1865,
+        612,
+        1887,
+        629
+      ]
+    },
+    {
+      "owner": "stub:75",
+      "text": "ibias",
+      "role": "net",
+      "x": 2048,
+      "y": 554,
+      "anchor": "start",
+      "bbox": [
+        2048,
+        542,
+        2075,
+        559
+      ]
+    },
+    {
+      "owner": "stub:76",
+      "text": "icp_sel0",
+      "role": "net",
+      "x": 1982,
+      "y": 594,
+      "anchor": "end",
+      "bbox": [
+        1940,
+        582,
+        1982,
+        599
+      ]
+    },
+    {
+      "owner": "stub:77",
+      "text": "gn1",
+      "role": "net",
+      "x": 2045,
+      "y": 624,
+      "anchor": "start",
+      "bbox": [
+        2045,
+        612,
+        2065,
+        629
+      ]
+    },
+    {
+      "owner": "stub:78",
+      "text": "vbp_srv",
+      "role": "net",
+      "x": 245,
+      "y": 744,
+      "anchor": "start",
+      "bbox": [
+        245,
+        732,
+        284,
+        749
+      ]
+    },
+    {
+      "owner": "stub:79",
+      "text": "icp_sel0",
+      "role": "net",
+      "x": 182,
+      "y": 774,
+      "anchor": "end",
+      "bbox": [
+        140,
+        762,
+        182,
+        779
+      ]
+    },
+    {
+      "owner": "stub:80",
+      "text": "gp1",
+      "role": "net",
+      "x": 245,
+      "y": 804,
+      "anchor": "start",
+      "bbox": [
+        245,
+        792,
+        265,
+        809
+      ]
+    },
+    {
+      "owner": "stub:81",
+      "text": "ibias",
+      "role": "net",
+      "x": 420,
+      "y": 711,
+      "anchor": "middle",
+      "bbox": [
+        407,
+        699,
+        434,
+        716
+      ]
+    },
+    {
+      "owner": "stub:82",
+      "text": "icp_sel1",
+      "role": "net",
+      "x": 362,
+      "y": 774,
+      "anchor": "end",
+      "bbox": [
+        322,
+        762,
+        362,
+        779
+      ]
+    },
+    {
+      "owner": "stub:83",
+      "text": "gn2",
+      "role": "net",
+      "x": 425,
+      "y": 804,
+      "anchor": "start",
+      "bbox": [
+        425,
+        792,
+        447,
+        809
+      ]
+    },
+    {
+      "owner": "stub:84",
+      "text": "vbp_srv",
+      "role": "net",
+      "x": 605,
+      "y": 744,
+      "anchor": "start",
+      "bbox": [
+        605,
+        732,
+        644,
+        749
+      ]
+    },
+    {
+      "owner": "stub:85",
+      "text": "icp_sel1",
+      "role": "net",
+      "x": 542,
+      "y": 774,
+      "anchor": "end",
+      "bbox": [
+        502,
+        762,
+        542,
+        779
+      ]
+    },
+    {
+      "owner": "stub:86",
+      "text": "gp2",
+      "role": "net",
+      "x": 605,
+      "y": 804,
+      "anchor": "start",
+      "bbox": [
+        605,
+        792,
+        627,
+        809
+      ]
+    },
+    {
+      "owner": "stub:87",
+      "text": "sdb",
+      "role": "net",
+      "x": 785,
+      "y": 744,
+      "anchor": "start",
+      "bbox": [
+        785,
+        732,
+        809,
+        749
+      ]
+    },
+    {
+      "owner": "stub:88",
+      "text": "vctrl",
+      "role": "net",
+      "x": 722,
+      "y": 774,
+      "anchor": "end",
+      "bbox": [
+        697,
+        762,
+        722,
+        779
+      ]
+    },
+    {
+      "owner": "stub:89",
+      "text": "stail",
+      "role": "net",
+      "x": 785,
+      "y": 804,
+      "anchor": "start",
+      "bbox": [
+        785,
+        792,
+        815,
+        809
+      ]
+    },
+    {
+      "owner": "stub:90",
+      "text": "stail",
+      "role": "net",
+      "x": 965,
+      "y": 744,
+      "anchor": "start",
+      "bbox": [
+        965,
+        732,
+        995,
+        749
+      ]
+    },
+    {
+      "owner": "stub:91",
+      "text": "ibias",
+      "role": "net",
+      "x": 902,
+      "y": 774,
+      "anchor": "end",
+      "bbox": [
+        875,
+        762,
+        902,
+        779
+      ]
+    },
+    {
+      "owner": "stub:92",
+      "text": "tail",
+      "role": "net",
+      "x": 1145,
+      "y": 744,
+      "anchor": "start",
+      "bbox": [
+        1145,
+        732,
+        1167,
+        749
+      ]
+    },
+    {
+      "owner": "stub:93",
+      "text": "ibias",
+      "role": "net",
+      "x": 1082,
+      "y": 774,
+      "anchor": "end",
+      "bbox": [
+        1055,
+        762,
+        1082,
+        779
+      ]
+    },
+    {
+      "owner": "stub:94",
+      "text": "gdn2",
+      "role": "net",
+      "x": 1325,
+      "y": 744,
+      "anchor": "start",
+      "bbox": [
+        1325,
+        732,
+        1355,
+        749
+      ]
+    },
+    {
+      "owner": "stub:95",
+      "text": "cp_en_b",
+      "role": "net",
+      "x": 1265,
+      "y": 774,
+      "anchor": "end",
+      "bbox": [
+        1231,
+        762,
+        1265,
+        779
+      ]
+    },
+    {
+      "owner": "stub:96",
+      "text": "dn_en",
+      "role": "net",
+      "x": 1325,
+      "y": 804,
+      "anchor": "start",
+      "bbox": [
+        1325,
+        792,
+        1353,
+        809
+      ]
+    },
+    {
+      "owner": "stub:97",
+      "text": "gup2",
+      "role": "net",
+      "x": 1505,
+      "y": 744,
+      "anchor": "start",
+      "bbox": [
+        1505,
+        732,
+        1535,
+        749
+      ]
+    },
+    {
+      "owner": "stub:98",
+      "text": "cp_en_b",
+      "role": "net",
+      "x": 1445,
+      "y": 774,
+      "anchor": "end",
+      "bbox": [
+        1411,
+        762,
+        1445,
+        779
+      ]
+    },
+    {
+      "owner": "stub:99",
+      "text": "up_en",
+      "role": "net",
+      "x": 1505,
+      "y": 804,
+      "anchor": "start",
+      "bbox": [
+        1505,
+        792,
+        1533,
+        809
+      ]
+    },
+    {
+      "owner": "stub:100",
+      "text": "da",
+      "role": "net",
+      "x": 1625,
+      "y": 774,
+      "anchor": "end",
+      "bbox": [
+        1609,
+        762,
+        1625,
+        779
+      ]
+    },
+    {
+      "owner": "stub:101",
+      "text": "da",
+      "role": "net",
+      "x": 1685,
+      "y": 804,
+      "anchor": "start",
+      "bbox": [
+        1685,
+        792,
+        1701,
+        809
+      ]
+    },
+    {
+      "owner": "stub:102",
+      "text": "da",
+      "role": "net",
+      "x": 1805,
+      "y": 774,
+      "anchor": "end",
+      "bbox": [
+        1789,
+        762,
+        1805,
+        779
+      ]
+    },
+    {
+      "owner": "stub:103",
+      "text": "dum",
+      "role": "net",
+      "x": 1865,
+      "y": 804,
+      "anchor": "start",
+      "bbox": [
+        1865,
+        792,
+        1892,
+        809
+      ]
+    },
+    {
+      "owner": "stub:104",
+      "text": "vbp_srv",
+      "role": "net",
+      "x": 1985,
+      "y": 774,
+      "anchor": "end",
+      "bbox": [
+        1946,
+        762,
+        1985,
+        779
+      ]
+    },
+    {
+      "owner": "stub:105",
+      "text": "ps0",
+      "role": "net",
+      "x": 2045,
+      "y": 804,
+      "anchor": "start",
+      "bbox": [
+        2045,
+        792,
+        2067,
+        809
+      ]
+    },
+    {
+      "owner": "stub:106",
+      "text": "gp1",
+      "role": "net",
+      "x": 185,
+      "y": 954,
+      "anchor": "end",
+      "bbox": [
+        165,
+        942,
+        185,
+        959
+      ]
+    },
+    {
+      "owner": "stub:107",
+      "text": "ps1",
+      "role": "net",
+      "x": 245,
+      "y": 994,
+      "anchor": "start",
+      "bbox": [
+        245,
+        982,
+        265,
+        999
+      ]
+    },
+    {
+      "owner": "stub:108",
+      "text": "gp2",
+      "role": "net",
+      "x": 365,
+      "y": 954,
+      "anchor": "end",
+      "bbox": [
+        343,
+        942,
+        365,
+        959
+      ]
+    },
+    {
+      "owner": "stub:109",
+      "text": "ps2",
+      "role": "net",
+      "x": 425,
+      "y": 994,
+      "anchor": "start",
+      "bbox": [
+        425,
+        982,
+        447,
+        999
+      ]
+    },
+    {
+      "owner": "stub:110",
+      "text": "ps0",
+      "role": "net",
+      "x": 605,
+      "y": 924,
+      "anchor": "start",
+      "bbox": [
+        605,
+        912,
+        627,
+        929
+      ]
+    },
+    {
+      "owner": "stub:111",
+      "text": "up_en",
+      "role": "net",
+      "x": 545,
+      "y": 954,
+      "anchor": "end",
+      "bbox": [
+        517,
+        942,
+        545,
+        959
+      ]
+    },
+    {
+      "owner": "stub:112",
+      "text": "dum",
+      "role": "net",
+      "x": 605,
+      "y": 994,
+      "anchor": "start",
+      "bbox": [
+        605,
+        982,
+        632,
+        999
+      ]
+    },
+    {
+      "owner": "stub:113",
+      "text": "ps1",
+      "role": "net",
+      "x": 785,
+      "y": 924,
+      "anchor": "start",
+      "bbox": [
+        785,
+        912,
+        805,
+        929
+      ]
+    },
+    {
+      "owner": "stub:114",
+      "text": "up_en",
+      "role": "net",
+      "x": 725,
+      "y": 954,
+      "anchor": "end",
+      "bbox": [
+        697,
+        942,
+        725,
+        959
+      ]
+    },
+    {
+      "owner": "stub:115",
+      "text": "dum",
+      "role": "net",
+      "x": 785,
+      "y": 994,
+      "anchor": "start",
+      "bbox": [
+        785,
+        982,
+        812,
+        999
+      ]
+    },
+    {
+      "owner": "stub:116",
+      "text": "ps2",
+      "role": "net",
+      "x": 965,
+      "y": 924,
+      "anchor": "start",
+      "bbox": [
+        965,
+        912,
+        987,
+        929
+      ]
+    },
+    {
+      "owner": "stub:117",
+      "text": "up_en",
+      "role": "net",
+      "x": 905,
+      "y": 954,
+      "anchor": "end",
+      "bbox": [
+        877,
+        942,
+        905,
+        959
+      ]
+    },
+    {
+      "owner": "stub:118",
+      "text": "dum",
+      "role": "net",
+      "x": 965,
+      "y": 994,
+      "anchor": "start",
+      "bbox": [
+        965,
+        982,
+        992,
+        999
+      ]
+    },
+    {
+      "owner": "stub:119",
+      "text": "vbp_srv",
+      "role": "net",
+      "x": 1085,
+      "y": 954,
+      "anchor": "end",
+      "bbox": [
+        1046,
+        942,
+        1085,
+        959
+      ]
+    },
+    {
+      "owner": "stub:120",
+      "text": "psr",
+      "role": "net",
+      "x": 1145,
+      "y": 994,
+      "anchor": "start",
+      "bbox": [
+        1145,
+        982,
+        1166,
+        999
+      ]
+    },
+    {
+      "owner": "stub:121",
+      "text": "gp1",
+      "role": "net",
+      "x": 1325,
+      "y": 924,
+      "anchor": "start",
+      "bbox": [
+        1325,
+        912,
+        1345,
+        929
+      ]
+    },
+    {
+      "owner": "stub:122",
+      "text": "sel0_b",
+      "role": "net",
+      "x": 1265,
+      "y": 954,
+      "anchor": "end",
+      "bbox": [
+        1230,
+        942,
+        1265,
+        959
+      ]
+    },
+    {
+      "owner": "stub:123",
+      "text": "vbp_srv",
+      "role": "net",
+      "x": 1325,
+      "y": 994,
+      "anchor": "start",
+      "bbox": [
+        1325,
+        982,
+        1364,
+        999
+      ]
+    },
+    {
+      "owner": "stub:124",
+      "text": "gp2",
+      "role": "net",
+      "x": 1505,
+      "y": 924,
+      "anchor": "start",
+      "bbox": [
+        1505,
+        912,
+        1527,
+        929
+      ]
+    },
+    {
+      "owner": "stub:125",
+      "text": "sel1_b",
+      "role": "net",
+      "x": 1445,
+      "y": 954,
+      "anchor": "end",
+      "bbox": [
+        1413,
+        942,
+        1445,
+        959
+      ]
+    },
+    {
+      "owner": "stub:126",
+      "text": "vbp_srv",
+      "role": "net",
+      "x": 1505,
+      "y": 994,
+      "anchor": "start",
+      "bbox": [
+        1505,
+        982,
+        1544,
+        999
+      ]
+    },
+    {
+      "owner": "stub:127",
+      "text": "sdb",
+      "role": "net",
+      "x": 1625,
+      "y": 954,
+      "anchor": "end",
+      "bbox": [
+        1601,
+        942,
+        1625,
+        959
+      ]
+    },
+    {
+      "owner": "stub:128",
+      "text": "sdb",
+      "role": "net",
+      "x": 1685,
+      "y": 994,
+      "anchor": "start",
+      "bbox": [
+        1685,
+        982,
+        1709,
+        999
+      ]
+    },
+    {
+      "owner": "stub:129",
+      "text": "sda",
+      "role": "net",
+      "x": 1805,
+      "y": 954,
+      "anchor": "end",
+      "bbox": [
+        1781,
+        942,
+        1805,
+        959
+      ]
+    },
+    {
+      "owner": "stub:130",
+      "text": "vbp_srv",
+      "role": "net",
+      "x": 1865,
+      "y": 994,
+      "anchor": "start",
+      "bbox": [
+        1865,
+        982,
+        1904,
+        999
+      ]
+    },
+    {
+      "owner": "stub:131",
+      "text": "sdb",
+      "role": "net",
+      "x": 1985,
+      "y": 954,
+      "anchor": "end",
+      "bbox": [
+        1961,
+        942,
+        1985,
+        959
+      ]
+    },
+    {
+      "owner": "stub:132",
+      "text": "snm",
+      "role": "net",
+      "x": 2045,
+      "y": 994,
+      "anchor": "start",
+      "bbox": [
+        2045,
+        982,
+        2072,
+        999
+      ]
+    },
+    {
+      "owner": "stub:133",
+      "text": "vbp_srv",
+      "role": "net",
+      "x": 235,
+      "y": 1094,
+      "anchor": "start",
+      "bbox": [
+        235,
+        1082,
+        274,
+        1099
+      ]
+    },
+    {
+      "owner": "stub:134",
+      "text": "rep",
+      "role": "net",
+      "x": 235,
+      "y": 1164,
+      "anchor": "start",
+      "bbox": [
+        235,
+        1152,
+        256,
+        1169
+      ]
+    },
+    {
+      "owner": "stub:135",
+      "text": "dum",
+      "role": "net",
+      "x": 425,
+      "y": 1094,
+      "anchor": "start",
+      "bbox": [
+        425,
+        1082,
+        452,
+        1099
+      ]
+    },
+    {
+      "owner": "stub:136",
+      "text": "dum",
+      "role": "net",
+      "x": 365,
+      "y": 1134,
+      "anchor": "end",
+      "bbox": [
+        338,
+        1122,
+        365,
+        1139
+      ]
+    },
+    {
+      "owner": "stub:137",
+      "text": "tail",
+      "role": "net",
+      "x": 425,
+      "y": 1164,
+      "anchor": "start",
+      "bbox": [
+        425,
+        1152,
+        447,
+        1169
+      ]
+    },
+    {
+      "owner": "stub:138",
+      "text": "dn_en",
+      "role": "net",
+      "x": 605,
+      "y": 1094,
+      "anchor": "start",
+      "bbox": [
+        605,
+        1082,
+        633,
+        1099
+      ]
+    },
+    {
+      "owner": "stub:139",
+      "text": "cp_en_b",
+      "role": "net",
+      "x": 545,
+      "y": 1134,
+      "anchor": "end",
+      "bbox": [
+        511,
+        1122,
+        545,
+        1139
+      ]
+    },
+    {
+      "owner": "stub:140",
+      "text": "up_en",
+      "role": "net",
+      "x": 785,
+      "y": 1094,
+      "anchor": "start",
+      "bbox": [
+        785,
+        1082,
+        813,
+        1099
+      ]
+    },
+    {
+      "owner": "stub:141",
+      "text": "cp_en_b",
+      "role": "net",
+      "x": 725,
+      "y": 1134,
+      "anchor": "end",
+      "bbox": [
+        691,
+        1122,
+        725,
+        1139
+      ]
+    },
+    {
+      "owner": "stub:142",
+      "text": "ns1",
+      "role": "net",
+      "x": 965,
+      "y": 1094,
+      "anchor": "start",
+      "bbox": [
+        965,
+        1082,
+        985,
+        1099
+      ]
+    },
+    {
+      "owner": "stub:143",
+      "text": "gn1",
+      "role": "net",
+      "x": 905,
+      "y": 1134,
+      "anchor": "end",
+      "bbox": [
+        885,
+        1122,
+        905,
+        1139
+      ]
+    },
+    {
+      "owner": "stub:144",
+      "text": "ns2",
+      "role": "net",
+      "x": 1145,
+      "y": 1094,
+      "anchor": "start",
+      "bbox": [
+        1145,
+        1082,
+        1167,
+        1099
+      ]
+    },
+    {
+      "owner": "stub:145",
+      "text": "gn2",
+      "role": "net",
+      "x": 1085,
+      "y": 1134,
+      "anchor": "end",
+      "bbox": [
+        1063,
+        1122,
+        1085,
+        1139
+      ]
+    },
+    {
+      "owner": "stub:146",
+      "text": "dum",
+      "role": "net",
+      "x": 1325,
+      "y": 1094,
+      "anchor": "start",
+      "bbox": [
+        1325,
+        1082,
+        1352,
+        1099
+      ]
+    },
+    {
+      "owner": "stub:147",
+      "text": "dn_en_b",
+      "role": "net",
+      "x": 1265,
+      "y": 1134,
+      "anchor": "end",
+      "bbox": [
+        1231,
+        1122,
+        1265,
+        1139
+      ]
+    },
+    {
+      "owner": "stub:148",
+      "text": "ns0",
+      "role": "net",
+      "x": 1325,
+      "y": 1164,
+      "anchor": "start",
+      "bbox": [
+        1325,
+        1152,
+        1347,
+        1169
+      ]
+    },
+    {
+      "owner": "stub:149",
+      "text": "dum",
+      "role": "net",
+      "x": 1505,
+      "y": 1094,
+      "anchor": "start",
+      "bbox": [
+        1505,
+        1082,
+        1532,
+        1099
+      ]
+    },
+    {
+      "owner": "stub:150",
+      "text": "dn_en_b",
+      "role": "net",
+      "x": 1445,
+      "y": 1134,
+      "anchor": "end",
+      "bbox": [
+        1411,
+        1122,
+        1445,
+        1139
+      ]
+    },
+    {
+      "owner": "stub:151",
+      "text": "ns1",
+      "role": "net",
+      "x": 1505,
+      "y": 1164,
+      "anchor": "start",
+      "bbox": [
+        1505,
+        1152,
+        1525,
+        1169
+      ]
+    },
+    {
+      "owner": "stub:152",
+      "text": "dum",
+      "role": "net",
+      "x": 1685,
+      "y": 1094,
+      "anchor": "start",
+      "bbox": [
+        1685,
+        1082,
+        1712,
+        1099
+      ]
+    },
+    {
+      "owner": "stub:153",
+      "text": "dn_en_b",
+      "role": "net",
+      "x": 1625,
+      "y": 1134,
+      "anchor": "end",
+      "bbox": [
+        1591,
+        1122,
+        1625,
+        1139
+      ]
+    },
+    {
+      "owner": "stub:154",
+      "text": "ns2",
+      "role": "net",
+      "x": 1685,
+      "y": 1164,
+      "anchor": "start",
+      "bbox": [
+        1685,
+        1152,
+        1707,
+        1169
+      ]
+    },
+    {
+      "owner": "stub:155",
+      "text": "rep",
+      "role": "net",
+      "x": 1865,
+      "y": 1094,
+      "anchor": "start",
+      "bbox": [
+        1865,
+        1082,
+        1886,
+        1099
+      ]
+    },
+    {
+      "owner": "stub:156",
+      "text": "nsr",
+      "role": "net",
+      "x": 1865,
+      "y": 1164,
+      "anchor": "start",
+      "bbox": [
+        1865,
+        1152,
+        1886,
+        1169
+      ]
+    },
+    {
+      "owner": "stub:157",
+      "text": "gn1",
+      "role": "net",
+      "x": 2045,
+      "y": 1094,
+      "anchor": "start",
+      "bbox": [
+        2045,
+        1082,
+        2065,
+        1099
+      ]
+    },
+    {
+      "owner": "stub:158",
+      "text": "sel0_b",
+      "role": "net",
+      "x": 1985,
+      "y": 1134,
+      "anchor": "end",
+      "bbox": [
+        1950,
+        1122,
+        1985,
+        1139
+      ]
+    },
+    {
+      "owner": "stub:159",
+      "text": "gn2",
+      "role": "net",
+      "x": 245,
+      "y": 1284,
+      "anchor": "start",
+      "bbox": [
+        245,
+        1272,
+        267,
+        1289
+      ]
+    },
+    {
+      "owner": "stub:160",
+      "text": "sel1_b",
+      "role": "net",
+      "x": 185,
+      "y": 1314,
+      "anchor": "end",
+      "bbox": [
+        153,
+        1302,
+        185,
+        1319
+      ]
+    },
+    {
+      "owner": "stub:161",
+      "text": "sda",
+      "role": "net",
+      "x": 425,
+      "y": 1284,
+      "anchor": "start",
+      "bbox": [
+        425,
+        1272,
+        449,
+        1289
+      ]
+    },
+    {
+      "owner": "stub:162",
+      "text": "rep",
+      "role": "net",
+      "x": 365,
+      "y": 1314,
+      "anchor": "end",
+      "bbox": [
+        344,
+        1302,
+        365,
+        1319
+      ]
+    },
+    {
+      "owner": "stub:163",
+      "text": "stail",
+      "role": "net",
+      "x": 425,
+      "y": 1344,
+      "anchor": "start",
+      "bbox": [
+        425,
+        1332,
+        455,
+        1349
+      ]
+    },
+    {
+      "owner": "stub:164",
+      "text": "vbp_srv",
+      "role": "net",
+      "x": 605,
+      "y": 1284,
+      "anchor": "start",
+      "bbox": [
+        605,
+        1272,
+        644,
+        1289
+      ]
+    },
+    {
+      "owner": "stub:165",
+      "text": "snm",
+      "role": "net",
+      "x": 545,
+      "y": 1314,
+      "anchor": "end",
+      "bbox": [
+        518,
+        1302,
+        545,
+        1319
+      ]
+    },
+    {
+      "owner": "stub:166",
+      "text": "psr",
+      "role": "net",
+      "x": 785,
+      "y": 1284,
+      "anchor": "start",
+      "bbox": [
+        785,
+        1272,
+        806,
+        1289
+      ]
+    },
+    {
+      "owner": "stub:167",
+      "text": "rep",
+      "role": "net",
+      "x": 785,
+      "y": 1344,
+      "anchor": "start",
+      "bbox": [
+        785,
+        1332,
+        806,
+        1349
+      ]
+    },
+    {
+      "owner": "stub:168",
+      "text": "sda",
+      "role": "net",
+      "x": 905,
+      "y": 1314,
+      "anchor": "end",
+      "bbox": [
+        881,
+        1302,
+        905,
+        1319
+      ]
+    },
+    {
+      "owner": "stub:169",
+      "text": "sda",
+      "role": "net",
+      "x": 965,
+      "y": 1344,
+      "anchor": "start",
+      "bbox": [
+        965,
+        1332,
+        989,
+        1349
+      ]
+    },
+    {
+      "owner": "stub:170",
+      "text": "dum",
+      "role": "net",
+      "x": 1135,
+      "y": 1284,
+      "anchor": "start",
+      "bbox": [
+        1135,
+        1272,
+        1162,
+        1289
+      ]
+    },
+    {
+      "owner": "stub:171",
+      "text": "snm",
+      "role": "net",
+      "x": 1325,
+      "y": 1284,
+      "anchor": "start",
+      "bbox": [
+        1325,
+        1272,
+        1352,
+        1289
+      ]
+    },
+    {
+      "owner": "stub:172",
+      "text": "snm",
+      "role": "net",
+      "x": 1265,
+      "y": 1314,
+      "anchor": "end",
+      "bbox": [
+        1238,
+        1302,
+        1265,
+        1319
+      ]
+    },
+    {
+      "owner": "rail:0",
+      "text": "vdd",
+      "role": "power",
+      "x": 2108,
+      "y": 184,
+      "anchor": "start",
+      "bbox": [
+        2108,
+        172,
+        2128,
+        189
+      ]
+    },
+    {
+      "owner": "rail:1",
+      "text": "vdd",
+      "role": "power",
+      "x": 2108,
+      "y": 364,
+      "anchor": "start",
+      "bbox": [
+        2108,
+        352,
+        2128,
+        369
+      ]
+    },
+    {
+      "owner": "rail:4",
+      "text": "vdd",
+      "role": "power",
+      "x": 2108,
+      "y": 724,
+      "anchor": "start",
+      "bbox": [
+        2108,
+        712,
+        2128,
+        729
+      ]
+    },
+    {
+      "owner": "rail:6",
+      "text": "vdd",
+      "role": "power",
+      "x": 2108,
+      "y": 904,
+      "anchor": "start",
+      "bbox": [
+        2108,
+        892,
+        2128,
+        909
+      ]
+    },
+    {
+      "owner": "rail:8",
+      "text": "vdd",
+      "role": "power",
+      "x": 2108,
+      "y": 1264,
+      "anchor": "start",
+      "bbox": [
+        2108,
+        1252,
+        2128,
+        1269
+      ]
+    },
+    {
+      "owner": "marker:0",
+      "text": "vdd",
+      "role": "power",
+      "x": 1810,
+      "y": 1134,
+      "anchor": "end",
+      "bbox": [
+        1790,
+        1122,
+        1810,
+        1139
+      ]
+    },
+    {
+      "owner": "marker:1",
+      "text": "vss",
+      "role": "power",
+      "x": 730,
+      "y": 1314,
+      "anchor": "end",
+      "bbox": [
+        710,
+        1302,
+        730,
+        1319
+      ]
+    }
+  ],
+  "implicit_ties": [
+    [
+      "Xg_dn_pa",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xg_dnb_pa",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xg_dnb_pb",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xg_up_pa",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xg_upb_pa",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xg_upb_pb",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xicpen_p",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xisel0_p",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xisel1_p",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xps0",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xps1",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xps2",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xs1_ngp",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xs1_pgo",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xs2_ngp",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xs2_pgo",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xa",
+      "B",
+      "vss"
+    ],
+    [
+      "Xbd_n",
+      "B",
+      "vss"
+    ],
+    [
+      "Xg_dn_na",
+      "B",
+      "vss"
+    ],
+    [
+      "Xg_dnb_na",
+      "B",
+      "vss"
+    ],
+    [
+      "Xg_dnb_nb",
+      "B",
+      "vss"
+    ],
+    [
+      "Xg_up_na",
+      "B",
+      "vss"
+    ],
+    [
+      "Xg_upb_na",
+      "B",
+      "vss"
+    ],
+    [
+      "Xg_upb_nb",
+      "B",
+      "vss"
+    ],
+    [
+      "Xicpen_n",
+      "B",
+      "vss"
+    ],
+    [
+      "Xisel0_n",
+      "B",
+      "vss"
+    ],
+    [
+      "Xisel1_n",
+      "B",
+      "vss"
+    ],
+    [
+      "Xn0",
+      "B",
+      "vss"
+    ],
+    [
+      "Xnr",
+      "B",
+      "vss"
+    ],
+    [
+      "Xns0",
+      "B",
+      "vss"
+    ],
+    [
+      "Xns1",
+      "B",
+      "vss"
+    ],
+    [
+      "Xns2",
+      "B",
+      "vss"
+    ],
+    [
+      "Xs1_ngn",
+      "B",
+      "vss"
+    ],
+    [
+      "Xs1_pgn",
+      "B",
+      "vss"
+    ],
+    [
+      "Xs2_ngn",
+      "B",
+      "vss"
+    ],
+    [
+      "Xs2_pgn",
+      "B",
+      "vss"
+    ],
+    [
+      "Xsb",
+      "B",
+      "vss"
+    ],
+    [
+      "Xst",
+      "B",
+      "vss"
+    ],
+    [
+      "Xt",
+      "B",
+      "vss"
+    ],
+    [
+      "Xg_dn_pb",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xg_up_pb",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xla",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xlb",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xp0",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xp1",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xp2",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xpd0",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xpd1",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xpd2",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xpr",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xs1_pgp",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xs2_pgp",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xslb",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xslc",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xsld",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xb",
+      "B",
+      "vss"
+    ],
+    [
+      "Xg_dn_nb",
+      "B",
+      "vss"
+    ],
+    [
+      "Xg_up_nb",
+      "B",
+      "vss"
+    ],
+    [
+      "Xn1",
+      "B",
+      "vss"
+    ],
+    [
+      "Xn2",
+      "B",
+      "vss"
+    ],
+    [
+      "Xnd0",
+      "B",
+      "vss"
+    ],
+    [
+      "Xnd1",
+      "B",
+      "vss"
+    ],
+    [
+      "Xnd2",
+      "B",
+      "vss"
+    ],
+    [
+      "Xnsr",
+      "B",
+      "vss"
+    ],
+    [
+      "Xs1_ngo",
+      "B",
+      "vss"
+    ],
+    [
+      "Xs2_ngo",
+      "B",
+      "vss"
+    ],
+    [
+      "Xsa",
+      "B",
+      "vss"
+    ],
+    [
+      "Xsn2",
+      "B",
+      "vss"
+    ],
+    [
+      "Xpsr",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xsla",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xsn1",
+      "B",
+      "vss"
+    ]
+  ],
+  "viewbox": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "markers": [
+    {
+      "net": "vdd",
+      "role": "power",
+      "anchor": [
+        1830,
+        1130
+      ],
+      "tip": [
+        1820,
+        1130
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "power",
+      "anchor": [
+        750,
+        1310
+      ],
+      "tip": [
+        740,
+        1310
+      ]
+    }
+  ],
+  "route_labels": [],
+  "stub_port_circles": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    true,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+  ]
+}
