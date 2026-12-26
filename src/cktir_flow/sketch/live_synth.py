@@ -1,7 +1,6 @@
 """Packaged stdlib-only live LLM/VLM sketch synthesis and cross-platform SVG rasterizer."""
 from __future__ import annotations
 
-import base64
 import json
 import os
 import re
@@ -10,21 +9,12 @@ import subprocess
 import tempfile
 import urllib.request
 from collections.abc import Callable, Mapping
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
 
 from cktir.model import Module
-from cktir.schematic import audit_svg_connectivity
 
-from .guard import audit_sketch_aesthetics
-from .labels import count_label_collisions
-from .pipeline import apply_label_overrides, synthesize_sketch_loop
-from .render_svg import render_sketch_svg
-from .types import SketchSpec
-
-_FALLBACK_PROMPT = "Output ONLY one valid SketchSpec JSON on lattice 10*Z^2 (coords/lengths multiples of 10). R0 pins: nmos D:(+10,-20) G:(-20,0) S:(+10,+20); pmos S:(+10,-20) G:(-20,0) D:(+10,+20); npn C/B/E; pnp E/B/C; res/cap/ind P:(0,-20) N:(0,+20); diode A:(0,-20) K:(0,+20); vswitch P/N/CP/CN; mutual (); inv/buf A:(-20,0) Y:(+20,0). Multi-branch (>=3) uses top VDD + bottom VSS rails; keys: module_name, branches, mirrors, repeats, places, rails, routes, stubs, markers. Fix SCHEMA_ERROR, OFF_LATTICE_COORD, KEEP_OUT_COLLISION, FOREIGN_BODY_OR_PIN_CROSSING, UNDECLARED_WIRE_SHORT_OR_TAP, SVS_NET_DIFF, MISSING_PORT_TERMINAL, CORRIDOR_UNROUTABLE."
-_VLM_PROMPT = 'Inspect schematic/labels. ONLY move crowded labels via {"label_overrides": {"<owner>": {"x": int, "y": int, "anchor": "start|middle|end"}}}, else {"label_overrides": {}}.'
+_FALLBACK_PROMPT = "Output ONLY one valid SketchSpec JSON on lattice 10*Z^2 (coords/lengths multiples of 10). R0 pins: nmos D:(+10,-20) G:(-20,0) S:(+10,+20); pmos S:(+10,-20) G:(-20,0) D:(+10,+20); npn C/B/E; pnp E/B/C; res/cap/ind P:(0,-20) N:(0,+20); diode A:(0,-20) K:(0,+20); vswitch P/N/CP/CN; mutual (); inv/buf A:(-20,0) Y:(+20,0). Multi-branch (>=3) uses top VDD + bottom VSS rails; keys: module_name, branches, mirrors, repeats, places, rails, routes, stubs, markers. Fix SCHEMA_ERROR, OFF_LATTICE_COORD, KEEP_OUT_COLLISION, FOREIGN_BODY_OR_PIN_CROSSING, UNDECLARED_WIRE_SHORT_OR_TAP, SVS_NET_DIFF, MISSING_PORT_TERMINAL, CORRIDOR_UNROUTABLE, TIER1_SIGNAL_STUB_ABUSE, TERMINAL_DEPARTURE_VIOLATION."
 _VB_RE = re.compile(r'viewBox="([^"]+)"')
 
 
@@ -93,34 +83,35 @@ def make_llm_transport(*, provider: str = "auto", api_key: str | None = None, ba
     return _oai
 
 
-def run_headless_llm_synthesis(module: Module, *, llm_transport: Callable[[list[dict[str, Any]]], str], vlm_transport: Callable[[list[dict[str, Any]]], str] | None = None, max_repairs: int = 3, vlm_polish: bool = False, prompt_path: Path | None = None, dc_op: Mapping[str, float] | None = None, theme: str | None = None, show_values: bool = False) -> dict[str, Any]:
-    hist, attempts, last_raw = [{"role": "system", "content": load_sketch_prompt_contract(prompt_path)}], 0, None
-    def _tr(payload: dict[str, Any]) -> Mapping[str, Any] | SketchSpec:
-        nonlocal attempts, last_raw
-        attempts += 1
-        hist.append({"role": "user", "content": json.dumps({"task": "Synthesize a valid SketchSpec JSON for this module.", "priors": payload["priors"]} if payload["attempt"] == 0 else {"task": "Repair all violations below and return a complete updated SketchSpec JSON.", "attempt": payload["attempt"], "violations": payload["violations"]}, ensure_ascii=False)})
-        reply = llm_transport(list(hist))
-        hist.append({"role": "assistant", "content": reply})
-        last_raw = extract_json_object(reply, source="sketch-llm")
-        return last_raw
-    lock, compiled, viols = synthesize_sketch_loop(module, _tr, max_repairs=max_repairs, dc_op=dc_op, show_values=show_values, check_port_terminals=True)
-    if theme is not None:
-        compiled = render_sketch_svg(module, lock, dc_op=dc_op, show_values=show_values, theme=theme)
-    audit, warns, vlm_ok = audit_svg_connectivity(compiled, module), audit_sketch_aesthetics(module, lock), False
-    if vlm_polish and not viols and audit.passed:
-        parts: list[dict[str, Any]] = [{"type": "text", "text": json.dumps({"module_name": module.name, "labels": [asdict(lb) for lb in lock.labels], "aesthetic_warnings": [asdict(w) for w in warns]}, ensure_ascii=False)}]
-        with tempfile.TemporaryDirectory(prefix="cktir_vlm_") as tmp:
-            png_p = Path(tmp) / "vlm.png"
-            ok, _ = rasterize_svg(compiled.svg, png_p, fmt="png", scale=2.0)
-            parts.append({"type": "image_b64", "mime_type": "image/png", "data": base64.b64encode(png_p.read_bytes()).decode("ascii")} if ok else {"type": "text", "text": compiled.svg[:12000]})
-        try:
-            ov = extract_json_object((vlm_transport or llm_transport)([{"role": "system", "content": _VLM_PROMPT}, {"role": "user", "content": parts}]), source="sketch-vlm").get("label_overrides", {})
-            if isinstance(ov, Mapping) and ov:
-                pnets, cand_lock = frozenset(module.ports), apply_label_overrides(lock, ov)
-                cand_comp = render_sketch_svg(module, cand_lock, dc_op=dc_op, show_values=show_values, theme=theme)
-                cand_aud = audit_svg_connectivity(cand_comp, module)
-                if cand_aud.passed and sum(count_label_collisions(cand_lock, cand_lock.labels, port_nets=pnets)) <= sum(count_label_collisions(lock, lock.labels, port_nets=pnets)):
-                    lock, compiled, audit, warns, vlm_ok = cand_lock, cand_comp, cand_aud, audit_sketch_aesthetics(module, cand_lock), True
-        except Exception:
-            pass
-    return {"lock": lock, "compiled": compiled, "violations": viols, "aesthetic_warnings": warns, "audit": audit, "attempts": attempts, "raw_spec": last_raw, "vlm_polished": vlm_ok}
+def run_headless_llm_synthesis(
+    module: Module,
+    *,
+    llm_transport: Callable[[list[dict[str, Any]]], str],
+    vlm_transport: Callable[[list[dict[str, Any]]], str] | None = None,
+    max_repairs: int = 3,
+    vlm_polish: bool = False,
+    max_vlm_rounds: int = 2,
+    auto_fold: bool = False,
+    check_signal_continuity: bool = True,
+    prompt_path: Path | None = None,
+    dc_op: Mapping[str, float] | None = None,
+    theme: str | None = None,
+    show_values: bool = False,
+) -> dict[str, Any]:
+    """Delegate headless LLM/VLM synthesis to the unified stateful MCP-backed agent loop."""
+    from .agent_loop import run_agentic_sketch_synthesis
+
+    return run_agentic_sketch_synthesis(
+        module,
+        llm_transport=llm_transport,
+        vlm_transport=vlm_transport,
+        max_repairs=max_repairs,
+        vlm_polish=vlm_polish,
+        max_vlm_rounds=max_vlm_rounds,
+        auto_fold=auto_fold,
+        check_signal_continuity=check_signal_continuity,
+        prompt_path=prompt_path,
+        dc_op=dc_op,
+        theme=theme,
+        show_values=show_values,
+    )

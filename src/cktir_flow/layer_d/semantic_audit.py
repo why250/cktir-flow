@@ -430,35 +430,6 @@ def audit_switch_driver_adjacency(
 
 
 
-def audit_intercolumn_bus_excess_bends(
-    wire_segments_by_net: Mapping[str, Sequence[tuple[float, float, float, float]]],
-    *,
-    max_bends_per_net: int = 3,
-    min_span_px: float = 80.0,
-) -> tuple[tuple[str, int], ...]:
-    """Audit routed nets with significant span whose bend count exceeds ``max_bends_per_net``."""
-    excess: list[tuple[str, int]] = []
-    for net in sorted(wire_segments_by_net):
-        segs = wire_segments_by_net[net]
-        if len(segs) <= max_bends_per_net + 1:
-            continue
-        xs = [x for s in segs for x in (s[0], s[2])]
-        ys = [y for s in segs for y in (s[1], s[3])]
-        if (max(xs) - min(xs)) + (max(ys) - min(ys)) < min_span_px:
-            continue
-        bends = 0
-        for i in range(len(segs) - 1):
-            a, b = segs[i], segs[i + 1]
-            if abs(a[2] - b[0]) <= 0.5 and abs(a[3] - b[1]) <= 0.5:
-                ah = abs(a[1] - a[3]) < 0.5
-                bh = abs(b[1] - b[3]) < 0.5
-                if ah != bh:
-                    bends += 1
-        if bends > max_bends_per_net:
-            excess.append((net, bends))
-    return tuple(excess)
-
-
 def audit_signal_path_monotonicity(
     placed_devs: Mapping[str, _SymbolLike],
     placed_insts: Mapping[str, _SymbolLike],
@@ -528,7 +499,6 @@ __all__ = [
     "audit_common_gate_bias_colinearity",
     "audit_dc_flow_monotonicity",
     "audit_input_signal_intrusion",
-    "audit_intercolumn_bus_excess_bends",
     "audit_semantic_readability",
     "audit_signal_path_monotonicity",
     "audit_switch_driver_adjacency",

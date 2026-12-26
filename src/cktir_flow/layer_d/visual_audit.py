@@ -1,18 +1,7 @@
-"""Layer D: Clean-room visual honesty audits (wire-wire crossings, text clipping, terminal departures)."""
+"""Layer D: Clean-room visual honesty audits (text clipping and text overlap)."""
 from __future__ import annotations
 
-import re
-
 from .scene import ParsedSchematicScene, estimate_text_bbox, parse_schematic_svg_once
-
-_TEXT_TAG_RE = re.compile(r"<text\b([^>]*)>([^<]*)</text>")
-_ATTR_KV_RE = re.compile(r'\b([\w-]+)="([^"]*)"')
-
-
-def extract_svg_text_boxes(svg: str, *, scene: ParsedSchematicScene | None = None) -> list[tuple[str, tuple[float, float, float, float]]]:
-    """Extract estimated bounding boxes for all non-empty ``<text>`` elements in an SVG."""
-    sc = scene or parse_schematic_svg_once(svg)
-    return list(sc.text_boxes)
 
 
 def audit_svg_text_clipping(svg: str, *, tol: float = 0.5, scene: ParsedSchematicScene | None = None) -> int:
@@ -44,101 +33,8 @@ def audit_svg_text_overlaps(svg: str, *, pad: float = 0.5, scene: ParsedSchemati
     return overlaps
 
 
-def audit_wire_wire_crossings(
-    svg: str,
-    *,
-    tol: float = 1.0,
-    scene: ParsedSchematicScene | None = None,
-) -> int:
-    """Count strict interior perpendicular crossings between orthogonal segments of distinct nets."""
-    segs = (scene or parse_schematic_svg_once(svg)).tagged_wire_segments
-    horz: list[tuple[str, float, float, float]] = []
-    vert: list[tuple[str, float, float, float]] = []
-    for net, x1, y1, x2, y2 in segs:
-        if abs(y1 - y2) <= 0.5 and abs(x2 - x1) > 2.0 * tol:
-            lo, hi = (x1, x2) if x1 <= x2 else (x2, x1)
-            horz.append((net, y1, lo, hi))
-        elif abs(x1 - x2) <= 0.5 and abs(y2 - y1) > 2.0 * tol:
-            lo, hi = (y1, y2) if y1 <= y2 else (y2, y1)
-            vert.append((net, x1, lo, hi))
-
-    crossings = 0
-    for h_net, hy, hx1, hx2 in horz:
-        for v_net, vx, vy1, vy2 in vert:
-            if h_net == v_net:
-                continue
-            if (hx1 + tol < vx < hx2 - tol) and (vy1 + tol < hy < vy2 - tol):
-                crossings += 1
-    return crossings
-
-
-def audit_terminal_departures(
-    svg: str,
-    pin_coords: dict[tuple[str, str], tuple[float, float]],
-    device_bboxes: list[tuple[float, float, float, float]],
-    *,
-    pin_tol: float = 2.0,
-    scene: ParsedSchematicScene | None = None,
-) -> int:
-    """Count wire segments departing a device pin directly back across its own symbol interior."""
-    if not pin_coords or not device_bboxes:
-        return 0
-    segs = (scene or parse_schematic_svg_once(svg)).tagged_wire_segments
-    if not segs:
-        return 0
-    pin_pts = list(pin_coords.values())
-    defects = 0
-    for _net, x1, y1, x2, y2 in segs:
-        for sx, sy, ex, ey in ((x1, y1, x2, y2), (x2, y2, x1, y1)):
-            if not any(abs(sx - px) <= pin_tol and abs(sy - py) <= pin_tol for px, py in pin_pts):
-                continue
-            dx, dy = ex - sx, ey - sy
-            length = (dx * dx + dy * dy) ** 0.5
-            if length < 4.0:
-                continue
-            step = min(4.0, length * 0.35)
-            probe_x = sx + (dx / length) * step
-            probe_y = sy + (dy / length) * step
-            for bx1, by1, bx2, by2 in device_bboxes:
-                if (bx1 + 2.0 < probe_x < bx2 - 2.0) and (by1 + 2.0 < probe_y < by2 - 2.0) and (
-                    (bx1 - 14.0 <= sx <= bx2 + 14.0) and (by1 - 14.0 <= sy <= by2 + 14.0)
-                ):
-                    defects += 1
-                    break
-    return defects
-
-
-def text_fragment_extents(frag: str) -> list[tuple[float, float, float, float]]:
-    """Estimate bounding boxes for any ``<text>`` elements inside an SVG fragment string."""
-    out: list[tuple[float, float, float, float]] = []
-    for attr_str, content in _TEXT_TAG_RE.findall(frag):
-        txt = content.strip()
-        if not txt:
-            continue
-        attrs = dict(_ATTR_KV_RE.findall(attr_str))
-        if "x" not in attrs or "y" not in attrs:
-            continue
-        try:
-            x = float(attrs["x"])
-            y = float(attrs["y"])
-        except ValueError:
-            continue
-        fs_raw = attrs.get("font-size", "10").replace("px", "").strip()
-        try:
-            fs = float(fs_raw)
-        except ValueError:
-            fs = 10.0
-        anchor = attrs.get("text-anchor", "start")
-        out.append(estimate_text_bbox(x, y, txt, fs, anchor))
-    return out
-
-
 __all__ = [
     "audit_svg_text_clipping",
     "audit_svg_text_overlaps",
-    "audit_terminal_departures",
-    "audit_wire_wire_crossings",
     "estimate_text_bbox",
-    "extract_svg_text_boxes",
-    "text_fragment_extents",
 ]
