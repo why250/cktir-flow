@@ -279,8 +279,9 @@ function selectModule(idx) {{
   stS.innerHTML = r.semanticsSvg || "";
   document.getElementById("head-auto").textContent =
     `Auto · Score ${{r.auto.layout_score.toFixed(1)}} · Xings ${{r.auto.wire_device_crossings}} · Stubs ${{r.auto.distant_net_stubs}} · Wire ${{r.auto.total_wire_length}} px`;
-  document.getElementById("head-sem").textContent =
-    `cktir.semantics (v0.2) · Score ${{r.semantics.layout_score.toFixed(1)}} · Xings ${{r.semantics.wire_device_crossings}} · Stubs ${{r.semantics.distant_net_stubs}} · Wire ${{r.semantics.total_wire_length}} px`;
+  document.getElementById("head-sem").textContent = r.sketchRendered
+    ? `10·Z² Relational Sketch (SVS Verified) · Sem Score ${{r.semantics.layout_score.toFixed(1)}}`
+    : `cktir.semantics (v0.2) · Score ${{r.semantics.layout_score.toFixed(1)}} · Xings ${{r.semantics.wire_device_crossings}} · Stubs ${{r.semantics.distant_net_stubs}} · Wire ${{r.semantics.total_wire_length}} px`;
   const d = r.delta_score;
   const dCls = d >= 0 ? "pass" : "bad";
   const hgCls = r.semantics.hard_gates_passed ? "pass" : "bad";

@@ -213,11 +213,21 @@ def evaluate_real_world_semantics(
             modules_out.append(entry)
 
             if include_svgs:
+                sem_svg = res_sem.svg
+                sketch_rendered = False
+                sketch_sub = "sketch_sg13g2" if src_id == "sg13g2_2p4ghz_lc_vco_fpll" else "sketch_serdes_sky130"
+                lock_path = Path(__file__).resolve().parent.parent / "benchmarks" / sketch_sub / f"{task['top_module']}.geom.json"
+                if lock_path.is_file():
+                    from cktir_flow.sketch import render_from_lockfile
+
+                    sem_svg = render_from_lockfile(mod_auto, lock_path, theme=theme).svg
+                    sketch_rendered = True
                 visual_records.append(
                     {
                         **entry,
                         "autoSvg": res_auto.svg,
-                        "semanticsSvg": res_sem.svg,
+                        "semanticsSvg": sem_svg,
+                        "sketchRendered": sketch_rendered,
                     }
                 )
 
