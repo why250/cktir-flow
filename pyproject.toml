@@ -5,14 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cktir-flow"
 version = "0.29.0"
-description = "Industrial-grade deterministic schematic compiler plugin for CktIR (Box IR, P1–P7 pipeline, MILP alignment, negotiated orthogonal routing)"
+description = "Pure 10Z^2 deterministic schematic compiler, SVS referee, and MCP server for CktIR"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
 authors = [
   { name = "why250" },
 ]
-keywords = ["eda", "cktir", "schematic", "analog-ic", "milp", "routing", "placement"]
+keywords = ["eda", "cktir", "schematic", "analog-ic", "routing", "placement", "mcp"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Science/Research",
@@ -24,9 +24,7 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
 ]
 dependencies = [
-  "cktir>=4.1.0",
-  "numpy>=1.26",
-  "highspy>=1.7",
+  "cktir>=6.0.0",
 ]
 
 [project.optional-dependencies]

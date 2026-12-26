@@ -261,7 +261,6 @@ jobs:
             "$tmp/env/bin/pytest" -q -rs \
               "$root/tests/test_packaging_hygiene.py" \
               "$root/tests/test_semantics_bridge.py" \
-              "$root/tests/test_p3_semantics_generic_fixes.py" \
               "$root/tests/test_real_world_semantics_eval.py"
           )
 
@@ -274,11 +273,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: "host-4.1.0-api-v2"
-            host_ref: "baf0c41b1d46405c7f9c4927d84d5a5acd272483"
-            expected_api: "2"
-            install_mode: "wheel"
-            is_current_pair: "false"
           # Release checklist: update host_ref (and cktir-eda ref below) to the latest
           # released host SHA whenever cutting a new cktir-flow release.
           - label: "host-6.0.0-current-pair"
@@ -385,12 +379,12 @@ jobs:
             fi
           )
 
-      - name: Verify unsupported host (<4.1.0) is rejected by cktir-flow
+      - name: Verify unsupported host (<6.0.0) is rejected by cktir-flow
         if: matrix.is_current_pair == 'true'
         run: |
           set -euo pipefail
           FLOW_VER="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          echo "Testing unsupported host cktir==4.0.0 against cktir-flow==$FLOW_VER"
+          echo "Testing unsupported host cktir==5.6.0 against cktir-flow==$FLOW_VER"
           tmp="$(mktemp -d)"
           uv build --wheel . --out-dir "$tmp/wheels"
           uv venv "$tmp/env_bad"
@@ -401,7 +395,7 @@ jobs:
           build-backend = "setuptools.build_meta"
           [project]
           name = "cktir"
-          version = "4.0.0"
+          version = "5.6.0"
           TOML
           touch "$tmp/fake_old_host/cktir/__init__.py"
           uv build --wheel "$tmp/fake_old_host" --out-dir "$tmp/old_wheels"
@@ -409,16 +403,16 @@ jobs:
           uv pip install --python "$tmp/env_bad/bin/python" --no-index \
             --find-links "$tmp/old_wheels" \
             --find-links "$tmp/wheels" \
-            "cktir==4.0.0" "cktir-flow==$FLOW_VER" > "$tmp/pip.log" 2>&1
+            "cktir==5.6.0" "cktir-flow==$FLOW_VER" > "$tmp/pip.log" 2>&1
           rc=$?
           set -e
           cat "$tmp/pip.log"
           if [ "$rc" -eq 0 ]; then
-            echo "ERROR: cktir==4.0.0 unexpectedly resolved with cktir-flow==$FLOW_VER"
+            echo "ERROR: cktir==5.6.0 unexpectedly resolved with cktir-flow==$FLOW_VER"
             exit 1
           fi
-          if ! grep -q "cktir>=4.1.0" "$tmp/pip.log"; then
-            echo "ERROR: pip install failed for an unrelated reason (expected cktir>=4.1.0 conflict in resolver output)"
+          if ! grep -q "cktir>=6.0.0" "$tmp/pip.log"; then
+            echo "ERROR: pip install failed for an unrelated reason (expected cktir>=6.0.0 conflict in resolver output)"
             exit 1
           fi
-          echo "Verified: cktir==4.0.0 is rejected by cktir-flow==$FLOW_VER due to cktir>=4.1.0"
+          echo "Verified: cktir==5.6.0 is rejected by cktir-flow==$FLOW_VER due to cktir>=6.0.0"

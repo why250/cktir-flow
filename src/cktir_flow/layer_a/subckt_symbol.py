@@ -4,9 +4,15 @@ from __future__ import annotations
 import re
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from xml.sax.saxutils import escape
 
-from .grid import Direction
+
+class Direction(StrEnum):
+    UP = "UP"
+    DOWN = "DOWN"
+    LEFT = "LEFT"
+    RIGHT = "RIGHT"
 
 _POS_SUPPLY_RE = re.compile(r"^(?:[ADI]O?)?V(?:DD|CC|PWR|POS|PLUS|PB|BAT|SUP|PP|HI)(?:[_0-9A-Z]*)?$")
 _NEG_GROUND_RE = re.compile(r"^(?:0|COM|P?SUB|V(?:SS|EE|NEG|NN|MINUS|BB|NB|SUB|GND|LO)(?:[_0-9A-Z]*)?|[ADIP]?GND(?:[_0-9A-Z]*)?)$")
