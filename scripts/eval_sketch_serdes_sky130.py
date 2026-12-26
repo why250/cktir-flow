@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Evaluate all 12 SKY130 SerDes 5G modules against 10*Z^2 SketchGeometryLock (*.geom.json) sidecars.
+
+Loads the external SPICE netlists from ``--serdes-repo`` using the canonical manifest in
+``--cktir-repo/benchmarks/external_rf/sources.json`` (never vendoring external SPICE netlists),
+replays each lockfile under ``--lock-dir`` through ``audit_sketch_lock(check_port_terminals=True)``,
+``audit_sketch_aesthetics``, ``render_sketch_svg`` + ``audit_svg_connectivity``, and
+``lock_to_geometry_plan``, and enforces ``--strict`` 12/12 zero-violation, zero-warning signoff.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from cktir import parse_design_dict
+from cktir.schematic import audit_svg_connectivity
+from eval_real_world_semantics import _load_task_raw_module
+
+from cktir_flow import __version__, sketch as sk
+
+SUMMARY_SCHEMA = "cktir-flow-sketch-serdes-sky130/v1"
+
+
+def evaluate_sketch_serdes_sky130(
+    *,
+    cktir_repo: Path,
+    serdes_repo: Path,
+    lock_dir: Path,
+    theme: str = "classic",
+    include_svgs: bool = False,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Replay and audit all 12 SKY130 SerDes 5G modules against ``lock_dir/*.geom.json``."""
+    sources_path = cktir_repo / "benchmarks" / "external_rf" / "sources.json"
+    sources = json.loads(sources_path.read_text(encoding="utf-8"))
+    serdes_src = next(s for s in sources["sources"] if s.get("id") == "sky130_serdes_5g")
+    src_libs = [str(x) for x in serdes_src.get("lib_paths", [])]
+
+    modules_out: list[dict[str, Any]] = []
+    visual_records: list[dict[str, Any]] = []
+
+    for task in serdes_src.get("tasks", []):
+        tid = str(task["id"])
+        top_mod = str(task["top_module"])
+        task_libs = src_libs + [str(x) for x in task.get("lib_paths", [])]
+        raw_mod = _load_task_raw_module(serdes_repo, str(task["spice_path"]), top_mod, task_libs)
+        mod = parse_design_dict(raw_mod).root
+
+        lock_path = lock_dir / f"{mod.name}.geom.json"
+        if not lock_path.is_file():
+            raise FileNotFoundError(f"Missing SKY130 SerDes lockfile: {lock_path}")
+
+        raw_lock = json.loads(lock_path.read_text(encoding="utf-8"))
+        lock = sk.SketchGeometryLock.from_dict(raw_lock)
+
+        viols = sk.audit_sketch_lock(mod, lock, check_port_terminals=True)
+        warns = sk.audit_sketch_aesthetics(mod, lock)
+        t0 = time.perf_counter()
+        page = sk.render_sketch_svg(mod, lock, theme=theme)
+        replay_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        svs = audit_svg_connectivity(page, mod)
+        plan = sk.lock_to_geometry_plan(mod, lock)
+
+        passed = (len(viols) == 0) and (len(warns) == 0) and bool(svs.passed) and (plan.grid_step == 10.0)
+        entry = {
+            "task_id": tid,
+            "top_module": mod.name,
+            "lockfile": lock_path.name,
+            "devices": len(mod.devices),
+            "instances": len(mod.instances),
+            "ports": len(mod.ports),
+            "violations": len(viols),
+            "aesthetic_warnings": len(warns),
+            "svs_passed": bool(svs.passed),
+            "geometry_grid_step": float(plan.grid_step),
+            "replay_ms": replay_ms,
+            "passed": passed,
+        }
+        modules_out.append(entry)
+        if include_svgs:
+            visual_records.append({**entry, "svg": page.svg})
+
+    summary = {
+        "schema": SUMMARY_SCHEMA,
+        "generated_at": datetime.now(UTC).isoformat(),
+        "cktir_flow_version": __version__,
+        "source_id": "sky130_serdes_5g",
+        "source_commit": str(serdes_src.get("commit", "")),
+        "total_modules": len(modules_out),
+        "passed_modules": sum(1 for m in modules_out if m["passed"]),
+        "total_devices": sum(m["devices"] for m in modules_out),
+        "total_instances": sum(m["instances"] for m in modules_out),
+        "total_violations": sum(m["violations"] for m in modules_out),
+        "total_aesthetic_warnings": sum(m["aesthetic_warnings"] for m in modules_out),
+        "max_replay_ms": max((m["replay_ms"] for m in modules_out), default=0.0),
+        "modules": modules_out,
+    }
+    return summary, visual_records
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Evaluate 12 SKY130 SerDes 5G 10*Z^2 Sketch lockfiles.")
+    parser.add_argument("--cktir-repo", type=Path, required=True, help="Path to why250/cktir checkout")
+    parser.add_argument("--serdes-repo", type=Path, required=True, help="Path to why250/serdes_sky130 checkout")
+    parser.add_argument(
+        "--lock-dir",
+        type=Path,
+        default=Path("benchmarks/sketch_serdes_sky130"),
+        help="Directory containing <top_module>.geom.json lockfiles",
+    )
+    parser.add_argument("--theme", default="classic", help="SVG theme for replay verification")
+    parser.add_argument("--out", type=Path, default=None, help="Optional output JSON summary path")
+    parser.add_argument("--strict", action="store_true", help="Exit non-zero unless 12/12 pass with 0 violations/warnings")
+    args = parser.parse_args(argv)
+
+    summary, _ = evaluate_sketch_serdes_sky130(
+        cktir_repo=args.cktir_repo,
+        serdes_repo=args.serdes_repo,
+        lock_dir=args.lock_dir,
+        theme=args.theme,
+    )
+    for m in summary["modules"]:
+        print(
+            f"{m['task_id']:28s} | devs={m['devices']:3d} insts={m['instances']:2d} | "
+            f"V={m['violations']} W={m['aesthetic_warnings']} SVS={m['svs_passed']} | "
+            f"{m['replay_ms']:5.2f}ms | {'PASS' if m['passed'] else 'FAIL'}"
+        )
+    print(
+        f"\nTOTAL: {summary['passed_modules']}/{summary['total_modules']} passed | "
+        f"{summary['total_devices']} devs + {summary['total_instances']} insts | "
+        f"V={summary['total_violations']} W={summary['total_aesthetic_warnings']} | "
+        f"max={summary['max_replay_ms']}ms"
+    )
+    if args.out is not None:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+
+    if args.strict and (
+        summary["passed_modules"] != summary["total_modules"]
+        or summary["total_modules"] != 12
+        or summary["total_violations"] != 0
+        or summary["total_aesthetic_warnings"] != 0
+    ):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
