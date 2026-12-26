@@ -296,7 +296,9 @@ function fitOne(which) {{
 function fitBoth() {{ activeKeys().forEach(fitOne); }}
 
 function flowHeaderText(r) {{
-  const tag = r.placementStrategy === "semantic_plan_v3"
+  const tag = r.placementStrategy === "sketch_10z2"
+    ? "cktir-flow (10·Z² Sketch)"
+    : r.placementStrategy === "semantic_plan_v3"
     ? "cktir-flow (Semantic Plan v3)"
     : (r.placementStrategy === "semantic_plan_v2"
       ? "cktir-flow (Semantic Plan v2)"
@@ -337,7 +339,9 @@ function selectCircuit(idx) {{
   document.getElementById("head-flow").textContent = flowHeaderText(r);
   blurbEl.textContent = r.blurb;
   srcLinkEl.href = r.sourceUrl;
-  const stratLabel = r.placementStrategy === "semantic_plan_v3"
+  const stratLabel = r.placementStrategy === "sketch_10z2"
+    ? "10·Z² Relational Sketch · SVS Verified"
+    : r.placementStrategy === "semantic_plan_v3"
     ? "Semantic Plan v3 · Layer D Pass"
     : (r.placementStrategy === "semantic_plan_v2"
       ? "Semantic Plan v2 · Layer D Pass"

@@ -168,7 +168,7 @@ def test_curated_calibration_plans_cover_all_six_and_compile_strictly(tmp_path: 
     out_dir = tmp_path / "_site_5t"
     mod.build_showcase(manifest_path, out_dir, include_heldout_aggregate=False)
     html_out = (out_dir / "index.html").read_text(encoding="utf-8")
-    assert '"placementStrategy": "flow_auto"' in html_out
+    assert '"placementStrategy": "sketch_10z2"' in html_out
     assert '"semanticReadabilityPassed": true' in html_out
 
 

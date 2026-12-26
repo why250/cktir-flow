@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from _common import git_sha, load_manifest_entries, load_root_module
+from _common.golden_sketch_specs import compile_golden_sketch_themes
 from _common.real_world_template import render_real_world_semantics_html
 from _common.showcase_data import (
     CURATED_CALIBRATION,
@@ -116,6 +117,10 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
         pair = eval_res.entries[0]
 
         strategy = "flow_auto"
+        sketch_out = compile_golden_sketch_themes(spec.circuit_id, mod, THEMES)
+        if sketch_out is not None:
+            theme_svgs, _ = sketch_out
+            strategy = "sketch_10z2"
 
         records.append(
             {
