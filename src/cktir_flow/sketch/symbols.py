@@ -52,14 +52,14 @@ def _bjt_glyph(is_pnp: bool) -> str:
 
 
 def _passive_glyph(kind: str) -> str:
-    if kind in ("res", "r"):
+    if kind in ("res", "resistor", "r"):
         return f'<path d="M 0 -20 L 0 -12 L -5 -10 L 5 -6 L -5 -2 L 5 2 L -5 6 L 5 10 L 0 12 L 0 20" {_PASSIVE_STROKE}/>'
-    if kind in ("cap", "c"):
+    if kind in ("cap", "capacitor", "varactor", "varicap", "c"):
         return (
             f'<path d="M 0 -20 L 0 -3 M 0 3 L 0 20" {_WIRE_STROKE}/>'
             f'<path d="M -10 -3 L 10 -3 M -10 3 L 10 3" {_BODY_STROKE}/>'
         )
-    if kind in ("ind", "l"):
+    if kind in ("ind", "inductor", "l"):
         return (
             f'<path d="M 0 -20 L 0 -14 '
             f'C 7.5 -14 7.5 -6.5 0 -6.5 C -3 -6.5 -3 -8.5 0 -8.5 '

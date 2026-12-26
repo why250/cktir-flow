@@ -105,7 +105,7 @@ def _compile_recursive_submodules(
             if sub_mod is None:
                 continue
             seen.add(sub_name)
-            sub_snap, sub_page = compiler.compile_with_snapshot(
+            sub_snap, sub_page = compiler.compile_with_geometry(
                 sub_mod,
                 solver=solver,
                 use_cktir_semantics=use_cktir_semantics,
@@ -241,26 +241,24 @@ def _cmd_render(args: argparse.Namespace) -> int:
         return _cmd_render_sketch(args, input_path, module, dc_op)
     engine = getattr(args, "engine", "auto")
     use_sem = bool(getattr(args, "use_cktir_semantics", False))
-    snap_only = any(getattr(args, f, None) is not None for f in ("rnl", "eda_source", "eda_source_dir"))
-    if engine == "sketch" or (engine == "auto" and not use_sem and args.solver not in {"milp", "fast"} and not snap_only):
+    needs_multi = bool(args.recursive) or any(getattr(args, f, None) is not None for f in ("rnl", "eda_source", "eda_source_dir"))
+    if not needs_multi and (engine == "sketch" or (engine == "auto" and not use_sem and args.solver not in {"milp", "fast"})):
         from .sketch import discover_sketch_sidecar
 
         sidecar = discover_sketch_sidecar(input_path)
         if sidecar is not None:
             setattr(args, sidecar[0], sidecar[1])
             return _cmd_render_sketch(args, input_path, module, dc_op)
-        if engine == "sketch":
-            print(f"error: --engine sketch requested but no sibling .geom.json or .sketch.json found for {input_path}", file=sys.stderr)
-            return 2
     cfg = FlowConfig(
         theme=args.theme,
         minimal_frame=bool(args.no_header),
         label_style=args.label_style,
         engine=engine,
+        sketch_dir=input_path.parent,
         candidate_search_k=int(getattr(args, "candidates", 1)),
     )
     compiler = FlowSchematicCompiler(config=cfg)
-    snapshot, page = compiler.compile_with_snapshot(
+    snapshot, page = compiler.compile_with_geometry(
         module,
         solver=args.solver,
         dc_op=dc_op,
@@ -305,7 +303,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
         if mod_name in compiled_snapshots:
             return
         target_mod = all_modules.get(mod_name) or design.modules[mod_name]
-        sub_snap, _sub_page = compiler.compile_with_snapshot(
+        sub_snap, _sub_page = compiler.compile_with_geometry(
             target_mod,
             solver=args.solver,
             use_cktir_semantics=use_sem,

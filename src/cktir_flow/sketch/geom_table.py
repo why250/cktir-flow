@@ -27,9 +27,11 @@ _CANONICAL_R0: dict[str, tuple[tuple[tuple[str, Point], ...], BBox]] = {
 }
 _KIND_ALIASES = {
     "nmos": "nmos", "nfet": "nmos", "nmos4": "nmos", "pmos": "pmos", "pfet": "pmos", "pmos4": "pmos",
-    "npn": "npn", "pnp": "pnp", "res": "passive", "r": "passive", "cap": "passive", "c": "passive",
-    "ind": "passive", "l": "passive", "diode": "diode", "d": "diode", "mutual": "mutual", "k": "mutual", "vswitch": "vswitch", "sw": "vswitch", "vsrc": "passive",
-    "v": "passive", "isrc": "passive", "i": "passive", "port": "terminal", "power": "terminal",
+    "npn": "npn", "pnp": "pnp", "res": "passive", "resistor": "passive", "r": "passive", "cap": "passive",
+    "capacitor": "passive", "varactor": "passive", "varicap": "passive", "c": "passive", "ind": "passive",
+    "inductor": "passive", "l": "passive", "diode": "diode", "d": "diode", "mutual": "mutual", "k": "mutual",
+    "vswitch": "vswitch", "sw": "vswitch", "vsrc": "passive", "vsource": "passive", "v": "passive",
+    "isrc": "passive", "isource": "passive", "i": "passive", "port": "terminal", "power": "terminal",
     "ground": "terminal", "vdd": "terminal", "vss": "terminal", "gnd": "terminal",
 }
 _ORIENT_OPS = {

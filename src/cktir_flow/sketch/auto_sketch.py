@@ -105,7 +105,7 @@ def _detect_mirror_pairs(mod: Module, ref_explicit_bulk: dict[str, bool]) -> dic
     for m in motifs:
         if m.kind not in {"diff_pair", "current_mirror"} or len(m.devices) < 2:
             continue
-        a, b = m.devices[0], m.devices[1]
+        a, b = sorted((m.devices[0], m.devices[1]))
         if a in used or b in used or a not in mod.devices or b not in mod.devices:
             continue
         if mod.devices[a].kind.lower() != mod.devices[b].kind.lower() or ref_explicit_bulk.get(a) or ref_explicit_bulk.get(b):
@@ -118,7 +118,7 @@ def _detect_mirror_pairs(mod: Module, ref_explicit_bulk: dict[str, bool]) -> dic
 def build_auto_sketch_spec(module: Module, *, use_cktir_semantics: bool = False, max_routed_nets: int = 30) -> SketchSpec:
     """Build a deterministic, topology-aware routed 10*Z^2 SketchSpec without LLM calls."""
     mod = fold_module_arrays(module)
-    refs: list[str] = list(mod.devices.keys()) + list(mod.instances.keys())
+    refs: list[str] = sorted(mod.devices.keys()) + sorted(mod.instances.keys())
     if not refs:
         return SketchSpec(module_name=mod.name)
 
@@ -157,9 +157,9 @@ def build_auto_sketch_spec(module: Module, *, use_cktir_semantics: bool = False,
             for a in rlist:
                 sig_adj[a].update(b for b in rlist if b != a)
 
-    in_ports = [pn for pn, po in mod.ports.items() if not _is_rail_like(pn, pwr_rails, gnd_rails) and (getattr(po, "direction", "") == "in" or any(k in pn.lower() for k in _IN_TOKENS))]
-    out_ports = {pn for pn, po in mod.ports.items() if not _is_rail_like(pn, pwr_rails, gnd_rails) and pn not in in_ports and (getattr(po, "direction", "") == "out" or any(k in pn.lower() for k in _OUT_TOKENS))}
-    in_ports.extend(pn for pn in mod.ports if not _is_rail_like(pn, pwr_rails, gnd_rails) and pn not in in_ports and pn not in out_ports)
+    in_ports = [pn for pn, po in sorted(mod.ports.items()) if not _is_rail_like(pn, pwr_rails, gnd_rails) and (getattr(po, "direction", "") == "in" or any(k in pn.lower() for k in _IN_TOKENS))]
+    out_ports = {pn for pn, po in sorted(mod.ports.items()) if not _is_rail_like(pn, pwr_rails, gnd_rails) and pn not in in_ports and (getattr(po, "direction", "") == "out" or any(k in pn.lower() for k in _OUT_TOKENS))}
+    in_ports.extend(pn for pn in sorted(mod.ports) if not _is_rail_like(pn, pwr_rails, gnd_rails) and pn not in in_ports and pn not in out_ports)
 
     stage: dict[str, int] = {}
     q: deque[str] = deque()
@@ -206,7 +206,7 @@ def build_auto_sketch_spec(module: Module, *, use_cktir_semantics: bool = False,
         col_widths.append(max_w)
         col_heights.append(hs)
 
-    col_gap, row_gap = (120, 80) if has_insts else (100, 70)
+    col_gap, row_gap = (160, 90) if has_insts else (100, 70)
     col_xs, cur_x = [], 180
     for w in col_widths:
         cx = ((cur_x + w // 2 + 9) // 10) * 10
@@ -267,7 +267,7 @@ def build_auto_sketch_spec(module: Module, *, use_cktir_semantics: bool = False,
                     used_x.add(pt[0])
                 else:
                     blocked.append((ref, pname, pt))
-            if not taps or (len(taps) < 2 and net not in implicit_rail_nets):
+            if blocked or not taps or (len(taps) < 2 and net not in implicit_rail_nets):
                 return
             mx = rail_x1 if role == "power" else (((rail_x1 + rail_x2) // 2) // 10) * 10
             rails.append(RailSpec(net=net, role=role, y=ry, x_span=(rail_x1, rail_x2), marker_x=mx, taps=tuple(taps)))  # type: ignore[arg-type]
@@ -375,6 +375,7 @@ def compile_auto_sketch(
     dc_op: Mapping[str, float] | None = None,
     show_values: bool = False,
     theme: str | None = None,
+    instance_prefix: str = "",
     use_cktir_semantics: bool = False,
     max_routed_nets: int = 30,
 ) -> tuple[SketchGeometryLock, CompiledSchematic]:
@@ -384,4 +385,4 @@ def compile_auto_sketch(
     folded = fold_module_arrays(module)
     pvals = {e.ref: v for e in lock.elements if (d := folded.devices.get(e.ref)) and (v := _passive_value_text(d))}
     lock = replace(lock, labels=solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(folded.ports)))
-    return lock, render_sketch_svg(module, lock, dc_op=dc_op, show_values=show_values, theme=theme)
+    return lock, render_sketch_svg(module, lock, dc_op=dc_op, show_values=show_values, theme=theme, instance_prefix=instance_prefix)

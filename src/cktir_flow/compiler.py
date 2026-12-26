@@ -303,10 +303,12 @@ class FlowSchematicCompiler:
         best = select_best_candidate(results)
         return best.snapshot, best.compiled
 
-    def _try_compile_sketch_sidecar(self, module: Module, *, dc_op: Mapping[str, float] | None = None, solver: str = "default", use_cktir_semantics: bool = False) -> tuple[object, CompiledSchematic] | None:
+    def _try_compile_sketch_sidecar(self, module: Module, *, dc_op: Mapping[str, float] | None = None, solver: str = "default", instance_prefix: str = "", use_cktir_semantics: bool = False) -> tuple[object, CompiledSchematic] | None:
         s_key = (solver or "default").strip().lower()
+        if s_key not in SUPPORTED_SOLVERS:
+            raise ValueError(f"Unknown flow solver '{solver}'. Expected one of: {sorted(SUPPORTED_SOLVERS)}.")
         explicit = self.config.engine == "sketch" or s_key == "sketch"
-        if not (explicit or (self.config.engine == "auto" and not use_cktir_semantics and s_key not in {"milp", "fast"})):
+        if not (explicit or (self.config.engine == "auto" and s_key not in {"milp", "fast"})):
             return None
         import json
         from dataclasses import replace
@@ -314,11 +316,10 @@ class FlowSchematicCompiler:
         from . import sketch as sk
         from .sketch.render_svg import _passive_value_text
 
+        show_vals = self.config.label_style == "verbose"
         sidecar = sk.discover_sketch_sidecar(getattr(module, "source_path", None), module_name=module.name, sketch_dir=self.config.sketch_dir)
         if sidecar is None:
-            if explicit:
-                raise FileNotFoundError(f"No sibling .geom.json or .sketch.json sidecar found for {module.name!r}")
-            return None
+            return sk.compile_auto_sketch(module, dc_op=dc_op, show_values=show_vals, theme=self.config.theme, instance_prefix=instance_prefix, use_cktir_semantics=use_cktir_semantics)
         kind, path = sidecar
         raw = json.loads(path.read_text(encoding="utf-8"))
         if kind == "geom":
@@ -331,7 +332,27 @@ class FlowSchematicCompiler:
             lock = replace(lock, labels=sk.solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(module.ports)))
         if viols:
             raise ValueError(f"Sketch sidecar {path} failed audit: {viols[0].code}: {viols[0].message}")
-        return lock, sk.render_sketch_svg(module, lock, dc_op=dc_op, show_values=(self.config.label_style == "verbose"), theme=self.config.theme)
+        return lock, sk.render_sketch_svg(module, lock, dc_op=dc_op, show_values=show_vals, theme=self.config.theme, instance_prefix=instance_prefix)
+
+    def compile_with_geometry(
+        self,
+        module: Module,
+        *,
+        dc_op: Mapping[str, float] | None = None,
+        solver: str = "default",
+        instance_prefix: str = "",
+        max_stub_span_x: float | None = None,
+        use_cktir_semantics: bool = False,
+    ) -> tuple[ModuleGeometryPlan, CompiledSchematic]:
+        """Compile once and return both public ModuleGeometryPlan and CompiledSchematic."""
+        if (side := self._try_compile_sketch_sidecar(module, dc_op=dc_op, solver=solver, instance_prefix=instance_prefix, use_cktir_semantics=use_cktir_semantics)) is not None:
+            from .sketch import lock_to_geometry_plan
+            return lock_to_geometry_plan(module, side[0]), side[1]  # type: ignore[arg-type]
+        snap, compiled = self.compile_with_snapshot(
+            module, dc_op=dc_op, solver=solver, instance_prefix=instance_prefix,
+            max_stub_span_x=max_stub_span_x, use_cktir_semantics=use_cktir_semantics,
+        )
+        return geometry_plan_from_snapshot(module, snap, grid_step=float(self.config.grid_unit)), compiled
 
     def compile(
         self,
@@ -344,18 +365,11 @@ class FlowSchematicCompiler:
         use_cktir_semantics: bool = False,
     ) -> CompiledSchematic:
         """Compile a coordinate-free CktIR Module into a zero-trust audited schematic."""
-        if (side := self._try_compile_sketch_sidecar(module, dc_op=dc_op, solver=solver, use_cktir_semantics=use_cktir_semantics)) is not None:
-            return side[1]
-        _, compiled = self.compile_with_snapshot(
+        return self.compile_with_geometry(
             module, dc_op=dc_op, solver=solver, instance_prefix=instance_prefix,
             max_stub_span_x=max_stub_span_x, use_cktir_semantics=use_cktir_semantics,
-        )
-        return compiled
+        )[1]
 
     def compile_geometry(self, module: Module, *, solver: str = "default", use_cktir_semantics: bool = False) -> ModuleGeometryPlan:
         """Return complete, deterministic module placement and routed wire-segment geometry."""
-        if (side := self._try_compile_sketch_sidecar(module, solver=solver, use_cktir_semantics=use_cktir_semantics)) is not None:
-            from .sketch import lock_to_geometry_plan
-            return lock_to_geometry_plan(module, side[0])  # type: ignore[arg-type]
-        snap, _ = self.compile_with_snapshot(module, solver=solver, use_cktir_semantics=use_cktir_semantics)
-        return geometry_plan_from_snapshot(module, snap, grid_step=float(self.config.grid_unit))
+        return self.compile_with_geometry(module, solver=solver, use_cktir_semantics=use_cktir_semantics)[0]
