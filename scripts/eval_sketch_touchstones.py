@@ -138,18 +138,19 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
         ),
         SketchSpec(
             "folded_cascode_ota",
-            branches=(BranchSpec("left", ("M1", "M3", "M5"), axis_x=100, top_y=60, gap=20),),
+            branches=(BranchSpec("left", ("M1", "M3", "M5"), axis_x=100, top_y=60, gap=20, orients=("MY", "MY", "MY")),),
             mirrors=(MirrorSpec("right", "left", symmetry_x=160, ref_map=(("M1", "M2"), ("M3", "M4"), ("M5", "M6"))),),
             rails=(RailSpec("VDD", "power", 40, (80, 240), 160),),
             markers=(MarkerSpec("M5", "S", "VSS", "ground", "down", 10), MarkerSpec("M6", "S", "VSS", "ground", "down", 10)),
             routes=(
                 RouteSpec("nf_l", "direct", a=("M1", "D"), b=("M3", "S")),
                 RouteSpec("nf_r", "direct", a=("M2", "D"), b=("M4", "S")),
+                RouteSpec("vbp", "auto_net", taps=(("M1", "G"), ("M2", "G"), ("M3", "G"), ("M4", "G"))),
+                RouteSpec("vbn", "auto_net", taps=(("M5", "G"), ("M6", "G"))),
             ),
             stubs=(
-                StubSpec("M1", "G", "vbp", "left", 20), StubSpec("M2", "G", "vbp", "right", 20, show_port_circle=False),
-                StubSpec("M3", "G", "vbp", "left", 20, show_port_circle=False), StubSpec("M4", "G", "vbp", "right", 20, show_port_circle=False),
-                StubSpec("M5", "G", "vbn", "left", 20), StubSpec("M6", "G", "vbn", "right", 20, show_port_circle=False),
+                StubSpec("M1", "G", "vbp", "down", 20),
+                StubSpec("M5", "G", "vbn", "down", 20),
                 StubSpec("M4", "D", "vout", "right", 20),
             ),
         ),
@@ -173,8 +174,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
         SketchSpec(
             "ahuja_ota",
             branches=(
-                BranchSpec("s1", ("M1", "M2", "M3"), axis_x=100, top_y=60, gap=20),
-                BranchSpec("s2", ("M4", "M5"), axis_x=240, top_y=60, gap=80),
+                BranchSpec("s1", ("M1", "M2", "M3"), axis_x=100, top_y=60, gap=20, orients=("R0", "R0", "MY")),
+                BranchSpec("s2", ("M4", "M5"), axis_x=240, top_y=60, gap=80, orients=("R0", "R0")),
             ),
             places=(PlaceSpec("Cc", "R90", align_pin=("P", "M1", "D", 40, 0)),),
             rails=(RailSpec("VDD", "power", 40, (80, 260), 170),),
@@ -183,11 +184,12 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 RouteSpec("n_cas", "direct", a=("M1", "D"), b=("M2", "S")),
                 RouteSpec("n_cas", "direct", a=("M1", "D"), b=("Cc", "P")),
                 RouteSpec("vout", "corridor", a=("Cc", "N"), b=("M4", "D"), side="auto", pad_grids=4, max_bends=4),
+                RouteSpec("n_g1", "ortho", a=("M2", "D"), b=("M4", "G"), via=((190, 160), (190, 80))),
+                RouteSpec("vb", "ortho", a=("M2", "G"), b=("M5", "G"), via=((70, 250), (210, 250))),
             ),
             stubs=(
-                StubSpec("M1", "G", "vb", "left", 20), StubSpec("M2", "G", "vb", "left", 20, show_port_circle=False),
-                StubSpec("M5", "G", "vb", "left", 20, show_port_circle=False), StubSpec("M3", "G", "vin", "left", 20),
-                StubSpec("M2", "D", "n_g1", "right", 20), StubSpec("M4", "G", "n_g1", "left", 20),
+                StubSpec("M1", "G", "vb", "left", 20),
+                StubSpec("M3", "G", "vin", "right", 20),
                 StubSpec("M4", "D", "vout", "right", 20),
             ),
         ),
@@ -211,8 +213,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
         SketchSpec(
             "miller_ota_rz",
             branches=(
-                BranchSpec("s1", ("M1", "M2"), axis_x=100, top_y=60, gap=20),
-                BranchSpec("s2", ("M3", "M4"), axis_x=280, top_y=60, gap=20),
+                BranchSpec("s1", ("M1", "M2"), axis_x=100, top_y=60, gap=20, orients=("R0", "MY")),
+                BranchSpec("s2", ("M3", "M4"), axis_x=280, top_y=60, gap=20, orients=("R0", "R0")),
             ),
             places=(
                 PlaceSpec("Rz", "R90", align_pin=("P", "M1", "D", 40, 20)),
@@ -225,10 +227,12 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 RouteSpec("n1", "corridor", a=("M1", "D"), b=("Rz", "P"), pad_grids=4, max_bends=4),
                 RouteSpec("n_rc", "direct", a=("Rz", "N"), b=("Cc", "P")),
                 RouteSpec("vout", "corridor", a=("Cc", "N"), b=("M3", "D"), pad_grids=4, max_bends=4),
+                RouteSpec("vb", "ortho", a=("M1", "G"), b=("M4", "G"), via=((70, 200), (250, 200))),
             ),
             stubs=(
-                StubSpec("M1", "G", "vb", "left", 20), StubSpec("M4", "G", "vb", "left", 20, show_port_circle=False),
-                StubSpec("M2", "G", "vin", "left", 20), StubSpec("M3", "D", "vout", "right", 20),
+                StubSpec("M1", "G", "vb", "left", 20),
+                StubSpec("M2", "G", "vin", "right", 20),
+                StubSpec("M3", "D", "vout", "right", 20),
             ),
         ),
     ))
@@ -251,21 +255,23 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
         ),
         SketchSpec(
             "strongarm_comp",
-            branches=(BranchSpec("left", ("MP1", "MN1", "MI1"), axis_x=100, top_y=60, gap=20),),
-            mirrors=(MirrorSpec("right", "left", symmetry_x=160, ref_map=(("MP1", "MP2"), ("MN1", "MN2"), ("MI1", "MI2"))),),
-            places=(PlaceSpec("MT", "R0", at=(150, 280)),),
-            rails=(RailSpec("VDD", "power", 40, (80, 240), 160),),
+            branches=(BranchSpec("left", ("MP1", "MN1", "MI1"), axis_x=100, top_y=60, gap=20, orients=("MY", "MY", "R0")),),
+            mirrors=(MirrorSpec("right", "left", symmetry_x=180, ref_map=(("MP1", "MP2"), ("MN1", "MN2"), ("MI1", "MI2"))),),
+            places=(PlaceSpec("MT", "R0", at=(170, 280)),),
+            rails=(RailSpec("VDD", "power", 40, (80, 280), 180),),
             markers=(MarkerSpec("MT", "S", "VSS", "ground", "down", 10),),
             routes=(
                 RouteSpec("vop", "direct", a=("MP1", "D"), b=("MN1", "D")),
+                RouteSpec("vop", "ortho", a=("MP1", "D"), b=(230, 100)),
                 RouteSpec("von", "direct", a=("MP2", "D"), b=("MN2", "D")),
+                RouteSpec("von", "ortho", a=("MN2", "D"), b=(130, 120)),
                 RouteSpec("tail", "trunk", axis="h", coord=240, taps=(("MI1", "S"), ("MI2", "S"), ("MT", "D"))),
             ),
             stubs=(
-                StubSpec("MP1", "G", "von", "left", 20, show_port_circle=False), StubSpec("MN1", "G", "von", "left", 20, show_port_circle=False),
-                StubSpec("MP2", "G", "vop", "right", 20, show_port_circle=False), StubSpec("MN2", "G", "vop", "right", 20, show_port_circle=False),
-                StubSpec("MP1", "D", "vop", "left", 20), StubSpec("MP2", "D", "von", "right", 20),
-                StubSpec("MI1", "G", "vinp", "left", 20), StubSpec("MI2", "G", "vinm", "right", 20),
+                StubSpec("MP1", "D", "vop", "left", 20),
+                StubSpec("MP2", "D", "von", "right", 20),
+                StubSpec("MI1", "G", "vinp", "left", 20),
+                StubSpec("MI2", "G", "vinm", "right", 20),
                 StubSpec("MT", "G", "clk", "left", 20),
             ),
         ),
@@ -320,7 +326,7 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
         ),
         SketchSpec(
             "sg13g2_lc_vco",
-            branches=(BranchSpec("left", ("L1", "M1"), axis_x=100, top_y=60, gap=40),),
+            branches=(BranchSpec("left", ("L1", "M1"), axis_x=100, top_y=60, gap=40, orients=("R0", "MY")),),
             mirrors=(MirrorSpec("right", "left", symmetry_x=180, ref_map=(("L1", "L2"), ("M1", "M2"))),),
             places=(
                 PlaceSpec("C1", "R90", at=(180, 120)),
@@ -329,13 +335,13 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
             rails=(RailSpec("VDD", "power", 40, (80, 280), 180),),
             markers=(MarkerSpec("MT", "S", "VSS", "ground", "down", 10),),
             routes=(
-                RouteSpec("vop", "direct", a=("L1", "N"), b=("C1", "P")),
-                RouteSpec("von", "direct", a=("L2", "N"), b=("C1", "N")),
+                RouteSpec("vop", "auto_net", taps=(("L1", "N"), ("C1", "P"), ("M1", "D"), ("M2", "G"))),
+                RouteSpec("von", "auto_net", taps=(("L2", "N"), ("C1", "N"), ("M2", "D"), ("M1", "G"))),
                 RouteSpec("vtail", "trunk", axis="h", coord=200, taps=(("M1", "S"), ("M2", "S"), ("MT", "D"))),
             ),
             stubs=(
-                StubSpec("M1", "G", "von", "left", 20, show_port_circle=False), StubSpec("M2", "G", "vop", "right", 20, show_port_circle=False),
-                StubSpec("L1", "N", "vop", "left", 20), StubSpec("L2", "N", "von", "right", 20),
+                StubSpec("L1", "N", "vop", "left", 20),
+                StubSpec("L2", "N", "von", "right", 20),
                 StubSpec("MT", "G", "vb", "left", 20),
             ),
         ),
@@ -398,7 +404,7 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
         ),
         SketchSpec(
             "sky130_ctle_5g",
-            branches=(BranchSpec("left", ("RD1", "M1", "MB1"), axis_x=100, top_y=60, gap=20),),
+            branches=(BranchSpec("left", ("RD1", "M1", "MB1"), axis_x=100, top_y=60, gap=20, orients=("R0", "R0", "MY")),),
             mirrors=(MirrorSpec("right", "left", symmetry_x=180, ref_map=(("RD1", "RD2"), ("M1", "M2"), ("MB1", "MB2"))),),
             places=(
                 PlaceSpec("RS", "R90", at=(180, 160)),
@@ -411,10 +417,11 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 RouteSpec("vs2", "direct", a=("M2", "S"), b=("RS", "N")),
                 RouteSpec("vs1", "corridor", a=("RS", "P"), b=("CS", "P"), pad_grids=4, max_bends=4),
                 RouteSpec("vs2", "corridor", a=("RS", "N"), b=("CS", "N"), pad_grids=4, max_bends=4),
+                RouteSpec("vb", "auto_net", taps=(("MB1", "G"), ("MB2", "G"))),
             ),
             stubs=(
                 StubSpec("M1", "G", "vinp", "left", 20), StubSpec("M2", "G", "vinm", "right", 20),
-                StubSpec("MB1", "G", "vb", "left", 20), StubSpec("MB2", "G", "vb", "right", 20, show_port_circle=False),
+                StubSpec("MB1", "G", "vb", "down", 20),
                 StubSpec("RD1", "N", "vop", "left", 20), StubSpec("RD2", "N", "von", "right", 20),
             ),
         ),
