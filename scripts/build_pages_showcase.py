@@ -260,7 +260,7 @@ def _rebuild_demo_benchmarks(benchmarks_dir: Path, out_dir: Path) -> dict[str, f
     return scores
 
 
-def _build_sketch_showcase_records(sg13g2_repo: Path | None = None, cktir_repo: Path | None = None, serdes_repo: Path | None = None) -> list[dict[str, object]]:
+def _build_sketch_showcase_records(sg13g2_repo: Path | None = None) -> list[dict[str, object]]:
     """Compile the 8 M8/M9 benchmark circuits across all 4 themes for sketch_showcase.html."""
     import tempfile
     import time
@@ -314,10 +314,6 @@ def _build_sketch_showcase_records(sg13g2_repo: Path | None = None, cktir_repo: 
                     },
                 }
             )
-        if cktir_repo is not None and serdes_repo is not None:
-            from eval_sketch_serdes_sky130 import build_serdes_sketch_showcase_records
-            lock_dir = Path(__file__).resolve().parents[1] / "benchmarks" / "sketch_serdes_sky130"
-            records.extend(build_serdes_sketch_showcase_records(cktir_repo=cktir_repo, serdes_repo=serdes_repo, lock_dir=lock_dir, themes=THEMES, compilers=compilers))
     return records
 
 
@@ -393,10 +389,10 @@ def build_showcase(
         real_world_summary=real_world_agg,
     )
 
-    sketch_records = _build_sketch_showcase_records(sg13g2_repo, cktir_repo=cktir_repo, serdes_repo=serdes_repo)
-    sketch_html = render_sketch_showcase_html(sketch_records, version=__version__, git_sha=sha_val, built_at=built_val, real_world_summary=real_world_agg)
+    sketch_records = _build_sketch_showcase_records(sg13g2_repo)
+    sketch_html = render_sketch_showcase_html(sketch_records, version=__version__, git_sha=sha_val, built_at=built_val)
     (out_dir / "sketch_showcase.html").write_text(sketch_html, encoding="utf-8")
-    (out_dir / "index.html").write_text(sketch_html, encoding="utf-8")
+    (out_dir / "index.html").write_text(rendered, encoding="utf-8")
     out_html = out_dir / "golden_vs_flow.html"
     out_html.write_text(rendered, encoding="utf-8")
     return out_html
