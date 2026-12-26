@@ -1,13 +1,10 @@
-"""Layer B — Zero-coordinate deterministic bridge from optional cktir Module.semantics to SemanticHints."""
+"""Zero-coordinate deterministic bridge from optional cktir Module.semantics to SemanticHints."""
 from __future__ import annotations
 
 import importlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
-
-from ..layer_a.primitives import SymbolRender, count_overlaps
-from .snapshot import PassSnapshot
 
 _SYMMETRIC_MOTIF_KINDS: frozenset[str] = frozenset({"diff_pair", "current_mirror", "cross_coupled_pair"})
 _ACTIVE_DEVICE_KINDS: frozenset[str] = frozenset({"nmos", "pmos", "npn", "pnp", "jfet", "mesfet"})
@@ -231,108 +228,5 @@ def project_hints_to_core_module(hints: SemanticHints, core_mod: Any) -> Semanti
     )
 
 
-def _compute_group_col_offsets(
-    groups: Sequence[SemanticGroup],
-    col_by_ref: Mapping[str, float],
-) -> dict[str, float]:
-    """Insert inter-stage horizontal spacing only between horizontally disjoint group bands."""
-    if not groups or len({g.order for g in groups}) < 2:
-        return {}
-    intervals: list[tuple[float, float, int, SemanticGroup]] = []
-    for grp in groups:
-        cols = [float(col_by_ref[ref]) for ref in grp.refs if ref in col_by_ref]
-        if cols:
-            intervals.append((min(cols), max(cols), grp.order, grp))
-    if len(intervals) < 2:
-        return {}
-    intervals.sort(key=lambda item: (item[0], item[1], item[2]))
-    bands: list[tuple[float, float, list[SemanticGroup], set[int]]] = []
-    for lo, hi, order_val, grp in intervals:
-        if bands and lo <= bands[-1][1] + 1e-6:
-            p_lo, p_hi, p_grps, p_orders = bands[-1]
-            p_grps.append(grp)
-            p_orders.add(order_val)
-            bands[-1] = (p_lo, max(p_hi, hi), p_grps, p_orders)
-        else:
-            bands.append((lo, hi, [grp], {order_val}))
-    if len(bands) < 2:
-        return {}
-    offsets: dict[str, float] = {}
-    rank = 0
-    prev_orders: set[int] | None = None
-    band_step = 0.25 if len(col_by_ref) >= 25 else 0.6
-    for _, _, band_grps, band_orders in bands:
-        if prev_orders is not None and not (len(prev_orders) == 1 and prev_orders == band_orders):
-            rank += 1
-        off = rank * band_step
-        for grp in band_grps:
-            for ref in grp.refs:
-                offsets[ref] = off
-        prev_orders = band_orders
-    return offsets
 
-
-def _shift_symbol_x(sym: SymbolRender, dx: float) -> SymbolRender:
-    if abs(dx) < 1e-6:
-        return sym
-    x1, y1, x2, y2 = sym.bbox
-    shifted_pins = {k: (v[0] + dx, v[1]) for k, v in sym.pins.items()}
-    shifted_svg = f'<g transform="translate({dx:.1f},0)">{sym.svg}</g>'
-    return SymbolRender(
-        svg=shifted_svg,
-        pins=shifted_pins,
-        bbox=(x1 + dx, y1, x2 + dx, y2),
-        cx=sym.cx + dx,
-        cy=sym.cy,
-        flip_x=sym.flip_x,
-        horizontal=sym.horizontal,
-        swap_pn=sym.swap_pn,
-    )
-
-
-def apply_group_band_offsets(
-    snap: PassSnapshot,
-    hints: SemanticHints,
-    *,
-    col_pitch: float = 140.0,
-    grid_unit: int = 20,
-) -> PassSnapshot:
-    """Apply zero-overlap inter-stage horizontal spacing on base_snap when SemanticHints has disjoint bands."""
-    if snap.box_internal_svg or not hints.groups:
-        return snap
-    placed_devs = dict(snap.placed_devs)
-    placed_insts = dict(snap.placed_insts)
-    col_by_ref: dict[str, float] = {
-        ref: ((sr.bbox[0] + sr.bbox[2]) * 0.5) / col_pitch for ref, sr in placed_devs.items()
-    }
-    col_by_ref.update({
-        ref: ((sr.bbox[0] + sr.bbox[2]) * 0.5) / col_pitch for ref, sr in placed_insts.items()
-    })
-    offsets = _compute_group_col_offsets(hints.groups, col_by_ref)
-    if not any(abs(v) > 1e-6 for v in offsets.values()):
-        return snap
-    new_devs = {
-        ref: _shift_symbol_x(sr, round(offsets.get(ref, 0.0) * col_pitch / grid_unit) * grid_unit)
-        for ref, sr in placed_devs.items()
-    }
-    new_insts = {
-        ref: _shift_symbol_x(sr, round(offsets.get(ref, 0.0) * col_pitch / grid_unit) * grid_unit)
-        for ref, sr in placed_insts.items()
-    }
-    if count_overlaps([sr.bbox for sr in new_devs.values()] + [sr.bbox for sr in new_insts.values()]) > 0:
-        return snap
-    return snap.evolve(
-        "P4",
-        placed_devs=tuple(sorted(new_devs.items())),
-        placed_insts=tuple(sorted(new_insts.items())),
-    )
-
-
-__all__ = [
-    "SemanticGroup",
-    "SemanticHints",
-    "SemanticRails",
-    "apply_group_band_offsets",
-    "project_hints_to_core_module",
-    "seed_hints_from_semantics",
-]
+__all__ = ["SemanticGroup", "SemanticHints", "SemanticRails", "project_hints_to_core_module", "seed_hints_from_semantics"]

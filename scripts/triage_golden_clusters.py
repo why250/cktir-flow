@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 _TICKET_SCHEMA_VERSION = "algo-ticket-v1"
-_DEFAULT_ALLOWED_DIRS = ["src/cktir_flow/layer_c/", "src/cktir_flow/layer_d/"]
+_DEFAULT_ALLOWED_DIRS = ["src/cktir_flow/sketch/", "src/cktir_flow/layer_d/"]
 _DEFAULT_FORBIDDEN_PATTERNS = ["hardcoded circuit IDs", "exact device-count branches"]
 
 _CATEGORY_TO_ALGORITHM: dict[str, tuple[str, str]] = {

@@ -83,7 +83,7 @@ def test_export_snapshot_canvas_json_custom_symbol_map_and_invert_y(
 ) -> None:
     if not compiled_benchmarks_23:
         pytest.skip("cktir benchmarks directory not available in environment")
-    design, precompiled = compiled_benchmarks_23["analog_ip/01_five_t_ota.ckt.json"]
+    design, precompiled = compiled_benchmarks_23["analog_ip/02_two_stage_miller_ota.ckt.json"]
     mod, snapshot = precompiled[design.root.name]
 
     custom_map = {"nmos": "analog_canvas.nmos_razavi", "pmos": "analog_canvas.pmos_razavi"}

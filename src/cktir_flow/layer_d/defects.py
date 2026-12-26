@@ -248,3 +248,24 @@ __all__ = [
     "audit_svg_viewbox_clipping", "audit_text_crossings", "audit_vdd_label_crossings", "extract_svg_device_bboxes",
     "extract_symbol_text_obstacles", "text_crossing_details",
 ]
+
+
+def audit_page(compiled: object, module: object) -> dict[str, int]:
+    """Run a single uniform pure-SVG audit over any CompiledSchematic."""
+    from cktir.schematic import audit_svg_connectivity
+
+    svg = getattr(compiled, "svg", "")
+    sc = parse_schematic_svg_once(svg)
+    audit = audit_svg_connectivity(compiled, module)
+    outside_points = audit_svg_viewbox_clipping(svg, scene=sc)
+    vdd_cross = audit_vdd_label_crossings(svg, scene=sc)
+    svg_dev_bboxes = extract_svg_device_bboxes(svg, scene=sc)
+    above_vdd = audit_devices_above_vdd(svg, svg_dev_bboxes, scene=sc)
+    return {
+        "opens": len(audit.opens),
+        "shorts": len(audit.shorts),
+        "floating_ports": len(audit.floating_ports),
+        "outside_points": outside_points,
+        "vdd_label_crossings": vdd_cross,
+        "inverted_above_vdd": above_vdd,
+    }

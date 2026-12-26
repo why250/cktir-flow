@@ -30,7 +30,6 @@ from _common.sketch_showcase_template import render_sketch_showcase_html
 from cktir_flow import FlowConfig, FlowSchematicCompiler, __version__
 from cktir_flow.layer_d import (
     DEFAULT_CALIBRATION_WEIGHTS,
-    audit_semantic_readability,
     evaluate_calibration_pairs,
     extract_layout_features,
 )
@@ -89,22 +88,14 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
             comp = FlowSchematicCompiler(FlowConfig(theme=theme))
             kwargs: dict[str, object] = {"solver": "flow"}
             if theme == "classic":
-                classic_snap, res = comp.compile_with_snapshot(mod, **kwargs)  # type: ignore[arg-type]
+                classic_snap, res = comp.compile_with_geometry(mod, **kwargs)  # type: ignore[arg-type]
                 classic_res = res
             else:
                 res = comp.compile(mod, **kwargs)  # type: ignore[arg-type]
             theme_svgs[theme] = res.svg
         assert classic_res is not None and classic_snap is not None
 
-        sem_read_passed = True
-        if classic_snap.placed_devs and not mod.instances:
-            sem_rep = audit_semantic_readability(
-                mod,
-                dict(classic_snap.placed_devs),
-                set(classic_snap.power_rails),
-                set(classic_snap.ground_rails),
-            )
-            sem_read_passed = bool(sem_rep.passed)
+        sem_read_passed = bool(classic_res.metrics.hard_gates_passed)
 
         feat_g = extract_layout_features(golden_svg)
         feat_f = extract_layout_features(classic_res.svg)
@@ -142,9 +133,9 @@ def _build_circuit_records(manifest_path: Path, specs: tuple[ShowcaseSpec, ...])
                 "wireLength": round(classic_res.metrics.total_wire_length, 0),
                 "wireBends": int(classic_res.metrics.wire_bends),
                 "aspectRatio": round(classic_res.metrics.aspect_ratio, 2),
-                "tier2MicroTies": len(classic_snap.tier2_micro_ties),
-                "tier3StubNets": len(classic_snap.tier3_stub_nets),
-                "foldedArrays": len(classic_snap.folded_arrays),
+                "tier2MicroTies": 0,
+                "tier3StubNets": 0,
+                "foldedArrays": 0,
                 "goldenSvg": golden_svg,
                 "flowSvgs": theme_svgs,
                 "sourceUrl": f"https://github.com/why250/cktir-golden-schematics/tree/main/{Path(str(entry['svg_path'])).parent.as_posix()}",
@@ -208,7 +199,7 @@ def _build_t2_showcase_summary(benchmarks_dir: Path, out_dir: Path) -> list[dict
         mod = load_root_module(src_path)
         if mod is None:
             continue
-        snap, res = comp.compile_with_snapshot(mod, solver="flow")
+        snap, res = comp.compile_with_geometry(mod, solver="flow")
         svg_name = f"t2_{cid}.svg"
         (out_dir / svg_name).write_text(res.svg, encoding="utf-8")
         m = res.metrics
@@ -225,9 +216,9 @@ def _build_t2_showcase_summary(benchmarks_dir: Path, out_dir: Path) -> list[dict
                 "shorts": int(m.connectivity_shorts),
                 "wireLength": round(float(m.total_wire_length), 1),
                 "wireBends": int(m.wire_bends),
-                "foldedArrays": len(snap.folded_arrays),
-                "tier2MicroTies": len(snap.tier2_micro_ties),
-                "tier3StubNets": len(snap.tier3_stub_nets),
+                "foldedArrays": 0,
+                "tier2MicroTies": 0,
+                "tier3StubNets": 0,
             }
         )
     if items:

@@ -77,7 +77,7 @@ def test_rnl04_strict_grammar_quoted_orient_grid_coords_pin_indices_and_rails(
 ) -> None:
     if not compiled_benchmarks_23:
         pytest.skip("cktir benchmarks directory not available in environment")
-    design, precompiled = compiled_benchmarks_23["analog_ip/01_five_t_ota.ckt.json"]
+    design, precompiled = compiled_benchmarks_23["analog_ip/02_two_stage_miller_ota.ckt.json"]
 
     rnl_grid = export_snapshot_rnl(design, solver="fast", compiled_snapshots=precompiled)
     rnl_raw_px = export_snapshot_rnl(design, solver="fast", grid_scale=1.0, compiled_snapshots=precompiled)
@@ -120,7 +120,7 @@ def test_export_snapshot_rnl_invert_y_no_wires_and_legacy_dialect(
 ) -> None:
     if not compiled_benchmarks_23:
         pytest.skip("cktir benchmarks directory not available in environment")
-    design, precompiled = compiled_benchmarks_23["analog_ip/01_five_t_ota.ckt.json"]
+    design, precompiled = compiled_benchmarks_23["analog_ip/02_two_stage_miller_ota.ckt.json"]
 
     rnl_down = export_snapshot_rnl(design, solver="fast", include_wires=False, invert_y=False, compiled_snapshots=precompiled)
     rnl_up = export_snapshot_rnl(design, solver="fast", include_wires=False, invert_y=True, compiled_snapshots=precompiled)

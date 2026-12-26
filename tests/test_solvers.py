@@ -1,4 +1,4 @@
-"""Tests for placement solvers migrated from CktIR core to cktir-flow."""
+"""Tests for placement solver entry-point shims preserved in cktir-flow (M14 pure-stdlib)."""
 from __future__ import annotations
 
 from importlib.metadata import entry_points
@@ -7,7 +7,6 @@ from cktir.model import Device, Module, Port
 from cktir.motifs import detect_motifs
 
 from cktir_flow import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
-from cktir_flow.layer_a.boxes import build_box_ir
 
 
 def _sample_module() -> Module:
@@ -30,9 +29,8 @@ def _sample_module() -> Module:
 def test_sa_and_milp_solvers_place_all_devices() -> None:
     mod = _sample_module()
     motifs = detect_motifs(mod)
-    boxes = build_box_ir(mod, motifs)
-    sa_res = SimulatedAnnealingPlacementSolver(seed=7, iterations=40).solve(mod, motifs, boxes, set(), {"gnd"})
-    milp_res = HighsMilpPlacementSolver(time_limit_s=1.0).solve(mod, motifs, boxes, set(), {"gnd"})
+    sa_res = SimulatedAnnealingPlacementSolver(seed=7, iterations=40).solve(mod, motifs, {}, set(), {"gnd"})
+    milp_res = HighsMilpPlacementSolver(time_limit_s=1.0).solve(mod, motifs, {}, set(), {"gnd"})
     assert set(sa_res.placed_devs.keys()) == {"R1", "R2", "C1", "C2"}
     assert set(milp_res.placed_devs.keys()) == {"R1", "R2", "C1", "C2"}
 
@@ -66,5 +64,5 @@ def test_q4_zero_private_host_imports_and_placement_solver_entry_points() -> Non
     assert milp_eps[0].load() is HighsMilpPlacementSolver
 
     comp = compile_schematic(_sample_module(), compiler="flow", solver="flow")
-    assert comp.solver_used in {"milp", "grid", "flow", "sketch"}
+    assert comp.solver_used == "sketch"
     assert comp.fallback_reason == ""

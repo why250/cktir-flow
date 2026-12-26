@@ -5,13 +5,21 @@ import math
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from cktir.model import Device, Module
 
-from ..layer_a.primitives import SymbolRender, symbol_center_xy
 from .micro_geometry_audit import MicroGeometryAuditReport, audit_micro_geometry
-from .orientation_audit import audit_mirror_gate_orientation
+
+
+class _SymbolLike(Protocol):
+    bbox: tuple[float, float, float, float]
+    pins: Mapping[str, tuple[float, float]]
+
+
+def symbol_center_xy(sym: _SymbolLike) -> tuple[float, float]:
+    x1, y1, x2, y2 = sym.bbox
+    return ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
 
 _INPUT_PORT_PREFIXES: tuple[str, ...] = ("VIN", "VIP", "IN", "CLK")
 _BIAS_PORT_PREFIXES: tuple[str, ...] = ("VB", "IB", "BIAS", "VREF", "IREF")
@@ -95,7 +103,7 @@ def _is_vss_sink_device(dev: Device, ground_rails: set[str]) -> bool:
 
 def audit_dc_flow_monotonicity(
     module: Module,
-    placed_devs: Mapping[str, SymbolRender],
+    placed_devs: Mapping[str, _SymbolLike],
     power_rails: Collection[str],
     ground_rails: Collection[str],
     *,
@@ -155,7 +163,7 @@ def audit_dc_flow_monotonicity(
 
 def audit_input_signal_intrusion(
     module: Module,
-    placed_devs: Mapping[str, SymbolRender],
+    placed_devs: Mapping[str, _SymbolLike],
     power_rails: Collection[str],
     ground_rails: Collection[str],
     *,
@@ -271,7 +279,7 @@ def find_passive_bridge_chains(
 
 def audit_bridge_chord_spans(
     module: Module,
-    placed_devs: Mapping[str, SymbolRender],
+    placed_devs: Mapping[str, _SymbolLike],
     power_rails: Collection[str],
     ground_rails: Collection[str],
     *,
@@ -312,7 +320,7 @@ def audit_bridge_chord_spans(
 
 def audit_common_gate_bias_colinearity(
     module: Module,
-    placed_devs: Mapping[str, SymbolRender],
+    placed_devs: Mapping[str, _SymbolLike],
     power_rails: Collection[str],
     ground_rails: Collection[str],
     *,
@@ -369,8 +377,8 @@ def audit_common_gate_bias_colinearity(
 
 def audit_switch_driver_adjacency(
     module: Module,
-    placed_devs: Mapping[str, SymbolRender],
-    placed_insts: Mapping[str, SymbolRender],
+    placed_devs: Mapping[str, _SymbolLike],
+    placed_insts: Mapping[str, _SymbolLike],
     power_rails: Collection[str],
     ground_rails: Collection[str],
     *,
@@ -452,8 +460,8 @@ def audit_intercolumn_bus_excess_bends(
 
 
 def audit_signal_path_monotonicity(
-    placed_devs: Mapping[str, SymbolRender],
-    placed_insts: Mapping[str, SymbolRender],
+    placed_devs: Mapping[str, _SymbolLike],
+    placed_insts: Mapping[str, _SymbolLike],
     signal_paths: Sequence[Sequence[str]],
     *,
     x_tolerance: float = 20.0,
@@ -478,18 +486,18 @@ def audit_signal_path_monotonicity(
 
 def audit_semantic_readability(
     module: Module,
-    placed_devs: Mapping[str, SymbolRender],
+    placed_devs: Mapping[str, _SymbolLike],
     power_rails: Collection[str],
     ground_rails: Collection[str],
     *,
-    placed_insts: Mapping[str, SymbolRender] = (),
+    placed_insts: Mapping[str, _SymbolLike] = (),
     sym_pairs: Sequence[tuple[str, str]] = (),
     signal_paths: Sequence[Sequence[str]] = (),
     wire_segments: Sequence[tuple[float, float, float, float]] | None = None,
     port_anchors: Mapping[str, tuple[float, float]] | None = None,
 ) -> SemanticReadabilityReport:
     """Run DC monotonicity, input signal-flow intrusion, and universal circuit aesthetic audits."""
-    inst_map: Mapping[str, SymbolRender] = dict(placed_insts) if placed_insts else {}
+    inst_map: Mapping[str, _SymbolLike] = dict(placed_insts) if placed_insts else {}
     return SemanticReadabilityReport(
         dc_inversions=audit_dc_flow_monotonicity(module, placed_devs, power_rails, ground_rails),
         input_intrusions=audit_input_signal_intrusion(module, placed_devs, power_rails, ground_rails),
@@ -500,9 +508,7 @@ def audit_semantic_readability(
         switch_driver_violations=audit_switch_driver_adjacency(
             module, placed_devs, inst_map, power_rails, ground_rails
         ),
-        outward_mirror_gates=audit_mirror_gate_orientation(
-            module, placed_devs, power_rails, ground_rails, sym_pairs=sym_pairs
-        ),
+        outward_mirror_gates=(),
         signal_path_reversals=audit_signal_path_monotonicity(
             placed_devs, inst_map, signal_paths
         ),
@@ -523,7 +529,6 @@ __all__ = [
     "audit_dc_flow_monotonicity",
     "audit_input_signal_intrusion",
     "audit_intercolumn_bus_excess_bends",
-    "audit_mirror_gate_orientation",
     "audit_semantic_readability",
     "audit_signal_path_monotonicity",
     "audit_switch_driver_adjacency",

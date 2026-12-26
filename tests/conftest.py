@@ -91,7 +91,7 @@ def compiled_benchmarks_23(cktir_benchmarks_dir: Path | None) -> dict[str, tuple
         assert design.ok, f"{rel}: {design.diagnostics}"
         precompiled: dict[str, tuple[Module, Any]] = {}
         for mod_name, mod in design.modules.items():
-            snap, _compiled = compiler.compile_with_snapshot(mod, solver="fast")
+            snap, _compiled = compiler.compile_with_geometry(mod, solver="flow")
             precompiled[mod_name] = (mod, snap)
         cache[rel] = (design, precompiled)
     return cache

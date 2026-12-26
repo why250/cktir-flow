@@ -4,12 +4,16 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from cktir.model import Module
 
-from ..layer_a.primitives import SymbolRender
 from .scene import ParsedSchematicScene, parse_schematic_svg_once
+
+
+class _SymbolLike(Protocol):
+    bbox: tuple[float, float, float, float]
+    pins: Mapping[str, tuple[float, float]]
 
 _ACTIVE_KINDS: frozenset[str] = frozenset({"nmos", "pmos", "npn", "pnp"})
 _TWO_TERM_KINDS: frozenset[str] = frozenset({"res", "cap", "ind", "diode", "isrc", "vsrc"})
@@ -54,7 +58,7 @@ def extract_svg_wire_segments(
     return list(sc.data_net_wire_segments)
 
 
-def _is_vertical_two_term(sym: SymbolRender) -> bool:
+def _is_vertical_two_term(sym: _SymbolLike) -> bool:
     return (
         "P" in sym.pins
         and "N" in sym.pins
@@ -142,7 +146,7 @@ def _span_covered_horizontally(
 
 def audit_unbridged_mirror_gates(
     module: Module,
-    placed_devs: Mapping[str, SymbolRender],
+    placed_devs: Mapping[str, _SymbolLike],
     wire_segments: Sequence[tuple[float, float, float, float]],
     power_rails: Collection[str],
     ground_rails: Collection[str],
@@ -194,7 +198,7 @@ def audit_unbridged_mirror_gates(
 
 def audit_misaligned_vertical_stacks(
     module: Module,
-    placed_devs: Mapping[str, SymbolRender],
+    placed_devs: Mapping[str, _SymbolLike],
     power_rails: Collection[str],
     ground_rails: Collection[str],
 ) -> tuple[tuple[str, str], ...]:
@@ -234,7 +238,7 @@ def audit_misaligned_vertical_stacks(
 
 def audit_off_span_shunt_passives(
     module: Module,
-    placed_devs: Mapping[str, SymbolRender],
+    placed_devs: Mapping[str, _SymbolLike],
     power_rails: Collection[str],
     ground_rails: Collection[str],
 ) -> tuple[str, ...]:
@@ -295,7 +299,7 @@ def audit_off_span_shunt_passives(
 
 def audit_micro_geometry(
     module: Module,
-    placed_devs: Mapping[str, SymbolRender],
+    placed_devs: Mapping[str, _SymbolLike],
     wire_segments: Sequence[tuple[float, float, float, float]],
     port_anchors: Mapping[str, tuple[float, float]],
     power_rails: Collection[str],

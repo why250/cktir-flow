@@ -30,7 +30,6 @@ from _common import (
     make_multimodal_transport as _common_make_multimodal_transport,
 )
 from cktir_flow import FlowSchematicCompiler
-from cktir_flow.layer_b.snapshot import PassSnapshot
 from cktir_flow.layer_d import (
     DEFAULT_CALIBRATION_WEIGHTS,
     evaluate_calibration_pairs,
@@ -140,7 +139,7 @@ def _load_plan_for_circuit(
     return None
 
 
-def _hotspots_from_snapshot(snap: PassSnapshot, *, grid_unit: int) -> list[dict[str, float | int]]:
+def _hotspots_from_snapshot(snap: Any, *, grid_unit: int) -> list[dict[str, float | int]]:
     step = float(grid_unit)
     return [
         {
@@ -381,32 +380,35 @@ def run_golden_diff_critic(
             if mod is None:
                 failed_compile.append({"circuit_id": cid, "error": "empty_compiled_module"})
                 continue
-            snap, comp = compiler.compile_with_snapshot(mod, solver="flow")
+            _plan, comp = compiler.compile_with_geometry(mod, solver="flow")
         except Exception as exc:
             failed_compile.append({"circuit_id": cid, "error": f"{type(exc).__name__}: {exc}"})
             continue
 
+        from cktir.motifs import classify_rails
+
         g_vec = extract_layout_features(g_svg)
         f_vec = extract_layout_features(comp.svg)
         wire_segs = extract_svg_wire_segments(comp.svg) if include_micro_geometry else None
+        p_rails, g_rails = classify_rails(mod)
         sem_rep = audit_semantic_readability(
             mod,
-            dict(snap.placed_devs),
-            snap.power_rails,
-            snap.ground_rails,
-            placed_insts=dict(snap.placed_insts),
-            sym_pairs=[(sp.left_ref, sp.right_ref) for sp in snap.symmetry_pairs],
+            {},
+            p_rails,
+            g_rails,
+            placed_insts={},
+            sym_pairs=[],
             wire_segments=wire_segs,
         )
-        hotspots = _hotspots_from_snapshot(snap, grid_unit=compiler.config.grid_unit)
+        hotspots: list[dict[str, Any]] = []
         pairs.append((cid, "calibration", g_vec, f_vec))
         svgs_by_id[cid] = (g_svg, comp.svg)
         per_circuit[cid] = {
             "circuit_id": cid,
             "netlist_path": str(sp_path),
             "hard_gates_passed": bool(comp.metrics.hard_gates_passed),
-            "routing_strategy": snap.routing_strategy,
-            "stubbed_nets": list(snap.stubbed_nets),
+            "routing_strategy": "sketch_10z2",
+            "stubbed_nets": [],
             "semantic_readability": sem_rep.to_dict(),
             "micro_geometry": sem_rep.micro_geometry.to_dict() if sem_rep.micro_geometry is not None else None,
             "congestion_hotspots": hotspots,

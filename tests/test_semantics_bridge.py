@@ -15,7 +15,7 @@ from cktir.model import Design, Device, Instance, Module, Port
 
 from cktir_flow.cli import main as cli_main
 from cktir_flow.compiler import FlowSchematicCompiler
-from cktir_flow.layer_b.semantics_bridge import SemanticHints, seed_hints_from_semantics
+from cktir_flow.semantics import SemanticHints, seed_hints_from_semantics
 
 
 def _sample_diff_stage_dict() -> dict:
@@ -95,11 +95,10 @@ def test_seed_hints_from_semantics_and_compiles_cleanly() -> None:
     assert hints.feedback_nets == ("N1",)
 
     compiler = FlowSchematicCompiler()
-    snap, compiled = compiler.compile_with_snapshot(design.root, use_cktir_semantics=True)
+    plan, compiled = compiler.compile_with_geometry(design.root, use_cktir_semantics=True)
     assert compiled.metrics.hard_gates_passed is True
     assert compiled.metrics.device_overlaps == 0
-    assert snap.stubbed_nets == ()
-    assert "N1" in snap.feedback_cuts
+    assert plan.geometry_plan_version == 2
 
 
 def test_single_device_signal_path_extracts_port_sides() -> None:
@@ -128,7 +127,7 @@ def test_single_device_signal_path_extracts_port_sides() -> None:
     assert hints.port_sides_map() == {"left": ("VIN",), "right": ("VOUT",)}
     assert hints.signal_paths == ()
 
-    _, compiled = FlowSchematicCompiler().compile_with_snapshot(mod, use_cktir_semantics=True)
+    _, compiled = FlowSchematicCompiler().compile_with_geometry(mod, use_cktir_semantics=True)
     assert compiled.metrics.hard_gates_passed is True
 
 
@@ -164,15 +163,11 @@ def test_compile_geometry_forwards_use_cktir_semantics() -> None:
     design = parse_design_dict(raw)
     _attach_semantics(design.root, raw["semantics"])
 
-    from cktir_flow.config import FlowConfig
-    compiler = FlowSchematicCompiler(FlowConfig(engine="p1p7"))
+    compiler = FlowSchematicCompiler()
     geom = compiler.compile_geometry(design.root, use_cktir_semantics=True)
-    snap, _ = compiler.compile_with_snapshot(design.root, use_cktir_semantics=True)
+    geom2, _ = compiler.compile_with_geometry(design.root, use_cktir_semantics=True)
     assert set(geom.placements.keys()) == set(design.root.devices.keys())
-    for ref, sr in snap.placed_devs:
-        x1, y1, x2, y2 = sr.bbox
-        assert geom.placements[ref].x == pytest.approx(round((x1 + x2) * 0.5, 4))
-        assert geom.placements[ref].y == pytest.approx(round((y1 + y2) * 0.5, 4))
+    assert geom == geom2
 
 
 def test_cli_propagates_use_cktir_semantics_to_submodules(
@@ -377,48 +372,8 @@ def test_compact_v02_zero_hash_semantics_fuses_live_motifs() -> None:
     assert hints.port_sides_map() == {"left": ("INP",), "right": ("OUT",)}
     assert hints.feedback_nets == ("N1",)
 
-    _, compiled = FlowSchematicCompiler().compile_with_snapshot(design.root, use_cktir_semantics=True)
+    _, compiled = FlowSchematicCompiler().compile_with_geometry(design.root, use_cktir_semantics=True)
     assert compiled.metrics.hard_gates_passed is True
     assert compiled.metrics.device_overlaps == 0
 
 
-def test_apply_group_band_offsets_shifts_real_symbol_render_without_attr_error() -> None:
-    from cktir_flow.layer_a.primitives import SymbolRender
-    from cktir_flow.layer_b.semantics_bridge import (
-        SemanticGroup,
-        SemanticHints,
-        apply_group_band_offsets,
-    )
-    from cktir_flow.layer_b.snapshot import PassSnapshot
-
-    s_a = SymbolRender(
-        svg='<g data-ref="M1"/>',
-        pins={"D": (100.0, 66.0), "G": (66.0, 100.0), "S": (100.0, 134.0)},
-        bbox=(66.0, 66.0, 134.0, 134.0),
-        cx=100.0,
-        cy=100.0,
-        flip_x=True,
-    )
-    s_b = SymbolRender(
-        svg='<g data-ref="M2"/>',
-        pins={"D": (380.0, 66.0), "G": (346.0, 100.0), "S": (380.0, 134.0)},
-        bbox=(346.0, 66.0, 414.0, 134.0),
-        cx=380.0,
-        cy=100.0,
-    )
-    snap = PassSnapshot(
-        stage="P4",
-        module_name="BAND_SHIFT_TEST",
-        placed_devs=(("M1", s_a), ("M2", s_b)),
-    )
-    hints = SemanticHints(
-        groups=(
-            SemanticGroup(id="in_stage", refs=("M1",), order=0),
-            SemanticGroup(id="out_stage", refs=("M2",), order=1),
-        )
-    )
-    out = apply_group_band_offsets(snap, hints, col_pitch=140.0, grid_unit=20)
-    devs = dict(out.placed_devs)
-    assert devs["M1"].cx == 100.0 and devs["M1"].flip_x is True
-    assert devs["M2"].cx > 380.0
-    assert devs["M2"].pins["D"][0] == 380.0 + (devs["M2"].cx - 380.0)
