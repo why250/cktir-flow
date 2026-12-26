@@ -6,9 +6,9 @@ from collections.abc import Collection
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from cktir import check_svs
 from cktir.model import Design, Device, Instance, Module, Port
 from cktir.motifs import classify_rails, detect_motifs
+from cktir.svs import check_svs
 
 VirtualCellKind = Literal["inv", "tgate", "nand2", "nor2"]
 _ALL_KINDS: tuple[VirtualCellKind, ...] = ("nand2", "nor2", "inv", "tgate")
