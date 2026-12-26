@@ -60,6 +60,7 @@ def test_docs_archival_living_docs_and_no_orphaned_demo_html() -> None:
     assert len(archived) >= 30, f"Expected archived historical plans in docs/plans/archive/, found {len(archived)}"
     root_md = {p.name for p in docs_root.glob("*.md")}
     assert root_md == {
+        "ROADMAP.md",
         "architecture.md",
         "cli-and-exports.md",
         "codebase-audit-and-refactoring-plan.md",
