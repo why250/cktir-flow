@@ -56,10 +56,19 @@ def test_sg13g2_sketch_lockfiles_valid_and_routed() -> None:
 def test_serdes_sketch_lockfiles_have_real_routed_wires() -> None:
     lock_dir = ROOT / "benchmarks" / "sketch_serdes_sky130"
     lockfiles = sorted(lock_dir.glob("*.geom.json"))
+    specfiles = sorted(lock_dir.glob("*.sketch.json"))
     assert len(lockfiles) == 12
+    assert len(specfiles) == 12
     routed_modules = 0
+    railed_modules = 0
     for p in lockfiles:
+        mod_name = p.name.removesuffix(".geom.json")
+        spec = sketch_spec_from_dict(json.loads((lock_dir / f"{mod_name}.sketch.json").read_text(encoding="utf-8")))
+        assert spec.module_name == mod_name
         lock = SketchGeometryLock.from_dict(json.loads(p.read_text(encoding="utf-8")))
         if len(lock.wires) > 0:
             routed_modules += 1
+        if len(lock.rails) >= 1:
+            railed_modules += 1
     assert routed_modules >= 11, f"Expected >= 11 routed SerDes modules, got {routed_modules}"
+    assert railed_modules >= 10, f"Expected >= 10 railed SerDes modules, got {railed_modules}"

@@ -3,9 +3,12 @@
 
 Loads the external SPICE netlists from ``--serdes-repo`` using the canonical manifest in
 ``--cktir-repo/benchmarks/external_rf/sources.json`` (never vendoring external SPICE netlists),
-replays each lockfile under ``--lock-dir`` through ``audit_sketch_lock(check_port_terminals=True)``,
+replays each lockfile under ``--lock-dir`` through
+``audit_sketch_lock(check_port_terminals=True, check_signal_continuity=True)``,
 ``audit_sketch_aesthetics``, ``render_sketch_svg`` + ``audit_svg_connectivity``, and
-``lock_to_geometry_plan``, and enforces ``--strict`` 12/12 zero-violation, zero-warning signoff.
+``lock_to_geometry_plan`` (applying verified ``fold_virtual_cells`` + ``verify_virtual_fold_svs``
+whenever a lockfile targets virtual-folded pure-CMOS sub-cells), and enforces ``--strict``
+12/12 zero-violation, zero-warning signoff.
 """
 from __future__ import annotations
 
@@ -16,7 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from cktir import parse_design_dict
+from cktir import Module, parse_design_dict
 from cktir.schematic import audit_svg_connectivity
 
 from cktir_flow import __version__
@@ -24,6 +27,19 @@ from cktir_flow import sketch as sk
 from eval_real_world_semantics import _load_task_raw_module
 
 SUMMARY_SCHEMA = "cktir-flow-sketch-serdes-sky130/v1"
+
+
+def resolve_module_for_lock(mod: Module, lock: sk.SketchGeometryLock) -> tuple[Module, bool, bool]:
+    """Return ``(effective_module, is_virtual_folded, virtual_fold_svs_ok)`` for ``lock``."""
+    uses_virtual_fold = any(
+        e.is_instance and (e.module_name.startswith("_virt_") or e.ref.startswith("XV_"))
+        for e in lock.elements
+    )
+    if not uses_virtual_fold:
+        return mod, False, True
+    res = sk.fold_virtual_cells(mod)
+    fold_svs_ok = bool(sk.verify_virtual_fold_svs(mod, res))
+    return res.top_module, True, fold_svs_ok
 
 
 def evaluate_sketch_serdes_sky130(
@@ -48,16 +64,22 @@ def evaluate_sketch_serdes_sky130(
         top_mod = str(task["top_module"])
         task_libs = src_libs + [str(x) for x in task.get("lib_paths", [])]
         raw_mod = _load_task_raw_module(serdes_repo, str(task["spice_path"]), top_mod, task_libs)
-        mod = parse_design_dict(raw_mod).root
+        raw_ir = parse_design_dict(raw_mod).root
 
-        lock_path = lock_dir / f"{mod.name}.geom.json"
+        lock_path = lock_dir / f"{raw_ir.name}.geom.json"
         if not lock_path.is_file():
             raise FileNotFoundError(f"Missing SKY130 SerDes lockfile: {lock_path}")
 
         raw_lock = json.loads(lock_path.read_text(encoding="utf-8"))
         lock = sk.SketchGeometryLock.from_dict(raw_lock)
+        mod, is_folded, fold_svs_ok = resolve_module_for_lock(raw_ir, lock)
 
-        viols = sk.audit_sketch_lock(mod, lock, check_port_terminals=True)
+        viols = sk.audit_sketch_lock(
+            mod,
+            lock,
+            check_port_terminals=True,
+            check_signal_continuity=True,
+        )
         warns = sk.audit_sketch_aesthetics(mod, lock)
         t0 = time.perf_counter()
         page = sk.render_sketch_svg(mod, lock, theme=theme)
@@ -65,7 +87,13 @@ def evaluate_sketch_serdes_sky130(
         svs = audit_svg_connectivity(page, mod)
         plan = sk.lock_to_geometry_plan(mod, lock)
 
-        passed = (len(viols) == 0) and (len(warns) == 0) and bool(svs.passed) and (plan.grid_step == 10.0)
+        passed = (
+            (len(viols) == 0)
+            and (len(warns) == 0)
+            and bool(svs.passed)
+            and bool(fold_svs_ok)
+            and (plan.grid_step == 10.0)
+        )
         entry = {
             "task_id": tid,
             "top_module": mod.name,
@@ -73,6 +101,8 @@ def evaluate_sketch_serdes_sky130(
             "devices": len(mod.devices),
             "instances": len(mod.instances),
             "ports": len(mod.ports),
+            "virtual_folded": is_folded,
+            "virtual_fold_svs": fold_svs_ok,
             "violations": len(viols),
             "aesthetic_warnings": len(warns),
             "svs_passed": bool(svs.passed),
@@ -92,6 +122,7 @@ def evaluate_sketch_serdes_sky130(
         "source_commit": str(serdes_src.get("commit", "")),
         "total_modules": len(modules_out),
         "passed_modules": sum(1 for m in modules_out if m["passed"]),
+        "virtual_folded_modules": sum(1 for m in modules_out if m["virtual_folded"]),
         "total_devices": sum(m["devices"] for m in modules_out),
         "total_instances": sum(m["instances"] for m in modules_out),
         "total_violations": sum(m["violations"] for m in modules_out),
@@ -100,7 +131,6 @@ def evaluate_sketch_serdes_sky130(
         "modules": modules_out,
     }
     return summary, visual_records
-
 
 
 def build_serdes_sketch_showcase_records(
@@ -129,9 +159,15 @@ def build_serdes_sketch_showcase_records(
         if not lock_path.is_file():
             continue
         task_libs = src_libs + [str(x) for x in task.get("lib_paths", [])]
-        mod = parse_design_dict(_load_task_raw_module(serdes_repo, str(task["spice_path"]), top_mod, task_libs)).root
+        raw_ir = parse_design_dict(_load_task_raw_module(serdes_repo, str(task["spice_path"]), top_mod, task_libs)).root
         lock = sk.SketchGeometryLock.from_dict(json.loads(lock_path.read_text(encoding="utf-8")))
-        viols = sk.audit_sketch_lock(mod, lock, check_port_terminals=True)
+        mod, _, fold_svs_ok = resolve_module_for_lock(raw_ir, lock)
+        viols = sk.audit_sketch_lock(
+            mod,
+            lock,
+            check_port_terminals=True,
+            check_signal_continuity=True,
+        )
         warns = sk.audit_sketch_aesthetics(mod, lock)
         t0 = time.perf_counter()
         compiled = sk.render_sketch_svg(mod, lock, theme="classic")
@@ -146,12 +182,12 @@ def build_serdes_sketch_showcase_records(
                 "name": tid,
                 "suite": "sky130_serdes_5g",
                 "devices": len(mod.devices) + len(mod.instances),
-                "svsPassed": bool(audit.passed and not viols),
+                "svsPassed": bool(audit.passed and fold_svs_ok and not viols),
                 "violations": len(viols),
                 "aestheticWarnings": len(warns),
                 "rerenderMs": rerender_ms,
                 "areaUtilization": round(compute_sketch_area_utilization(lock), 3),
-                "flowSvgs": {t: compilers[t].compile(mod, solver="flow").svg for t in themes},
+                "flowSvgs": {t: compilers[t].compile(raw_ir, solver="flow").svg for t in themes},
                 "sketchSvgs": {t: sk.render_sketch_svg(mod, lock, theme=t).svg for t in themes},
                 "sketchDcOpSvgs": {t: sk.render_sketch_svg(mod, lock, dc_op=dc_map, theme=t).svg for t in themes},
             }
@@ -181,13 +217,15 @@ def main(argv: list[str] | None = None) -> int:
         theme=args.theme,
     )
     for m in summary["modules"]:
+        fold_tag = "Y" if m["virtual_folded"] else "N"
         print(
-            f"{m['task_id']:28s} | devs={m['devices']:3d} insts={m['instances']:2d} | "
+            f"{m['task_id']:28s} | devs={m['devices']:3d} insts={m['instances']:2d} fold={fold_tag} | "
             f"V={m['violations']} W={m['aesthetic_warnings']} SVS={m['svs_passed']} | "
             f"{m['replay_ms']:5.2f}ms | {'PASS' if m['passed'] else 'FAIL'}"
         )
     print(
-        f"\nTOTAL: {summary['passed_modules']}/{summary['total_modules']} passed | "
+        f"\nTOTAL: {summary['passed_modules']}/{summary['total_modules']} passed "
+        f"(virtual_folded={summary['virtual_folded_modules']}) | "
         f"{summary['total_devices']} devs + {summary['total_instances']} insts | "
         f"V={summary['total_violations']} W={summary['total_aesthetic_warnings']} | "
         f"max={summary['max_replay_ms']}ms"

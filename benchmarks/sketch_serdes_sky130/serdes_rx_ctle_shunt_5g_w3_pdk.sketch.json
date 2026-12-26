@@ -1,0 +1,96 @@
+{
+  "module_name": "serdes_rx_ctle_shunt_5g_w3_pdk",
+  "branches": [],
+  "mirrors": [],
+  "places": [
+    {
+      "ref": "Xw3",
+      "orient": "R0",
+      "at": [
+        220,
+        170
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    }
+  ],
+  "rails": [],
+  "routes": [],
+  "stubs": [
+    {
+      "ref": "Xw3",
+      "pin": "eq0",
+      "net": "eq0",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xw3",
+      "pin": "eq1",
+      "net": "eq1",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xw3",
+      "pin": "inn",
+      "net": "inn",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xw3",
+      "pin": "inp",
+      "net": "inp",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xw3",
+      "pin": "outn",
+      "net": "outn",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xw3",
+      "pin": "outp",
+      "net": "outp",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xw3",
+      "pin": "vbias",
+      "net": "vbias",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xw3",
+      "pin": "vdd",
+      "net": "vdd",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xw3",
+      "pin": "vss",
+      "net": "vss",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": true
+    }
+  ],
+  "markers": [],
+  "repeats": []
+}

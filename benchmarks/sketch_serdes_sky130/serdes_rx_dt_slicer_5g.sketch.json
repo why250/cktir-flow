@@ -1,0 +1,223 @@
+{
+  "module_name": "serdes_rx_dt_slicer_5g",
+  "branches": [],
+  "mirrors": [],
+  "places": [
+    {
+      "ref": "Xcomp",
+      "orient": "R0",
+      "at": [
+        220,
+        210
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xsr",
+      "orient": "R0",
+      "at": [
+        460,
+        140
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    }
+  ],
+  "rails": [
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 70,
+      "x_span": [
+        160,
+        520
+      ],
+      "marker_x": 160,
+      "taps": [
+        [
+          "Xcomp",
+          "vdd"
+        ],
+        [
+          "Xsr",
+          "vdd"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 350,
+      "x_span": [
+        160,
+        520
+      ],
+      "marker_x": 340,
+      "taps": [
+        [
+          "Xcomp",
+          "vss"
+        ],
+        [
+          "Xsr",
+          "vss"
+        ]
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "net": "outp_b",
+      "kind": "ortho",
+      "a": [
+        "Xcomp",
+        "outp_b"
+      ],
+      "b": [
+        "Xsr",
+        "sb"
+      ],
+      "via": [
+        [
+          260,
+          150
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "outn_b",
+      "kind": "ortho",
+      "a": [
+        "Xcomp",
+        "outn_b"
+      ],
+      "b": [
+        "Xsr",
+        "rb"
+      ],
+      "via": [
+        [
+          410,
+          220
+        ],
+        [
+          410,
+          130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    }
+  ],
+  "stubs": [
+    {
+      "ref": "Xcomp",
+      "pin": "clk",
+      "net": "clk",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcomp",
+      "pin": "inn",
+      "net": "inn",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcomp",
+      "pin": "inp",
+      "net": "inp",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xsr",
+      "pin": "qn",
+      "net": "qn",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xsr",
+      "pin": "qp",
+      "net": "qp",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcomp",
+      "pin": "t0",
+      "net": "t0",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcomp",
+      "pin": "t1",
+      "net": "t1",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcomp",
+      "pin": "t2",
+      "net": "t2",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcomp",
+      "pin": "t3",
+      "net": "t3",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcomp",
+      "pin": "t4",
+      "net": "t4",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcomp",
+      "pin": "t5",
+      "net": "t5",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    }
+  ],
+  "markers": [],
+  "repeats": []
+}

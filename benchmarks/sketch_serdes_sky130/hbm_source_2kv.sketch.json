@@ -1,0 +1,659 @@
+{
+  "module_name": "hbm_source_2kv",
+  "branches": [],
+  "mirrors": [],
+  "places": [
+    {
+      "ref": "Chbm",
+      "orient": "R0",
+      "at": [
+        250,
+        320
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Cpar",
+      "orient": "R0",
+      "at": [
+        500,
+        320
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Ssw",
+      "orient": "R0",
+      "at": [
+        800,
+        320
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Vctrl",
+      "orient": "R0",
+      "at": [
+        250,
+        700
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Lhbm",
+      "orient": "R0",
+      "at": [
+        500,
+        700
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Rhbm",
+      "orient": "R0",
+      "at": [
+        800,
+        700
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "out",
+      "orient": "MY",
+      "at": [
+        1140,
+        930
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "ref",
+      "orient": "R0",
+      "at": [
+        100,
+        510
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    }
+  ],
+  "rails": [],
+  "routes": [
+    {
+      "net": "n_cap",
+      "kind": "ortho",
+      "a": [
+        "Chbm",
+        "P"
+      ],
+      "b": [
+        340,
+        490
+      ],
+      "via": [
+        [
+          250,
+          200
+        ],
+        [
+          340,
+          200
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "n_cap",
+      "kind": "ortho",
+      "a": [
+        "Ssw",
+        "P"
+      ],
+      "b": [
+        890,
+        490
+      ],
+      "via": [
+        [
+          800,
+          240
+        ],
+        [
+          890,
+          240
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "n_cap",
+      "kind": "direct",
+      "a": [
+        340,
+        490
+      ],
+      "b": [
+        890,
+        490
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "n_ctrl",
+      "kind": "ortho",
+      "a": [
+        "Ssw",
+        "CP"
+      ],
+      "b": [
+        700,
+        870
+      ],
+      "via": [
+        [
+          700,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "n_ctrl",
+      "kind": "ortho",
+      "a": [
+        "Vctrl",
+        "P"
+      ],
+      "b": [
+        380,
+        870
+      ],
+      "via": [
+        [
+          250,
+          580
+        ],
+        [
+          380,
+          580
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "n_ctrl",
+      "kind": "direct",
+      "a": [
+        380,
+        870
+      ],
+      "b": [
+        700,
+        870
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "n_l",
+      "kind": "ortho",
+      "a": [
+        "Lhbm",
+        "P"
+      ],
+      "b": [
+        630,
+        890
+      ],
+      "via": [
+        [
+          500,
+          600
+        ],
+        [
+          630,
+          600
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "n_l",
+      "kind": "ortho",
+      "a": [
+        "Rhbm",
+        "N"
+      ],
+      "b": [
+        910,
+        890
+      ],
+      "via": [
+        [
+          800,
+          780
+        ],
+        [
+          910,
+          780
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "n_l",
+      "kind": "direct",
+      "a": [
+        630,
+        890
+      ],
+      "b": [
+        910,
+        890
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "n_sw",
+      "kind": "ortho",
+      "a": [
+        "Ssw",
+        "N"
+      ],
+      "b": [
+        870,
+        910
+      ],
+      "via": [
+        [
+          800,
+          400
+        ],
+        [
+          870,
+          400
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "n_sw",
+      "kind": "ortho",
+      "a": [
+        "Rhbm",
+        "P"
+      ],
+      "b": [
+        930,
+        910
+      ],
+      "via": [
+        [
+          800,
+          620
+        ],
+        [
+          930,
+          620
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "n_sw",
+      "kind": "direct",
+      "a": [
+        870,
+        910
+      ],
+      "b": [
+        930,
+        910
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "out",
+      "kind": "ortho",
+      "a": [
+        "Cpar",
+        "P"
+      ],
+      "b": [
+        590,
+        930
+      ],
+      "via": [
+        [
+          500,
+          220
+        ],
+        [
+          590,
+          220
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "out",
+      "kind": "ortho",
+      "a": [
+        "Lhbm",
+        "N"
+      ],
+      "b": [
+        610,
+        930
+      ],
+      "via": [
+        [
+          500,
+          800
+        ],
+        [
+          610,
+          800
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "out",
+      "kind": "direct",
+      "a": [
+        590,
+        930
+      ],
+      "b": [
+        1140,
+        930
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "ref",
+      "kind": "ortho",
+      "a": [
+        "Chbm",
+        "N"
+      ],
+      "b": [
+        320,
+        510
+      ],
+      "via": [
+        [
+          250,
+          440
+        ],
+        [
+          320,
+          440
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "ref",
+      "kind": "ortho",
+      "a": [
+        "Cpar",
+        "N"
+      ],
+      "b": [
+        570,
+        510
+      ],
+      "via": [
+        [
+          500,
+          420
+        ],
+        [
+          570,
+          420
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "ref",
+      "kind": "ortho",
+      "a": [
+        "Ssw",
+        "CN"
+      ],
+      "b": [
+        720,
+        510
+      ],
+      "via": [
+        [
+          720,
+          330
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "ref",
+      "kind": "ortho",
+      "a": [
+        "Vctrl",
+        "N"
+      ],
+      "b": [
+        360,
+        510
+      ],
+      "via": [
+        [
+          250,
+          820
+        ],
+        [
+          360,
+          820
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "ref",
+      "kind": "direct",
+      "a": [
+        100,
+        510
+      ],
+      "b": [
+        720,
+        510
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    }
+  ],
+  "stubs": [],
+  "markers": [],
+  "repeats": []
+}
