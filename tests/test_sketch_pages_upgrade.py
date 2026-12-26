@@ -10,8 +10,9 @@ if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
 from _common.golden_sketch_specs import GOLDEN_SKETCH_SPECS  # noqa: E402
+from _common.sg13g2_sketch_specs import SG13G2_HANDCRAFTED_SPECS  # noqa: E402
 from _common.showcase_data import CURATED_CALIBRATION  # noqa: E402
-from cktir_flow.sketch import SketchGeometryLock  # noqa: E402
+from cktir_flow.sketch import SketchGeometryLock, sketch_spec_from_dict  # noqa: E402
 
 EXPECTED_SG13G2_MODULES = (
     "BANDGAP_REF",
@@ -32,25 +33,45 @@ def test_golden_sketch_specs_cover_all_curated_circuits() -> None:
 
 def test_sg13g2_sketch_lockfiles_valid_and_routed() -> None:
     lock_dir = ROOT / "benchmarks" / "sketch_sg13g2"
+    assert set(EXPECTED_SG13G2_MODULES) <= set(SG13G2_HANDCRAFTED_SPECS.keys())
     for mod_name in EXPECTED_SG13G2_MODULES:
+        spec_path = lock_dir / f"{mod_name}.sketch.json"
+        assert spec_path.is_file(), f"Missing SG13G2 SketchSpec: {spec_path}"
+        spec = sketch_spec_from_dict(json.loads(spec_path.read_text(encoding="utf-8")))
+        assert spec.module_name == mod_name
+
         p = lock_dir / f"{mod_name}.geom.json"
         assert p.is_file(), f"Missing SG13G2 lockfile: {p}"
         data = json.loads(p.read_text(encoding="utf-8"))
         lock = SketchGeometryLock.from_dict(data)
         assert lock.module_name == mod_name
         assert len(lock.wires) >= 6, f"{mod_name} should have genuine routed signal wires"
+        min_rails = 1 if mod_name == "LOOP_FILTER" else 2
+        assert len(lock.rails) >= min_rails, f"{mod_name} must declare >= {min_rails} power/ground rail(s)"
+        if mod_name == "BANDGAP_REF":
+            assert len(lock.wires) >= 30, "BANDGAP_REF must use continuous routed signal/ladder wires"
+            assert len(lock.stubs) <= 20, "BANDGAP_REF must not regress to legacy Tier-1 stub-soup"
 
 
 def test_serdes_sketch_lockfiles_have_real_routed_wires() -> None:
     lock_dir = ROOT / "benchmarks" / "sketch_serdes_sky130"
     lockfiles = sorted(lock_dir.glob("*.geom.json"))
+    specfiles = sorted(lock_dir.glob("*.sketch.json"))
     assert len(lockfiles) == 12
+    assert len(specfiles) == 12
     routed_modules = 0
+    railed_modules = 0
     for p in lockfiles:
+        mod_name = p.name.removesuffix(".geom.json")
+        spec = sketch_spec_from_dict(json.loads((lock_dir / f"{mod_name}.sketch.json").read_text(encoding="utf-8")))
+        assert spec.module_name == mod_name
         lock = SketchGeometryLock.from_dict(json.loads(p.read_text(encoding="utf-8")))
         if len(lock.wires) > 0:
             routed_modules += 1
+        if len(lock.rails) >= 1:
+            railed_modules += 1
     assert routed_modules >= 11, f"Expected >= 11 routed SerDes modules, got {routed_modules}"
+    assert railed_modules >= 10, f"Expected >= 10 railed SerDes modules, got {railed_modules}"
 
 
 def test_all_committed_benchmark_lockfiles_satisfy_port_departure() -> None:

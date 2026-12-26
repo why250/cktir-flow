@@ -1,1 +1,763 @@
-{"module_name":"serdes_rx_dt_slicer_5g","grid_step":10,"geometry_plan_version":2,"elements":[{"ref":"Xcomp","kind":"subckt","x":220,"y":210,"orient":"R0","pins":[["inp",[180,130]],["inn",[180,150]],["clk",[180,170]],["t5",[180,190]],["t4",[180,210]],["t3",[180,230]],["t2",[180,250]],["t1",[180,270]],["t0",[180,290]],["outp_b",[260,200]],["outn_b",[260,220]],["vdd",[220,110]],["vss",[220,310]]],"keepout":[180,110,260,310],"cohort":"","explicit_bulk":false,"is_instance":true,"module_name":"serdes_rx_sa_comp_5g","pin_sides":[["inp","left"],["inn","left"],["clk","left"],["t5","left"],["t4","left"],["t3","left"],["t2","left"],["t1","left"],["t0","left"],["outp_b","right"],["outn_b","right"],["vdd","top"],["vss","bottom"]],"symbol_hint":"box"},{"ref":"Xsr","kind":"subckt","x":420,"y":140,"orient":"R0","pins":[["rb",[380,130]],["sb",[380,150]],["qp",[460,130]],["qn",[460,150]],["vdd",[420,110]],["vss",[420,170]]],"keepout":[380,110,460,170],"cohort":"","explicit_bulk":false,"is_instance":true,"module_name":"serdes_rx_sr_latch_5g","pin_sides":[["rb","left"],["sb","left"],["qp","right"],["qn","right"],["vdd","top"],["vss","bottom"]],"symbol_hint":"box"}],"wires":[["outn_b",[[260,220,370,220],[370,220,370,130],[370,130,380,130]]],["outp_b",[[260,200,260,150],[260,150,380,150]]]],"junctions":[],"stubs":[["clk",[180,170],[160,170]],["inn",[180,150],[160,150]],["inp",[180,130],[160,130]],["qn",[460,150],[480,150]],["qp",[460,130],[480,130]],["t0",[180,290],[160,290]],["t1",[180,270],[160,270]],["t2",[180,250],[160,250]],["t3",[180,230],[160,230]],["t4",[180,210],[160,210]],["t5",[180,190],[160,190]],["vdd",[220,110],[220,90]],["vdd",[420,110],[420,90]],["vss",[220,310],[220,330]],["vss",[420,170],[420,190]]],"rails":[],"labels":[{"owner":"Xcomp","text":"Xcomp","role":"device","x":265,"y":204,"anchor":"start","bbox":[265,192,294,209]},{"owner":"Xsr","text":"Xsr","role":"device","x":365,"y":134,"anchor":"end","bbox":[352,122,365,139]},{"owner":"stub:0","text":"clk","role":"net","x":152,"y":174,"anchor":"end","bbox":[131,162,152,179]},{"owner":"stub:1","text":"inn","role":"net","x":152,"y":154,"anchor":"end","bbox":[135,142,152,159]},{"owner":"stub:2","text":"inp","role":"net","x":152,"y":134,"anchor":"end","bbox":[135,122,152,139]},{"owner":"stub:3","text":"qn","role":"net","x":488,"y":154,"anchor":"start","bbox":[488,142,504,159]},{"owner":"stub:4","text":"qp","role":"net","x":488,"y":134,"anchor":"start","bbox":[488,122,504,139]},{"owner":"stub:5","text":"t0","role":"net","x":152,"y":294,"anchor":"end","bbox":[140,282,152,299]},{"owner":"stub:6","text":"t1","role":"net","x":152,"y":274,"anchor":"end","bbox":[143,262,152,279]},{"owner":"stub:7","text":"t2","role":"net","x":152,"y":254,"anchor":"end","bbox":[140,242,152,259]},{"owner":"stub:8","text":"t3","role":"net","x":152,"y":234,"anchor":"end","bbox":[140,222,152,239]},{"owner":"stub:9","text":"t4","role":"net","x":152,"y":214,"anchor":"end","bbox":[140,202,152,219]},{"owner":"stub:10","text":"t5","role":"net","x":152,"y":194,"anchor":"end","bbox":[140,182,152,199]},{"owner":"stub:11","text":"vdd","role":"net","x":228,"y":94,"anchor":"start","bbox":[228,82,248,99]},{"owner":"stub:12","text":"vdd","role":"net","x":428,"y":94,"anchor":"start","bbox":[428,82,448,99]},{"owner":"stub:13","text":"vss","role":"net","x":220,"y":347,"anchor":"middle","bbox":[210,335,230,352]},{"owner":"stub:14","text":"vss","role":"net","x":420,"y":207,"anchor":"middle","bbox":[410,195,430,212]}],"implicit_ties":[],"viewbox":[0,0,0,0],"markers":[],"route_labels":[],"stub_port_circles":[true,true,true,true,true,true,true,true,true,true,true,true,false,true,false]}
+{
+  "module_name": "serdes_rx_dt_slicer_5g",
+  "grid_step": 10,
+  "geometry_plan_version": 2,
+  "elements": [
+    {
+      "ref": "Xcomp",
+      "kind": "subckt",
+      "x": 220,
+      "y": 210,
+      "orient": "R0",
+      "pins": [
+        [
+          "inp",
+          [
+            180,
+            130
+          ]
+        ],
+        [
+          "inn",
+          [
+            180,
+            150
+          ]
+        ],
+        [
+          "clk",
+          [
+            180,
+            170
+          ]
+        ],
+        [
+          "t5",
+          [
+            180,
+            190
+          ]
+        ],
+        [
+          "t4",
+          [
+            180,
+            210
+          ]
+        ],
+        [
+          "t3",
+          [
+            180,
+            230
+          ]
+        ],
+        [
+          "t2",
+          [
+            180,
+            250
+          ]
+        ],
+        [
+          "t1",
+          [
+            180,
+            270
+          ]
+        ],
+        [
+          "t0",
+          [
+            180,
+            290
+          ]
+        ],
+        [
+          "outp_b",
+          [
+            260,
+            200
+          ]
+        ],
+        [
+          "outn_b",
+          [
+            260,
+            220
+          ]
+        ],
+        [
+          "vdd",
+          [
+            220,
+            110
+          ]
+        ],
+        [
+          "vss",
+          [
+            220,
+            310
+          ]
+        ]
+      ],
+      "keepout": [
+        180,
+        110,
+        260,
+        310
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": true,
+      "module_name": "serdes_rx_sa_comp_5g",
+      "pin_sides": [
+        [
+          "inp",
+          "left"
+        ],
+        [
+          "inn",
+          "left"
+        ],
+        [
+          "clk",
+          "left"
+        ],
+        [
+          "t5",
+          "left"
+        ],
+        [
+          "t4",
+          "left"
+        ],
+        [
+          "t3",
+          "left"
+        ],
+        [
+          "t2",
+          "left"
+        ],
+        [
+          "t1",
+          "left"
+        ],
+        [
+          "t0",
+          "left"
+        ],
+        [
+          "outp_b",
+          "right"
+        ],
+        [
+          "outn_b",
+          "right"
+        ],
+        [
+          "vdd",
+          "top"
+        ],
+        [
+          "vss",
+          "bottom"
+        ]
+      ],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xsr",
+      "kind": "subckt",
+      "x": 460,
+      "y": 140,
+      "orient": "R0",
+      "pins": [
+        [
+          "rb",
+          [
+            420,
+            130
+          ]
+        ],
+        [
+          "sb",
+          [
+            420,
+            150
+          ]
+        ],
+        [
+          "qp",
+          [
+            500,
+            130
+          ]
+        ],
+        [
+          "qn",
+          [
+            500,
+            150
+          ]
+        ],
+        [
+          "vdd",
+          [
+            460,
+            110
+          ]
+        ],
+        [
+          "vss",
+          [
+            460,
+            170
+          ]
+        ]
+      ],
+      "keepout": [
+        420,
+        110,
+        500,
+        170
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": true,
+      "module_name": "serdes_rx_sr_latch_5g",
+      "pin_sides": [
+        [
+          "rb",
+          "left"
+        ],
+        [
+          "sb",
+          "left"
+        ],
+        [
+          "qp",
+          "right"
+        ],
+        [
+          "qn",
+          "right"
+        ],
+        [
+          "vdd",
+          "top"
+        ],
+        [
+          "vss",
+          "bottom"
+        ]
+      ],
+      "symbol_hint": "box"
+    }
+  ],
+  "wires": [
+    [
+      "outn_b",
+      [
+        [
+          260,
+          220,
+          410,
+          220
+        ],
+        [
+          410,
+          220,
+          410,
+          130
+        ],
+        [
+          410,
+          130,
+          420,
+          130
+        ]
+      ]
+    ],
+    [
+      "outp_b",
+      [
+        [
+          260,
+          200,
+          260,
+          150
+        ],
+        [
+          260,
+          150,
+          420,
+          150
+        ]
+      ]
+    ],
+    [
+      "vdd",
+      [
+        [
+          160,
+          70,
+          520,
+          70
+        ],
+        [
+          220,
+          110,
+          220,
+          70
+        ],
+        [
+          460,
+          110,
+          460,
+          70
+        ]
+      ]
+    ],
+    [
+      "vss",
+      [
+        [
+          160,
+          350,
+          520,
+          350
+        ],
+        [
+          220,
+          310,
+          220,
+          350
+        ],
+        [
+          460,
+          170,
+          460,
+          350
+        ]
+      ]
+    ]
+  ],
+  "junctions": [
+    [
+      "vdd",
+      [
+        220,
+        70
+      ]
+    ],
+    [
+      "vdd",
+      [
+        460,
+        70
+      ]
+    ],
+    [
+      "vss",
+      [
+        220,
+        350
+      ]
+    ],
+    [
+      "vss",
+      [
+        460,
+        350
+      ]
+    ]
+  ],
+  "stubs": [
+    [
+      "clk",
+      [
+        180,
+        170
+      ],
+      [
+        160,
+        170
+      ]
+    ],
+    [
+      "inn",
+      [
+        180,
+        150
+      ],
+      [
+        160,
+        150
+      ]
+    ],
+    [
+      "inp",
+      [
+        180,
+        130
+      ],
+      [
+        160,
+        130
+      ]
+    ],
+    [
+      "qn",
+      [
+        500,
+        150
+      ],
+      [
+        520,
+        150
+      ]
+    ],
+    [
+      "qp",
+      [
+        500,
+        130
+      ],
+      [
+        520,
+        130
+      ]
+    ],
+    [
+      "t0",
+      [
+        180,
+        290
+      ],
+      [
+        160,
+        290
+      ]
+    ],
+    [
+      "t1",
+      [
+        180,
+        270
+      ],
+      [
+        160,
+        270
+      ]
+    ],
+    [
+      "t2",
+      [
+        180,
+        250
+      ],
+      [
+        160,
+        250
+      ]
+    ],
+    [
+      "t3",
+      [
+        180,
+        230
+      ],
+      [
+        160,
+        230
+      ]
+    ],
+    [
+      "t4",
+      [
+        180,
+        210
+      ],
+      [
+        160,
+        210
+      ]
+    ],
+    [
+      "t5",
+      [
+        180,
+        190
+      ],
+      [
+        160,
+        190
+      ]
+    ]
+  ],
+  "rails": [
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 70,
+      "x_span": [
+        160,
+        520
+      ],
+      "marker_x": 160,
+      "taps": [
+        [
+          "Xcomp",
+          "vdd"
+        ],
+        [
+          "Xsr",
+          "vdd"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 350,
+      "x_span": [
+        160,
+        520
+      ],
+      "marker_x": 340,
+      "taps": [
+        [
+          "Xcomp",
+          "vss"
+        ],
+        [
+          "Xsr",
+          "vss"
+        ]
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "owner": "Xcomp",
+      "text": "Xcomp",
+      "role": "device",
+      "x": 265,
+      "y": 204,
+      "anchor": "start",
+      "bbox": [
+        265,
+        192,
+        294,
+        209
+      ]
+    },
+    {
+      "owner": "Xsr",
+      "text": "Xsr",
+      "role": "device",
+      "x": 450,
+      "y": 104,
+      "anchor": "middle",
+      "bbox": [
+        444,
+        92,
+        457,
+        109
+      ]
+    },
+    {
+      "owner": "stub:0",
+      "text": "clk",
+      "role": "net",
+      "x": 152,
+      "y": 174,
+      "anchor": "end",
+      "bbox": [
+        131,
+        162,
+        152,
+        179
+      ]
+    },
+    {
+      "owner": "stub:1",
+      "text": "inn",
+      "role": "net",
+      "x": 152,
+      "y": 154,
+      "anchor": "end",
+      "bbox": [
+        135,
+        142,
+        152,
+        159
+      ]
+    },
+    {
+      "owner": "stub:2",
+      "text": "inp",
+      "role": "net",
+      "x": 152,
+      "y": 134,
+      "anchor": "end",
+      "bbox": [
+        135,
+        122,
+        152,
+        139
+      ]
+    },
+    {
+      "owner": "stub:3",
+      "text": "qn",
+      "role": "net",
+      "x": 528,
+      "y": 154,
+      "anchor": "start",
+      "bbox": [
+        528,
+        142,
+        544,
+        159
+      ]
+    },
+    {
+      "owner": "stub:4",
+      "text": "qp",
+      "role": "net",
+      "x": 528,
+      "y": 134,
+      "anchor": "start",
+      "bbox": [
+        528,
+        122,
+        544,
+        139
+      ]
+    },
+    {
+      "owner": "stub:5",
+      "text": "t0",
+      "role": "net",
+      "x": 152,
+      "y": 294,
+      "anchor": "end",
+      "bbox": [
+        140,
+        282,
+        152,
+        299
+      ]
+    },
+    {
+      "owner": "stub:6",
+      "text": "t1",
+      "role": "net",
+      "x": 152,
+      "y": 274,
+      "anchor": "end",
+      "bbox": [
+        143,
+        262,
+        152,
+        279
+      ]
+    },
+    {
+      "owner": "stub:7",
+      "text": "t2",
+      "role": "net",
+      "x": 152,
+      "y": 254,
+      "anchor": "end",
+      "bbox": [
+        140,
+        242,
+        152,
+        259
+      ]
+    },
+    {
+      "owner": "stub:8",
+      "text": "t3",
+      "role": "net",
+      "x": 152,
+      "y": 234,
+      "anchor": "end",
+      "bbox": [
+        140,
+        222,
+        152,
+        239
+      ]
+    },
+    {
+      "owner": "stub:9",
+      "text": "t4",
+      "role": "net",
+      "x": 152,
+      "y": 214,
+      "anchor": "end",
+      "bbox": [
+        140,
+        202,
+        152,
+        219
+      ]
+    },
+    {
+      "owner": "stub:10",
+      "text": "t5",
+      "role": "net",
+      "x": 152,
+      "y": 194,
+      "anchor": "end",
+      "bbox": [
+        140,
+        182,
+        152,
+        199
+      ]
+    },
+    {
+      "owner": "rail:0",
+      "text": "vdd",
+      "role": "power",
+      "x": 528,
+      "y": 74,
+      "anchor": "start",
+      "bbox": [
+        528,
+        62,
+        548,
+        79
+      ]
+    }
+  ],
+  "implicit_ties": [],
+  "viewbox": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "markers": [],
+  "route_labels": [],
+  "stub_port_circles": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ]
+}

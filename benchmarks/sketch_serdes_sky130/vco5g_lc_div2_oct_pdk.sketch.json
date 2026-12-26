@@ -1,0 +1,180 @@
+{
+  "module_name": "vco5g_lc_div2_oct_pdk",
+  "branches": [],
+  "mirrors": [],
+  "places": [
+    {
+      "ref": "Xcore",
+      "orient": "R0",
+      "at": [
+        220,
+        170
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xdiv2",
+      "orient": "R0",
+      "at": [
+        460,
+        160
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    }
+  ],
+  "rails": [
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 70,
+      "x_span": [
+        160,
+        520
+      ],
+      "marker_x": 160,
+      "taps": [
+        [
+          "Xcore",
+          "vdd"
+        ],
+        [
+          "Xdiv2",
+          "vdd"
+        ]
+      ]
+    },
+    {
+      "net": "vn",
+      "role": "ground",
+      "y": 270,
+      "x_span": [
+        160,
+        520
+      ],
+      "marker_x": 340,
+      "taps": [
+        [
+          "Xcore",
+          "vn"
+        ],
+        [
+          "Xdiv2",
+          "clkn"
+        ]
+      ]
+    }
+  ],
+  "routes": [],
+  "stubs": [
+    {
+      "ref": "Xcore",
+      "pin": "b0",
+      "net": "b0",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcore",
+      "pin": "b1",
+      "net": "b1",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcore",
+      "pin": "b2",
+      "net": "b2",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcore",
+      "pin": "b3",
+      "net": "b3",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xdiv2",
+      "pin": "in",
+      "net": "in",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xdiv2",
+      "pin": "ip",
+      "net": "ip",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xdiv2",
+      "pin": "qn",
+      "net": "qn",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xdiv2",
+      "pin": "qp",
+      "net": "qp",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcore",
+      "pin": "vctrl",
+      "net": "vctrl",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xcore",
+      "pin": "vp",
+      "net": "vp",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xdiv2",
+      "pin": "clkp",
+      "net": "vp",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xcore",
+      "pin": "vss",
+      "net": "vss",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xdiv2",
+      "pin": "vss",
+      "net": "vss",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    }
+  ],
+  "markers": [],
+  "repeats": []
+}
