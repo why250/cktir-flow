@@ -220,8 +220,8 @@ def geometry_plan_from_snapshot(
 def _host_supports_sketch_svg_audit() -> bool:
     """Return True when the installed host cktir supports <tspan> textbook SVG auditing (PR #157+)."""
     try:
-        from cktir.schematic import _audit
-        return hasattr(_audit, "_vis_label")
+        from cktir.schematic import audit_svg_connectivity
+        return "_vis_label" in audit_svg_connectivity.__globals__
     except Exception:
         return True
 

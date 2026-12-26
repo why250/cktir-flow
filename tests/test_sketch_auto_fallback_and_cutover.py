@@ -42,6 +42,7 @@ def test_auto_sketch_flat_ota_honest_metrics_and_determinism(five_t_ota_module: 
         assert audit_svg_connectivity(comp1, five_t_ota_module).passed
 
 
+@pytest.mark.skipif(not _has_tspan_svg_audit(), reason="Default auto-sketch cutover requires host cktir with <tspan> SVG audit")
 def test_default_compiler_cutover_and_p1p7_opt_in(five_t_ota_module: Module) -> None:
     # Default FlowSchematicCompiler() / host compile_schematic() uses 10*Z^2 sketch kernel
     comp_default = compile_schematic(five_t_ota_module, compiler="flow", solver="grid")
@@ -74,7 +75,7 @@ def test_auto_sketch_hierarchical_and_array_folded_benchmarks(cktir_benchmarks_d
         mod = load_design(path).root
         spec = build_auto_sketch_spec(mod)
         assert spec.module_name == mod.name
-        comp = FlowSchematicCompiler().compile(mod)
+        comp = FlowSchematicCompiler(FlowConfig() if _has_tspan_svg_audit() else FlowConfig(engine="sketch")).compile(mod)
         assert comp.solver_used == "sketch"
         assert comp.metrics.hard_gates_passed is True, f"{rel}: {comp.metrics}"
         assert audit_svg_connectivity(comp, mod).passed, f"{rel}: SVG connectivity failed"
