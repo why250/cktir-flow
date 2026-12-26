@@ -1,6 +1,7 @@
 """Clean-room relational schematic sketch micro-kernel (10*Z^2 lattice)."""
 from __future__ import annotations
 
+from .agent_loop import run_agentic_sketch_synthesis
 from .auto_sketch import build_auto_sketch_spec, compile_auto_sketch
 from .compiler import compile_sketch
 from .corridor import FrozenObstacles, route_bounded_corridor, suggest_clear_via
@@ -48,17 +49,28 @@ from .types import (
     SketchSpec,
     StubSpec,
 )
+from .virtual_fold import (
+    VirtualCellGroup,
+    VirtualCellKind,
+    VirtualFoldResult,
+    detect_virtual_cells,
+    fold_virtual_cells,
+    verify_virtual_fold_svs,
+)
 
 __all__ = [
     "GRID_STEP", "SKETCH_THEMES", "TEXTBOOK_STYLE", "BBox", "BranchSpec", "FrozenObstacles", "GuardViolation",
     "LabelPlacement", "MarkerSpec", "MirrorSpec", "Orient", "PlaceSpec", "PlacedMarker",
     "PlacedSketchElement", "Point", "RailSpec", "RouteSpec", "Segment", "SketchGeometryLock",
-    "SketchSpec", "StubSpec", "StyleProfile", "SymbolGeometry", "apply_label_overrides",
-    "audit_sketch_aesthetics", "audit_sketch_lock", "build_auto_sketch_spec", "compile_auto_sketch",
-    "compile_sketch", "compute_sketch_area_utilization", "compute_sketch_layout_metrics",
-    "discover_sketch_sidecar", "extract_synthesis_priors", "find_tier1_signal_stub_abuse", "load_sketch_prompt_contract",
-    "lock_to_geometry_plan", "patch_sketch_spec", "pin_outward_normal", "rasterize_svg", "render_from_lockfile",
-    "render_sketch_svg", "render_symbol_svg", "resolve_style_profile", "resolve_subckt_geometry",
-    "resolve_symbol_geometry", "route_auto_net", "route_bounded_corridor", "suggest_clear_via", "run_headless_llm_synthesis", "serve_stdio",
-    "sketch_spec_from_dict", "solve_cohort_labels", "split_math_identifier", "synthesize_sketch_loop",
+    "SketchSpec", "StubSpec", "StyleProfile", "SymbolGeometry", "VirtualCellGroup", "VirtualCellKind",
+    "VirtualFoldResult", "apply_label_overrides", "audit_sketch_aesthetics", "audit_sketch_lock",
+    "build_auto_sketch_spec", "compile_auto_sketch", "compile_sketch", "compute_sketch_area_utilization",
+    "compute_sketch_layout_metrics", "detect_virtual_cells", "discover_sketch_sidecar",
+    "extract_synthesis_priors", "find_tier1_signal_stub_abuse", "fold_virtual_cells",
+    "load_sketch_prompt_contract", "lock_to_geometry_plan", "patch_sketch_spec", "pin_outward_normal",
+    "rasterize_svg", "render_from_lockfile", "render_sketch_svg", "render_symbol_svg",
+    "resolve_style_profile", "resolve_subckt_geometry", "resolve_symbol_geometry", "route_auto_net",
+    "route_bounded_corridor", "run_agentic_sketch_synthesis", "run_headless_llm_synthesis",
+    "serve_stdio", "sketch_spec_from_dict", "solve_cohort_labels", "split_math_identifier",
+    "suggest_clear_via", "synthesize_sketch_loop", "verify_virtual_fold_svs",
 ]

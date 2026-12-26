@@ -151,17 +151,32 @@ When `violations` is non-empty, fix **every** reported code in one pass without 
 
 ---
 
-## 5. Phase-3 VLM Label Polish Schema (Frozen Topology)
+## 5. Stateful 2-Phase Workbench Workflow (`fold_virtual_cells` -> `place` -> `inspect_pins` -> `patch_sketch`)
 
-When asked to polish label placement on a rendered schematic image, you may **ONLY** move existing labels — never add, remove, or move devices, wires, stubs, markers, rails, or junctions. Return strictly:
+When operating inside the stateful MCP workbench (`cktir-flow mcp` or `cktir-flow render --llm`):
+1. **Optional Phase 0 (`fold_virtual_cells` / `--auto-fold`)**: For 30+ transistor flat netlists containing digital CMOS helpers, fold non-analog `inv`, `tgate`, `nand2`, and `nor2` cells into SVS-verified virtual instances (`symbol_hint="inv"` or `"box"`) while preserving every analog motif (`diff_pair`, `current_mirror`, `cascode`, `cross_coupled_pair`) at transistor level.
+2. **Phase 1 (Placement or 1-Shot)**: Either emit a full `SketchSpec` directly, or emit a placement-only `SketchSpec` (`routes: [], stubs: []`) and read back exact `10*Z^2` pin coordinates, outward departure normals, `unconnected_nets`, and `clear_lanes` via `inspect_pins`.
+3. **Phase 2 (Incremental `patch_sketch`)**: Return `{"patch": {"upsert": {...}, "remove": {...}}}` using `RouteSpec(kind="auto_net", taps=[...])` to wire every Tier-1 signal net without re-emiting unchanged branches.
+
+---
+
+## 6. Phase-3 Structural VLM Critique Schema (Multi-Round with SVS Rollback)
+
+When asked to review a rendered schematic PNG alongside `metrics`, `aesthetic_warnings`, `labels`, and `inspect_pins` lanes, return strictly one JSON object:
 
 ```json
 {
+  "done": false,
+  "rationale": "Widen diff-pair spacing by +20 and nudge M1 label out of wire corridor",
+  "patch": {
+    "upsert": {
+      "mirrors": [{"id": "right", "source_id": "left", "symmetry_x": 180, "ref_map": [["M1", "M2"]]}]
+    }
+  },
   "label_overrides": {
-    "M1": {"x": 120, "y": 95, "anchor": "start"},
-    "stub:0": {"x": 52, "y": 104, "anchor": "end"}
+    "M1": {"x": 85, "y": 144, "anchor": "end"}
   }
 }
 ```
 
-Return `{"label_overrides": {}}` if all labels are already crisp and collision-free.
+Every candidate mutation is gated by `0` hard violations, passing SVG connectivity audit, and non-regressing label collisions & aesthetic warnings (failing candidates roll back automatically). Return `{"done": true}` if the schematic is already publication-grade.

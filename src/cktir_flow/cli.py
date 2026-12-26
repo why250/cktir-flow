@@ -147,6 +147,7 @@ def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Modul
         return 2
     viols: tuple[Any, ...] = ()
     extra: dict[str, Any] = {}
+    folded_subs: dict[str, Module] = {}
     try:
         if use_llm:
             from .sketch.live_synth import make_llm_transport
@@ -155,10 +156,18 @@ def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Modul
             show_vals = args.label_style == "verbose"
             res = sk.run_headless_llm_synthesis(
                 module, llm_transport=transport, max_repairs=int(args.max_repairs), vlm_polish=bool(args.vlm_polish),
+                max_vlm_rounds=int(getattr(args, "max_vlm_rounds", 2)), auto_fold=bool(getattr(args, "auto_fold", False)),
                 dc_op=dc_op, theme=args.theme, show_values=show_vals,
             )
             lock, page, viols, audit = res["lock"], res["compiled"], res["violations"], res["audit"]
-            extra = {"attempts": res["attempts"], "vlm_polished": bool(res["vlm_polished"]), "svg_audit_passed": bool(audit.passed), "aesthetic_warnings": len(res.get("aesthetic_warnings", ()))}
+            module, folded_subs = res.get("module", module), res.get("sub_modules") or {}
+            vt = res.get("vlm_telemetry") or {}
+            extra = {
+                "attempts": res["attempts"], "vlm_polished": bool(res["vlm_polished"]),
+                "vlm_rounds": int(vt.get("rounds", 0)), "vlm_accepted_patches": int(vt.get("accepted_patches", 0)),
+                "vlm_errors": list(vt.get("errors", ())), "virtual_cells_folded": dict(res.get("virtual_cells_folded") or {}),
+                "svg_audit_passed": bool(audit.passed), "aesthetic_warnings": len(res.get("aesthetic_warnings", ())),
+            }
             if args.strict and (viols or not audit.passed):
                 print(
                     json.dumps({"module": module.name, "violations": [asdict(v) for v in viols], **extra}, ensure_ascii=False)
@@ -210,8 +219,12 @@ def _cmd_render_sketch(args: argparse.Namespace, input_path: Path, module: Modul
         svg_out.parent.mkdir(parents=True, exist_ok=True)
         svg_out.write_text(page.svg, encoding="utf-8")
     if args.html is not None:
+        sub_pages = None
+        if folded_subs:
+            sub_comp = FlowSchematicCompiler(config=FlowConfig(theme=args.theme))
+            sub_pages = {sn: sub_comp.compile(sm) for sn, sm in sorted(folded_subs.items())}
         args.html.parent.mkdir(parents=True, exist_ok=True)
-        args.html.write_text(build_static_html(module, page, source_label=input_path.name, theme=args.theme), encoding="utf-8")
+        args.html.write_text(build_static_html(module, page, source_label=input_path.name, submodules=sub_pages, theme=args.theme), encoding="utf-8")
     raster = _emit_raster_outputs(page.svg, args)
     summary = {"module": module.name, "mode": "llm" if use_llm else ("geom" if geom_path else "sketch"), "theme": args.theme, "violations": len(viols), "svg": str(svg_out) if svg_out else None, "html": str(args.html) if args.html else None, "lock": str(save_lock or geom_path) if (save_lock or geom_path) else None, **raster, **extra}
     print(json.dumps(summary, ensure_ascii=False) if args.json else f"{module.name} mode={summary['mode']} violations={len(viols)} svg={svg_out or '-'}")
@@ -454,7 +467,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--sketch", type=Path, default=None, help="Relational *.sketch.json spec to compile and render via sketch kernel (or save path with --llm).")
     p_render.add_argument("--save-lock", type=Path, default=None, help="Write compiled SketchGeometryLock JSON when using --sketch or --llm.")
     p_render.add_argument("--llm", action="store_true", help="Synthesize a relational sketch via packaged live LLM/VLM loop.")
-    p_render.add_argument("--vlm-polish", action="store_true", help="Run optional 1-shot VLM label polish after --llm synthesis.")
+    p_render.add_argument("--vlm-polish", action="store_true", help="Run bounded multi-round structural VLM critique & label polish after --llm synthesis.")
+    p_render.add_argument("--max-vlm-rounds", type=int, default=2, help="Max structural VLM polish rounds for --llm --vlm-polish (default: 2).")
+    p_render.add_argument("--auto-fold", action="store_true", help="Fold non-analog CMOS inv/tgate/nand2/nor2 cells into SVS-verified virtual instances before --llm synthesis.")
     p_render.add_argument("--provider", default="auto", choices=["auto", "gemini", "openai"], help="LLM provider for --llm synthesis.")
     p_render.add_argument("--model", default=None, help="LLM model override for --llm synthesis.")
     p_render.add_argument("--base-url", default=None, help="LLM API base URL override for --llm synthesis.")

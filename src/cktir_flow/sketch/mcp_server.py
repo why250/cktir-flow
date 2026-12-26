@@ -98,7 +98,7 @@ def _inspect_pins_payload(module: Module, lock: SketchGeometryLock, refs: set[st
             for px, py in pts:
                 if (x1 == x2 == px and min(y1, y2) <= py <= max(y1, y2)) or (y1 == y2 == py and min(x1, x2) <= px <= max(x1, x2)):
                     _union((x1, y1), (px, py))
-        stub_pts = [s.at for s in lock.stubs if s.net == net]
+        stub_pts = [p0 for snet, p0, _p1 in lock.stubs if snet == net]
         for a, b in zip(stub_pts, stub_pts[1:], strict=False):
             _union(a, b)
         if len({_find(pt) for _, _, pt in plist}) > 1:
