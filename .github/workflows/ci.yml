@@ -87,7 +87,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: why250/cktir-eda
-          ref: 326b853e6667a0d7df41ae50a79226c64d34b903
+          ref: 15cbb036da0448a8610e5439869373aeb48ae100
           path: _cktir_eda
 
       - name: Set up Python 3.12
@@ -174,7 +174,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: why250/cktir-eda
-          ref: 326b853e6667a0d7df41ae50a79226c64d34b903
+          ref: 15cbb036da0448a8610e5439869373aeb48ae100
           path: _cktir_eda
 
       - name: Set up Python ${{ matrix.python-version }}
@@ -303,7 +303,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: why250/cktir-eda
-          ref: 326b853e6667a0d7df41ae50a79226c64d34b903
+          ref: 15cbb036da0448a8610e5439869373aeb48ae100
           path: _cktir_eda
 
       - name: Set up Python 3.12

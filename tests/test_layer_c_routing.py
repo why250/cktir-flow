@@ -27,7 +27,7 @@ def test_classify_net_role() -> None:
 
 
 def test_every_routed_wire_carries_data_net_and_class(five_t_ota_module: Module) -> None:
-    compiled = FlowSchematicCompiler().compile(five_t_ota_module)
+    compiled = FlowSchematicCompiler(FlowConfig(engine="p1p7")).compile(five_t_ota_module)
     root = ET.fromstring(compiled.svg)
     wire_paths = []
     for elem in root:

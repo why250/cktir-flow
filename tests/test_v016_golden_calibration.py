@@ -188,7 +188,7 @@ def test_pr3_clean_mos_labels_no_question_marks_or_redundant_m1() -> None:
             "M2": Device(ref="M2", kind="pmos", variant="lv", pins={"D": "OUT", "G": "IN", "S": "VDD", "B": "VDD"}, params={}),
         },
     )
-    res = FlowSchematicCompiler().compile(mod, solver="flow")
+    res = FlowSchematicCompiler(FlowConfig(engine="p1p7")).compile(mod, solver="flow")
     assert "?/?" not in res.svg
     assert "m=1" not in res.svg
 
@@ -206,7 +206,7 @@ def test_pr3_signal_stub_opt_out_and_opamp_cascode_showcase(cktir_benchmarks_dir
         pytest.skip("opamp_cascode benchmark not found")
 
     mod = load_design(opamp_path).root
-    res = FlowSchematicCompiler().compile(mod, solver="flow")
+    res = FlowSchematicCompiler(FlowConfig(engine="p1p7")).compile(mod, solver="flow")
     assert res.metrics.hard_gates_passed
     assert res.metrics.layout_score >= 84.0
     assert audit_wire_wire_crossings(res.svg) <= 12
@@ -218,6 +218,6 @@ def test_pr3_signal_stub_opt_out_and_opamp_cascode_showcase(cktir_benchmarks_dir
     assert dummy_refs and all("(×" in r for r in dummy_refs), f"Expected (×M) on compact folded dummies: {dummy_refs}"
 
     # Verify opt-out restores 0 promoted bias stubs cleanly
-    res_optout = FlowSchematicCompiler(FlowConfig(signal_stub_span_threshold=0.0)).compile(mod, solver="flow")
+    res_optout = FlowSchematicCompiler(FlowConfig(signal_stub_span_threshold=0.0, engine="p1p7")).compile(mod, solver="flow")
     assert res_optout.metrics.hard_gates_passed
     assert res_optout.metrics.distant_net_stubs == 0

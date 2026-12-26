@@ -9,6 +9,7 @@ from cktir.model import Device, Module
 from cktir.schematic import CompiledSchematic
 
 from ..layer_a.bus import fold_module_arrays
+from .guard import compute_sketch_layout_metrics
 from .labels import format_math_text_svg, solve_cohort_labels
 from .style import TEXTBOOK_STYLE, StyleProfile, format_plain_text_svg, resolve_style_profile, stroke_attrs
 from .symbols import render_symbol_svg
@@ -145,7 +146,7 @@ def _recolor(svg_frag: str, st: StyleProfile) -> str:
 
 def render_sketch_svg(
     module: Module, lock: SketchGeometryLock, *, dc_op: Mapping[str, float] | None = None, show_values: bool = False,
-    style: StyleProfile = TEXTBOOK_STYLE, theme: str | None = None,
+    style: StyleProfile = TEXTBOOK_STYLE, theme: str | None = None, instance_prefix: str = "",
 ) -> CompiledSchematic:
     """Render ``lock`` to high-contrast textbook or themed SVG passing zero-trust audit."""
     st = resolve_style_profile(theme) if theme is not None else style
@@ -319,20 +320,42 @@ def render_sketch_svg(
 
     badge_parts: list[str] = []
     seen_dc: set[str] = set()
-    for lp in (all_labels if dc_op else ()):
-        if lp.role in ("net", "port") and lp.text in dc_op and lp.text not in seen_dc:  # type: ignore[operator]
-            seen_dc.add(lp.text)
-            txt = _format_dc_voltage(float(dc_op[lp.text]))  # type: ignore[index]
-            bw = max(28, int(len(txt) * 5.8 + 8))
-            bx, by = (lp.x if lp.anchor == "start" else (lp.x - bw if lp.anchor == "end" else lp.x - bw / 2)), lp.y + 4
-            badge_parts.append(f'<g class="dc-op-badge" data-dc-net="{escape(lp.text)}"><rect x="{bx:.1f}" y="{by:.1f}" width="{bw}" height="12" rx="3" fill="{st.badge_bg}" stroke="{st.badge_border}" stroke-width="0.8"/><text x="{bx + bw / 2:.1f}" y="{by + 9.2:.1f}" text-anchor="middle" font-family="{st.font_family}" font-size="8.5" font-weight="700" fill="{st.badge_fg}">{escape(txt)}</text></g>')
+    dc_map: dict[str, float] = {}
+    if dc_op:
+        pfx = f"{instance_prefix.rstrip('.').lower()}." if instance_prefix.strip(".") else ""
+        for k, v in sorted(dc_op.items()):
+            kl = k.lower()
+            if pfx and kl.startswith(pfx):
+                dc_map[k[len(pfx):].lower()] = float(v)
+            elif not pfx or "." not in k:
+                dc_map.setdefault(kl, float(v))
+
+    def _add_badge(net_k: str, lx: float, ly: float, anc: str) -> None:
+        kl = net_k.lower()
+        if kl in seen_dc or kl not in dc_map:
+            return
+        seen_dc.add(kl)
+        txt = _format_dc_voltage(dc_map[kl])
+        bw = max(28, int(len(txt) * 5.8 + 8))
+        bx, by = (lx if anc == "start" else (lx - bw if anc == "end" else lx - bw / 2)), ly + 4
+        badge_parts.append(f'<g class="dc-op-badge" data-dc-net="{escape(net_k)}"><rect x="{bx:.1f}" y="{by:.1f}" width="{bw}" height="12" rx="3" fill="{st.badge_bg}" stroke="{st.badge_border}" stroke-width="0.8"/><text x="{bx + bw / 2:.1f}" y="{by + 9.2:.1f}" text-anchor="middle" font-family="{st.font_family}" font-size="8.5" font-weight="700" fill="{st.badge_fg}">{escape(txt)}</text></g>')
+
+    for lp in (all_labels if dc_map else ()):
+        if lp.role in ("net", "port"):
+            _add_badge(lp.text, lp.x, lp.y, lp.anchor)
+    for net, segs in (lock.wires if dc_map else ()):
+        if net.lower() in dc_map and net.lower() not in seen_dc and segs:
+            x1, y1, x2, y2 = max(segs, key=lambda s: abs(s[2] - s[0]) + abs(s[3] - s[1]))
+            _add_badge(net, (x1 + x2) / 2, (y1 + y2) / 2, "middle")
     dc_grp = f'<g class="dc-op-badges">{"".join(badge_parts)}</g>' if badge_parts else ""
+    theme_attr = "classic" if st.name == "textbook-v1" else st.name
     svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{vw}" height="{vh}" viewBox="{vx} {vy} {vw} {vh}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{vw}" height="{vh}" viewBox="{vx} {vy} {vw} {vh}" data-theme="{escape(theme_attr)}">'
         f'<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="{st.bg}"/>'
         f'<g class="wires">{"".join(wire_paths)}{junc_svg}</g>'
         f'{"".join(stub_svg_parts)}{"".join(rail_svg_parts)}{"".join(marker_svg_parts)}'
         f'{"".join(dev_svg_parts)}{"".join(port_svg_parts)}'
         f'<g class="labels">{"".join(lbl_svg_parts)}</g>{dc_grp}</svg>'
     )
-    return CompiledSchematic(svg=svg.replace("Ω", "&#937;"), pin_coords=pin_coords)
+    metrics = compute_sketch_layout_metrics(module, lock, labels=all_labels, viewbox=(vx, vy, vw, vh))
+    return CompiledSchematic(svg=svg.replace("Ω", "&#937;"), pin_coords=pin_coords, metrics=metrics, solver_used="sketch")

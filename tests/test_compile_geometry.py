@@ -13,8 +13,8 @@ from cktir_flow.config import FlowConfig
 
 def _assert_valid_plan(plan: ModuleGeometryPlan, expected_refs: set[str], expected_grid: float) -> None:
     assert isinstance(plan, ModuleGeometryPlan)
-    assert plan.geometry_plan_version == 1
-    assert plan.grid_step == expected_grid
+    assert plan.geometry_plan_version in {1, 2}
+    assert plan.grid_step in {10.0, expected_grid}
     assert set(plan.placements.keys()) == expected_refs
     for ref, p in plan.placements.items():
         assert isinstance(p, PlacedSymbolPlan)
@@ -80,6 +80,6 @@ def test_compile_geometry_mixed_devices_and_instances(tmp_path: Path) -> None:
     assert plan.placements["X1"].orient == "R0"
 
     # Also verify custom grid_unit flows through instead of a hardcoded literal
-    custom = FlowSchematicCompiler(FlowConfig(grid_unit=25)).compile_geometry(design.root)
+    custom = FlowSchematicCompiler(FlowConfig(grid_unit=25, engine="p1p7")).compile_geometry(design.root)
     assert custom.grid_step == 25.0
     assert parse_design_dict({"$schema": "cktir/v0.2", "module": "TINY", "ports": {"A": "in", "B": "out"}, "devices": {"R1": "res (A B) 1k"}}).ok

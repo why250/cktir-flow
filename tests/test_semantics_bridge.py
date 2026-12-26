@@ -164,7 +164,8 @@ def test_compile_geometry_forwards_use_cktir_semantics() -> None:
     design = parse_design_dict(raw)
     _attach_semantics(design.root, raw["semantics"])
 
-    compiler = FlowSchematicCompiler()
+    from cktir_flow.config import FlowConfig
+    compiler = FlowSchematicCompiler(FlowConfig(engine="p1p7"))
     geom = compiler.compile_geometry(design.root, use_cktir_semantics=True)
     snap, _ = compiler.compile_with_snapshot(design.root, use_cktir_semantics=True)
     assert set(geom.placements.keys()) == set(design.root.devices.keys())
@@ -220,14 +221,14 @@ def test_cli_propagates_use_cktir_semantics_to_submodules(
     )
 
     seen_calls: list[tuple[str, bool]] = []
-    orig_compile = FlowSchematicCompiler.compile_with_snapshot
+    orig_compile = FlowSchematicCompiler.compile_with_geometry
 
     def _spy_compile(self, mod, *args, **kwargs):
         seen_calls.append((mod.name, bool(kwargs.get("use_cktir_semantics", False))))
         return orig_compile(self, mod, *args, **kwargs)
 
     pytest.importorskip("cktir_eda")
-    monkeypatch.setattr(FlowSchematicCompiler, "compile_with_snapshot", _spy_compile)
+    monkeypatch.setattr(FlowSchematicCompiler, "compile_with_geometry", _spy_compile)
 
     html_out = tmp_path / "top.html"
     rnl_out = tmp_path / "top.rnl.sp"

@@ -21,7 +21,7 @@ _FALLBACK_NUDGES: tuple[tuple[int, int], ...] = (
     (0, -18), (0, 18), (-18, 0), (18, 0),
     (0, -24), (0, 24), (-24, 0), (24, 0),
     (-24, -14), (24, -14), (-24, 14), (24, 14),
-    (0, -28), (0, 28),
+    (0, -28), (0, 28), (-36, 0), (36, 0), (0, -36), (0, 36), (-48, 0), (48, 0),
 )
 
 
@@ -205,11 +205,11 @@ def solve_cohort_labels(
     def _score(
         box: BBox, bias: int = 0, *, avoid_stub_tips: bool = False, extra_boxes: Collection[BBox] = (),
     ) -> int:
-        cost = bias + sum(10 for s in all_segs if _seg_hits_box(s, box, pad=2))
+        cost = bias + sum(40 if _seg_hits_box(s, box) else 10 for s in all_segs if _seg_hits_box(s, box, pad=2))
         cost += sum(15 for jb in junc_boxes if _boxes_overlap(jb, box))
-        cost += sum(22 for pb in placed_boxes if _boxes_overlap(pb, box, pad=3))
-        cost += sum(22 for eb in extra_boxes if _boxes_overlap(eb, box, pad=3))
-        cost += sum(14 for kb in keepouts if _boxes_overlap(kb, box, pad=1))
+        cost += sum(50 if _boxes_overlap(pb, box) else 12 for pb in placed_boxes if _boxes_overlap(pb, box, pad=3))
+        cost += sum(50 if _boxes_overlap(eb, box) else 12 for eb in extra_boxes if _boxes_overlap(eb, box, pad=3))
+        cost += sum(45 if _boxes_overlap(kb, box) else 10 for kb in keepouts if _boxes_overlap(kb, box, pad=1))
         if avoid_stub_tips:
             cost += sum(16 for sb in stub_tip_boxes if _boxes_overlap(sb, box))
         return cost

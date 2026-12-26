@@ -131,10 +131,10 @@ def test_instance_dc_annotations_follow_host_selection(five_t_ota_module: Module
         "VDD": 1.8,
     }
     original = nodes.copy()
-    first = compile_schematic(five_t_ota_module, compiler="flow", dc_op=nodes, instance_prefix="X1.")
-    second = compile_schematic(
-        five_t_ota_module, compiler="flow", dc_op=dict(reversed(nodes.items())), instance_prefix="x1"
-    )
+    from cktir_flow.config import FlowConfig
+    p1p7 = FlowSchematicCompiler(FlowConfig(engine="p1p7"))
+    first = p1p7.compile(five_t_ota_module, dc_op=nodes, instance_prefix="X1.")
+    second = p1p7.compile(five_t_ota_module, dc_op=dict(reversed(nodes.items())), instance_prefix="x1")
     assert "N1" in first.svg and "421mV" in first.svg
     assert "V(VOUT)" in first.svg and "713mV" in first.svg
     assert "I(M1)" in first.svg and "19uA" in first.svg

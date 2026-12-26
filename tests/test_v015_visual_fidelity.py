@@ -85,7 +85,7 @@ def test_pr2_dummy_detection_and_opt_out() -> None:
     assert "MCAP" not in dummies  # rail-tied MOS cap preserved in active core
 
     # Default: isolated in labeled bottom dock with 0 opens / 0 shorts
-    res_dock = FlowSchematicCompiler(config=FlowConfig(isolate_dummy_devices=True)).compile(mod, solver="flow")
+    res_dock = FlowSchematicCompiler(config=FlowConfig(isolate_dummy_devices=True, engine="p1p7")).compile(mod, solver="flow")
     conn_dock = audit_svg_connectivity(res_dock, mod)
     assert conn_dock.passed, f"dock connectivity failed: {conn_dock}"
     assert res_dock.metrics.hard_gates_passed
@@ -93,7 +93,7 @@ def test_pr2_dummy_detection_and_opt_out() -> None:
     assert "Dummy Devices" in res_dock.svg
 
     # Opt-out: flat placement without dummy dock
-    res_flat = FlowSchematicCompiler(config=FlowConfig(isolate_dummy_devices=False)).compile(mod, solver="flow")
+    res_flat = FlowSchematicCompiler(config=FlowConfig(isolate_dummy_devices=False, engine="p1p7")).compile(mod, solver="flow")
     conn_flat = audit_svg_connectivity(res_flat, mod)
     assert conn_flat.passed, f"flat connectivity failed: {conn_flat}"
     assert 'class="dummy-dock"' not in res_flat.svg
