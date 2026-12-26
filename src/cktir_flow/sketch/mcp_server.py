@@ -6,25 +6,28 @@ import sys
 import tempfile
 import time
 import uuid
-from dataclasses import asdict, dataclass, replace
+from collections import defaultdict
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, TextIO
 
 from cktir.model import Module
-from cktir.parser import load_design
 from cktir.schematic import audit_svg_connectivity
 
 from .compiler import compile_sketch
+from .geom_table import pin_outward_normal
 from .guard import audit_sketch_aesthetics, audit_sketch_lock, compute_sketch_area_utilization
 from .labels import count_label_collisions, solve_cohort_labels
 from .live_synth import load_sketch_prompt_contract, rasterize_svg
 from .pipeline import apply_label_overrides, patch_sketch_spec, render_from_lockfile, sketch_spec_from_dict
 from .priors import extract_synthesis_priors
 from .render_svg import _passive_value_text, render_sketch_svg
-from .types import SketchGeometryLock, SketchSpec
+from .types import PlacedSketchElement, SketchGeometryLock, SketchSpec
+from .virtual_fold import VirtualCellKind, fold_virtual_cells
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "cktir-flow-sketch", "version": "1.0"}
+SERVER_INFO = {"name": "cktir-flow-sketch", "version": "1.1"}
+_NORMAL_DIR = {(0, -1): "up", (0, 1): "down", (-1, 0): "left", (1, 0): "right"}
 
 
 @dataclass
@@ -32,24 +35,100 @@ class _Session:
     module: Module
     lock: SketchGeometryLock | None = None
     spec: SketchSpec | None = None
+    sub_modules: dict[str, Module] = field(default_factory=dict)
 
 
-def _select_module(design: Any, subckt: str | None) -> Module:
-    if subckt and subckt in getattr(design, "modules", {}):
-        return design.modules[subckt]
-    if subckt and design.root.name != subckt:
-        raise ValueError(f"Subcircuit {subckt!r} not found in design")
-    return design.root
+def _load_circuit_modules(path: Path | None, spice_text: str | None, subckt: str | None, pdk: str | None) -> tuple[Module, dict[str, Module]]:
+    from ..cli import _load_modules
+
+    if path is not None:
+        _, mod, all_mods = _load_modules(path, subckt=subckt, pdk=pdk)
+        return mod, {k: v for k, v in all_mods.items() if k != mod.name}
+    if spice_text:
+        with tempfile.NamedTemporaryFile("w", suffix=".sp", encoding="utf-8", delete=False) as tf:
+            tf.write(spice_text)
+            tmp_path = Path(tf.name)
+        try:
+            _, mod, all_mods = _load_modules(tmp_path, subckt=subckt, pdk=pdk)
+            return mod, {k: v for k, v in all_mods.items() if k != mod.name}
+        finally:
+            tmp_path.unlink(missing_ok=True)
+    raise ValueError("load_circuit requires 'path' or 'spice_text'")
+
+
+def _inspect_pins_payload(module: Module, lock: SketchGeometryLock, refs: set[str] | None) -> dict[str, Any]:
+    elem_out: dict[str, Any] = {}
+    net_pins: dict[str, list[tuple[str, str, tuple[int, int]]]] = defaultdict(list)
+    for el in lock.elements:
+        pmap = module.instances[el.ref].pin_bindings if el.ref in module.instances else (module.devices[el.ref].pins if el.ref in module.devices else {})
+        for pname, pt in el.pins:
+            net = pmap.get(pname)
+            if net:
+                net_pins[net].append((el.ref, pname, pt))
+        if refs is not None and el.ref not in refs:
+            continue
+        pins_info: dict[str, Any] = {}
+        for pname, (px, py) in el.pins:
+            nx, ny = pin_outward_normal(el, pname)
+            pins_info[pname] = {"x": px, "y": py, "net": pmap.get(pname), "outward": [nx, ny], "dir": _NORMAL_DIR.get((nx, ny), "right")}
+        elem_out[el.ref] = {"kind": el.kind, "x": el.x, "y": el.y, "orient": el.orient, "keepout": list(el.keepout), "pins": pins_info}
+
+    # Connected components per net over wires + rails + stubs
+    unconnected: list[dict[str, Any]] = []
+    for net, plist in sorted(net_pins.items()):
+        if len(plist) < 2:
+            continue
+        parent: dict[tuple[int, int], tuple[int, int]] = {}
+        def _find(pt: tuple[int, int], par: dict[tuple[int, int], tuple[int, int]] = parent) -> tuple[int, int]:
+            while par.get(pt, pt) != pt:
+                par[pt] = par.get(par[pt], par[pt])
+                pt = par[pt]
+            return pt
+        def _union(a: tuple[int, int], b: tuple[int, int], par: dict[tuple[int, int], tuple[int, int]] = parent) -> None:
+            ra, rb = _find(a, par), _find(b, par)
+            if ra != rb:
+                par[ra] = rb
+        segs = [s for wnet, wsegs in lock.wires if wnet == net for s in wsegs]
+        for r in lock.rails:
+            if r.net == net:
+                segs.append((r.x_span[0], r.y, r.x_span[1], r.y))
+        pts = {pt for _, _, pt in plist} | {(x, y) for x1, y1, x2, y2 in segs for x, y in ((x1, y1), (x2, y2))}
+        for x1, y1, x2, y2 in segs:
+            _union((x1, y1), (x2, y2))
+            for px, py in pts:
+                if (x1 == x2 == px and min(y1, y2) <= py <= max(y1, y2)) or (y1 == y2 == py and min(x1, x2) <= px <= max(x1, x2)):
+                    _union((x1, y1), (px, py))
+        stub_pts = [s.at for s in lock.stubs if s.net == net]
+        for a, b in zip(stub_pts, stub_pts[1:], strict=False):
+            _union(a, b)
+        if len({_find(pt) for _, _, pt in plist}) > 1:
+            unconnected.append({"net": net, "pins": [[r, p] for r, p, _ in plist]})
+
+    clear_y, clear_x = _find_clear_lanes(lock.elements)
+    return {"ok": True, "elements": elem_out, "unconnected_nets": unconnected, "clear_lanes": {"horizontal_y": clear_y, "vertical_x": clear_x}}
+
+
+def _find_clear_lanes(elements: tuple[PlacedSketchElement, ...]) -> tuple[list[int], list[int]]:
+    if not elements:
+        return [], []
+    kbs = [el.keepout for el in elements]
+    min_x, max_x = (min(k[0] for k in kbs) // 10 - 2) * 10, (max(k[2] for k in kbs) // 10 + 3) * 10
+    min_y, max_y = (min(k[1] for k in kbs) // 10 - 2) * 10, (max(k[3] for k in kbs) // 10 + 3) * 10
+    ys = [y for y in range(min_y, max_y + 1, 10) if all(not (k[1] <= y <= k[3]) for k in kbs)]
+    xs = [x for x in range(min_x, max_x + 1, 10) if all(not (k[0] <= x <= k[2]) for k in kbs)]
+    return ys[:16], xs[:16]
 
 
 def _tool_defs() -> list[dict[str, Any]]:
     return [
-        {"name": "load_circuit", "description": "Load a SPICE or CktIR circuit into a session and return structural priors.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "spice_text": {"type": "string"}, "subckt": {"type": "string"}, "pdk": {"type": "string"}}}},
-        {"name": "compile_and_guard", "description": "Compile a SketchSpec JSON and audit lattice, keepout, crossing, short, port-terminal, SVS, and aesthetic invariants.", "inputSchema": {"type": "object", "required": ["session_id", "sketch"], "properties": {"session_id": {"type": "string"}, "sketch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}, "check_signal_continuity": {"type": "boolean"}}}},
+        {"name": "load_circuit", "description": "Load a SPICE or CktIR circuit into a session (with optional PDK profile) and return structural priors.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "spice_text": {"type": "string"}, "subckt": {"type": "string"}, "pdk": {"type": "string"}}}},
+        {"name": "compile_and_guard", "description": "Compile a SketchSpec JSON and audit lattice, keepout, crossing, short, port-terminal, SVS, continuity, and aesthetic invariants.", "inputSchema": {"type": "object", "required": ["session_id", "sketch"], "properties": {"session_id": {"type": "string"}, "sketch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}, "check_signal_continuity": {"type": "boolean"}}}},
         {"name": "patch_sketch", "description": "Apply incremental upsert/remove patch onto the current session SketchSpec and re-run hard + aesthetic audits.", "inputSchema": {"type": "object", "required": ["session_id", "patch"], "properties": {"session_id": {"type": "string"}, "patch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}, "check_signal_continuity": {"type": "boolean"}}}},
+        {"name": "inspect_pins", "description": "Inspect resolved 10*Z^2 pin coordinates, outward departure normals, unconnected nets, and clear routing lanes after placement.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "refs": {"type": "array", "items": {"type": "string"}}}}},
+        {"name": "fold_virtual_cells", "description": "Fold non-analog CMOS inv/tgate/nand2/nor2 cells into SVS-verified virtual instances with drill-down sub-modules.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "kinds": {"type": "array", "items": {"type": "string"}}}}},
         {"name": "move_labels", "description": "Apply frozen-topology label overrides with zero wire or device churn.", "inputSchema": {"type": "object", "required": ["session_id", "label_overrides"], "properties": {"session_id": {"type": "string"}, "label_overrides": {"type": "object"}}}},
         {"name": "render_svg", "description": "Render current session lockfile to themed textbook SVG (plus optional PNG/PDF) and run connectivity audit.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "dc_op": {"type": "object"}, "show_values": {"type": "boolean"}, "theme": {"type": "string"}, "png_path": {"type": "string"}, "pdf_path": {"type": "string"}, "scale": {"type": "number"}}}},
-        {"name": "save_lockfile", "description": "Save *.geom.json lockfile (and optional themed SVG/HTML/sketch JSON) and verify <20ms reload.", "inputSchema": {"type": "object", "required": ["session_id", "lock_path"], "properties": {"session_id": {"type": "string"}, "lock_path": {"type": "string"}, "svg_path": {"type": "string"}, "html_path": {"type": "string"}, "sketch_path": {"type": "string"}, "theme": {"type": "string"}, "show_values": {"type": "boolean"}, "dc_op": {"type": "object"}}}},
+        {"name": "save_lockfile", "description": "Save *.geom.json lockfile (and optional themed SVG/HTML with folded sub-sheets/sketch JSON) and verify <20ms reload.", "inputSchema": {"type": "object", "required": ["session_id", "lock_path"], "properties": {"session_id": {"type": "string"}, "lock_path": {"type": "string"}, "svg_path": {"type": "string"}, "html_path": {"type": "string"}, "sketch_path": {"type": "string"}, "theme": {"type": "string"}, "show_values": {"type": "boolean"}, "dc_op": {"type": "object"}}}},
         {"name": "get_prompt_contract", "description": "Return concise 10*Z^2 sketch synthesis rules and prompt contract.", "inputSchema": {"type": "object", "properties": {}}},
     ]
 
@@ -63,10 +142,23 @@ def _schema_error_payload(exc: Exception) -> dict[str, Any]:
 
 
 class SketchMCPServer:
-    """Stateful in-memory handler for the 7 cktir-flow sketch MCP tools."""
+    """Stateful in-memory handler for the 9 cktir-flow sketch MCP tools."""
 
     def __init__(self) -> None:
         self._sessions: dict[str, _Session] = {}
+
+    def register_module(self, module: Module, *, sub_modules: dict[str, Module] | None = None) -> str:
+        sid = uuid.uuid4().hex[:12]
+        self._sessions[sid] = _Session(module=module, sub_modules=dict(sub_modules or {}))
+        return sid
+
+    def get_session_state(self, sid: str) -> tuple[Module, SketchSpec | None, SketchGeometryLock | None, dict[str, Module]]:
+        s = self._get_session(sid)
+        return s.module, s.spec, s.lock, dict(s.sub_modules)
+
+    def restore_session_state(self, sid: str, *, spec: SketchSpec | None, lock: SketchGeometryLock | None) -> None:
+        s = self._get_session(sid)
+        s.spec, s.lock = spec, lock
 
     def _get_session(self, sid: str) -> _Session:
         if sid not in self._sessions:
@@ -97,26 +189,34 @@ class SketchMCPServer:
             return {"protocol_version": PROTOCOL_VERSION, "contract": f"Lattice: 10*Z^2.\n\n{load_sketch_prompt_contract()}"}
 
         if name == "load_circuit":
-            subckt, pdk = args.get("subckt"), args.get("pdk")
-            if args.get("path"):
-                design = load_design(Path(str(args["path"])))
-            elif args.get("spice_text"):
-                with tempfile.NamedTemporaryFile("w", suffix=".sp", encoding="utf-8", delete=False) as tf:
-                    tf.write(str(args["spice_text"]))
-                    tmp_path = Path(tf.name)
-                try:
-                    design = load_design(tmp_path)
-                finally:
-                    tmp_path.unlink(missing_ok=True)
-            else:
-                raise ValueError("load_circuit requires 'path' or 'spice_text'")
-            _ = pdk
-            mod = _select_module(design, subckt)
-            sid = uuid.uuid4().hex[:12]
-            self._sessions[sid] = _Session(module=mod)
-            return {"session_id": sid, "module_name": mod.name, "priors": extract_synthesis_priors(mod)}
+            mod, sub_mods = _load_circuit_modules(
+                Path(str(args["path"])) if args.get("path") else None,
+                str(args["spice_text"]) if args.get("spice_text") else None,
+                args.get("subckt"),
+                args.get("pdk"),
+            )
+            sid = self.register_module(mod, sub_modules=sub_mods)
+            return {"session_id": sid, "module_name": mod.name, "pdk": args.get("pdk"), "priors": extract_synthesis_priors(mod)}
 
         sess = self._get_session(str(args["session_id"]))
+        if name == "fold_virtual_cells":
+            raw_kinds = args.get("kinds")
+            kinds: tuple[VirtualCellKind, ...] = tuple(raw_kinds) if raw_kinds else ("nand2", "nor2", "inv", "tgate")
+            before = len(sess.module.devices)
+            res = fold_virtual_cells(sess.module, kinds=kinds, verify=True)
+            sess.module = res.top_module
+            sess.sub_modules.update(res.sub_modules)
+            sess.lock, sess.spec = None, None
+            return {
+                "ok": True,
+                "svs_verified": True,
+                "folded_summary": dict(res.summary),
+                "device_count_before": before,
+                "element_count_after": len(res.top_module.devices) + len(res.top_module.instances),
+                "sub_modules": sorted(res.sub_modules),
+                "priors": extract_synthesis_priors(res.top_module),
+            }
+
         if name == "compile_and_guard":
             try:
                 spec = sketch_spec_from_dict(args["sketch"])
@@ -135,6 +235,10 @@ class SketchMCPServer:
 
         if sess.lock is None:
             raise ValueError("No compiled lockfile in session; call compile_and_guard first")
+
+        if name == "inspect_pins":
+            refs = {str(r) for r in args["refs"]} if args.get("refs") else None
+            return _inspect_pins_payload(sess.module, sess.lock, refs)
 
         if name == "move_labels":
             overrides = args["label_overrides"]
@@ -175,11 +279,18 @@ class SketchMCPServer:
                 svg_p.parent.mkdir(parents=True, exist_ok=True)
                 svg_p.write_text(reloaded.svg, encoding="utf-8")
             if args.get("html_path"):
+                from ..compiler import FlowSchematicCompiler
+                from ..config import FlowConfig
                 from ..export.static_html import build_static_html
 
+                theme_str = str(args.get("theme") or "classic")
+                sub_pages = None
+                if sess.sub_modules:
+                    comp = FlowSchematicCompiler(config=FlowConfig(theme=theme_str))
+                    sub_pages = {sn: comp.compile(sm) for sn, sm in sorted(sess.sub_modules.items()) if any(i.module_name == sn for i in sess.module.instances.values())} or None
                 hp = Path(str(args["html_path"]))
                 hp.parent.mkdir(parents=True, exist_ok=True)
-                hp.write_text(build_static_html(sess.module, reloaded, source_label=sess.module.name, theme=str(args.get("theme") or "classic")), encoding="utf-8")
+                hp.write_text(build_static_html(sess.module, reloaded, source_label=sess.module.name, submodules=sub_pages, theme=theme_str), encoding="utf-8")
                 res["html_path"] = str(hp)
             return res
 

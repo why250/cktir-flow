@@ -81,7 +81,7 @@ def test_mcp_all_six_tools_in_memory_stdio(tmp_path: Path) -> None:
     assert len(resps) == 4  # notification emits no response
     assert resps[0]["result"]["protocolVersion"] == PROTOCOL_VERSION
     tool_names = {t["name"] for t in resps[1]["result"]["tools"]}
-    assert tool_names == {"load_circuit", "compile_and_guard", "patch_sketch", "move_labels", "render_svg", "save_lockfile", "get_prompt_contract"}
+    assert tool_names == {"load_circuit", "compile_and_guard", "patch_sketch", "inspect_pins", "fold_virtual_cells", "move_labels", "render_svg", "save_lockfile", "get_prompt_contract"}
     assert "10*Z^2" in _tool_payload(resps[2])["contract"]
     loaded = _tool_payload(resps[3])
     assert loaded["module_name"] == "INV_MCP" and loaded["priors"]["device_count"] == 2
