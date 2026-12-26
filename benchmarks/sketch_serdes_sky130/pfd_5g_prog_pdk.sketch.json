@@ -1,0 +1,7182 @@
+{
+  "module_name": "pfd_5g_prog_pdk",
+  "branches": [],
+  "mirrors": [],
+  "places": [
+    {
+      "ref": "XV_INV_16",
+      "orient": "R0",
+      "at": [
+        420,
+        310
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_17",
+      "orient": "R0",
+      "at": [
+        990,
+        310
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_NAND2_2",
+      "orient": "R0",
+      "at": [
+        1640,
+        310
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_NAND2_3",
+      "orient": "R0",
+      "at": [
+        2210,
+        310
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_NAND2_4",
+      "orient": "R0",
+      "at": [
+        2760,
+        310
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_knq3",
+      "orient": "R0",
+      "at": [
+        3270,
+        310
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_mn1",
+      "orient": "R0",
+      "at": [
+        3700,
+        310
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_mn3",
+      "orient": "R0",
+      "at": [
+        4210,
+        310
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_mn5",
+      "orient": "R0",
+      "at": [
+        4680,
+        310
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_mp1",
+      "orient": "R0",
+      "at": [
+        5230,
+        310
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_mpr",
+      "orient": "R0",
+      "at": [
+        420,
+        890
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_knq3",
+      "orient": "R0",
+      "at": [
+        990,
+        890
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_mn1",
+      "orient": "R0",
+      "at": [
+        1640,
+        890
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_mn3",
+      "orient": "R0",
+      "at": [
+        2210,
+        890
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_mn5",
+      "orient": "R0",
+      "at": [
+        2760,
+        890
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_mp1",
+      "orient": "R0",
+      "at": [
+        3270,
+        890
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_mpr",
+      "orient": "R0",
+      "at": [
+        3700,
+        890
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_19",
+      "orient": "R0",
+      "at": [
+        4210,
+        890
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_20",
+      "orient": "R0",
+      "at": [
+        4680,
+        890
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_21",
+      "orient": "R0",
+      "at": [
+        5230,
+        890
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_NAND2_1",
+      "orient": "R0",
+      "at": [
+        420,
+        1450
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_TGATE_3",
+      "orient": "R0",
+      "at": [
+        990,
+        1450
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_TGATE_4",
+      "orient": "R0",
+      "at": [
+        1640,
+        1450
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_TGATE_5",
+      "orient": "R0",
+      "at": [
+        2210,
+        1450
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_iqn",
+      "orient": "R0",
+      "at": [
+        2760,
+        1450
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_iqp",
+      "orient": "R0",
+      "at": [
+        3270,
+        1450
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_ixn",
+      "orient": "R0",
+      "at": [
+        3700,
+        1450
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_ixp",
+      "orient": "R0",
+      "at": [
+        4210,
+        1450
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_knq1",
+      "orient": "R0",
+      "at": [
+        4680,
+        1450
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_knq2",
+      "orient": "R0",
+      "at": [
+        5230,
+        1450
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_knx",
+      "orient": "R0",
+      "at": [
+        420,
+        2060
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_kpq",
+      "orient": "R0",
+      "at": [
+        990,
+        2060
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_kpx",
+      "orient": "R0",
+      "at": [
+        1640,
+        2060
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_mn2",
+      "orient": "R0",
+      "at": [
+        2210,
+        2060
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_mn4",
+      "orient": "R0",
+      "at": [
+        2760,
+        2060
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xd_mpc",
+      "orient": "R0",
+      "at": [
+        3270,
+        2060
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_iqn",
+      "orient": "R0",
+      "at": [
+        3700,
+        2060
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_iqp",
+      "orient": "R0",
+      "at": [
+        4210,
+        2060
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_ixn",
+      "orient": "R0",
+      "at": [
+        4680,
+        2060
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_ixp",
+      "orient": "R0",
+      "at": [
+        5230,
+        2060
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_knq1",
+      "orient": "R0",
+      "at": [
+        420,
+        2570
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_knq2",
+      "orient": "R0",
+      "at": [
+        990,
+        2570
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_knx",
+      "orient": "R0",
+      "at": [
+        1640,
+        2570
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_kpq",
+      "orient": "R0",
+      "at": [
+        2210,
+        2570
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_kpx",
+      "orient": "R0",
+      "at": [
+        2760,
+        2570
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_mn2",
+      "orient": "R0",
+      "at": [
+        3270,
+        2570
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_mn4",
+      "orient": "R0",
+      "at": [
+        3700,
+        2570
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xu_mpc",
+      "orient": "R0",
+      "at": [
+        4210,
+        2570
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_1",
+      "orient": "R0",
+      "at": [
+        4680,
+        2570
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_11",
+      "orient": "R0",
+      "at": [
+        5230,
+        2570
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_18",
+      "orient": "R0",
+      "at": [
+        420,
+        3130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_2",
+      "orient": "R0",
+      "at": [
+        990,
+        3130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_3",
+      "orient": "R0",
+      "at": [
+        1640,
+        3130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_4",
+      "orient": "R0",
+      "at": [
+        2210,
+        3130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_5",
+      "orient": "R0",
+      "at": [
+        2760,
+        3130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_6",
+      "orient": "R0",
+      "at": [
+        3270,
+        3130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_NAND2_0",
+      "orient": "R0",
+      "at": [
+        3700,
+        3130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_TGATE_0",
+      "orient": "R0",
+      "at": [
+        4210,
+        3130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_TGATE_1",
+      "orient": "R0",
+      "at": [
+        4680,
+        3130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_TGATE_2",
+      "orient": "R0",
+      "at": [
+        5230,
+        3130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_0",
+      "orient": "R0",
+      "at": [
+        420,
+        3750
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_12",
+      "orient": "R0",
+      "at": [
+        990,
+        3750
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_14",
+      "orient": "R0",
+      "at": [
+        1640,
+        3750
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_7",
+      "orient": "R0",
+      "at": [
+        2210,
+        3750
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_9",
+      "orient": "R0",
+      "at": [
+        2760,
+        3750
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_10",
+      "orient": "R0",
+      "at": [
+        3270,
+        3750
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_13",
+      "orient": "R0",
+      "at": [
+        3700,
+        3750
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_15",
+      "orient": "R0",
+      "at": [
+        4210,
+        3750
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "XV_INV_8",
+      "orient": "R0",
+      "at": [
+        4680,
+        3750
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "dly_sel0",
+      "orient": "R0",
+      "at": [
+        100,
+        650
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "dly_sel1",
+      "orient": "R0",
+      "at": [
+        100,
+        670
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "fb",
+      "orient": "R0",
+      "at": [
+        100,
+        690
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "ref",
+      "orient": "R0",
+      "at": [
+        100,
+        1150
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "rst_b",
+      "orient": "R0",
+      "at": [
+        100,
+        1170
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    }
+  ],
+  "rails": [
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 100,
+      "x_span": [
+        140,
+        5640
+      ],
+      "marker_x": 180,
+      "taps": [
+        [
+          "__bus__",
+          "__bus__"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 4380,
+      "x_span": [
+        140,
+        5640
+      ],
+      "marker_x": 180,
+      "taps": [
+        [
+          "__riser__",
+          "__riser__"
+        ]
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "net": "d0b",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_16",
+        "Y"
+      ],
+      "b": [
+        540,
+        610
+      ],
+      "via": [
+        [
+          540,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "d0b",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_3",
+        "B"
+      ],
+      "b": [
+        2090,
+        610
+      ],
+      "via": [
+        [
+          2090,
+          320
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "d0b",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_1",
+        "B"
+      ],
+      "b": [
+        260,
+        610
+      ],
+      "via": [
+        [
+          260,
+          1460
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "d0b",
+      "kind": "direct",
+      "a": [
+        260,
+        610
+      ],
+      "b": [
+        2090,
+        610
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "d1b",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_17",
+        "Y"
+      ],
+      "b": [
+        1110,
+        630
+      ],
+      "via": [
+        [
+          1110,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "d1b",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_2",
+        "A"
+      ],
+      "b": [
+        1540,
+        630
+      ],
+      "via": [
+        [
+          1540,
+          300
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "d1b",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_1",
+        "A"
+      ],
+      "b": [
+        280,
+        630
+      ],
+      "via": [
+        [
+          280,
+          1440
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "d1b",
+      "kind": "direct",
+      "a": [
+        280,
+        630
+      ],
+      "b": [
+        1540,
+        630
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dly_sel0",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_16",
+        "A"
+      ],
+      "b": [
+        320,
+        650
+      ],
+      "via": [
+        [
+          320,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dly_sel0",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_2",
+        "B"
+      ],
+      "b": [
+        1520,
+        650
+      ],
+      "via": [
+        [
+          1520,
+          320
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dly_sel0",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_4",
+        "B"
+      ],
+      "b": [
+        2640,
+        650
+      ],
+      "via": [
+        [
+          2640,
+          320
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dly_sel0",
+      "kind": "direct",
+      "a": [
+        100,
+        650
+      ],
+      "b": [
+        2640,
+        650
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dly_sel1",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_17",
+        "A"
+      ],
+      "b": [
+        890,
+        670
+      ],
+      "via": [
+        [
+          890,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dly_sel1",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_3",
+        "A"
+      ],
+      "b": [
+        2110,
+        670
+      ],
+      "via": [
+        [
+          2110,
+          300
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dly_sel1",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_4",
+        "A"
+      ],
+      "b": [
+        2660,
+        670
+      ],
+      "via": [
+        [
+          2660,
+          300
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dly_sel1",
+      "kind": "direct",
+      "a": [
+        100,
+        670
+      ],
+      "b": [
+        2660,
+        670
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dm1",
+      "kind": "ortho",
+      "a": [
+        "Xd_mn1",
+        "S"
+      ],
+      "b": [
+        3800,
+        2290
+      ],
+      "via": [
+        [
+          3710,
+          440
+        ],
+        [
+          3800,
+          440
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dm1",
+      "kind": "ortho",
+      "a": [
+        "Xd_mn2",
+        "D"
+      ],
+      "b": [
+        2390,
+        2290
+      ],
+      "via": [
+        [
+          2220,
+          1940
+        ],
+        [
+          2390,
+          1940
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dm1",
+      "kind": "direct",
+      "a": [
+        2390,
+        2290
+      ],
+      "b": [
+        3800,
+        2290
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dm2",
+      "kind": "ortho",
+      "a": [
+        "Xd_mn3",
+        "S"
+      ],
+      "b": [
+        4310,
+        2310
+      ],
+      "via": [
+        [
+          4220,
+          420
+        ],
+        [
+          4310,
+          420
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dm2",
+      "kind": "ortho",
+      "a": [
+        "Xd_mn4",
+        "D"
+      ],
+      "b": [
+        2960,
+        2310
+      ],
+      "via": [
+        [
+          2770,
+          1960
+        ],
+        [
+          2960,
+          1960
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dm2",
+      "kind": "direct",
+      "a": [
+        2960,
+        2310
+      ],
+      "b": [
+        4310,
+        2310
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dm2n",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_9",
+        "Y"
+      ],
+      "b": [
+        3060,
+        4050
+      ],
+      "via": [
+        [
+          3060,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dm2n",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_10",
+        "A"
+      ],
+      "b": [
+        3130,
+        4050
+      ],
+      "via": [
+        [
+          3130,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dm2n",
+      "kind": "direct",
+      "a": [
+        3060,
+        4050
+      ],
+      "b": [
+        3130,
+        4050
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dm2p",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_7",
+        "Y"
+      ],
+      "b": [
+        2490,
+        4070
+      ],
+      "via": [
+        [
+          2490,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dm2p",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_8",
+        "A"
+      ],
+      "b": [
+        4480,
+        4070
+      ],
+      "via": [
+        [
+          4480,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dm2p",
+      "kind": "direct",
+      "a": [
+        2490,
+        4070
+      ],
+      "b": [
+        4480,
+        4070
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dm3",
+      "kind": "ortho",
+      "a": [
+        "Xd_mn5",
+        "D"
+      ],
+      "b": [
+        4780,
+        2330
+      ],
+      "via": [
+        [
+          4690,
+          220
+        ],
+        [
+          4780,
+          220
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dm3",
+      "kind": "ortho",
+      "a": [
+        "Xd_mn4",
+        "S"
+      ],
+      "b": [
+        2980,
+        2330
+      ],
+      "via": [
+        [
+          2770,
+          2200
+        ],
+        [
+          2980,
+          2200
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dm3",
+      "kind": "direct",
+      "a": [
+        2980,
+        2330
+      ],
+      "b": [
+        4780,
+        2330
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dmb1",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_6",
+        "Y"
+      ],
+      "b": [
+        3470,
+        4090
+      ],
+      "via": [
+        [
+          3470,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dmb1",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_7",
+        "A"
+      ],
+      "b": [
+        1970,
+        4090
+      ],
+      "via": [
+        [
+          1970,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dmb1",
+      "kind": "direct",
+      "a": [
+        1970,
+        4090
+      ],
+      "b": [
+        3470,
+        4090
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dmkq1",
+      "kind": "ortho",
+      "a": [
+        "Xd_knq1",
+        "S"
+      ],
+      "b": [
+        4860,
+        1770
+      ],
+      "via": [
+        [
+          4690,
+          1580
+        ],
+        [
+          4860,
+          1580
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dmkq1",
+      "kind": "ortho",
+      "a": [
+        "Xd_knq2",
+        "D"
+      ],
+      "b": [
+        5370,
+        1770
+      ],
+      "via": [
+        [
+          5240,
+          1340
+        ],
+        [
+          5370,
+          1340
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dmkq1",
+      "kind": "direct",
+      "a": [
+        4860,
+        1770
+      ],
+      "b": [
+        5370,
+        1770
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dmkq2",
+      "kind": "ortho",
+      "a": [
+        "Xd_knq3",
+        "D"
+      ],
+      "b": [
+        3370,
+        1790
+      ],
+      "via": [
+        [
+          3280,
+          200
+        ],
+        [
+          3370,
+          200
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dmkq2",
+      "kind": "ortho",
+      "a": [
+        "Xd_knq2",
+        "S"
+      ],
+      "b": [
+        5390,
+        1790
+      ],
+      "via": [
+        [
+          5240,
+          1560
+        ],
+        [
+          5390,
+          1560
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dmkq2",
+      "kind": "direct",
+      "a": [
+        3370,
+        1790
+      ],
+      "b": [
+        5390,
+        1790
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dmt1",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_0",
+        "A"
+      ],
+      "b": [
+        4070,
+        4110
+      ],
+      "via": [
+        [
+          4070,
+          3100
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dmt1",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_9",
+        "A"
+      ],
+      "b": [
+        2560,
+        4110
+      ],
+      "via": [
+        [
+          2560,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dmt1",
+      "kind": "direct",
+      "a": [
+        2560,
+        4110
+      ],
+      "b": [
+        4070,
+        4110
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dt1",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_3",
+        "B"
+      ],
+      "b": [
+        850,
+        2830
+      ],
+      "via": [
+        [
+          850,
+          1440
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt1",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_1",
+        "Y"
+      ],
+      "b": [
+        4940,
+        2830
+      ],
+      "via": [
+        [
+          4940,
+          2570
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt1",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_2",
+        "A"
+      ],
+      "b": [
+        790,
+        2830
+      ],
+      "via": [
+        [
+          790,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt1",
+      "kind": "direct",
+      "a": [
+        790,
+        2830
+      ],
+      "b": [
+        4940,
+        2830
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dt1m",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_1",
+        "A"
+      ],
+      "b": [
+        4540,
+        4130
+      ],
+      "via": [
+        [
+          4540,
+          2570
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt1m",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_0",
+        "Y"
+      ],
+      "b": [
+        700,
+        4130
+      ],
+      "via": [
+        [
+          700,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt1m",
+      "kind": "direct",
+      "a": [
+        700,
+        4130
+      ],
+      "b": [
+        4540,
+        4130
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dt2",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_4",
+        "B"
+      ],
+      "b": [
+        1480,
+        3470
+      ],
+      "via": [
+        [
+          1480,
+          1440
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt2",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_3",
+        "Y"
+      ],
+      "b": [
+        1860,
+        3470
+      ],
+      "via": [
+        [
+          1860,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt2",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_4",
+        "A"
+      ],
+      "b": [
+        1990,
+        3470
+      ],
+      "via": [
+        [
+          1990,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt2",
+      "kind": "direct",
+      "a": [
+        1480,
+        3470
+      ],
+      "b": [
+        1990,
+        3470
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dt2m",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_2",
+        "Y"
+      ],
+      "b": [
+        1250,
+        3490
+      ],
+      "via": [
+        [
+          1250,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt2m",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_3",
+        "A"
+      ],
+      "b": [
+        1380,
+        3490
+      ],
+      "via": [
+        [
+          1380,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt2m",
+      "kind": "direct",
+      "a": [
+        1250,
+        3490
+      ],
+      "b": [
+        1380,
+        3490
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dt3",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_5",
+        "B"
+      ],
+      "b": [
+        2050,
+        3510
+      ],
+      "via": [
+        [
+          2050,
+          1440
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt3",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_5",
+        "Y"
+      ],
+      "b": [
+        3020,
+        3510
+      ],
+      "via": [
+        [
+          3020,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt3",
+      "kind": "direct",
+      "a": [
+        2050,
+        3510
+      ],
+      "b": [
+        3020,
+        3510
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "dt3m",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_4",
+        "Y"
+      ],
+      "b": [
+        2450,
+        3530
+      ],
+      "via": [
+        [
+          2450,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt3m",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_5",
+        "A"
+      ],
+      "b": [
+        2580,
+        3530
+      ],
+      "via": [
+        [
+          2580,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "dt3m",
+      "kind": "direct",
+      "a": [
+        2450,
+        3530
+      ],
+      "b": [
+        2580,
+        3530
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "fb",
+      "kind": "ortho",
+      "a": [
+        "Xd_mn1",
+        "G"
+      ],
+      "b": [
+        3600,
+        690
+      ],
+      "via": [
+        [
+          3600,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "fb",
+      "kind": "ortho",
+      "a": [
+        "Xd_mn3",
+        "G"
+      ],
+      "b": [
+        4110,
+        690
+      ],
+      "via": [
+        [
+          4110,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "fb",
+      "kind": "ortho",
+      "a": [
+        "Xd_mp1",
+        "G"
+      ],
+      "b": [
+        5130,
+        690
+      ],
+      "via": [
+        [
+          5130,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "fb",
+      "kind": "direct",
+      "a": [
+        100,
+        690
+      ],
+      "b": [
+        5130,
+        690
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "ref",
+      "kind": "ortho",
+      "a": [
+        "Xu_mn1",
+        "G"
+      ],
+      "b": [
+        1500,
+        1150
+      ],
+      "via": [
+        [
+          1500,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "ref",
+      "kind": "ortho",
+      "a": [
+        "Xu_mn3",
+        "G"
+      ],
+      "b": [
+        2070,
+        1150
+      ],
+      "via": [
+        [
+          2070,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "ref",
+      "kind": "ortho",
+      "a": [
+        "Xu_mp1",
+        "G"
+      ],
+      "b": [
+        3150,
+        1150
+      ],
+      "via": [
+        [
+          3150,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "ref",
+      "kind": "direct",
+      "a": [
+        100,
+        1150
+      ],
+      "b": [
+        3150,
+        1150
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "req_b",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_0",
+        "Y"
+      ],
+      "b": [
+        3940,
+        3550
+      ],
+      "via": [
+        [
+          3940,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "req_b",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_2",
+        "B"
+      ],
+      "b": [
+        5090,
+        3550
+      ],
+      "via": [
+        [
+          5090,
+          3120
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "req_b",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_0",
+        "A"
+      ],
+      "b": [
+        200,
+        3550
+      ],
+      "via": [
+        [
+          200,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "req_b",
+      "kind": "direct",
+      "a": [
+        200,
+        3550
+      ],
+      "b": [
+        5090,
+        3550
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "rst_b",
+      "kind": "ortho",
+      "a": [
+        "Xd_knq3",
+        "G"
+      ],
+      "b": [
+        3170,
+        1170
+      ],
+      "via": [
+        [
+          3170,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "rst_b",
+      "kind": "ortho",
+      "a": [
+        "Xd_mn5",
+        "G"
+      ],
+      "b": [
+        4580,
+        1170
+      ],
+      "via": [
+        [
+          4580,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "rst_b",
+      "kind": "ortho",
+      "a": [
+        "Xd_mpr",
+        "G"
+      ],
+      "b": [
+        300,
+        1170
+      ],
+      "via": [
+        [
+          300,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "rst_b",
+      "kind": "ortho",
+      "a": [
+        "Xu_knq3",
+        "G"
+      ],
+      "b": [
+        870,
+        1170
+      ],
+      "via": [
+        [
+          870,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "rst_b",
+      "kind": "ortho",
+      "a": [
+        "Xu_mn5",
+        "G"
+      ],
+      "b": [
+        2620,
+        1170
+      ],
+      "via": [
+        [
+          2620,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "rst_b",
+      "kind": "ortho",
+      "a": [
+        "Xu_mpr",
+        "G"
+      ],
+      "b": [
+        3580,
+        1170
+      ],
+      "via": [
+        [
+          3580,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "rst_b",
+      "kind": "direct",
+      "a": [
+        100,
+        1170
+      ],
+      "b": [
+        4580,
+        1170
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "s0",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_18",
+        "Y"
+      ],
+      "b": [
+        660,
+        3570
+      ],
+      "via": [
+        [
+          660,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s0",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_2",
+        "EN"
+      ],
+      "b": [
+        5070,
+        3570
+      ],
+      "via": [
+        [
+          5070,
+          3140
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s0",
+      "kind": "direct",
+      "a": [
+        660,
+        3570
+      ],
+      "b": [
+        5070,
+        3570
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "s0b",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_1",
+        "Y"
+      ],
+      "b": [
+        580,
+        3590
+      ],
+      "via": [
+        [
+          580,
+          1450
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s0b",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_18",
+        "A"
+      ],
+      "b": [
+        220,
+        3590
+      ],
+      "via": [
+        [
+          220,
+          3130
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s0b",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_2",
+        "ENB"
+      ],
+      "b": [
+        5050,
+        3590
+      ],
+      "via": [
+        [
+          5050,
+          3160
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s0b",
+      "kind": "direct",
+      "a": [
+        220,
+        3590
+      ],
+      "b": [
+        5050,
+        3590
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "s1",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_19",
+        "Y"
+      ],
+      "b": [
+        4350,
+        1810
+      ],
+      "via": [
+        [
+          4350,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s1",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_3",
+        "EN"
+      ],
+      "b": [
+        830,
+        1810
+      ],
+      "via": [
+        [
+          830,
+          1460
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s1",
+      "kind": "direct",
+      "a": [
+        830,
+        1810
+      ],
+      "b": [
+        4350,
+        1810
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "s1b",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_2",
+        "Y"
+      ],
+      "b": [
+        1760,
+        1190
+      ],
+      "via": [
+        [
+          1760,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s1b",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_19",
+        "A"
+      ],
+      "b": [
+        4090,
+        1190
+      ],
+      "via": [
+        [
+          4090,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s1b",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_3",
+        "ENB"
+      ],
+      "b": [
+        810,
+        1190
+      ],
+      "via": [
+        [
+          810,
+          1480
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s1b",
+      "kind": "direct",
+      "a": [
+        810,
+        1190
+      ],
+      "b": [
+        4090,
+        1190
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "s2",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_20",
+        "Y"
+      ],
+      "b": [
+        4840,
+        1830
+      ],
+      "via": [
+        [
+          4840,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s2",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_4",
+        "EN"
+      ],
+      "b": [
+        1460,
+        1830
+      ],
+      "via": [
+        [
+          1460,
+          1460
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s2",
+      "kind": "direct",
+      "a": [
+        1460,
+        1830
+      ],
+      "b": [
+        4840,
+        1830
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "s2b",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_3",
+        "Y"
+      ],
+      "b": [
+        2330,
+        1210
+      ],
+      "via": [
+        [
+          2330,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s2b",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_20",
+        "A"
+      ],
+      "b": [
+        4560,
+        1210
+      ],
+      "via": [
+        [
+          4560,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s2b",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_4",
+        "ENB"
+      ],
+      "b": [
+        1440,
+        1210
+      ],
+      "via": [
+        [
+          1440,
+          1480
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s2b",
+      "kind": "direct",
+      "a": [
+        1440,
+        1210
+      ],
+      "b": [
+        4560,
+        1210
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "s3",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_21",
+        "Y"
+      ],
+      "b": [
+        5350,
+        1850
+      ],
+      "via": [
+        [
+          5350,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s3",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_5",
+        "EN"
+      ],
+      "b": [
+        2030,
+        1850
+      ],
+      "via": [
+        [
+          2030,
+          1460
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s3",
+      "kind": "direct",
+      "a": [
+        2030,
+        1850
+      ],
+      "b": [
+        5350,
+        1850
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "s3b",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_4",
+        "Y"
+      ],
+      "b": [
+        2880,
+        1230
+      ],
+      "via": [
+        [
+          2880,
+          310
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s3b",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_21",
+        "A"
+      ],
+      "b": [
+        5110,
+        1230
+      ],
+      "via": [
+        [
+          5110,
+          890
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s3b",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_5",
+        "ENB"
+      ],
+      "b": [
+        2010,
+        1230
+      ],
+      "via": [
+        [
+          2010,
+          1480
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "s3b",
+      "kind": "direct",
+      "a": [
+        2010,
+        1230
+      ],
+      "b": [
+        5110,
+        1230
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "um1",
+      "kind": "ortho",
+      "a": [
+        "Xu_mn1",
+        "S"
+      ],
+      "b": [
+        1780,
+        2850
+      ],
+      "via": [
+        [
+          1650,
+          1080
+        ],
+        [
+          1780,
+          1080
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "um1",
+      "kind": "ortho",
+      "a": [
+        "Xu_mn2",
+        "D"
+      ],
+      "b": [
+        3410,
+        2850
+      ],
+      "via": [
+        [
+          3280,
+          2460
+        ],
+        [
+          3410,
+          2460
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "um1",
+      "kind": "direct",
+      "a": [
+        1780,
+        2850
+      ],
+      "b": [
+        3410,
+        2850
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "um2",
+      "kind": "ortho",
+      "a": [
+        "Xu_mn3",
+        "S"
+      ],
+      "b": [
+        2350,
+        2870
+      ],
+      "via": [
+        [
+          2220,
+          1060
+        ],
+        [
+          2350,
+          1060
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "um2",
+      "kind": "ortho",
+      "a": [
+        "Xu_mn4",
+        "D"
+      ],
+      "b": [
+        3880,
+        2870
+      ],
+      "via": [
+        [
+          3710,
+          2480
+        ],
+        [
+          3880,
+          2480
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "um2",
+      "kind": "direct",
+      "a": [
+        2350,
+        2870
+      ],
+      "b": [
+        3880,
+        2870
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "um2n",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_14",
+        "Y"
+      ],
+      "b": [
+        1900,
+        4150
+      ],
+      "via": [
+        [
+          1900,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "um2n",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_15",
+        "A"
+      ],
+      "b": [
+        4030,
+        4150
+      ],
+      "via": [
+        [
+          4030,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "um2n",
+      "kind": "direct",
+      "a": [
+        1900,
+        4150
+      ],
+      "b": [
+        4030,
+        4150
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "um2p",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_12",
+        "Y"
+      ],
+      "b": [
+        1290,
+        4170
+      ],
+      "via": [
+        [
+          1290,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "um2p",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_13",
+        "A"
+      ],
+      "b": [
+        3560,
+        4170
+      ],
+      "via": [
+        [
+          3560,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "um2p",
+      "kind": "direct",
+      "a": [
+        1290,
+        4170
+      ],
+      "b": [
+        3560,
+        4170
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "um3",
+      "kind": "ortho",
+      "a": [
+        "Xu_mn5",
+        "D"
+      ],
+      "b": [
+        2900,
+        2890
+      ],
+      "via": [
+        [
+          2770,
+          800
+        ],
+        [
+          2900,
+          800
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "um3",
+      "kind": "ortho",
+      "a": [
+        "Xu_mn4",
+        "S"
+      ],
+      "b": [
+        3900,
+        2890
+      ],
+      "via": [
+        [
+          3710,
+          2700
+        ],
+        [
+          3900,
+          2700
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "um3",
+      "kind": "direct",
+      "a": [
+        2900,
+        2890
+      ],
+      "b": [
+        3900,
+        2890
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "umb1",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_11",
+        "Y"
+      ],
+      "b": [
+        5450,
+        4190
+      ],
+      "via": [
+        [
+          5450,
+          2570
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "umb1",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_12",
+        "A"
+      ],
+      "b": [
+        770,
+        4190
+      ],
+      "via": [
+        [
+          770,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "umb1",
+      "kind": "direct",
+      "a": [
+        770,
+        4190
+      ],
+      "b": [
+        5450,
+        4190
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "umkq1",
+      "kind": "ortho",
+      "a": [
+        "Xu_knq1",
+        "S"
+      ],
+      "b": [
+        620,
+        2910
+      ],
+      "via": [
+        [
+          430,
+          2780
+        ],
+        [
+          620,
+          2780
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "umkq1",
+      "kind": "ortho",
+      "a": [
+        "Xu_knq2",
+        "D"
+      ],
+      "b": [
+        1190,
+        2910
+      ],
+      "via": [
+        [
+          1000,
+          2440
+        ],
+        [
+          1190,
+          2440
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "umkq1",
+      "kind": "direct",
+      "a": [
+        620,
+        2910
+      ],
+      "b": [
+        1190,
+        2910
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "umkq2",
+      "kind": "ortho",
+      "a": [
+        "Xu_knq3",
+        "D"
+      ],
+      "b": [
+        1130,
+        2930
+      ],
+      "via": [
+        [
+          1000,
+          780
+        ],
+        [
+          1130,
+          780
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "umkq2",
+      "kind": "ortho",
+      "a": [
+        "Xu_knq2",
+        "S"
+      ],
+      "b": [
+        1210,
+        2930
+      ],
+      "via": [
+        [
+          1000,
+          2760
+        ],
+        [
+          1210,
+          2760
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "umkq2",
+      "kind": "direct",
+      "a": [
+        1130,
+        2930
+      ],
+      "b": [
+        1210,
+        2930
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "umt1",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_1",
+        "B"
+      ],
+      "b": [
+        4520,
+        4210
+      ],
+      "via": [
+        [
+          4520,
+          3120
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "umt1",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_14",
+        "A"
+      ],
+      "b": [
+        1360,
+        4210
+      ],
+      "via": [
+        [
+          1360,
+          3750
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "umt1",
+      "kind": "direct",
+      "a": [
+        1360,
+        4210
+      ],
+      "b": [
+        4520,
+        4210
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "xdb",
+      "kind": "ortho",
+      "a": [
+        "Xd_ixn",
+        "D"
+      ],
+      "b": [
+        3820,
+        2350
+      ],
+      "via": [
+        [
+          3710,
+          1320
+        ],
+        [
+          3820,
+          1320
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "xdb",
+      "kind": "ortho",
+      "a": [
+        "Xd_ixp",
+        "D"
+      ],
+      "b": [
+        4370,
+        2350
+      ],
+      "via": [
+        [
+          4220,
+          1600
+        ],
+        [
+          4370,
+          1600
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "xdb",
+      "kind": "ortho",
+      "a": [
+        "Xd_knx",
+        "G"
+      ],
+      "b": [
+        240,
+        2350
+      ],
+      "via": [
+        [
+          240,
+          2060
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "xdb",
+      "kind": "ortho",
+      "a": [
+        "Xd_kpx",
+        "G"
+      ],
+      "b": [
+        1420,
+        2350
+      ],
+      "via": [
+        [
+          1420,
+          2060
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "xdb",
+      "kind": "direct",
+      "a": [
+        240,
+        2350
+      ],
+      "b": [
+        4370,
+        2350
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "xub",
+      "kind": "ortho",
+      "a": [
+        "Xu_ixn",
+        "D"
+      ],
+      "b": [
+        4880,
+        2950
+      ],
+      "via": [
+        [
+          4690,
+          1980
+        ],
+        [
+          4880,
+          1980
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "xub",
+      "kind": "ortho",
+      "a": [
+        "Xu_ixp",
+        "D"
+      ],
+      "b": [
+        5410,
+        2950
+      ],
+      "via": [
+        [
+          5240,
+          2140
+        ],
+        [
+          5410,
+          2140
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "xub",
+      "kind": "ortho",
+      "a": [
+        "Xu_knx",
+        "G"
+      ],
+      "b": [
+        1400,
+        2950
+      ],
+      "via": [
+        [
+          1400,
+          2570
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "xub",
+      "kind": "ortho",
+      "a": [
+        "Xu_kpx",
+        "G"
+      ],
+      "b": [
+        2600,
+        2950
+      ],
+      "via": [
+        [
+          2600,
+          2570
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "xub",
+      "kind": "direct",
+      "a": [
+        1400,
+        2950
+      ],
+      "b": [
+        5410,
+        2950
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": true
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_16",
+        "VSS"
+      ],
+      "b": [
+        520,
+        710
+      ],
+      "via": [
+        [
+          420,
+          560
+        ],
+        [
+          520,
+          560
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_17",
+        "VSS"
+      ],
+      "b": [
+        1090,
+        710
+      ],
+      "via": [
+        [
+          990,
+          540
+        ],
+        [
+          1090,
+          540
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_2",
+        "VSS"
+      ],
+      "b": [
+        1740,
+        710
+      ],
+      "via": [
+        [
+          1640,
+          520
+        ],
+        [
+          1740,
+          520
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_3",
+        "VSS"
+      ],
+      "b": [
+        2310,
+        710
+      ],
+      "via": [
+        [
+          2210,
+          500
+        ],
+        [
+          2310,
+          500
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_4",
+        "VSS"
+      ],
+      "b": [
+        2860,
+        710
+      ],
+      "via": [
+        [
+          2760,
+          480
+        ],
+        [
+          2860,
+          480
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xd_knq3",
+        "S"
+      ],
+      "b": [
+        3390,
+        710
+      ],
+      "via": [
+        [
+          3280,
+          460
+        ],
+        [
+          3390,
+          460
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xd_mn5",
+        "S"
+      ],
+      "b": [
+        4800,
+        710
+      ],
+      "via": [
+        [
+          4690,
+          400
+        ],
+        [
+          4800,
+          400
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "direct",
+      "a": [
+        520,
+        710
+      ],
+      "b": [
+        5600,
+        710
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xu_knq3",
+        "S"
+      ],
+      "b": [
+        1150,
+        1250
+      ],
+      "via": [
+        [
+          1000,
+          1100
+        ],
+        [
+          1150,
+          1100
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xu_mn5",
+        "S"
+      ],
+      "b": [
+        2920,
+        1250
+      ],
+      "via": [
+        [
+          2770,
+          1040
+        ],
+        [
+          2920,
+          1040
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_19",
+        "VSS"
+      ],
+      "b": [
+        4330,
+        1250
+      ],
+      "via": [
+        [
+          4210,
+          1020
+        ],
+        [
+          4330,
+          1020
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_20",
+        "VSS"
+      ],
+      "b": [
+        4820,
+        1250
+      ],
+      "via": [
+        [
+          4680,
+          1000
+        ],
+        [
+          4820,
+          1000
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_21",
+        "VSS"
+      ],
+      "b": [
+        5330,
+        1250
+      ],
+      "via": [
+        [
+          5230,
+          980
+        ],
+        [
+          5330,
+          980
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "direct",
+      "a": [
+        1150,
+        1250
+      ],
+      "b": [
+        5600,
+        1250
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_1",
+        "VSS"
+      ],
+      "b": [
+        560,
+        1870
+      ],
+      "via": [
+        [
+          420,
+          1720
+        ],
+        [
+          560,
+          1720
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_3",
+        "VSS"
+      ],
+      "b": [
+        1170,
+        1870
+      ],
+      "via": [
+        [
+          990,
+          1700
+        ],
+        [
+          1170,
+          1700
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_4",
+        "VSS"
+      ],
+      "b": [
+        1800,
+        1870
+      ],
+      "via": [
+        [
+          1640,
+          1680
+        ],
+        [
+          1800,
+          1680
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_5",
+        "VSS"
+      ],
+      "b": [
+        2370,
+        1870
+      ],
+      "via": [
+        [
+          2210,
+          1660
+        ],
+        [
+          2370,
+          1660
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xd_iqn",
+        "S"
+      ],
+      "b": [
+        2940,
+        1870
+      ],
+      "via": [
+        [
+          2770,
+          1640
+        ],
+        [
+          2940,
+          1640
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xd_ixn",
+        "S"
+      ],
+      "b": [
+        3840,
+        1870
+      ],
+      "via": [
+        [
+          3710,
+          1620
+        ],
+        [
+          3840,
+          1620
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "direct",
+      "a": [
+        560,
+        1870
+      ],
+      "b": [
+        5600,
+        1870
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xd_knx",
+        "S"
+      ],
+      "b": [
+        600,
+        2370
+      ],
+      "via": [
+        [
+          430,
+          2240
+        ],
+        [
+          600,
+          2240
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xd_mn2",
+        "S"
+      ],
+      "b": [
+        2410,
+        2370
+      ],
+      "via": [
+        [
+          2220,
+          2220
+        ],
+        [
+          2410,
+          2220
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xu_iqn",
+        "S"
+      ],
+      "b": [
+        3860,
+        2370
+      ],
+      "via": [
+        [
+          3710,
+          2180
+        ],
+        [
+          3860,
+          2180
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xu_ixn",
+        "S"
+      ],
+      "b": [
+        4900,
+        2370
+      ],
+      "via": [
+        [
+          4690,
+          2160
+        ],
+        [
+          4900,
+          2160
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "direct",
+      "a": [
+        600,
+        2370
+      ],
+      "b": [
+        5600,
+        2370
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xu_knx",
+        "S"
+      ],
+      "b": [
+        1820,
+        2970
+      ],
+      "via": [
+        [
+          1650,
+          2740
+        ],
+        [
+          1820,
+          2740
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "Xu_mn2",
+        "S"
+      ],
+      "b": [
+        3430,
+        2970
+      ],
+      "via": [
+        [
+          3280,
+          2720
+        ],
+        [
+          3430,
+          2720
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_1",
+        "VSS"
+      ],
+      "b": [
+        4920,
+        2970
+      ],
+      "via": [
+        [
+          4680,
+          2680
+        ],
+        [
+          4920,
+          2680
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_11",
+        "VSS"
+      ],
+      "b": [
+        5430,
+        2970
+      ],
+      "via": [
+        [
+          5230,
+          2660
+        ],
+        [
+          5430,
+          2660
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "direct",
+      "a": [
+        1820,
+        2970
+      ],
+      "b": [
+        5600,
+        2970
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_18",
+        "VSS"
+      ],
+      "b": [
+        640,
+        3610
+      ],
+      "via": [
+        [
+          420,
+          3420
+        ],
+        [
+          640,
+          3420
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_2",
+        "VSS"
+      ],
+      "b": [
+        1230,
+        3610
+      ],
+      "via": [
+        [
+          990,
+          3400
+        ],
+        [
+          1230,
+          3400
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_3",
+        "VSS"
+      ],
+      "b": [
+        1840,
+        3610
+      ],
+      "via": [
+        [
+          1640,
+          3380
+        ],
+        [
+          1840,
+          3380
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_4",
+        "VSS"
+      ],
+      "b": [
+        2430,
+        3610
+      ],
+      "via": [
+        [
+          2210,
+          3360
+        ],
+        [
+          2430,
+          3360
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_5",
+        "VSS"
+      ],
+      "b": [
+        3000,
+        3610
+      ],
+      "via": [
+        [
+          2760,
+          3340
+        ],
+        [
+          3000,
+          3340
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_6",
+        "VSS"
+      ],
+      "b": [
+        3450,
+        3610
+      ],
+      "via": [
+        [
+          3270,
+          3320
+        ],
+        [
+          3450,
+          3320
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_NAND2_0",
+        "VSS"
+      ],
+      "b": [
+        3920,
+        3610
+      ],
+      "via": [
+        [
+          3700,
+          3300
+        ],
+        [
+          3920,
+          3300
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_0",
+        "ENB"
+      ],
+      "b": [
+        4050,
+        3610
+      ],
+      "via": [
+        [
+          4050,
+          3160
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_0",
+        "VSS"
+      ],
+      "b": [
+        4390,
+        3610
+      ],
+      "via": [
+        [
+          4210,
+          3280
+        ],
+        [
+          4390,
+          3280
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_1",
+        "ENB"
+      ],
+      "b": [
+        4500,
+        3610
+      ],
+      "via": [
+        [
+          4500,
+          3160
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_1",
+        "VSS"
+      ],
+      "b": [
+        4960,
+        3610
+      ],
+      "via": [
+        [
+          4680,
+          3260
+        ],
+        [
+          4960,
+          3260
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_TGATE_2",
+        "VSS"
+      ],
+      "b": [
+        5470,
+        3610
+      ],
+      "via": [
+        [
+          5230,
+          3240
+        ],
+        [
+          5470,
+          3240
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "direct",
+      "a": [
+        640,
+        3610
+      ],
+      "b": [
+        5600,
+        3610
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_0",
+        "VSS"
+      ],
+      "b": [
+        680,
+        4230
+      ],
+      "via": [
+        [
+          420,
+          4000
+        ],
+        [
+          680,
+          4000
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_12",
+        "VSS"
+      ],
+      "b": [
+        1270,
+        4230
+      ],
+      "via": [
+        [
+          990,
+          3980
+        ],
+        [
+          1270,
+          3980
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_14",
+        "VSS"
+      ],
+      "b": [
+        1880,
+        4230
+      ],
+      "via": [
+        [
+          1640,
+          3960
+        ],
+        [
+          1880,
+          3960
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_7",
+        "VSS"
+      ],
+      "b": [
+        2470,
+        4230
+      ],
+      "via": [
+        [
+          2210,
+          3940
+        ],
+        [
+          2470,
+          3940
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_9",
+        "VSS"
+      ],
+      "b": [
+        3040,
+        4230
+      ],
+      "via": [
+        [
+          2760,
+          3920
+        ],
+        [
+          3040,
+          3920
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_10",
+        "VSS"
+      ],
+      "b": [
+        3490,
+        4230
+      ],
+      "via": [
+        [
+          3270,
+          3900
+        ],
+        [
+          3490,
+          3900
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_13",
+        "VSS"
+      ],
+      "b": [
+        3960,
+        4230
+      ],
+      "via": [
+        [
+          3700,
+          3880
+        ],
+        [
+          3960,
+          3880
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_15",
+        "VSS"
+      ],
+      "b": [
+        4410,
+        4230
+      ],
+      "via": [
+        [
+          4210,
+          3860
+        ],
+        [
+          4410,
+          3860
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "ortho",
+      "a": [
+        "XV_INV_8",
+        "VSS"
+      ],
+      "b": [
+        4980,
+        4230
+      ],
+      "via": [
+        [
+          4680,
+          3840
+        ],
+        [
+          4980,
+          3840
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "direct",
+      "a": [
+        680,
+        4230
+      ],
+      "b": [
+        5600,
+        4230
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "vss",
+      "kind": "direct",
+      "a": [
+        5600,
+        710
+      ],
+      "b": [
+        5600,
+        4380
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    }
+  ],
+  "stubs": [
+    {
+      "ref": "XV_TGATE_3",
+      "pin": "A",
+      "net": "clr_b",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "XV_TGATE_4",
+      "pin": "A",
+      "net": "clr_b",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "XV_TGATE_5",
+      "pin": "A",
+      "net": "clr_b",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_knq2",
+      "pin": "G",
+      "net": "clr_b",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_mpc",
+      "pin": "G",
+      "net": "clr_b",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_knq2",
+      "pin": "G",
+      "net": "clr_b",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_mpc",
+      "pin": "G",
+      "net": "clr_b",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "XV_TGATE_2",
+      "pin": "A",
+      "net": "clr_b",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_iqn",
+      "pin": "D",
+      "net": "qd",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_iqp",
+      "pin": "D",
+      "net": "qd",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_knq1",
+      "pin": "G",
+      "net": "qd",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_kpq",
+      "pin": "G",
+      "net": "qd",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_mn2",
+      "pin": "G",
+      "net": "qd",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "XV_INV_6",
+      "pin": "A",
+      "net": "qd",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "XV_NAND2_0",
+      "pin": "B",
+      "net": "qd",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "XV_TGATE_0",
+      "pin": "B",
+      "net": "qd",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_mn3",
+      "pin": "D",
+      "net": "qdb",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_mpr",
+      "pin": "D",
+      "net": "qdb",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_iqn",
+      "pin": "G",
+      "net": "qdb",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_iqp",
+      "pin": "G",
+      "net": "qdb",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_knq1",
+      "pin": "D",
+      "net": "qdb",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_kpq",
+      "pin": "D",
+      "net": "qdb",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_mpc",
+      "pin": "D",
+      "net": "qdb",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_iqn",
+      "pin": "D",
+      "net": "qu",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_iqp",
+      "pin": "D",
+      "net": "qu",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_knq1",
+      "pin": "G",
+      "net": "qu",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_kpq",
+      "pin": "G",
+      "net": "qu",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_mn2",
+      "pin": "G",
+      "net": "qu",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "XV_INV_11",
+      "pin": "A",
+      "net": "qu",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "XV_NAND2_0",
+      "pin": "A",
+      "net": "qu",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "XV_TGATE_1",
+      "pin": "A",
+      "net": "qu",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_mn3",
+      "pin": "D",
+      "net": "qub",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_mpr",
+      "pin": "D",
+      "net": "qub",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_iqn",
+      "pin": "G",
+      "net": "qub",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_iqp",
+      "pin": "G",
+      "net": "qub",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_knq1",
+      "pin": "D",
+      "net": "qub",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_kpq",
+      "pin": "D",
+      "net": "qub",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_mpc",
+      "pin": "D",
+      "net": "qub",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_mn1",
+      "pin": "D",
+      "net": "xd",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_mp1",
+      "pin": "D",
+      "net": "xd",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_ixn",
+      "pin": "G",
+      "net": "xd",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_ixp",
+      "pin": "G",
+      "net": "xd",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_knx",
+      "pin": "D",
+      "net": "xd",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_kpx",
+      "pin": "D",
+      "net": "xd",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xd_mn4",
+      "pin": "G",
+      "net": "xd",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_mn1",
+      "pin": "D",
+      "net": "xu",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_mp1",
+      "pin": "D",
+      "net": "xu",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_ixn",
+      "pin": "G",
+      "net": "xu",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_ixp",
+      "pin": "G",
+      "net": "xu",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_knx",
+      "pin": "D",
+      "net": "xu",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_kpx",
+      "pin": "D",
+      "net": "xu",
+      "direction": "down",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "Xu_mn4",
+      "pin": "G",
+      "net": "xu",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": false
+    },
+    {
+      "ref": "XV_INV_10",
+      "pin": "Y",
+      "net": "dn",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "XV_INV_8",
+      "pin": "Y",
+      "net": "dn_b",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "XV_INV_15",
+      "pin": "Y",
+      "net": "up",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "XV_INV_13",
+      "pin": "Y",
+      "net": "up_b",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    }
+  ],
+  "markers": [
+    {
+      "ref": "XV_INV_16",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_17",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_NAND2_2",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_NAND2_3",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_NAND2_4",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xd_mp1",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xd_mpr",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xu_mp1",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xu_mpr",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_19",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_20",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_21",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_NAND2_1",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_TGATE_3",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_TGATE_4",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_TGATE_5",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xd_iqp",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xd_ixp",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xd_kpq",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xd_kpx",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xd_mpc",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xu_iqp",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xu_ixp",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xu_kpq",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xu_kpx",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xu_mpc",
+      "pin": "S",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_1",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_11",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_18",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_2",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_3",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_4",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_5",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_6",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_NAND2_0",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_TGATE_0",
+      "pin": "EN",
+      "net": "vdd",
+      "role": "power",
+      "direction": "left",
+      "length": 10
+    },
+    {
+      "ref": "XV_TGATE_0",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_TGATE_1",
+      "pin": "EN",
+      "net": "vdd",
+      "role": "power",
+      "direction": "left",
+      "length": 10
+    },
+    {
+      "ref": "XV_TGATE_1",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_TGATE_2",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_0",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_12",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_14",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_7",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_9",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_10",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_13",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_15",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "XV_INV_8",
+      "pin": "VDD",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    }
+  ],
+  "repeats": []
+}

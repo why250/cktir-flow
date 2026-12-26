@@ -218,9 +218,15 @@ def evaluate_real_world_semantics(
                 sketch_sub = "sketch_sg13g2" if src_id == "sg13g2_2p4ghz_lc_vco_fpll" else "sketch_serdes_sky130"
                 lock_path = Path(__file__).resolve().parent.parent / "benchmarks" / sketch_sub / f"{task['top_module']}.geom.json"
                 if lock_path.is_file():
-                    from cktir_flow.sketch import render_from_lockfile
+                    from cktir_flow.sketch import SketchGeometryLock, fold_virtual_cells, render_from_lockfile
 
-                    sem_svg = render_from_lockfile(mod_auto, lock_path, theme=theme).svg
+                    _lock = SketchGeometryLock.from_dict(json.loads(lock_path.read_text(encoding="utf-8")))
+                    _eff_mod = (
+                        fold_virtual_cells(mod_auto).top_module
+                        if any(e.is_instance and (e.module_name.startswith("_virt_") or e.ref.startswith("XV_")) for e in _lock.elements)
+                        else mod_auto
+                    )
+                    sem_svg = render_from_lockfile(_eff_mod, lock_path, theme=theme).svg
                     sketch_rendered = True
                 visual_records.append(
                     {
