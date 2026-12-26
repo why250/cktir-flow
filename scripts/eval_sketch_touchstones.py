@@ -174,8 +174,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
         SketchSpec(
             "ahuja_ota",
             branches=(
-                BranchSpec("s1", ("M1", "M2", "M3"), axis_x=100, top_y=60, gap=20),
-                BranchSpec("s2", ("M4", "M5"), axis_x=240, top_y=60, gap=80),
+                BranchSpec("s1", ("M1", "M2", "M3"), axis_x=100, top_y=60, gap=20, orients=("R0", "R0", "MY")),
+                BranchSpec("s2", ("M4", "M5"), axis_x=240, top_y=60, gap=80, orients=("R0", "R0")),
             ),
             places=(PlaceSpec("Cc", "R90", align_pin=("P", "M1", "D", 40, 0)),),
             rails=(RailSpec("VDD", "power", 40, (80, 260), 170),),
@@ -184,12 +184,12 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 RouteSpec("n_cas", "direct", a=("M1", "D"), b=("M2", "S")),
                 RouteSpec("n_cas", "direct", a=("M1", "D"), b=("Cc", "P")),
                 RouteSpec("vout", "corridor", a=("Cc", "N"), b=("M4", "D"), side="auto", pad_grids=4, max_bends=4),
-                RouteSpec("n_g1", "auto_net", taps=(("M2", "D"), ("M4", "G"))),
-                RouteSpec("vb", "auto_net", taps=(("M1", "G"), ("M2", "G"), ("M5", "G"))),
+                RouteSpec("n_g1", "ortho", a=("M2", "D"), b=("M4", "G"), via=((190, 160), (190, 80))),
+                RouteSpec("vb", "ortho", a=("M2", "G"), b=("M5", "G"), via=((70, 250), (210, 250))),
             ),
             stubs=(
                 StubSpec("M1", "G", "vb", "left", 20),
-                StubSpec("M3", "G", "vin", "left", 20),
+                StubSpec("M3", "G", "vin", "right", 20),
                 StubSpec("M4", "D", "vout", "right", 20),
             ),
         ),
@@ -213,8 +213,8 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
         SketchSpec(
             "miller_ota_rz",
             branches=(
-                BranchSpec("s1", ("M1", "M2"), axis_x=100, top_y=60, gap=20, orients=("MY", "R0")),
-                BranchSpec("s2", ("M3", "M4"), axis_x=280, top_y=60, gap=20),
+                BranchSpec("s1", ("M1", "M2"), axis_x=100, top_y=60, gap=20, orients=("R0", "MY")),
+                BranchSpec("s2", ("M3", "M4"), axis_x=280, top_y=60, gap=20, orients=("R0", "R0")),
             ),
             places=(
                 PlaceSpec("Rz", "R90", align_pin=("P", "M1", "D", 40, 20)),
@@ -227,11 +227,11 @@ def build_touchstone_cases() -> list[tuple[str, Module, SketchSpec]]:
                 RouteSpec("n1", "corridor", a=("M1", "D"), b=("Rz", "P"), pad_grids=4, max_bends=4),
                 RouteSpec("n_rc", "direct", a=("Rz", "N"), b=("Cc", "P")),
                 RouteSpec("vout", "corridor", a=("Cc", "N"), b=("M3", "D"), pad_grids=4, max_bends=4),
-                RouteSpec("vb", "auto_net", taps=(("M1", "G"), ("M4", "G"))),
+                RouteSpec("vb", "ortho", a=("M1", "G"), b=("M4", "G"), via=((70, 200), (250, 200))),
             ),
             stubs=(
-                StubSpec("M1", "G", "vb", "up", 20),
-                StubSpec("M2", "G", "vin", "left", 20),
+                StubSpec("M1", "G", "vb", "left", 20),
+                StubSpec("M2", "G", "vin", "right", 20),
                 StubSpec("M3", "D", "vout", "right", 20),
             ),
         ),
