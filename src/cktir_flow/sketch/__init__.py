@@ -5,7 +5,7 @@ from .auto_sketch import build_auto_sketch_spec, compile_auto_sketch
 from .compiler import compile_sketch
 from .corridor import FrozenObstacles, route_bounded_corridor
 from .geom_export import discover_sketch_sidecar, lock_to_geometry_plan
-from .geom_table import SymbolGeometry, resolve_subckt_geometry, resolve_symbol_geometry
+from .geom_table import SymbolGeometry, pin_outward_normal, resolve_subckt_geometry, resolve_symbol_geometry
 from .guard import (
     audit_sketch_aesthetics,
     audit_sketch_lock,
@@ -55,7 +55,7 @@ __all__ = [
     "audit_sketch_aesthetics", "audit_sketch_lock", "build_auto_sketch_spec", "compile_auto_sketch",
     "compile_sketch", "compute_sketch_area_utilization", "compute_sketch_layout_metrics",
     "discover_sketch_sidecar", "extract_synthesis_priors", "load_sketch_prompt_contract",
-    "lock_to_geometry_plan", "patch_sketch_spec", "rasterize_svg", "render_from_lockfile",
+    "lock_to_geometry_plan", "patch_sketch_spec", "pin_outward_normal", "rasterize_svg", "render_from_lockfile",
     "render_sketch_svg", "render_symbol_svg", "resolve_style_profile", "resolve_subckt_geometry",
     "resolve_symbol_geometry", "route_bounded_corridor", "run_headless_llm_synthesis", "serve_stdio",
     "sketch_spec_from_dict", "solve_cohort_labels", "split_math_identifier", "synthesize_sketch_loop",

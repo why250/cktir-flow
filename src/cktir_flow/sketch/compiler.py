@@ -58,10 +58,15 @@ def _make_element(
         g = resolve_subckt_geometry(layout, orient, symbol_hint=symbol_hint)
         pins = tuple((p, (x + dx, y + dy)) for p, (dx, dy) in g.pins)
         kb = (x + g.keepout[0], y + g.keepout[1], x + g.keepout[2], y + g.keepout[3])
-        return PlacedSketchElement(ref, "subckt", x, y, orient, pins, kb, cohort, False, True, str(inst.module_name), _pin_sides_from_layout(layout), symbol_hint)
-    g = resolve_symbol_geometry(kind, orient, explicit_bulk=explicit_bulk)
+        return PlacedSketchElement(ref, "subckt", x, y, orient, pins, kb, cohort, False, True, str(inst.module_name), _pin_sides_from_layout(layout), g.effective_hint)
     dev = module.devices.get(ref)
-    pin_map = {"A": "P", "K": "N"} if (kind.lower() in ("diode", "d") and dev is not None and "P" in dev.pins and "A" not in dev.pins) else {}
+    g = resolve_symbol_geometry(kind, orient, explicit_bulk=explicit_bulk, extra_pins=dev.pins.keys() if dev is not None else ())
+    kl = kind.lower()
+    pin_map: dict[str, str] = {}
+    if kl in ("diode", "d", "zener") and dev is not None and "P" in dev.pins and "A" not in dev.pins:
+        pin_map = {"A": "P", "K": "N"}
+    elif kl == "tcoil" and dev is not None and "CT" not in dev.pins:
+        pin_map = {"CT": "TAP"} if "TAP" in dev.pins else ({"CT": "C"} if "C" in dev.pins else {})
     pins = tuple((pin_map.get(p, p), (x + dx, y + dy)) for p, (dx, dy) in g.pins)
     kb = (x + g.keepout[0], y + g.keepout[1], x + g.keepout[2], y + g.keepout[3])
     return PlacedSketchElement(ref, kind, x, y, orient, pins, kb, cohort, explicit_bulk)
@@ -206,8 +211,11 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
         if (pt := _resolve_ep((mk.ref, mk.pin), elems)) is None:
             violations.append(GuardViolation("SVS_NET_DIFF", f"Marker anchor {mk.ref}.{mk.pin} not found", refs=(mk.ref,)))
             continue
-        vx, vy = _DIR_VEC[mk.direction]
-        markers.append(PlacedMarker(mk.net, mk.role, pt, (pt[0] + vx * mk.length, pt[1] + vy * mk.length)))
+        if mk.role == "no_connect":
+            markers.append(PlacedMarker(mk.net, "no_connect", pt, pt))
+        else:
+            vx, vy = _DIR_VEC[mk.direction]
+            markers.append(PlacedMarker(mk.net, mk.role, pt, (pt[0] + vx * mk.length, pt[1] + vy * mk.length)))
 
     def _compile_route(rt: RouteSpec) -> None:
         if rt.kind == "diode":
