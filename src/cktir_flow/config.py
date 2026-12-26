@@ -5,73 +5,36 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-# Layer A discrete integer lattice unit: Lambda = GRID_UNIT * Z^2
-GRID_UNIT: int = 20
+# Single-kernel discrete integer lattice unit: Lambda = 10 * Z^2
+GRID_UNIT: int = 10
 
-# Layer C deterministic MILP search cap (branch-and-bound nodes, never wall-clock time)
+# Retained constant for compatibility with downstream callers
 MILP_NODE_LIMIT: int = 800
 
 SUPPORTED_THEMES: frozenset[str] = frozenset({"classic", "paper", "dark", "xschem"})
 SUPPORTED_LABEL_STYLES: frozenset[str] = frozenset({"compact", "verbose"})
-SUPPORTED_ENGINES: frozenset[str] = frozenset({"auto", "sketch", "p1p7"})
+SUPPORTED_ENGINES: frozenset[str] = frozenset({"auto", "sketch"})
 
 
 class CrossingStyle(StrEnum):
     """Visual style for orthogonal non-connecting net crossings."""
 
-    PLAIN = "plain"  # Clean dotless orthogonal pass-through (native _audit.py compatibility)
-    BRIDGE = "bridge"  # Micro-polyline bridge hop using M/L segments
+    PLAIN = "plain"
+    BRIDGE = "bridge"
 
 
 @dataclass(frozen=True)
 class FlowConfig:
-    """Immutable configuration controlling all four layers of cktir-flow."""
+    """Immutable configuration controlling the 10*Z^2 schematic compiler."""
 
     grid_unit: int = GRID_UNIT
-    milp_node_limit: int = MILP_NODE_LIMIT
-    crossing_style: CrossingStyle = CrossingStyle.PLAIN
-    max_reroute_passes: int = 3
-    slot_search_max_k: int = 8
-    viewbox_margin: int = 40
-    aspect_ratio_ideal_max: float = 3.5
-    aspect_ratio_hard_max: float = 6.0
     theme: str = "classic"
     minimal_frame: bool = False
-    fold_parallel_fingers: bool = True
-    parallel_fold_min_count: int = 2
-    isolate_dummy_devices: bool = True
-    isolate_tap_devices: bool = True
-    crossing_penalty_weight: float = 12.0
-    local_rail_span_threshold: float = 420.0
-    max_power_rail_drop: float = 0.0
-    signal_stub_span_threshold: float = 520.0
     label_style: str = "compact"
     engine: str = "auto"
     sketch_dir: str | Path | None = None
-    optimize_pin_orientation: bool = True
     candidate_search_k: int = 1
-
-    enable_general_flow_backbone: bool = True
-    enable_post_wrap_milp: bool = True
-    enable_cmos_combinational_placer: bool = True
-    milp_max_step_k: int = 4
-    milp_unlock_isolated_mosfets: bool = True
-    enable_bridge_chord_placement: bool = True
-    enable_congestion_feedback: bool = True
-
-    # Algorithm deepening controls (affine kinematics, 2D MILP, Left-Edge, Hanan, Sugiyama, VPSC)
-    enable_affine_kinematics: bool = True
-    enable_joint_milp_2d: bool = True
-    enable_left_edge_packing: bool = True
-    enable_hanan_steiner: bool = True
-    enable_sugiyama_sweep: bool = True
-    enable_vpsc_repair: bool = True
-    flat_stub_span_threshold: float = 960.0
-
-    # MILP hierarchical objective weights: W_jog >> W_tee >> W_stay
-    w_jog: float = 1000.0
-    w_tee: float = 100.0
-    w_stay: float = 1.0
+    crossing_style: CrossingStyle = CrossingStyle.PLAIN
 
     def __post_init__(self) -> None:
         key = (self.theme or "classic").strip().lower()
@@ -88,12 +51,11 @@ class FlowConfig:
         if lstyle != self.label_style:
             object.__setattr__(self, "label_style", lstyle)
 
-        if self.signal_stub_span_threshold < 0.0:
-            raise ValueError(f"signal_stub_span_threshold must be >= 0.0, got {self.signal_stub_span_threshold}")
         eng = (self.engine or "auto").strip().lower()
         if eng not in SUPPORTED_ENGINES:
             raise ValueError(f"Unknown engine {self.engine!r}. Supported: {', '.join(sorted(SUPPORTED_ENGINES))}")
         if eng != self.engine:
             object.__setattr__(self, "engine", eng)
+
         if not (1 <= self.candidate_search_k <= 4):
             raise ValueError(f"candidate_search_k must be in 1..4, got {self.candidate_search_k}")

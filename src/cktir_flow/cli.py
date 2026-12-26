@@ -242,7 +242,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
     engine = getattr(args, "engine", "auto")
     use_sem = bool(getattr(args, "use_cktir_semantics", False))
     needs_multi = bool(args.recursive) or any(getattr(args, f, None) is not None for f in ("rnl", "eda_source", "eda_source_dir"))
-    if not needs_multi and (engine == "sketch" or (engine == "auto" and not use_sem and args.solver not in {"milp", "fast"})):
+    if not needs_multi and (engine == "sketch" or (engine == "auto" and not use_sem)):
         from .sketch import discover_sketch_sidecar
 
         sidecar = discover_sketch_sidecar(input_path)
@@ -440,8 +440,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--subckt", default=None, help="Target subcircuit/module name (defaults to top/root module).")
     p_render.add_argument("--module", default=None, help="Target module/cell name for single-cell --eda-source export.")
     p_render.add_argument("--pdk", default=None, choices=["auto", "sky130", "gf180mcu", "ihp_sg13g2"], help="PDK profile for SPICE import.")
-    p_render.add_argument("--solver", default="flow", choices=["flow", "milp", "fast"], help="Placement/alignment solver mode.")
-    p_render.add_argument("--engine", default="auto", choices=["auto", "sketch", "p1p7"], help="Layout engine dispatch: auto (sidecar-first), sketch, or p1p7.")
+    p_render.add_argument("--solver", default="flow", choices=["flow", "sketch", "default", "grid"], help="Deterministic schematic solver alias.")
+    p_render.add_argument("--engine", default="auto", choices=["auto", "sketch"], help="Layout engine dispatch: auto (sidecar-first) or sketch.")
     p_render.add_argument("--theme", default="classic", choices=list(VALID_THEMES), help="SVG visual theme skin (classic, paper, dark, xschem).")
     p_render.add_argument("--no-header", action="store_true", help="Omit schematic title banner and outer frame border (publication/slide mode).")
     p_render.add_argument("--label-style", default="compact", choices=["compact", "verbose"], help="Device label density style (compact textbook or verbose full PDK text).")

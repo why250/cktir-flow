@@ -1,4 +1,4 @@
-"""cktir-flow: Industrial-grade deterministic schematic compiler plugin for CktIR."""
+"""cktir-flow: Industrial-grade deterministic 10*Z^2 schematic compiler plugin for CktIR."""
 from __future__ import annotations
 
 from typing import Any
@@ -6,7 +6,7 @@ from typing import Any
 from .compiler import FlowSchematicCompiler, ModuleGeometryPlan, PlacedSymbolPlan
 from .config import GRID_UNIT, MILP_NODE_LIMIT, CrossingStyle, FlowConfig
 from .export import _DEPRECATED_EDA_EXPORTS, build_static_html
-from .layer_b.semantics_bridge import SemanticHints, seed_hints_from_semantics
+from .semantics import SemanticHints, seed_hints_from_semantics
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 from .viewer import build_viewer_html, serve_web_viewer
 
