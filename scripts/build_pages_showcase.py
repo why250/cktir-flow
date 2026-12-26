@@ -256,7 +256,7 @@ def _rebuild_demo_benchmarks(benchmarks_dir: Path, out_dir: Path) -> dict[str, f
     return scores
 
 
-def _build_sketch_showcase_records(sg13g2_repo: Path | None = None) -> list[dict[str, object]]:
+def _build_sketch_showcase_records(sg13g2_repo: Path | None = None, *, cktir_repo: Path | None = None, serdes_repo: Path | None = None) -> list[dict[str, object]]:
     """Compile the 8 M8/M9 benchmark circuits across all 4 themes for sketch_showcase.html."""
     import tempfile
     import time
@@ -265,6 +265,7 @@ def _build_sketch_showcase_records(sg13g2_repo: Path | None = None) -> list[dict
 
     from cktir_flow.sketch import (
         audit_sketch_aesthetics,
+        audit_sketch_lock,
         compute_sketch_area_utilization,
         render_from_lockfile,
         render_sketch_svg,
@@ -277,9 +278,9 @@ def _build_sketch_showcase_records(sg13g2_repo: Path | None = None) -> list[dict
     with tempfile.TemporaryDirectory() as td:
         td_path = Path(td)
         for name, mod, spec in build_benchmark_cases(sg13g2_repo):
-            lock, compiled, viols = synthesize_sketch_loop(
-                mod, lambda _p, _s=spec: _s, max_repairs=0, check_port_terminals=True,
-            )
+            lock, compiled, viols = synthesize_sketch_loop(mod, lambda _p, _s=spec: _s, max_repairs=0, check_port_terminals=True)
+            if not viols:
+                viols = audit_sketch_lock(mod, lock, check_port_terminals=True, check_signal_continuity=True)
             warns = audit_sketch_aesthetics(mod, lock)
             audit = audit_svg_connectivity(compiled, mod)
             lock_path = td_path / f"{name}.geom.json"
@@ -310,6 +311,11 @@ def _build_sketch_showcase_records(sg13g2_repo: Path | None = None) -> list[dict
                     },
                 }
             )
+    if cktir_repo is not None and serdes_repo is not None:
+        from eval_sketch_serdes_sky130 import build_serdes_sketch_showcase_records
+
+        serdes_dir = Path(__file__).resolve().parent.parent / "benchmarks" / "sketch_serdes_sky130"
+        records.extend(build_serdes_sketch_showcase_records(cktir_repo=cktir_repo, serdes_repo=serdes_repo, lock_dir=serdes_dir, themes=THEMES, compilers=compilers))
     return records
 
 
@@ -385,7 +391,7 @@ def build_showcase(
         real_world_summary=real_world_agg,
     )
 
-    sketch_records = _build_sketch_showcase_records(sg13g2_repo)
+    sketch_records = _build_sketch_showcase_records(sg13g2_repo, cktir_repo=cktir_repo, serdes_repo=serdes_repo)
     sketch_html = render_sketch_showcase_html(sketch_records, version=__version__, git_sha=sha_val, built_at=built_val)
     (out_dir / "sketch_showcase.html").write_text(sketch_html, encoding="utf-8")
     (out_dir / "index.html").write_text(rendered, encoding="utf-8")

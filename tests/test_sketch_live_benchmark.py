@@ -114,3 +114,83 @@ def test_m9_all_12_touchstones_zero_aesthetic_warnings() -> None:
         lock = replace(lock, labels=solve_cohort_labels(lock, port_nets=frozenset(mod.ports)))
         assert audit_sketch_lock(mod, lock, check_port_terminals=True, check_signal_continuity=True) == (), name
         assert audit_sketch_aesthetics(mod, lock) == (), name
+
+
+def test_m17_v2_benchmark_parser_and_schema_contract(tmp_path: Path) -> None:
+    """M17 G4: verify v2 CLI flags, live_benchmark_summary.json, and agentic live-mode wiring."""
+    import dataclasses
+
+    from scripts.eval_sketch_live_benchmark import (
+        ANALOG12PLUS_SPECS,
+        SUMMARY_SCHEMA_V2,
+        build_analog12plus_cases,
+        build_parser,
+    )
+
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "--mode",
+            "live",
+            "--suite",
+            "analog12plus",
+            "--auto-fold",
+            "--max-vlm-rounds",
+            "2",
+            "--strict-continuity",
+            "--out-dir",
+            str(tmp_path),
+        ]
+    )
+    assert args.suite == "analog12plus"
+    assert args.auto_fold is True
+    assert args.max_vlm_rounds == 2
+    assert args.strict_continuity is True
+    assert len(ANALOG12PLUS_SPECS) == 9
+
+    # Offline analog12plus always includes builtin ahuja_ota_24dev (24 devices)
+    builtin_cases = build_analog12plus_cases()
+    assert len(builtin_cases) == 1
+    name, _mod, spec, rec_fold = builtin_cases[0]
+    assert name == "ahuja_ota_24dev" and rec_fold is False
+
+    # Exercise --mode live wired through M16 run_agentic_sketch_synthesis with deterministic mock transport
+    spec_json = json.dumps(dataclasses.asdict(spec))
+
+    def _mock_llm(_msgs: list[dict[str, object]]) -> str:
+        return spec_json
+
+    def _mock_vlm(_msgs: list[dict[str, object]]) -> str:
+        return json.dumps({"done": True, "rationale": "Clean textbook layout"})
+
+    summary = run_benchmark(
+        mode="live",
+        suite="analog12plus",
+        out_dir=tmp_path,
+        llm_transport=_mock_llm,
+        vlm_transport=_mock_vlm,
+        max_repairs=1,
+        auto_fold=False,
+        max_vlm_rounds=1,
+        strict_continuity=True,
+        provider="mock",
+        model="mock-v1",
+    )
+    assert summary["schema"] == SUMMARY_SCHEMA_V2
+    assert summary["suite"] == "analog12plus"
+    assert summary["strict_continuity"] is True
+    assert summary["total_count"] == 1
+    assert summary["tier1_routed_ratio"] == 1.0
+    assert (tmp_path / "live_benchmark_summary.json").is_file()
+    assert set(summary["visual_signoff_pairs"].keys()) == {
+        "largest_improvement",
+        "worst_regression_or_smallest_gain",
+        "seeded_random_non_blind",
+    }
+    row = summary["rows"][0]
+    assert row["name"] == "ahuja_ota_24dev"
+    assert row["violations"] == 0
+    assert row["aesthetic_warnings"] == 0
+    assert row["tier1_routed_ratio"] == 1.0
+    assert row["vlm_rounds"] in (0, 1)
+    assert row["vlm_errors"] == []
