@@ -80,7 +80,7 @@ def test_auto_sketch_hierarchical_and_array_folded_benchmarks(cktir_benchmarks_d
         assert comp.metrics.hard_gates_passed is True, f"{rel}: {comp.metrics}"
         if _has_tspan_svg_audit():
             assert audit_svg_connectivity(comp, mod).passed, f"{rel}: SVG connectivity failed"
-        plan = FlowSchematicCompiler().compile_geometry(mod)
+        plan = FlowSchematicCompiler(FlowConfig() if _has_tspan_svg_audit() else FlowConfig(engine="sketch")).compile_geometry(mod)
         assert plan.geometry_plan_version == 2 and plan.grid_step == 10.0
 
 
