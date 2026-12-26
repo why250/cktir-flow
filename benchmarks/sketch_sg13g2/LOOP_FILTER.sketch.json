@@ -1,0 +1,333 @@
+{
+  "module_name": "LOOP_FILTER",
+  "branches": [],
+  "mirrors": [],
+  "places": [
+    {
+      "ref": "IN",
+      "orient": "R0",
+      "at": [
+        40,
+        80
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "CCP",
+      "orient": "R0",
+      "at": [
+        100,
+        140
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "RR1",
+      "orient": "R180",
+      "at": [
+        180,
+        120
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "CC1",
+      "orient": "R0",
+      "at": [
+        180,
+        180
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "RR2",
+      "orient": "R270",
+      "at": [
+        250,
+        80
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "CC2",
+      "orient": "R0",
+      "at": [
+        320,
+        140
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "RR5",
+      "orient": "R270",
+      "at": [
+        390,
+        80
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "CC3",
+      "orient": "R0",
+      "at": [
+        460,
+        140
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "OUT",
+      "orient": "MY",
+      "at": [
+        510,
+        80
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "RR3",
+      "orient": "R0",
+      "at": [
+        540,
+        150
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "RR4",
+      "orient": "R0",
+      "at": [
+        590,
+        150
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "SUB!",
+      "orient": "MY",
+      "at": [
+        630,
+        190
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    }
+  ],
+  "rails": [
+    {
+      "net": "GND",
+      "role": "ground",
+      "y": 230,
+      "x_span": [
+        80,
+        500
+      ],
+      "marker_x": 290,
+      "taps": [
+        [
+          "CCP",
+          "N"
+        ],
+        [
+          "CC1",
+          "N"
+        ],
+        [
+          "CC2",
+          "N"
+        ],
+        [
+          "CC3",
+          "N"
+        ]
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "net": "IN",
+      "kind": "trunk",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 80,
+      "taps": [
+        [
+          "IN",
+          "P"
+        ],
+        [
+          "CCP",
+          "P"
+        ],
+        [
+          "RR1",
+          "N"
+        ],
+        [
+          "RR2",
+          "N"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "net1",
+      "kind": "direct",
+      "a": [
+        "RR1",
+        "P"
+      ],
+      "b": [
+        "CC1",
+        "P"
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "net2",
+      "kind": "trunk",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 80,
+      "taps": [
+        [
+          "RR2",
+          "P"
+        ],
+        [
+          "CC2",
+          "P"
+        ],
+        [
+          "RR5",
+          "N"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "OUT",
+      "kind": "trunk",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 80,
+      "taps": [
+        [
+          "RR5",
+          "P"
+        ],
+        [
+          "CC3",
+          "P"
+        ],
+        [
+          "OUT",
+          "P"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "SUB!",
+      "kind": "trunk",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 190,
+      "taps": [
+        [
+          "RR3",
+          "N"
+        ],
+        [
+          "RR4",
+          "N"
+        ],
+        [
+          "SUB!",
+          "P"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    }
+  ],
+  "stubs": [],
+  "markers": [
+    {
+      "ref": "RR3",
+      "pin": "P",
+      "net": "GND",
+      "role": "ground",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "RR4",
+      "pin": "P",
+      "net": "GND",
+      "role": "ground",
+      "direction": "up",
+      "length": 10
+    }
+  ],
+  "repeats": []
+}
