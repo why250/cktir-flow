@@ -166,7 +166,8 @@ def test_render_sketch_svg_passes_zero_trust_connectivity_audit() -> None:
     dots = [c for c in wires_g if c.tag.endswith("circle")]
     dot_pts = {(c.attrib["cx"], c.attrib["cy"]) for c in dots}
     assert ("100", "120") in dot_pts  # v_out T-junction
-    assert {("100", "40"), ("200", "40"), ("100", "200")} <= dot_pts  # VDD/VSS rail T-taps
+    assert ("100", "200") in dot_pts  # VSS ground-bus T-tap keeps solder dot
+    assert ("100", "40") not in dot_pts and ("200", "40") not in dot_pts  # thick VDD power-rail T-taps are dotless (M15 G2)
     assert ("170", "80") in dot_pts  # diode-tie + stub T-junction at M3.G
 
 

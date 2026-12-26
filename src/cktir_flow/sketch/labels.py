@@ -98,14 +98,17 @@ def _collect_obstacles(
 ) -> tuple[list[Segment], list[BBox], list[BBox]]:
     all_segs: list[Segment] = [s for _, segs in lock.wires for s in segs]
     all_segs.extend((a[0], a[1], b[0], b[1]) for _, a, b in lock.stubs)
-    all_segs.extend((m.anchor[0], m.anchor[1], m.tip[0], m.tip[1]) for m in lock.markers)
+    all_segs.extend((m.anchor[0], m.anchor[1], m.tip[0], m.tip[1]) for m in lock.markers if m.role != "no_connect")
     all_segs.extend((r.x_span[0], r.y, r.x_span[1], r.y) for r in lock.rails)
     keepouts: list[BBox] = [e.keepout for e in lock.elements]
     for r in lock.rails:
         keepouts.append((r.marker_x - 9, r.y - 2, r.marker_x + 9, r.y + 14 if r.role == "ground" else r.y + 2))
     for m in lock.markers:
         tx, ty = m.tip
-        keepouts.append((tx - 9, ty - 2, tx + 9, ty + (12 if m.role == "ground" else 2)))
+        if m.role == "no_connect":
+            keepouts.append((tx - 4, ty - 4, tx + 4, ty + 4))
+        else:
+            keepouts.append((tx - 9, ty - 2, tx + 9, ty + (12 if m.role == "ground" else 2)))
     for net, _, (tx, ty) in lock.stubs:
         if net in pnets:
             keepouts.append((tx - 4, ty - 4, tx + 4, ty + 4))
@@ -296,7 +299,7 @@ def solve_cohort_labels(
         _commit(f"rail:{idx}", r.net, "power", cands)
 
     for idx, m in enumerate(lock.markers):
-        if m.role == "ground" and len(ground_nets) == 1:
+        if m.role == "no_connect" or (m.role == "ground" and len(ground_nets) == 1):
             continue
         _commit(f"marker:{idx}", m.net, "power", _marker_candidates(m.role, m.tip[0], m.tip[1]))
 

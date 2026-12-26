@@ -166,7 +166,7 @@ def render_sketch_svg(
         *(f"stub:{i}" for i in range(len(lock.stubs))),
         *(f"route:{i}" for i in range(len(lock.route_labels))),
         *(f"rail:{i}" for i, r in enumerate(lock.rails) if not (r.role == "ground" and len(ground_nets) == 1)),
-        *(f"marker:{i}" for i, m in enumerate(lock.markers) if not (m.role == "ground" and len(ground_nets) == 1)),
+        *(f"marker:{i}" for i, m in enumerate(lock.markers) if m.role != "no_connect" and not (m.role == "ground" and len(ground_nets) == 1)),
     }
     if not (lock.labels and required <= by_owner.keys()):
         solved = solve_cohort_labels(lock, device_values=passive_vals, port_nets=port_nets)
@@ -210,15 +210,19 @@ def render_sketch_svg(
     for net, (ax, ay), (tx, ty) in lock.stubs:
         net_segs[net].append((ax, ay, tx, ty))
     for m in lock.markers:
-        net_segs[m.net].append((m.anchor[0], m.anchor[1], m.tip[0], m.tip[1]))
+        if m.role != "no_connect":
+            net_segs[m.net].append((m.anchor[0], m.anchor[1], m.tip[0], m.tip[1]))
     for r in lock.rails:
         net_segs[r.net].append((r.x_span[0], r.y, r.x_span[1], r.y))
         for tref, tpin in r.taps:
             if (el := elem_by_ref.get(tref)) is not None and (pt := dict(el.pins).get(tpin)) is not None and pt[1] != r.y:
                 net_segs[r.net].append((pt[0], pt[1], pt[0], r.y))
+    power_bars = [(min(r.x_span), max(r.x_span), r.y) for r in lock.rails if r.role == "power"]
     junction_pts: set[Point] = set()
     for net, segs in net_segs.items():
-        junction_pts.update(_compute_degree3_junctions(_merge_colinear_segments(tuple(segs)), pin_pts_by_net.get(net, frozenset())))
+        for jx, jy in _compute_degree3_junctions(_merge_colinear_segments(tuple(segs)), pin_pts_by_net.get(net, frozenset())):
+            if not any(by == jy and bx1 <= jx <= bx2 for bx1, bx2, by in power_bars):
+                junction_pts.add((jx, jy))
 
     junc_svg = "".join(
         f'<circle cx="{jx}" cy="{jy}" r="{st.junction_radius:g}" fill="{st.fg}"/>' for jx, jy in sorted(junction_pts)
@@ -270,6 +274,13 @@ def render_sketch_svg(
     marker_svg_parts: list[str] = []
     for idx, m in enumerate(lock.markers):
         (ax, ay), (tx, ty) = m.anchor, m.tip
+        if m.role == "no_connect":
+            marker_svg_parts.append(
+                f'<g class="no-connect" data-net="{escape(m.net)}">'
+                f'<path d="M {ax - 4} {ay - 4} L {ax + 4} {ay + 4} M {ax - 4} {ay + 4} L {ax + 4} {ay - 4}" '
+                f'{stroke_attrs(st.stroke_passive, style=st)}/></g>'
+            )
+            continue
         cls = "power-flag" if m.role == "power" else "ground-flag"
         lead = f'<path d="M {ax} {ay} L {tx} {ty}" {w_stroke}/>'
         glyph = (
