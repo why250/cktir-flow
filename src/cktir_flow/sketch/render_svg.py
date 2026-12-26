@@ -9,6 +9,7 @@ from cktir.model import Device, Module
 from cktir.schematic import CompiledSchematic
 
 from ..layer_a.bus import fold_module_arrays
+from .guard import compute_sketch_layout_metrics
 from .labels import format_math_text_svg, solve_cohort_labels
 from .style import TEXTBOOK_STYLE, StyleProfile, format_plain_text_svg, resolve_style_profile, stroke_attrs
 from .symbols import render_symbol_svg
@@ -335,4 +336,5 @@ def render_sketch_svg(
         f'{"".join(dev_svg_parts)}{"".join(port_svg_parts)}'
         f'<g class="labels">{"".join(lbl_svg_parts)}</g>{dc_grp}</svg>'
     )
-    return CompiledSchematic(svg=svg.replace("Ω", "&#937;"), pin_coords=pin_coords)
+    metrics = compute_sketch_layout_metrics(module, lock, labels=all_labels, viewbox=(vx, vy, vw, vh))
+    return CompiledSchematic(svg=svg.replace("Ω", "&#937;"), pin_coords=pin_coords, metrics=metrics, solver_used="sketch")
