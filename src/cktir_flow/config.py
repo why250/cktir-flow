@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from enum import StrEnum
+from pathlib import Path
 
 # Layer A discrete integer lattice unit: Lambda = GRID_UNIT * Z^2
 GRID_UNIT: int = 20
