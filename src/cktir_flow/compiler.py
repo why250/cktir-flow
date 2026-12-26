@@ -217,6 +217,15 @@ def geometry_plan_from_snapshot(
     )
 
 
+def _host_supports_sketch_svg_audit() -> bool:
+    """Return True when the installed host cktir supports <tspan> textbook SVG auditing (PR #157+)."""
+    try:
+        from cktir.schematic import _audit
+        return hasattr(_audit, "_vis_label")
+    except Exception:
+        return True
+
+
 class FlowSchematicCompiler:
     """Official heavy deterministic schematic compiler plugin for CktIR.
 
@@ -319,6 +328,8 @@ class FlowSchematicCompiler:
         show_vals = self.config.label_style == "verbose"
         sidecar = sk.discover_sketch_sidecar(getattr(module, "source_path", None), module_name=module.name, sketch_dir=self.config.sketch_dir)
         if sidecar is None:
+            if not explicit and not _host_supports_sketch_svg_audit():
+                return None
             return sk.compile_auto_sketch(module, dc_op=dc_op, show_values=show_vals, theme=self.config.theme, instance_prefix=instance_prefix, use_cktir_semantics=use_cktir_semantics)
         kind, path = sidecar
         raw = json.loads(path.read_text(encoding="utf-8"))

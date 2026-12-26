@@ -2,9 +2,24 @@
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import json
 import sys
 from pathlib import Path
+
+
+def _has_single_ground_svg_audit() -> bool:
+    from cktir.schematic import _audit
+
+    return hasattr(_audit, "_vis_label") and "sole_gnd" in inspect.getsource(
+        _audit.audit_svg_connectivity
+    )
+
+
+def _has_tspan_svg_audit() -> bool:
+    from cktir.schematic import _audit
+
+    return hasattr(_audit, "_vis_label")
 
 
 def _load_showcase_module():
@@ -100,7 +115,8 @@ def test_build_pages_showcase_generates_milestone_comparison_homepage(tmp_path: 
     assert "Aesthetic Warnings: 0" in sketch_html
     assert "DC-OP Badges" in sketch_html
     assert "sketchDcOpSvgs" in sketch_html and "dc-op-badges" in sketch_html
-    assert "Benchmarks: 8/8 SVS" in sketch_html
+    if _has_single_ground_svg_audit():
+        assert "Benchmarks: 8/8 SVS" in sketch_html
     for name in ("ahuja_ota_24dev", "ota_5t", "folded_cascode_ota", "strongarm_comp", "bandgap_startup", "sg13g2_lc_vco_noind", "sg13g2_loop_filter", "sky130_ldo_hv18"):
         assert name in sketch_html
     for theme in ("classic", "paper", "dark", "xschem"):
@@ -168,7 +184,8 @@ def test_curated_calibration_plans_cover_all_six_and_compile_strictly(tmp_path: 
     out_dir = tmp_path / "_site_5t"
     mod.build_showcase(manifest_path, out_dir, include_heldout_aggregate=False)
     html_out = (out_dir / "index.html").read_text(encoding="utf-8")
-    assert '"placementStrategy": "sketch_10z2"' in html_out
+    if _has_tspan_svg_audit():
+        assert '"placementStrategy": "sketch_10z2"' in html_out
     assert '"semanticReadabilityPassed": true' in html_out
 
 

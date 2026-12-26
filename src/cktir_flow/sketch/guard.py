@@ -116,19 +116,29 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock, *, check_port_te
         *((n, (a[0], a[1], b[0], b[1])) for n, a, b in lock.stubs),
         *((m.net, (m.anchor[0], m.anchor[1], m.tip[0], m.tip[1])) for m in lock.markers),
     ]
-    for net, seg in all_net_segs:
+    pins_by_x: dict[int, list[tuple[str, str, str, Point]]] = defaultdict(list)
+    pins_by_y: dict[int, list[tuple[str, str, str, Point]]] = defaultdict(list)
+    for pe in pin_entries:
+        pins_by_x[pe[3][0]].append(pe)
+        pins_by_y[pe[3][1]].append(pe)
+    all_seg_boxes = [(min(s[0], s[2]), min(s[1], s[3]), max(s[0], s[2]), max(s[1], s[3])) for _, s in all_net_segs]
+    for (net, seg), (sx1, sy1, sx2, sy2) in zip(all_net_segs, all_seg_boxes, strict=False):
         for e in elems:
-            hit = _seg_crosses_box_interior(seg, e.keepout, elem_net_pts.get((e.ref, net), set()))
+            kb = e.keepout
+            if sx1 >= kb[2] or sx2 <= kb[0] or sy1 >= kb[3] or sy2 <= kb[1]:
+                continue
+            hit = _seg_crosses_box_interior(seg, kb, elem_net_pts.get((e.ref, net), set()))
             if hit is not None:
-                safe_y = ((e.keepout[1] - GRID_STEP) // GRID_STEP) * GRID_STEP
+                safe_y = ((kb[1] - GRID_STEP) // GRID_STEP) * GRID_STEP
                 violations.append(GuardViolation(
                     "FOREIGN_BODY_OR_PIN_CROSSING",
                     f"Conductor '{net}' crosses {e.ref} body at {hit}",
                     refs=(net, e.ref), coords=hit,
                     hint=f"Reroute '{net}' around {e.ref} via corridor or y={safe_y}",
                 ))
-        for ref, pname, pnet, pt in pin_entries:
-            if pnet != net and _on_ortho_seg(pt, seg):
+        cand_pins = pins_by_y.get(sy1, ()) if sy1 == sy2 else (pins_by_x.get(sx1, ()) if sx1 == sx2 else pin_entries)
+        for ref, pname, pnet, pt in cand_pins:
+            if pnet != net and sx1 <= pt[0] <= sx2 and sy1 <= pt[1] <= sy2 and _on_ortho_seg(pt, seg):
                 violations.append(GuardViolation(
                     "FOREIGN_BODY_OR_PIN_CROSSING",
                     f"Conductor '{net}' hits foreign pin {ref}.{pname} ({pnet}) at {pt}",
@@ -137,11 +147,13 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock, *, check_port_te
                 ))
 
     # 4. UNDECLARED_WIRE_SHORT_OR_TAP
-    for i in range(len(all_net_segs)):
-        n1, s1 = all_net_segs[i]
+    for i, ((n1, s1), (ax1, ay1, ax2, ay2)) in enumerate(zip(all_net_segs, all_seg_boxes, strict=False)):
         for j in range(i + 1, len(all_net_segs)):
             n2, s2 = all_net_segs[j]
             if n1 == n2:
+                continue
+            bx1, by1, bx2, by2 = all_seg_boxes[j]
+            if ax1 > bx2 or bx1 > ax2 or ay1 > by2 or by1 > ay2:
                 continue
             ov = _colinear_overlap(s1, s2) or _touch_endpoint_on_seg(s1, s2)
             if ov is not None:
@@ -178,9 +190,11 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock, *, check_port_te
     snodes = [f"seg:{i}" for i in range(len(geom_segs))]
     for sn in snodes:
         _find(sn)
-    for i, s1 in enumerate(geom_segs):
+    gboxes = [(min(s[0], s[2]), min(s[1], s[3]), max(s[0], s[2]), max(s[1], s[3])) for s in geom_segs]
+    for i, (s1, (ax1, ay1, ax2, ay2)) in enumerate(zip(geom_segs, gboxes, strict=False)):
         for j in range(i + 1, len(geom_segs)):
-            if _touch_endpoint_on_seg(s1, geom_segs[j]) is not None:
+            bx1, by1, bx2, by2 = gboxes[j]
+            if ax1 <= bx2 and bx1 <= ax2 and ay1 <= by2 and by1 <= ay2 and _touch_endpoint_on_seg(s1, geom_segs[j]) is not None:
                 _union(snodes[i], snodes[j])
     for idx, snode in stub_seg_nodes:
         _union(snode, snodes[idx])
