@@ -33,7 +33,7 @@ def _dict_to_violation(d: Mapping[str, Any]) -> GuardViolation:
         code=str(d.get("code", "SCHEMA_ERROR")),
         message=str(d.get("message", "")),
         refs=tuple(str(r) for r in d.get("refs", ())),
-        coords=tuple((int(c[0]), int(c[1])) for c in d.get("coords", ())),
+        coords=tuple(int(v) for c in d.get("coords", ()) for v in (c if isinstance(c, (list, tuple)) else (c,))),
         hint=str(d.get("hint", "")),
     )
 

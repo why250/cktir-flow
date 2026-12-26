@@ -194,3 +194,13 @@ def test_m17_v2_benchmark_parser_and_schema_contract(tmp_path: Path) -> None:
     assert row["tier1_routed_ratio"] == 1.0
     assert row["vlm_rounds"] in (0, 1)
     assert row["vlm_errors"] == []
+
+
+def test_agent_loop_dict_to_violation_handles_flat_and_nested_coords() -> None:
+    """Regression: _dict_to_violation accepts both flat (x, y) tuples and nested [(x, y)] coords."""
+    from cktir_flow.sketch.agent_loop import _dict_to_violation
+
+    v_flat = _dict_to_violation({"code": "SHORT", "message": "hit", "refs": ["M1"], "coords": (100, 200)})
+    assert v_flat.coords == (100, 200)
+    v_nested = _dict_to_violation({"code": "SHORT", "message": "hit", "coords": [[10, 20], [30, 40]]})
+    assert v_nested.coords == (10, 20, 30, 40)

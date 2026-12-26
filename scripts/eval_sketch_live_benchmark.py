@@ -10,6 +10,7 @@ import statistics
 import time
 from collections import defaultdict
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -415,6 +416,7 @@ def run_benchmark(
     provider: str = "fixture",
     model: str = "fixture",
     temperature: float = 0.0,
+    workers: int = 1,
 ) -> dict[str, Any]:
     """Run the 3-panel triptych benchmark (``core8``, ``analog12plus``, or ``all``) and emit v2 artifacts."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -429,10 +431,8 @@ def run_benchmark(
             if item[0] not in seen:
                 case_tuples.append(item)
 
-    rows: list[dict[str, Any]] = []
-    svgs: dict[str, tuple[str, str, str]] = {}
-
-    for name, mod, fixture_spec, rec_fold in case_tuples:
+    def _run_one(item: tuple[str, Module, SketchSpec, bool]) -> tuple[dict[str, Any], tuple[str, str, str]]:
+        name, mod, fixture_spec, rec_fold = item
         t_start = time.perf_counter()
         auto_svg = compiler.compile(mod).svg
         sem_svg = compiler.compile(mod, use_cktir_semantics=True).svg
@@ -510,33 +510,44 @@ def run_benchmark(
         area_util = compute_sketch_area_utilization(lock)
         aspect_ratio = _compute_aspect_ratio(lock)
         passed = (len(viols) == 0) and bool(audit.passed)
-        rows.append(
-            {
-                "name": name,
-                "devices": len(mod.devices) + len(mod.instances),
-                "attempts": attempts,
-                "repair_turns": max(0, attempts - 1),
-                "first_pass": passed and attempts == 1,
-                "passed": passed,
-                "violations": len(viols),
-                "aesthetic_warnings": len(warns),
-                "svg_audit_passed": bool(audit.passed),
-                "tier1_routed_ratio": t1_ratio,
-                "crossings": crossings,
-                "label_label_overlaps": ll_ov,
-                "label_wire_hits": lw_hits,
-                "area_utilization": area_util,
-                "aspect_ratio": aspect_ratio,
-                "lockfile_rerender_ms": rerender_ms,
-                "virtual_cells_folded": folded_summary,
-                "vlm_rounds": vlm_rounds,
-                "vlm_accepted_patches": vlm_accepted,
-                "vlm_errors": vlm_errors,
-                "elapsed_s": round(time.perf_counter() - t_start, 2),
-                "triptych_png": str(triptych_png) if png_ok else None,
-            }
+        row = {
+            "name": name,
+            "devices": len(mod.devices) + len(mod.instances),
+            "attempts": attempts,
+            "repair_turns": max(0, attempts - 1),
+            "first_pass": passed and attempts == 1,
+            "passed": passed,
+            "violations": len(viols),
+            "aesthetic_warnings": len(warns),
+            "svg_audit_passed": bool(audit.passed),
+            "tier1_routed_ratio": t1_ratio,
+            "crossings": crossings,
+            "label_label_overlaps": ll_ov,
+            "label_wire_hits": lw_hits,
+            "area_utilization": area_util,
+            "aspect_ratio": aspect_ratio,
+            "lockfile_rerender_ms": rerender_ms,
+            "virtual_cells_folded": folded_summary,
+            "vlm_rounds": vlm_rounds,
+            "vlm_accepted_patches": vlm_accepted,
+            "vlm_errors": vlm_errors,
+            "elapsed_s": round(time.perf_counter() - t_start, 2),
+            "triptych_png": str(triptych_png) if png_ok else None,
+        }
+        print(
+            f"  [{name:24s}] dev={row['devices']:2d} att={attempts} V={row['violations']} W={row['aesthetic_warnings']} "
+            f"SVS={row['svg_audit_passed']} t1={t1_ratio:.2f} vlm={vlm_rounds}/{vlm_accepted} {row['elapsed_s']:.1f}s",
+            flush=True,
         )
-        svgs[name] = (auto_svg, sem_svg, compiled.svg)
+        return row, (auto_svg, sem_svg, compiled.svg)
+
+    if workers > 1 and len(case_tuples) > 1:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            results = list(ex.map(_run_one, case_tuples))
+    else:
+        results = [_run_one(item) for item in case_tuples]
+    rows = [r for r, _ in results]
+    svgs = {r["name"]: s for r, s in results}
 
     total = len(rows)
     first_pass_cnt = sum(1 for r in rows if r["first_pass"])
@@ -586,6 +597,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model", default=None, help="LLM model name override for live mode.")
     p.add_argument("--base-url", default=None, help="API base URL override for live mode.")
     p.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature for live mode (default: 0.0).")
+    p.add_argument("--thinking-level", default=None, help="Optional Gemini thinkingLevel (e.g. LOW, MEDIUM, HIGH).")
+    p.add_argument("--workers", type=int, default=1, help="Parallel circuit workers for live mode (default: 1).")
     p.add_argument("--max-repairs", type=int, default=3, help="Max bounded repair turns in live mode.")
     p.add_argument("--auto-fold", action="store_true", help="Enable M16 Phase-0 virtual cell folding in live mode.")
     p.add_argument("--max-vlm-rounds", type=int, default=2, help="Max structural VLM polish rounds in live mode (default: 2).")
@@ -603,7 +616,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     transport = (
-        make_multimodal_transport(provider=args.provider, base_url=args.base_url, model=args.model)
+        make_multimodal_transport(provider=args.provider, base_url=args.base_url, model=args.model, temperature=args.temperature, thinking_level=args.thinking_level, timeout_s=180.0)
         if args.mode == "live"
         else None
     )
@@ -621,6 +634,7 @@ def main(argv: list[str] | None = None) -> int:
         provider=args.provider if args.mode == "live" else "fixture",
         model=args.model or ("auto" if args.mode == "live" else "fixture"),
         temperature=args.temperature,
+        workers=max(1, args.workers),
     )
     print(
         f"Sketch benchmark ({summary['suite']}/{summary['mode']}): {summary['passed_count']}/{summary['total_count']} PASS "
