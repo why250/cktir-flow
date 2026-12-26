@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,9 +18,10 @@ from typing import Any
 
 from cktir import parse_design_dict
 from cktir.schematic import audit_svg_connectivity
-from eval_real_world_semantics import _load_task_raw_module
 
-from cktir_flow import __version__, sketch as sk
+from cktir_flow import __version__
+from cktir_flow import sketch as sk
+from eval_real_world_semantics import _load_task_raw_module
 
 SUMMARY_SCHEMA = "cktir-flow-sketch-serdes-sky130/v1"
 
