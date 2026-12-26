@@ -1,1 +1,917 @@
-{"module_name":"PHASE_FREQ_DET","grid_step":10,"geometry_plan_version":2,"elements":[{"ref":"FREF","kind":"port","x":40,"y":100,"orient":"R0","pins":[["P",[40,100]]],"keepout":[34,94,46,106],"cohort":"","explicit_bulk":false,"is_instance":false,"module_name":"","pin_sides":[],"symbol_hint":"box"},{"ref":"FDIV","kind":"port","x":40,"y":240,"orient":"R0","pins":[["P",[40,240]]],"keepout":[34,234,46,246],"cohort":"","explicit_bulk":false,"is_instance":false,"module_name":"","pin_sides":[],"symbol_hint":"box"},{"ref":"x1","kind":"subckt","x":160,"y":120,"orient":"R0","pins":[["CLK",[120,110]],["RESET_B",[120,130]],["Q",[200,110]],["Q_N",[200,130]],["D",[150,90]],["VDD",[170,90]],["VSS",[160,150]]],"keepout":[120,90,200,150],"cohort":"","explicit_bulk":false,"is_instance":true,"module_name":"sg13g2_dfrbp_2","pin_sides":[["CLK","left"],["RESET_B","left"],["Q","right"],["Q_N","right"],["D","top"],["VDD","top"],["VSS","bottom"]],"symbol_hint":"box"},{"ref":"x2","kind":"subckt","x":160,"y":260,"orient":"R0","pins":[["CLK",[120,250]],["RESET_B",[120,270]],["Q",[200,250]],["Q_N",[200,270]],["D",[150,230]],["VDD",[170,230]],["VSS",[160,290]]],"keepout":[120,230,200,290],"cohort":"","explicit_bulk":false,"is_instance":true,"module_name":"sg13g2_dfrbp_2","pin_sides":[["CLK","left"],["RESET_B","left"],["Q","right"],["Q_N","right"],["D","top"],["VDD","top"],["VSS","bottom"]],"symbol_hint":"box"},{"ref":"x3","kind":"subckt","x":340,"y":190,"orient":"R0","pins":[["A",[300,180]],["B",[300,200]],["Y",[380,190]],["VDD",[340,160]],["VSS",[340,220]]],"keepout":[300,160,380,220],"cohort":"","explicit_bulk":false,"is_instance":true,"module_name":"sg13g2_nand2_2","pin_sides":[["A","left"],["B","left"],["Y","right"],["VDD","top"],["VSS","bottom"]],"symbol_hint":"box"},{"ref":"UP","kind":"port","x":250,"y":130,"orient":"MY","pins":[["P",[250,130]]],"keepout":[244,124,256,136],"cohort":"","explicit_bulk":false,"is_instance":false,"module_name":"","pin_sides":[],"symbol_hint":"box"},{"ref":"DN","kind":"port","x":430,"y":250,"orient":"MY","pins":[["P",[430,250]]],"keepout":[424,244,436,256],"cohort":"","explicit_bulk":false,"is_instance":false,"module_name":"","pin_sides":[],"symbol_hint":"box"}],"wires":[["DN",[[200,250,270,250],[270,250,270,200],[270,200,300,200],[270,250,430,250]]],["FDIV",[[40,240,120,240],[120,240,120,250]]],["FREF",[[40,100,120,100],[120,100,120,110]]],["UP",[[200,130,250,130]]],["VDD",[[120,40,380,40],[170,90,170,40],[340,160,340,40]]],["VSS",[[120,340,380,340],[160,290,160,340]]],["nRST",[[380,190,410,190],[410,190,410,320],[410,320,90,320],[90,320,90,140],[90,140,120,140],[120,140,120,130],[90,280,120,280],[120,280,120,270]]],["net1",[[200,110,270,110],[270,110,270,180],[270,180,300,180]]]],"junctions":[["DN",[270,250]],["VDD",[170,40]],["VDD",[340,40]],["VSS",[160,340]],["nRST",[90,280]]],"stubs":[["net2",[200,270],[220,270]]],"rails":[{"net":"VDD","role":"power","y":40,"x_span":[120,380],"marker_x":250,"taps":[["x1","VDD"],["x3","VDD"]]},{"net":"VSS","role":"ground","y":340,"x_span":[120,380],"marker_x":250,"taps":[["x2","VSS"]]}],"labels":[{"owner":"x1","text":"x1","role":"device","x":115,"y":124,"anchor":"end","bbox":[103,112,115,129]},{"owner":"x2","text":"x2","role":"device","x":115,"y":264,"anchor":"end","bbox":[100,252,115,269]},{"owner":"x3","text":"x3","role":"device","x":350,"y":154,"anchor":"middle","bbox":[343,142,358,159]},{"owner":"port:FREF","text":"FREF","role":"port","x":33,"y":104,"anchor":"end","bbox":[-4,92,33,109]},{"owner":"port:FDIV","text":"FDIV","role":"port","x":33,"y":244,"anchor":"end","bbox":[0,232,33,249]},{"owner":"port:UP","text":"UP","role":"port","x":250,"y":156,"anchor":"middle","bbox":[241,144,260,161]},{"owner":"port:DN","text":"DN","role":"port","x":437,"y":254,"anchor":"start","bbox":[437,242,456,259]},{"owner":"stub:0","text":"net2","role":"net","x":225,"y":274,"anchor":"start","bbox":[225,262,252,279]},{"owner":"rail:0","text":"VDD","role":"power","x":388,"y":44,"anchor":"start","bbox":[388,32,412,49]},{"owner":"marker:0","text":"VDD","role":"power","x":140,"y":76,"anchor":"middle","bbox":[128,64,152,81]},{"owner":"marker:1","text":"VDD","role":"power","x":140,"y":216,"anchor":"middle","bbox":[128,204,152,221]},{"owner":"marker:2","text":"VDD","role":"power","x":180,"y":224,"anchor":"start","bbox":[180,212,204,229]}],"implicit_ties":[],"viewbox":[0,0,0,0],"markers":[{"net":"VDD","role":"power","anchor":[150,90],"tip":[140,90]},{"net":"VDD","role":"power","anchor":[150,230],"tip":[140,230]},{"net":"VDD","role":"power","anchor":[170,230],"tip":[170,220]},{"net":"VSS","role":"ground","anchor":[160,150],"tip":[160,160]},{"net":"VSS","role":"ground","anchor":[340,220],"tip":[340,230]}],"route_labels":[],"stub_port_circles":[false]}
+{
+  "module_name": "PHASE_FREQ_DET",
+  "grid_step": 10,
+  "geometry_plan_version": 2,
+  "elements": [
+    {
+      "ref": "FREF",
+      "kind": "port",
+      "x": 40,
+      "y": 100,
+      "orient": "R0",
+      "pins": [
+        [
+          "P",
+          [
+            40,
+            100
+          ]
+        ]
+      ],
+      "keepout": [
+        34,
+        94,
+        46,
+        106
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "FDIV",
+      "kind": "port",
+      "x": 40,
+      "y": 240,
+      "orient": "R0",
+      "pins": [
+        [
+          "P",
+          [
+            40,
+            240
+          ]
+        ]
+      ],
+      "keepout": [
+        34,
+        234,
+        46,
+        246
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "x1",
+      "kind": "subckt",
+      "x": 160,
+      "y": 120,
+      "orient": "R0",
+      "pins": [
+        [
+          "CLK",
+          [
+            120,
+            110
+          ]
+        ],
+        [
+          "RESET_B",
+          [
+            120,
+            130
+          ]
+        ],
+        [
+          "Q",
+          [
+            200,
+            110
+          ]
+        ],
+        [
+          "Q_N",
+          [
+            200,
+            130
+          ]
+        ],
+        [
+          "D",
+          [
+            150,
+            90
+          ]
+        ],
+        [
+          "VDD",
+          [
+            170,
+            90
+          ]
+        ],
+        [
+          "VSS",
+          [
+            160,
+            150
+          ]
+        ]
+      ],
+      "keepout": [
+        120,
+        90,
+        200,
+        150
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": true,
+      "module_name": "sg13g2_dfrbp_2",
+      "pin_sides": [
+        [
+          "CLK",
+          "left"
+        ],
+        [
+          "RESET_B",
+          "left"
+        ],
+        [
+          "Q",
+          "right"
+        ],
+        [
+          "Q_N",
+          "right"
+        ],
+        [
+          "D",
+          "top"
+        ],
+        [
+          "VDD",
+          "top"
+        ],
+        [
+          "VSS",
+          "bottom"
+        ]
+      ],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "x2",
+      "kind": "subckt",
+      "x": 160,
+      "y": 260,
+      "orient": "R0",
+      "pins": [
+        [
+          "CLK",
+          [
+            120,
+            250
+          ]
+        ],
+        [
+          "RESET_B",
+          [
+            120,
+            270
+          ]
+        ],
+        [
+          "Q",
+          [
+            200,
+            250
+          ]
+        ],
+        [
+          "Q_N",
+          [
+            200,
+            270
+          ]
+        ],
+        [
+          "D",
+          [
+            150,
+            230
+          ]
+        ],
+        [
+          "VDD",
+          [
+            170,
+            230
+          ]
+        ],
+        [
+          "VSS",
+          [
+            160,
+            290
+          ]
+        ]
+      ],
+      "keepout": [
+        120,
+        230,
+        200,
+        290
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": true,
+      "module_name": "sg13g2_dfrbp_2",
+      "pin_sides": [
+        [
+          "CLK",
+          "left"
+        ],
+        [
+          "RESET_B",
+          "left"
+        ],
+        [
+          "Q",
+          "right"
+        ],
+        [
+          "Q_N",
+          "right"
+        ],
+        [
+          "D",
+          "top"
+        ],
+        [
+          "VDD",
+          "top"
+        ],
+        [
+          "VSS",
+          "bottom"
+        ]
+      ],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "x3",
+      "kind": "subckt",
+      "x": 340,
+      "y": 190,
+      "orient": "R0",
+      "pins": [
+        [
+          "A",
+          [
+            300,
+            180
+          ]
+        ],
+        [
+          "B",
+          [
+            300,
+            200
+          ]
+        ],
+        [
+          "Y",
+          [
+            380,
+            190
+          ]
+        ],
+        [
+          "VDD",
+          [
+            340,
+            160
+          ]
+        ],
+        [
+          "VSS",
+          [
+            340,
+            220
+          ]
+        ]
+      ],
+      "keepout": [
+        300,
+        160,
+        380,
+        220
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": true,
+      "module_name": "sg13g2_nand2_2",
+      "pin_sides": [
+        [
+          "A",
+          "left"
+        ],
+        [
+          "B",
+          "left"
+        ],
+        [
+          "Y",
+          "right"
+        ],
+        [
+          "VDD",
+          "top"
+        ],
+        [
+          "VSS",
+          "bottom"
+        ]
+      ],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "UP",
+      "kind": "port",
+      "x": 250,
+      "y": 130,
+      "orient": "MY",
+      "pins": [
+        [
+          "P",
+          [
+            250,
+            130
+          ]
+        ]
+      ],
+      "keepout": [
+        244,
+        124,
+        256,
+        136
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "DN",
+      "kind": "port",
+      "x": 430,
+      "y": 250,
+      "orient": "MY",
+      "pins": [
+        [
+          "P",
+          [
+            430,
+            250
+          ]
+        ]
+      ],
+      "keepout": [
+        424,
+        244,
+        436,
+        256
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    }
+  ],
+  "wires": [
+    [
+      "DN",
+      [
+        [
+          200,
+          250,
+          270,
+          250
+        ],
+        [
+          270,
+          250,
+          270,
+          200
+        ],
+        [
+          270,
+          200,
+          300,
+          200
+        ],
+        [
+          270,
+          250,
+          430,
+          250
+        ]
+      ]
+    ],
+    [
+      "FDIV",
+      [
+        [
+          40,
+          240,
+          120,
+          240
+        ],
+        [
+          120,
+          240,
+          120,
+          250
+        ]
+      ]
+    ],
+    [
+      "FREF",
+      [
+        [
+          40,
+          100,
+          120,
+          100
+        ],
+        [
+          120,
+          100,
+          120,
+          110
+        ]
+      ]
+    ],
+    [
+      "UP",
+      [
+        [
+          200,
+          130,
+          250,
+          130
+        ]
+      ]
+    ],
+    [
+      "VDD",
+      [
+        [
+          120,
+          40,
+          380,
+          40
+        ],
+        [
+          170,
+          90,
+          170,
+          40
+        ],
+        [
+          340,
+          160,
+          340,
+          40
+        ]
+      ]
+    ],
+    [
+      "VSS",
+      [
+        [
+          120,
+          340,
+          380,
+          340
+        ],
+        [
+          160,
+          290,
+          160,
+          340
+        ]
+      ]
+    ],
+    [
+      "nRST",
+      [
+        [
+          380,
+          190,
+          410,
+          190
+        ],
+        [
+          410,
+          190,
+          410,
+          320
+        ],
+        [
+          410,
+          320,
+          90,
+          320
+        ],
+        [
+          90,
+          320,
+          90,
+          140
+        ],
+        [
+          90,
+          140,
+          120,
+          140
+        ],
+        [
+          120,
+          140,
+          120,
+          130
+        ],
+        [
+          90,
+          280,
+          120,
+          280
+        ],
+        [
+          120,
+          280,
+          120,
+          270
+        ]
+      ]
+    ],
+    [
+      "net1",
+      [
+        [
+          200,
+          110,
+          270,
+          110
+        ],
+        [
+          270,
+          110,
+          270,
+          180
+        ],
+        [
+          270,
+          180,
+          300,
+          180
+        ]
+      ]
+    ]
+  ],
+  "junctions": [
+    [
+      "DN",
+      [
+        270,
+        250
+      ]
+    ],
+    [
+      "VDD",
+      [
+        170,
+        40
+      ]
+    ],
+    [
+      "VDD",
+      [
+        340,
+        40
+      ]
+    ],
+    [
+      "VSS",
+      [
+        160,
+        340
+      ]
+    ],
+    [
+      "nRST",
+      [
+        90,
+        280
+      ]
+    ]
+  ],
+  "stubs": [
+    [
+      "net2",
+      [
+        200,
+        270
+      ],
+      [
+        220,
+        270
+      ]
+    ]
+  ],
+  "rails": [
+    {
+      "net": "VDD",
+      "role": "power",
+      "y": 40,
+      "x_span": [
+        120,
+        380
+      ],
+      "marker_x": 250,
+      "taps": [
+        [
+          "x1",
+          "VDD"
+        ],
+        [
+          "x3",
+          "VDD"
+        ]
+      ]
+    },
+    {
+      "net": "VSS",
+      "role": "ground",
+      "y": 340,
+      "x_span": [
+        120,
+        380
+      ],
+      "marker_x": 250,
+      "taps": [
+        [
+          "x2",
+          "VSS"
+        ]
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "owner": "x1",
+      "text": "x1",
+      "role": "device",
+      "x": 115,
+      "y": 124,
+      "anchor": "end",
+      "bbox": [
+        103,
+        112,
+        115,
+        129
+      ]
+    },
+    {
+      "owner": "x2",
+      "text": "x2",
+      "role": "device",
+      "x": 115,
+      "y": 264,
+      "anchor": "end",
+      "bbox": [
+        100,
+        252,
+        115,
+        269
+      ]
+    },
+    {
+      "owner": "x3",
+      "text": "x3",
+      "role": "device",
+      "x": 350,
+      "y": 154,
+      "anchor": "middle",
+      "bbox": [
+        343,
+        142,
+        358,
+        159
+      ]
+    },
+    {
+      "owner": "port:FREF",
+      "text": "FREF",
+      "role": "port",
+      "x": 33,
+      "y": 104,
+      "anchor": "end",
+      "bbox": [
+        -4,
+        92,
+        33,
+        109
+      ]
+    },
+    {
+      "owner": "port:FDIV",
+      "text": "FDIV",
+      "role": "port",
+      "x": 33,
+      "y": 244,
+      "anchor": "end",
+      "bbox": [
+        0,
+        232,
+        33,
+        249
+      ]
+    },
+    {
+      "owner": "port:UP",
+      "text": "UP",
+      "role": "port",
+      "x": 250,
+      "y": 156,
+      "anchor": "middle",
+      "bbox": [
+        241,
+        144,
+        260,
+        161
+      ]
+    },
+    {
+      "owner": "port:DN",
+      "text": "DN",
+      "role": "port",
+      "x": 437,
+      "y": 254,
+      "anchor": "start",
+      "bbox": [
+        437,
+        242,
+        456,
+        259
+      ]
+    },
+    {
+      "owner": "stub:0",
+      "text": "net2",
+      "role": "net",
+      "x": 225,
+      "y": 274,
+      "anchor": "start",
+      "bbox": [
+        225,
+        262,
+        252,
+        279
+      ]
+    },
+    {
+      "owner": "rail:0",
+      "text": "VDD",
+      "role": "power",
+      "x": 388,
+      "y": 44,
+      "anchor": "start",
+      "bbox": [
+        388,
+        32,
+        412,
+        49
+      ]
+    },
+    {
+      "owner": "marker:0",
+      "text": "VDD",
+      "role": "power",
+      "x": 140,
+      "y": 76,
+      "anchor": "middle",
+      "bbox": [
+        128,
+        64,
+        152,
+        81
+      ]
+    },
+    {
+      "owner": "marker:1",
+      "text": "VDD",
+      "role": "power",
+      "x": 140,
+      "y": 216,
+      "anchor": "middle",
+      "bbox": [
+        128,
+        204,
+        152,
+        221
+      ]
+    },
+    {
+      "owner": "marker:2",
+      "text": "VDD",
+      "role": "power",
+      "x": 180,
+      "y": 224,
+      "anchor": "start",
+      "bbox": [
+        180,
+        212,
+        204,
+        229
+      ]
+    }
+  ],
+  "implicit_ties": [],
+  "viewbox": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "markers": [
+    {
+      "net": "VDD",
+      "role": "power",
+      "anchor": [
+        150,
+        90
+      ],
+      "tip": [
+        140,
+        90
+      ]
+    },
+    {
+      "net": "VDD",
+      "role": "power",
+      "anchor": [
+        150,
+        230
+      ],
+      "tip": [
+        140,
+        230
+      ]
+    },
+    {
+      "net": "VDD",
+      "role": "power",
+      "anchor": [
+        170,
+        230
+      ],
+      "tip": [
+        170,
+        220
+      ]
+    },
+    {
+      "net": "VSS",
+      "role": "ground",
+      "anchor": [
+        160,
+        150
+      ],
+      "tip": [
+        160,
+        160
+      ]
+    },
+    {
+      "net": "VSS",
+      "role": "ground",
+      "anchor": [
+        340,
+        220
+      ],
+      "tip": [
+        340,
+        230
+      ]
+    }
+  ],
+  "route_labels": [],
+  "stub_port_circles": [
+    false
+  ]
+}

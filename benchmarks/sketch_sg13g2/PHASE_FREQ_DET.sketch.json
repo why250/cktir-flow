@@ -1,0 +1,388 @@
+{
+  "module_name": "PHASE_FREQ_DET",
+  "branches": [],
+  "mirrors": [],
+  "places": [
+    {
+      "ref": "FREF",
+      "orient": "R0",
+      "at": [
+        40,
+        100
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "FDIV",
+      "orient": "R0",
+      "at": [
+        40,
+        240
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "x1",
+      "orient": "R0",
+      "at": [
+        160,
+        120
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "x2",
+      "orient": "R0",
+      "at": [
+        160,
+        260
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "x3",
+      "orient": "R0",
+      "at": [
+        340,
+        190
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "UP",
+      "orient": "MY",
+      "at": [
+        250,
+        130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "DN",
+      "orient": "MY",
+      "at": [
+        430,
+        250
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    }
+  ],
+  "rails": [
+    {
+      "net": "VDD",
+      "role": "power",
+      "y": 40,
+      "x_span": [
+        120,
+        380
+      ],
+      "marker_x": 250,
+      "taps": [
+        [
+          "x1",
+          "VDD"
+        ],
+        [
+          "x3",
+          "VDD"
+        ]
+      ]
+    },
+    {
+      "net": "VSS",
+      "role": "ground",
+      "y": 340,
+      "x_span": [
+        120,
+        380
+      ],
+      "marker_x": 250,
+      "taps": [
+        [
+          "x2",
+          "VSS"
+        ]
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "net": "FREF",
+      "kind": "direct",
+      "a": [
+        "FREF",
+        "P"
+      ],
+      "b": [
+        "x1",
+        "CLK"
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "FDIV",
+      "kind": "direct",
+      "a": [
+        "FDIV",
+        "P"
+      ],
+      "b": [
+        "x2",
+        "CLK"
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "UP",
+      "kind": "direct",
+      "a": [
+        "x1",
+        "Q_N"
+      ],
+      "b": [
+        "UP",
+        "P"
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "net1",
+      "kind": "ortho",
+      "a": [
+        "x1",
+        "Q"
+      ],
+      "b": [
+        "x3",
+        "A"
+      ],
+      "via": [
+        [
+          270,
+          110
+        ],
+        [
+          270,
+          180
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "DN",
+      "kind": "ortho",
+      "a": [
+        "x2",
+        "Q"
+      ],
+      "b": [
+        "x3",
+        "B"
+      ],
+      "via": [
+        [
+          270,
+          250
+        ],
+        [
+          270,
+          200
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "DN",
+      "kind": "direct",
+      "a": [
+        270,
+        250
+      ],
+      "b": [
+        "DN",
+        "P"
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "nRST",
+      "kind": "ortho",
+      "a": [
+        "x3",
+        "Y"
+      ],
+      "b": [
+        "x1",
+        "RESET_B"
+      ],
+      "via": [
+        [
+          410,
+          190
+        ],
+        [
+          410,
+          320
+        ],
+        [
+          90,
+          320
+        ],
+        [
+          90,
+          140
+        ]
+      ],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "nRST",
+      "kind": "direct",
+      "a": [
+        90,
+        280
+      ],
+      "b": [
+        "x2",
+        "RESET_B"
+      ],
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    }
+  ],
+  "stubs": [
+    {
+      "ref": "x2",
+      "pin": "Q_N",
+      "net": "net2",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": false
+    }
+  ],
+  "markers": [
+    {
+      "ref": "x1",
+      "pin": "D",
+      "net": "VDD",
+      "role": "power",
+      "direction": "left",
+      "length": 10
+    },
+    {
+      "ref": "x2",
+      "pin": "D",
+      "net": "VDD",
+      "role": "power",
+      "direction": "left",
+      "length": 10
+    },
+    {
+      "ref": "x2",
+      "pin": "VDD",
+      "net": "VDD",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "x1",
+      "pin": "VSS",
+      "net": "VSS",
+      "role": "ground",
+      "direction": "down",
+      "length": 10
+    },
+    {
+      "ref": "x3",
+      "pin": "VSS",
+      "net": "VSS",
+      "role": "ground",
+      "direction": "down",
+      "length": 10
+    }
+  ],
+  "repeats": []
+}
