@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
 from cktir.model import Device, Module, Port
 
 from cktir_flow import FlowConfig, FlowSchematicCompiler
@@ -85,8 +84,10 @@ def test_compiler_auto_and_geometry_use_sketch_dir_for_in_memory_module(tmp_path
     assert set(plan.placements) == {"MP1", "MN1"}
 
 
-def test_explicit_sketch_engine_raises_when_missing_in_sketch_dir(tmp_path: Path) -> None:
+def test_explicit_sketch_engine_falls_back_to_auto_sketch_when_missing_in_sketch_dir(tmp_path: Path) -> None:
     mod = _simple_inv_module("inv_missing")
     compiler = FlowSchematicCompiler(FlowConfig(engine="sketch", sketch_dir=tmp_path))
-    with pytest.raises(FileNotFoundError, match="inv_missing"):
-        compiler.compile(mod)
+    compiled = compiler.compile(mod)
+    assert compiled.solver_used == "sketch"
+    assert compiled.metrics.hard_gates_passed is True
+    assert "connectivity_opens" in compiled.metrics.audited_metrics

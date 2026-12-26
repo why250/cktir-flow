@@ -36,7 +36,7 @@ def test_get_theme_builtin_and_invalid() -> None:
 
 @pytest.mark.parametrize("theme_name", VALID_THEMES)
 def test_all_themes_compile_clean_and_pass_hard_gates(five_t_ota_module: Module, theme_name: str) -> None:
-    compiler = FlowSchematicCompiler(config=FlowConfig(theme=theme_name))
+    compiler = FlowSchematicCompiler(config=FlowConfig(theme=theme_name, engine="p1p7"))
     compiled = compiler.compile(five_t_ota_module)
     assert f'data-theme="{theme_name}"' in compiled.svg
     assert compiled.metrics.hard_gates_passed
@@ -52,8 +52,8 @@ def test_all_themes_compile_clean_and_pass_hard_gates(five_t_ota_module: Module,
 
 
 def test_minimal_frame_omits_header_chrome_and_passes_audits(five_t_ota_module: Module) -> None:
-    normal = FlowSchematicCompiler(config=FlowConfig(theme="paper", minimal_frame=False)).compile(five_t_ota_module)
-    minimal = FlowSchematicCompiler(config=FlowConfig(theme="paper", minimal_frame=True)).compile(five_t_ota_module)
+    normal = FlowSchematicCompiler(config=FlowConfig(theme="paper", minimal_frame=False, engine="p1p7")).compile(five_t_ota_module)
+    minimal = FlowSchematicCompiler(config=FlowConfig(theme="paper", minimal_frame=True, engine="p1p7")).compile(five_t_ota_module)
 
     assert "schematic-header-title" in normal.svg
     assert "schematic-header-subtitle" in normal.svg

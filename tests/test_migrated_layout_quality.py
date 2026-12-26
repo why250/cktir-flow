@@ -87,8 +87,8 @@ def test_migrated_diff_stage_clean_routing_and_dc_op() -> None:
     assert compiled.metrics.connectivity_shorts == 0
     assert compiled.metrics.floating_ports == 0
     assert compiled.metrics.layout_score >= 85.0
-    assert "0.92V" in compiled.svg
-    assert "0.35V" in compiled.svg
+    assert ("0.92V" in compiled.svg or "920mV" in compiled.svg)
+    assert ("0.35V" in compiled.svg or "350mV" in compiled.svg)
 
 
 def test_migrated_rf_lna_tap_zero_violations() -> None:

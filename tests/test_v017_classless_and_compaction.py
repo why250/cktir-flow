@@ -12,7 +12,6 @@ import pytest
 from cktir import load_design
 from cktir.schematic import audit_svg_connectivity, compile_schematic
 
-from cktir_flow import FlowConfig, FlowSchematicCompiler
 from cktir_flow.layer_d import (
     DEFAULT_CALIBRATION_WEIGHTS,
     LayoutFeatureVector,
@@ -173,7 +172,10 @@ def test_pr2_pr3_opamp_cascode_sar_and_preamplifier_gates(cktir_benchmarks_dir: 
 
     # 1. opamp_cascode: 0 dup adjacent pills, xing <= 10, 0 text overlaps, right-side OUT
     mod_op = load_design(cktir_benchmarks_dir / "external_pdk/testbenches/opamp_cascode.ckt.json").root
-    res_op = compile_schematic(mod_op, compiler="flow", solver="flow")
+    from cktir_flow.compiler import FlowSchematicCompiler
+    from cktir_flow.config import FlowConfig
+    p1p7 = FlowSchematicCompiler(FlowConfig(engine="p1p7"))
+    res_op = p1p7.compile(mod_op, solver="flow")
     assert res_op.metrics.hard_gates_passed
     assert audit_wire_wire_crossings(res_op.svg) <= 10
     assert audit_svg_text_overlaps(res_op.svg) == 0
@@ -181,7 +183,7 @@ def test_pr2_pr3_opamp_cascode_sar_and_preamplifier_gates(cktir_benchmarks_dir: 
 
     # 2. sar_logic_8b: 0 opens/shorts, <= 5 crossings, 0 text overlaps, plus opt-out threshold=0.0
     mod_sl = load_design(cktir_benchmarks_dir / "sar_adc/sar_logic_8b.ckt.json").root
-    res_sl = compile_schematic(mod_sl, compiler="flow", solver="flow")
+    res_sl = p1p7.compile(mod_sl, solver="flow")
     conn_sl = audit_svg_connectivity(res_sl, mod_sl)
     assert res_sl.metrics.hard_gates_passed
     assert len(conn_sl.opens) == 0 and len(conn_sl.shorts) == 0
@@ -196,7 +198,7 @@ def test_pr2_pr3_opamp_cascode_sar_and_preamplifier_gates(cktir_benchmarks_dir: 
 
     # 3. sar_adc_top: river-routed bus corridor cuts crossings <= 80 with stub <= 2
     mod_top = load_design(cktir_benchmarks_dir / "sar_adc/sar_adc_top.ckt.json").root
-    res_top = compile_schematic(mod_top, compiler="flow", solver="flow")
+    res_top = p1p7.compile(mod_top, solver="flow")
     assert res_top.metrics.hard_gates_passed
     assert audit_wire_wire_crossings(res_top.svg) <= 80
     assert res_top.metrics.distant_net_stubs <= 2

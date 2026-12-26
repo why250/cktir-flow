@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from cktir_flow.compiler import FlowSchematicCompiler
+from cktir_flow.config import FlowConfig
 from cktir_flow.layer_d import (
     DefectVector,
     HardGateViolations,
@@ -303,7 +305,6 @@ def test_q3_three_key_fixtures_have_zero_header_and_instance_name_crossings(
         pytest.skip("cktir benchmarks directory not available in environment")
 
     from cktir import load_design
-    from cktir.schematic import compile_schematic
 
     from cktir_flow.layer_d import audit_text_crossings
 
@@ -315,7 +316,7 @@ def test_q3_three_key_fixtures_have_zero_header_and_instance_name_crossings(
     ):
         mod = load_design(cktir_benchmarks_dir / rel).root
         for dc in (None, sample_dc):
-            comp = compile_schematic(mod, compiler="flow", solver="flow", dc_op=dc)
+            comp = FlowSchematicCompiler(FlowConfig(engine="p1p7")).compile(mod, solver="flow", dc_op=dc)
             assert 'class="schematic-header-title"' in comp.svg
             assert 'class="schematic-header-subtitle"' in comp.svg
             assert 'class="schematic-header-meta"' in comp.svg
@@ -535,18 +536,10 @@ def test_scorer_v2_separates_clean_textbook_from_severely_flawed_benchmarks(
     if cktir_benchmarks_dir is None:
         pytest.skip("cktir benchmarks directory not available in environment")
     from cktir import load_design
-    from cktir.schematic import compile_schematic
 
-    clean_res = compile_schematic(
-        load_design(cktir_benchmarks_dir / "analog_ip/01_five_t_ota.ckt.json").root,
-        compiler="flow",
-        solver="flow",
-    )
-    ugly_res = compile_schematic(
-        load_design(cktir_benchmarks_dir / "sar_adc/sar_seq_stage.ckt.json").root,
-        compiler="flow",
-        solver="flow",
-    )
+    p1p7 = FlowSchematicCompiler(FlowConfig(engine="p1p7"))
+    clean_res = p1p7.compile(load_design(cktir_benchmarks_dir / "analog_ip/01_five_t_ota.ckt.json").root, solver="flow")
+    ugly_res = p1p7.compile(load_design(cktir_benchmarks_dir / "sar_adc/sar_seq_stage.ckt.json").root, solver="flow")
     assert clean_res.metrics.hard_gates_passed
     assert ugly_res.metrics.hard_gates_passed
     assert clean_res.metrics.layout_score >= 93.0

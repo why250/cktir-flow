@@ -8,6 +8,7 @@ from cktir.model import Device, Module, Port
 from cktir.schematic import audit_svg_connectivity, compile_schematic
 
 from cktir_flow import FlowSchematicCompiler
+from cktir_flow.config import FlowConfig
 from cktir_flow.layer_d import audit_svg_viewbox_clipping, audit_vdd_label_crossings
 
 
@@ -95,7 +96,7 @@ def test_zero_viewbox_clipping_across_available_benchmarks(cktir_benchmarks_dir:
 
 def test_p7_three_tier_dc_op_overlay_and_callout_box() -> None:
     from cktir.model import Device, Module, Port
-    from cktir.schematic import audit_svg_connectivity, compile_schematic
+    from cktir.schematic import audit_svg_connectivity
 
     from cktir_flow.layer_d import audit_svg_viewbox_clipping
 
@@ -125,8 +126,9 @@ def test_p7_three_tier_dc_op_overlay_and_callout_box() -> None:
         "V(N3)": 1.15,
         "I(MREF)": 25e-6,
     }
-    res1 = compile_schematic(mod, compiler="flow", dc_op=dc_op)
-    res2 = compile_schematic(mod, compiler="flow", dc_op=dc_op)
+    p1p7 = FlowSchematicCompiler(FlowConfig(engine="p1p7"))
+    res1 = p1p7.compile(mod, dc_op=dc_op)
+    res2 = p1p7.compile(mod, dc_op=dc_op)
     assert res1.svg == res2.svg
     assert 'class="dc-op-annotations"' in res1.svg
     assert "DC Operating Point" in res1.svg

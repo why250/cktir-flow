@@ -109,7 +109,8 @@ def test_topological_tap_dock_and_port_closure() -> None:
     assert tap_refs == frozenset({"RR1", "RR2", "RR3", "RR4"})
     assert tap_ports == frozenset({"SUB!"})
 
-    compiled = FlowSchematicCompiler().compile(mod)
+    from cktir_flow.config import FlowConfig
+    compiled = FlowSchematicCompiler(FlowConfig(engine="p1p7")).compile(mod)
     assert compiled.metrics.hard_gates_passed
     root = ET.fromstring(compiled.svg)
     assert any("tap-dock" in el.attrib.get("class", "") for el in root.iter())

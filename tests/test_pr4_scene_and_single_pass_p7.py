@@ -115,7 +115,7 @@ def test_p7_annotate_builds_and_reflows_svg_once(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(p7_annotate, "_patch_header_score", _spy_patch)
 
     # 1. Standard frame: single _build_svg + single reflow + in-place header score patch
-    res = FlowSchematicCompiler(FlowConfig(theme="classic", minimal_frame=False)).compile(mod, solver="flow")
+    res = FlowSchematicCompiler(FlowConfig(theme="classic", minimal_frame=False, engine="p1p7")).compile(mod, solver="flow")
     assert build_calls == 1
     assert reflow_calls == 1
     assert patch_calls == 1
@@ -123,7 +123,7 @@ def test_p7_annotate_builds_and_reflows_svg_once(monkeypatch: pytest.MonkeyPatch
 
     # 2. Minimal frame: single _build_svg + single reflow + skip header score patch
     build_calls = reflow_calls = patch_calls = 0
-    res_min = FlowSchematicCompiler(FlowConfig(theme="classic", minimal_frame=True)).compile(mod, solver="flow")
+    res_min = FlowSchematicCompiler(FlowConfig(theme="classic", minimal_frame=True, engine="p1p7")).compile(mod, solver="flow")
     assert build_calls == 1
     assert reflow_calls == 1
     assert patch_calls == 0

@@ -8,6 +8,8 @@ import pytest
 from cktir import load_design
 from cktir.schematic import audit_svg_connectivity, compile_schematic
 
+from cktir_flow.compiler import FlowSchematicCompiler
+from cktir_flow.config import FlowConfig
 from cktir_flow.layer_d import audit_page, audit_svg_viewbox_clipping, audit_vdd_label_crossings
 
 
@@ -27,7 +29,7 @@ def test_all_23_benchmarks_pass_hard_gates_and_quality_floors(
         rel = path.relative_to(cktir_benchmarks_dir).as_posix()
         mod = load_design(path).root
 
-        res = compile_schematic(mod, compiler="flow", solver="flow")
+        res = FlowSchematicCompiler(FlowConfig(engine="p1p7")).compile(mod, solver="flow")
         m = res.metrics
         audit = audit_svg_connectivity(res, mod)
         clip = audit_svg_viewbox_clipping(res.svg)

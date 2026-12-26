@@ -182,11 +182,13 @@ def test_sidecar_first_auto_engine_dispatch_cli_and_compiler_geometry_v2(tmp_pat
     with pytest.raises(ValueError, match="PassSnapshot"):
         FlowSchematicCompiler(FlowConfig(engine="sketch")).compile_with_snapshot(mod)
 
-    # --engine sketch with no sidecar exits 2 cleanly
+    # M13: --engine sketch with no sidecar falls back cleanly to packaged 10*Z^2 auto_sketch
     lone_ckt = tmp_path / "lone.ckt.json"
     lone_ckt.write_text(ckt_path.read_text(encoding="utf-8"), encoding="utf-8")
-    assert main(["render", str(lone_ckt), "--engine", "sketch"]) == 2
-    assert "no sibling" in capsys.readouterr().err.lower()
+    lone_svg = tmp_path / "lone_auto.svg"
+    assert main(["render", str(lone_ckt), "--engine", "sketch", "-o", str(lone_svg), "--json"]) == 0
+    lone_meta = json.loads(capsys.readouterr().out)
+    assert lone_meta["solver"] == "sketch" and lone_meta["hard_gates_passed"] is True and lone_svg.is_file()
 
 
 def test_cli_llm_synthesis_and_png_pdf_export(tmp_path: Path, monkeypatch, capsys) -> None:

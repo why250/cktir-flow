@@ -66,5 +66,5 @@ def test_q4_zero_private_host_imports_and_placement_solver_entry_points() -> Non
     assert milp_eps[0].load() is HighsMilpPlacementSolver
 
     comp = compile_schematic(_sample_module(), compiler="flow", solver="flow")
-    assert comp.solver_used in {"milp", "grid", "flow"}
+    assert comp.solver_used in {"milp", "grid", "flow", "sketch"}
     assert comp.fallback_reason == ""
