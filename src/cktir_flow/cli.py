@@ -413,7 +413,7 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         if kind != "geom":
             pvals = {e.ref: v for e in lock.elements if (d := module.devices.get(e.ref)) and (v := _passive_value_text(d))}
             lock = replace(lock, labels=sk.solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(module.ports)))
-        viols, warns = c_viols + sk.audit_sketch_lock(module, lock, check_port_terminals=True), sk.audit_sketch_aesthetics(module, lock)
+        viols, warns = c_viols + sk.audit_sketch_lock(module, lock, check_port_terminals=True, check_signal_continuity=bool(getattr(args, 'strict_continuity', False))), sk.audit_sketch_aesthetics(module, lock)
         t0 = time.perf_counter()
         page = sk.render_sketch_svg(module, lock)
         reload_ms, rep = round((time.perf_counter() - t0) * 1000.0, 2), audit_svg_connectivity(page, module)
@@ -471,6 +471,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--sketch", type=Path, default=None, help="Explicit *.sketch.json spec to compile and audit.")
     p_audit.add_argument("--subckt", default=None, help="Target subcircuit/module name.")
     p_audit.add_argument("--pdk", default=None, choices=["auto", "sky130", "gf180mcu", "ihp_sg13g2"], help="PDK profile for SPICE import.")
+    p_audit.add_argument("--strict-continuity", action="store_true", help="Fail if any 2-4 pin Tier-1 signal net is split across stub-only islands.")
     p_audit.add_argument("--fail-on-warnings", action="store_true", help="Exit 2 if any aesthetic warning is reported.")
     p_audit.add_argument("--json", action="store_true", help="Emit machine-readable single-line JSON audit summary.")
     p_audit.set_defaults(func=_cmd_audit)

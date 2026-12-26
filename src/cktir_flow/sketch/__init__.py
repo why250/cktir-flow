@@ -11,6 +11,7 @@ from .guard import (
     audit_sketch_lock,
     compute_sketch_area_utilization,
     compute_sketch_layout_metrics,
+    find_tier1_signal_stub_abuse,
 )
 from .labels import solve_cohort_labels, split_math_identifier
 from .live_synth import load_sketch_prompt_contract, rasterize_svg, run_headless_llm_synthesis
@@ -54,7 +55,7 @@ __all__ = [
     "SketchSpec", "StubSpec", "StyleProfile", "SymbolGeometry", "apply_label_overrides",
     "audit_sketch_aesthetics", "audit_sketch_lock", "build_auto_sketch_spec", "compile_auto_sketch",
     "compile_sketch", "compute_sketch_area_utilization", "compute_sketch_layout_metrics",
-    "discover_sketch_sidecar", "extract_synthesis_priors", "load_sketch_prompt_contract",
+    "discover_sketch_sidecar", "extract_synthesis_priors", "find_tier1_signal_stub_abuse", "load_sketch_prompt_contract",
     "lock_to_geometry_plan", "patch_sketch_spec", "pin_outward_normal", "rasterize_svg", "render_from_lockfile",
     "render_sketch_svg", "render_symbol_svg", "resolve_style_profile", "resolve_subckt_geometry",
     "resolve_symbol_geometry", "route_bounded_corridor", "run_headless_llm_synthesis", "serve_stdio",

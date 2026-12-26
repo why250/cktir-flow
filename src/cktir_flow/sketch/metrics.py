@@ -7,7 +7,7 @@ from cktir.model import Module
 from cktir.schematic import LayoutMetrics
 
 from ..layer_a.bus import fold_module_arrays
-from .guard import _NON_DEV_KINDS, audit_sketch_lock, compute_sketch_area_utilization
+from .guard import _NON_DEV_KINDS, audit_sketch_lock, compute_sketch_area_utilization, find_tier1_signal_stub_abuse
 from .types import LabelPlacement, Point, SketchGeometryLock
 
 SKETCH_AUDITED_METRICS: tuple[str, ...] = (
@@ -93,6 +93,7 @@ def compute_sketch_layout_metrics(
         area_utilization=area_util,
         aspect_ratio=aspect,
         distant_net_stubs=len(lock.stubs),
+        tier1_distant_stubs=len(find_tier1_signal_stub_abuse(folded, lock)),
         wire_device_crossings=crossings,
         label_collisions=lbl_cols,
         connectivity_opens=opens,

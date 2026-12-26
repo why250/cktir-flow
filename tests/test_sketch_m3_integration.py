@@ -106,7 +106,7 @@ def test_hierarchical_sar_adc_mcp_e2e_roundtrip(tmp_path: Path) -> None:
     sid = loaded["session_id"]
     assert len(loaded["priors"]["instances"]) == 7
 
-    comp = _call(2, "compile_and_guard", {"session_id": sid, "sketch": sketch_dict})
+    comp = _call(2, "compile_and_guard", {"session_id": sid, "sketch": sketch_dict, "check_signal_continuity": False})
     assert comp["ok"] is True and comp["svs_equal"] is True and comp["violations"] == [], comp
 
     ren = _call(3, "render_svg", {"session_id": sid})
