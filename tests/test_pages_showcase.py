@@ -75,27 +75,28 @@ def test_build_pages_showcase_generates_milestone_comparison_homepage(tmp_path: 
 
     assert out_html.exists()
     index_html = (out_dir / "index.html").read_text(encoding="utf-8")
-    assert index_html == out_html.read_text(encoding="utf-8")
-    assert "Milestone v" in index_html
-    assert 'class="eco-bar"' in index_html
-    assert "https://why250.github.io/cktir/" in index_html
-    assert "https://why250.github.io/cktir-eda/" in index_html
-    assert "5T OTA (Current-Mirror Bias)" in index_html
-    assert "Blind Held-Out Aggregate: 1/1 SVS" in index_html
+    golden_html = out_html.read_text(encoding="utf-8")
+    assert "Milestone v" in golden_html
+    assert 'class="eco-bar"' in golden_html
+    assert "https://why250.github.io/cktir/" in golden_html
+    assert "https://why250.github.io/cktir-eda/" in golden_html
+    assert "5T OTA (Current-Mirror Bias)" in golden_html
+    assert "Blind Held-Out Aggregate: 1/1 SVS" in golden_html
     # Strict blind-set isolation: never expose held-out circuit IDs or names in public HTML
-    assert "secret_heldout_xyz" not in index_html
-    assert "Secret Blind Circuit" not in index_html
-    assert "Sync Pan/Zoom" in index_html
-    assert "Split Slider" in index_html
-    assert "CC0-1.0" in index_html
-    assert "golden_vs_flow.html" in index_html
+    assert "secret_heldout_xyz" not in golden_html
+    assert "Secret Blind Circuit" not in golden_html
+    assert "Sync Pan/Zoom" in golden_html
+    assert "Split Slider" in golden_html
+    assert "CC0-1.0" in golden_html
+    assert "golden_vs_flow.html" in golden_html
     for theme in ("classic", "paper", "dark", "xschem"):
-        assert f'"{theme}"' in index_html
-    assert "sketch_showcase.html" in index_html
+        assert f'"{theme}"' in golden_html
+    assert "sketch_showcase.html" in golden_html
 
     sketch_page = out_dir / "sketch_showcase.html"
     assert sketch_page.is_file()
     sketch_html = sketch_page.read_text(encoding="utf-8")
+    assert index_html == sketch_html
     assert "Aesthetic Warnings: 0" in sketch_html
     assert "DC-OP Badges" in sketch_html
     assert "sketchDcOpSvgs" in sketch_html and "dc-op-badges" in sketch_html
@@ -166,7 +167,7 @@ def test_curated_calibration_plans_cover_all_six_and_compile_strictly(tmp_path: 
     )
     out_dir = tmp_path / "_site_5t"
     mod.build_showcase(manifest_path, out_dir, include_heldout_aggregate=False)
-    html_out = (out_dir / "index.html").read_text(encoding="utf-8")
+    html_out = (out_dir / "golden_vs_flow.html").read_text(encoding="utf-8")
     assert '"placementStrategy": "flow_auto"' in html_out
     assert '"semanticReadabilityPassed": true' in html_out
 
