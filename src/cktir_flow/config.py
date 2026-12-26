@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from enum import StrEnum
 
 # Layer A discrete integer lattice unit: Lambda = GRID_UNIT * Z^2
@@ -46,6 +47,7 @@ class FlowConfig:
     signal_stub_span_threshold: float = 520.0
     label_style: str = "compact"
     engine: str = "auto"
+    sketch_dir: str | Path | None = None
     optimize_pin_orientation: bool = True
     candidate_search_k: int = 1
 

@@ -17,16 +17,24 @@ _COMPOUND_SUFFIXES = (".ckt.jsonc", ".ckt.json", ".ckt.yaml", ".ckt.yml")
 _NON_DEV = frozenset({"port", "power", "ground", "vdd", "vss", "gnd"})
 
 
-def discover_sketch_sidecar(source_path: Path | str | None) -> tuple[Literal["geom", "sketch"], Path] | None:
-    """Return ``("geom", <stem>.geom.json)`` or ``("sketch", <stem>.sketch.json)`` if adjacent."""
-    if source_path is None:
-        return None
-    p = Path(source_path)
-    low = p.name.lower()
-    base = next((p.with_name(p.name[: -len(s)]) for s in _COMPOUND_SUFFIXES if low.endswith(s)), p.with_suffix(""))
-    for kind, ext in (("geom", ".geom.json"), ("sketch", ".sketch.json")):
-        if (cand := Path(f"{base}{ext}")).is_file():
-            return (kind, cand)  # type: ignore[return-value]
+def discover_sketch_sidecar(
+    source_path: Path | str | None,
+    *,
+    module_name: str | None = None,
+    sketch_dir: Path | str | None = None,
+) -> tuple[Literal["geom", "sketch"], Path] | None:
+    """Return ``("geom", *.geom.json)`` or ``("sketch", *.sketch.json)`` from sibling or ``sketch_dir``."""
+    bases: list[Path] = []
+    if source_path is not None:
+        p = Path(source_path)
+        low = p.name.lower()
+        bases.append(next((p.with_name(p.name[: -len(s)]) for s in _COMPOUND_SUFFIXES if low.endswith(s)), p.with_suffix("")))
+    if sketch_dir is not None and module_name:
+        bases.append(Path(sketch_dir) / module_name)
+    for base in bases:
+        for kind, ext in (("geom", ".geom.json"), ("sketch", ".sketch.json")):
+            if (cand := Path(f"{base}{ext}")).is_file():
+                return (kind, cand)  # type: ignore[return-value]
     return None
 
 

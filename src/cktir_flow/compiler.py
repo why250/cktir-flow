@@ -314,7 +314,7 @@ class FlowSchematicCompiler:
         from . import sketch as sk
         from .sketch.render_svg import _passive_value_text
 
-        sidecar = sk.discover_sketch_sidecar(getattr(module, "source_path", None))
+        sidecar = sk.discover_sketch_sidecar(getattr(module, "source_path", None), module_name=module.name, sketch_dir=self.config.sketch_dir)
         if sidecar is None:
             if explicit:
                 raise FileNotFoundError(f"No sibling .geom.json or .sketch.json sidecar found for {module.name!r}")
