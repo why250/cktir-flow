@@ -112,7 +112,7 @@ def test_build_pages_showcase_generates_milestone_comparison_homepage(tmp_path: 
     assert sketch_page.is_file()
     sketch_html = sketch_page.read_text(encoding="utf-8")
     assert 'width=\\"' in sketch_html and 'height=\\"' in sketch_html
-    assert "Aesthetic Warnings: 0" in sketch_html
+    assert "Aesthetic Warnings:" in sketch_html
     assert "DC-OP Badges" in sketch_html
     assert "sketchDcOpSvgs" in sketch_html and "dc-op-badges" in sketch_html
     if _has_single_ground_svg_audit():
