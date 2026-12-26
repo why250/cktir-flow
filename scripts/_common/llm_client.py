@@ -4,6 +4,8 @@ from __future__ import annotations
 import base64
 import json
 import os
+import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from typing import Any
@@ -41,14 +43,18 @@ def _resolve_provider(
 
 
 def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeout_s: float) -> dict[str, Any]:
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers=headers,
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-        return dict(json.loads(resp.read().decode("utf-8")))
+    body = json.dumps(payload).encode("utf-8")
+    for attempt in range(5):
+        req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                return dict(json.loads(resp.read().decode("utf-8")))
+        except urllib.error.HTTPError as exc:
+            if exc.code in (429, 500, 502, 503, 504) and attempt < 4:
+                time.sleep(min(60.0, 10.0 * (2**attempt)))
+                continue
+            raise
+    raise RuntimeError("Exhausted retries")
 
 
 def make_multimodal_transport(
@@ -61,6 +67,7 @@ def make_multimodal_transport(
     default_openai_model: str = "gpt-4o",
     temperature: float = 0.0,
     json_mode: bool = True,
+    thinking_level: str | None = None,
     timeout_s: float = 120.0,
     user_agent: str = _DEFAULT_USER_AGENT,
 ) -> Callable[[list[dict[str, Any]]], str]:
@@ -102,12 +109,17 @@ def make_multimodal_transport(
             gen_cfg: dict[str, Any] = {"temperature": temperature}
             if json_mode:
                 gen_cfg["responseMimeType"] = "application/json"
+            t_lvl = (thinking_level or os.environ.get("LLM_THINKING_LEVEL") or "").strip().upper()
+            if t_lvl:
+                gen_cfg["thinkingConfig"] = {"thinkingLevel": t_lvl}
             payload: dict[str, Any] = {"contents": contents, "generationConfig": gen_cfg}
             if sys_parts:
                 payload["systemInstruction"] = {"parts": [{"text": "\n\n".join(sys_parts)}]}
             url = f"{gem_base}/models/{gem_model}:generateContent?key={key}"
             data = _post_json(url, payload, {"Content-Type": "application/json", "User-Agent": user_agent}, timeout_s)
-            return str(data["candidates"][0]["content"]["parts"][0]["text"])
+            parts = data["candidates"][0]["content"]["parts"]
+            non_thought = [str(p["text"]) for p in parts if not p.get("thought") and "text" in p]
+            return "\n".join(non_thought) if non_thought else str(parts[0]["text"])
 
         return _call_gemini
 

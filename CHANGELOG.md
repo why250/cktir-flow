@@ -4,6 +4,16 @@ All notable changes to **cktir-flow** are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **Single-Kernel $10\mathbb{Z}^2$ Cutover & Legacy P1–P7 Retirement (M13–M14, `#215`–`#218`):** Made pure $10\mathbb{Z}^2$ auto-sketch the sole schematic engine, retired legacy P1–P7 solvers, removed `numpy`/`highspy` runtime dependencies (keeping only `cktir>=6.0.0`), and compacted `src/cktir_flow/` to `43` files (`9,542 / 10,000` raw LOC).
+- **Razavi Analog Symbols, `auto_net` Router & Strict Guards (M15, `#219`–`#220`):** Added Razavi $10\mathbb{Z}^2$ symbols (`tcoil`, `cswitch`, `tgate`, `vcvs`, `opamp`, `ota`, `comp`, `gm`, `gm_diff`), multi-pin `auto_net` trunk routing, `TIER1_SIGNAL_STUB_ABUSE` continuity guard, and `TERMINAL_DEPARTURE_VIOLATION` guard.
+- **9-Tool Stateful MCP Workbench & Virtual CMOS Folding (M16, `#221`–`#222`):** Added `inspect_pins` and SVS-verified `fold_virtual_cells` (with analog motif protection), unified `run_agentic_sketch_synthesis` multi-turn repair + monotonic structural VLM polish loop.
+- **M17 Asset Re-Synthesis, Live `analog12plus` Frontier LLM Sign-Off & Pages Refresh (`#223`–`#228`):**
+  - Removed `_PRE_M17_TIER1_STUB_COUNTS` and `TIER1_SIGNAL_STUB_ABUSE` filters; locked `12/12` touchstones & `8/8` core fixtures at `0` violations / `0` aesthetic warnings under `check_signal_continuity=True`.
+  - Re-synthesized all `8/8` SG13G2 modules (including 53-device `BANDGAP_REF`) and all `12/12` SKY130 SerDes 5G modules (with SVS-verified virtual CMOS folding on `pfd_5g_prog_pdk`, `cp_5g_prog_pdk`, `lf_5g_prog_pdk`, dual-rail `VDD`/`VSS` buses, and strict continuity gate `--strict`), committing paired `*.sketch.json` + `*.geom.json` with zero vendored SPICE.
+  - Upgraded `scripts/eval_sketch_live_benchmark.py` to v2 schema (`--suite {core8,analog12plus,all}`, M16 `run_agentic_sketch_synthesis`, `--auto-fold`, `--max-vlm-rounds`, `--strict-continuity`, `tier1_routed_ratio`, `aspect_ratio`, `visual_signoff_pairs`) and refreshed `scripts/build_pages_showcase.py` across all 4 themes with zero CDN links.
+  - Completed live `analog12plus` (`12–53` devices, 9 circuits) frontier LLM/VLM sign-off on `gemini-4-helium` (`thinkingLevel=MEDIUM`, `temperature=0.0`, `auto_fold=True`, `strict_continuity=True`), achieving `8/9` (`88.9%`) post-repair pass rate, `100.0%` aggregate `tier1_routed_ratio`, `0` silent VLM errors, `0` SVS regressions, and `<= 22.70 ms` lockfile replay ([`docs/reports/m17_live_helium_summary.json`](docs/reports/m17_live_helium_summary.json)); added `--thinking-level`, `--workers`, HTTP 429/5xx retry in `scripts/_common/llm_client.py`, and fixed flat `coords` unpacking in `sketch/agent_loop.py`.
+
 ## [0.29.0] - 2026-12-25
 
 ### Added

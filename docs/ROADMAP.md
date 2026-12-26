@@ -3,7 +3,7 @@
 > **Single-page status truth** for humans and agents. Historical plans live in [`docs/plans/archive/`](plans/archive/); active milestone plans live in [`docs/plans/`](plans/).
 
 - **Last updated:** `2026-12-26`
-- **Current `main` baseline:** `cktir-flow` post-M17 Slice 1 (`#224`)
+- **Current `main` baseline:** `cktir-flow` post-M17 Slices 1–3 (`#224`, `#225`, `#227`) & workflow guard (`#226`)
 - **Core footprint:** `43` files, `9,542 / 10,000` raw LOC (`458` headroom; `guard.py` `487/500`, `cli.py` `505/560`)
 - **Runtime dependencies:** `["cktir>=6.0.0"]` only (zero `numpy`, zero `highspy`)
 
@@ -15,9 +15,9 @@ Plan Gate: [`docs/plans/sketch-m17-resynthesis-and-live-llm-signoff-plan.md`](pl
 |---|---|---|---|---|
 | **Wave 0** | Plan Gate (`#223`) | Merged | Lock M17 acceptance criteria, schemas, and asset inventories | `docs/plans/sketch-m17-*.md` |
 | **Wave 1A** | Slice 1 (`#224`) | Merged | Remove `_PRE_M17_TIER1_STUB_COUNTS`; `12/12` touchstones & `8/8` core fixtures on continuous Tier-1 routing | `scripts/eval_sketch_touchstones.py`, `tests/test_sketch_live_benchmark.py`, archive M16 plan |
-| **Wave 1B** | Slice 2 (`G2`) | **Ready (Parallel)** | Re-synthesize `8/8` SG13G2 modules (incl. 53-dev `BANDGAP_REF`) with paired `*.sketch.json` + `*.geom.json` | `benchmarks/sketch_sg13g2/*`, `scripts/_common/sg13g2_sketch_specs.py` |
-| **Wave 1C** | Slice 3 (`G3`) | **Ready (Parallel)** | Re-synthesize `12/12` SKY130 SerDes modules with virtual CMOS folding + strict `--strict` continuity | `benchmarks/sketch_serdes_sky130/*`, `scripts/eval_sketch_serdes_sky130.py`, `tests/test_sketch_serdes_sky130.py` |
-| **Wave 2** | Slice 4 (`G4` + `G5`) | Blocked on Wave 1B/1C | `analog12plus` (`12–53` dev) live frontier LLM/VLM sign-off, zero-CDN Pages refresh, `README`/`CHANGELOG` closure, `cktir-eda` Pages follow-up | `scripts/eval_sketch_live_benchmark.py`, `scripts/build_pages_showcase.py`, `tests/test_sketch_pages_upgrade.py`, `README.md`, `CHANGELOG.md` |
+| **Wave 1B** | Slice 2 (`#225`) | Merged | Re-synthesize `8/8` SG13G2 modules (incl. 53-dev `BANDGAP_REF`) with paired `*.sketch.json` + `*.geom.json` | `benchmarks/sketch_sg13g2/*`, `scripts/_common/sg13g2_sketch_specs.py` |
+| **Wave 1C** | Slice 3 (`#227`) | Merged | Re-synthesize `12/12` SKY130 SerDes modules with virtual CMOS folding + strict `--strict` continuity | `benchmarks/sketch_serdes_sky130/*`, `scripts/eval_sketch_serdes_sky130.py`, `tests/test_sketch_serdes_sky130.py` |
+| **Wave 2** | Slice 4 (`#228`, `G4` + `G5`) | **Ready for Visual Sign-Off** (`gemini-4-helium MEDIUM`: `8/9` / `88.9%` pass, `100%` Tier-1 routed) | `analog12plus` (`12–53` dev) live frontier LLM/VLM sign-off ([`m17_live_helium_summary.json`](reports/m17_live_helium_summary.json)), zero-CDN Pages refresh, `ROADMAP`/`CHANGELOG` closure, `cktir-eda` Pages follow-up | `scripts/eval_sketch_live_benchmark.py`, `scripts/_common/llm_client.py`, `scripts/build_pages_showcase.py`, `docs/reports/m17_live_helium_summary.json`, `docs/ROADMAP.md`, `CHANGELOG.md` |
 
 ## 2. Recent Milestone Summary (`M13`–`M17`)
 
@@ -27,7 +27,7 @@ Plan Gate: [`docs/plans/sketch-m17-resynthesis-and-live-llm-signoff-plan.md`](pl
 | **M14** | `#217` / `#218` | Retired legacy P1–P7 stack, dropped `numpy`/`highspy`, raised host floor to `cktir>=6.0.0` |
 | **M15** | `#219` / `#220` | Razavi $10\mathbb{Z}^2$ analog symbols, `auto_net` trunk router, continuity & departure guards |
 | **M16** | `#221` / `#222` | 9-tool stateful MCP workbench (`inspect_pins`, `fold_virtual_cells`), SVS-verified CMOS folding, unified agent loop & structural VLM rollback |
-| **M17** | `#223`, `#224`, Wave 1B/1C, Wave 2 | Asset re-synthesis (`20` PDK modules), `12–53` device live LLM sign-off, Pages closure |
+| **M17** | `#223`, `#224`, `#225`, `#227`, `#228` | Asset re-synthesis (`20` PDK modules), `12–53` device live LLM sign-off (`8/9` / `88.9%` on `gemini-4-helium MEDIUM`), Pages closure |
 
 ## 3. Cross-Repo Version Alignment
 
