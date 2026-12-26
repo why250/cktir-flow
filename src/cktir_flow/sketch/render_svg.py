@@ -328,7 +328,7 @@ def render_sketch_svg(
             badge_parts.append(f'<g class="dc-op-badge" data-dc-net="{escape(lp.text)}"><rect x="{bx:.1f}" y="{by:.1f}" width="{bw}" height="12" rx="3" fill="{st.badge_bg}" stroke="{st.badge_border}" stroke-width="0.8"/><text x="{bx + bw / 2:.1f}" y="{by + 9.2:.1f}" text-anchor="middle" font-family="{st.font_family}" font-size="8.5" font-weight="700" fill="{st.badge_fg}">{escape(txt)}</text></g>')
     dc_grp = f'<g class="dc-op-badges">{"".join(badge_parts)}</g>' if badge_parts else ""
     svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vx} {vy} {vw} {vh}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{vw}" height="{vh}" viewBox="{vx} {vy} {vw} {vh}">'
         f'<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="{st.bg}"/>'
         f'<g class="wires">{"".join(wire_paths)}{junc_svg}</g>'
         f'{"".join(stub_svg_parts)}{"".join(rail_svg_parts)}{"".join(marker_svg_parts)}'

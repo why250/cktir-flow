@@ -177,8 +177,8 @@ def render_sketch_showcase_html(
   </header>
   <div class="topbar">
     <div class="view-switch" role="navigation" aria-label="Showcase views">
-      <a class="active" href="index.html">10*Z² Sketch</a>
-      <a href="golden_vs_flow.html">Golden Calibration</a>
+      <a href="index.html">Golden Calibration</a>
+      <a class="active" href="sketch_showcase.html">10*Z² Sketch</a>
       <a href="real_world_semantics.html">20-Module Real-World</a>
     </div>
     <div class="chips" id="chips"></div>
@@ -250,6 +250,8 @@ function fitOne(which) {{
   if (r.width <= 0 || r.height <= 0) return;
   const vb = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width > 0
     ? svg.viewBox.baseVal : {{ width: svg.getBBox().width || 600, height: svg.getBBox().height || 400 }};
+  svg.style.width = vb.width + "px";
+  svg.style.height = vb.height + "px";
   const scale = Math.min((r.width - 28) / vb.width, (r.height - 40) / vb.height, 2.5);
   state[which] = {{ scale, tx: (r.width - vb.width * scale) / 2, ty: (r.height - vb.height * scale) / 2 }};
   applyTransform(which);
