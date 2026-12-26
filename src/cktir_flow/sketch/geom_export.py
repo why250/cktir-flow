@@ -62,7 +62,7 @@ def lock_to_geometry_plan(module: Module, lock: SketchGeometryLock) -> ModuleGeo
         [(n, s) for n, segs in lock.wires for s in segs]
         + [(r.net, (r.x_span[0], r.y, r.x_span[1], r.y)) for r in lock.rails]
         + [(n, (a[0], a[1], t[0], t[1])) for n, a, t in lock.stubs]
-        + [(m.net, (m.anchor[0], m.anchor[1], m.tip[0], m.tip[1])) for m in lock.markers]
+        + [(m.net, (m.anchor[0], m.anchor[1], m.tip[0], m.tip[1])) for m in lock.markers if m.role != "no_connect"]
     ):
         p1, p2 = (float(x1), float(y1)), (float(x2), float(y2))
         canon = (p1[0], p1[1], p2[0], p2[1]) if p1 <= p2 else (p2[0], p2[1], p1[0], p1[1])

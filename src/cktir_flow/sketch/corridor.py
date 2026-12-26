@@ -78,6 +78,55 @@ def _compress_path(pts: list[Point]) -> tuple[Segment, ...]:
     return tuple(segs)
 
 
+def is_segment_clear(a: Point, b: Point, obstacles: FrozenObstacles, net: str, endpoints: set[Point]) -> bool:
+    """Return True if orthogonal segment ``a -> b`` avoids keepouts, foreign pins, and foreign overlaps."""
+    if a == b:
+        return True
+    if a[0] != b[0] and a[1] != b[1]:
+        return False
+    x1, y1, x2, y2 = min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
+    for _, kb in obstacles.keepouts:
+        if _step_hits_keepout(a, b, kb, endpoints):
+            return False
+        if (a not in endpoints and _pt_in_box_strict(a[0], a[1], kb)) or (b not in endpoints and _pt_in_box_strict(b[0], b[1], kb)):
+            return False
+    for pnet, pt in obstacles.foreign_pins:
+        if pnet != net and pt not in endpoints and x1 <= pt[0] <= x2 and y1 <= pt[1] <= y2:
+            return False
+    return all(not (wnet != net and _colinear_overlap_foreign(a, b, seg)) for wnet, seg in obstacles.existing_wires)
+
+
+def suggest_clear_via(src: Point, dst: Point, obstacles: FrozenObstacles, net: str) -> Point | None:
+    """Return a clean 10*Z^2 waypoint candidate around obstacles to help recover from CORRIDOR_UNROUTABLE."""
+    endpoints = {src, dst}
+    kx1 = min((b[0] for _, b in obstacles.keepouts), default=min(src[0], dst[0]))
+    ky1 = min((b[1] for _, b in obstacles.keepouts), default=min(src[1], dst[1]))
+    kx2 = max((b[2] for _, b in obstacles.keepouts), default=max(src[0], dst[0]))
+    ky2 = max((b[3] for _, b in obstacles.keepouts), default=max(src[1], dst[1]))
+    top_y = ((ky1 - 20) // GRID_STEP) * GRID_STEP
+    bot_y = ((ky2 + 20 + GRID_STEP - 1) // GRID_STEP) * GRID_STEP
+    left_x = ((kx1 - 20) // GRID_STEP) * GRID_STEP
+    right_x = ((kx2 + 20 + GRID_STEP - 1) // GRID_STEP) * GRID_STEP
+    cands: list[Point] = [
+        (dst[0], src[1]), (src[0], dst[1]),
+        (src[0], top_y), (dst[0], top_y), (src[0], bot_y), (dst[0], bot_y),
+        (left_x, src[1]), (left_x, dst[1]), (right_x, src[1]), (right_x, dst[1]),
+    ]
+    fpins = {pt for pnet, pt in obstacles.foreign_pins if pnet != net and pt not in endpoints}
+    kboxes = [b for _, b in obstacles.keepouts]
+    best: tuple[int, Point] | None = None
+    for pt in cands:
+        if pt in endpoints or pt in fpins or any(_pt_in_box_strict(pt[0], pt[1], kb) for kb in kboxes):
+            continue
+        ok_src = (pt[0] == src[0] or pt[1] == src[1]) and is_segment_clear(src, pt, obstacles, net, endpoints)
+        ok_dst = (pt[0] == dst[0] or pt[1] == dst[1]) and is_segment_clear(pt, dst, obstacles, net, endpoints)
+        if ok_src or ok_dst:
+            score = (0 if (ok_src and ok_dst) else 1000) + abs(pt[0] - src[0]) + abs(pt[1] - src[1]) + abs(pt[0] - dst[0]) + abs(pt[1] - dst[1])
+            if best is None or score < best[0]:
+                best = (score, pt)
+    return best[1] if best is not None else None
+
+
 def route_bounded_corridor(
     src: Point,
     dst: Point,
@@ -87,7 +136,9 @@ def route_bounded_corridor(
     side: str = "auto",
     pad_grids: int = 4,
     max_bends: int = 4,
-    max_expanded_nodes: int = 4000,
+    max_expanded_nodes: int = 12_000,
+    src_normal: Point | None = None,
+    dst_normal: Point | None = None,
 ) -> tuple[Segment, ...] | GuardViolation:
     """Deterministic orthogonal A* on 10*Z^2 strictly inside a bounded envelope.
 
@@ -126,7 +177,6 @@ def route_bounded_corridor(
     foreign_wires = [seg for wnet, seg in obstacles.existing_wires if wnet != net]
     keepout_boxes = [box for _, box in obstacles.keepouts]
 
-    # State: (x, y, dir_idx) where dir_idx: 0=start, 1=horiz, 2=vert
     start_state = (src[0], src[1], 0)
     heap: list[tuple[int, int, int, int, int, int]] = [
         (abs(src[0] - dst[0]) + abs(src[1] - dst[1]), 0, 0, src[0], src[1], 0)
@@ -158,6 +208,11 @@ def route_bounded_corridor(
             if nbends > max_bends:
                 continue
             npt = (nx, ny)
+            ux, uy = dx // GRID_STEP, dy // GRID_STEP
+            if (x, y) == src and src_normal is not None and (ux, uy) == (-src_normal[0], -src_normal[1]):
+                continue
+            if npt == dst and dst_normal is not None and (-ux, -uy) == (-dst_normal[0], -dst_normal[1]):
+                continue
             if npt in foreign_pin_pts:
                 continue
             if any(_pt_in_box_strict(nx, ny, kb) for kb in keepout_boxes) and npt not in endpoints:
@@ -169,7 +224,10 @@ def route_bounded_corridor(
 
             cross_pen = sum(120 for fw in foreign_wires if _ortho_crossing((x, y), npt, fw))
             adj_pen = 4 if any(_adjacent_parallel_foreign((x, y), npt, fw) for fw in foreign_wires) else 0
-            ng = g + GRID_STEP + (5 if nbends > bends else 0) + cross_pen + adj_pen
+            dep_pen = 0
+            if (x, y) == src and src_normal is not None and (ux, uy) != src_normal:
+                dep_pen += 6
+            ng = g + GRID_STEP + (5 if nbends > bends else 0) + cross_pen + adj_pen + dep_pen
             nst = (nx, ny, nd)
             if (ng, nbends) < best_cost.get(nst, (10**9, 10**9)):
                 best_cost[nst] = (ng, nbends)
@@ -177,9 +235,15 @@ def route_bounded_corridor(
                 h = abs(nx - dst[0]) + abs(ny - dst[1])
                 heapq.heappush(heap, (ng + h, nbends, ng, nx, ny, nd))
 
+    via = suggest_clear_via(src, dst, obstacles, net)
+    hint = (
+        f"Try ortho via=[[{via[0]}, {via[1]}]] or increase pad_grids/max_bends"
+        if via is not None
+        else f"Increase pad_grids/max_bends, pick an outer perimeter side, or widen spacing for '{net}'"
+    )
     return GuardViolation(
         code="CORRIDOR_UNROUTABLE",
         message=f"No bounded corridor for net '{net}' from {src} to {dst} within pad_grids={pad_grids}, max_bends={max_bends}",
         coords=(*src, *dst),
-        hint=f"Increase pad_grids/max_bends, pick an outer perimeter side, or convert '{net}' to a net-stub",
+        hint=hint,
     )

@@ -10,11 +10,23 @@ if TYPE_CHECKING:
 
 GRID_STEP: int = 10
 Orient = Literal["R0", "MY", "R90", "R180", "R270", "MX"]
-SymbolHint = Literal["box", "inv", "buf"]
+SymbolHint = Literal["box", "inv", "buf", "opamp", "ota", "comp", "gm", "gm_diff"]
+MarkerRole = Literal["power", "ground", "no_connect"]
 Point = tuple[int, int]
 Segment = tuple[int, int, int, int]
 BBox = tuple[int, int, int, int]
-ViolationCode = Literal["OFF_LATTICE_COORD", "KEEP_OUT_COLLISION", "FOREIGN_BODY_OR_PIN_CROSSING", "UNDECLARED_WIRE_SHORT_OR_TAP", "SVS_NET_DIFF", "CORRIDOR_UNROUTABLE", "SCHEMA_ERROR", "MISSING_PORT_TERMINAL"]
+ViolationCode = Literal[
+    "OFF_LATTICE_COORD",
+    "KEEP_OUT_COLLISION",
+    "FOREIGN_BODY_OR_PIN_CROSSING",
+    "UNDECLARED_WIRE_SHORT_OR_TAP",
+    "SVS_NET_DIFF",
+    "CORRIDOR_UNROUTABLE",
+    "SCHEMA_ERROR",
+    "MISSING_PORT_TERMINAL",
+    "TIER1_SIGNAL_STUB_ABUSE",
+    "TERMINAL_DEPARTURE_VIOLATION",
+]
 
 def _pt(v: Any) -> Point:
     return (int(v[0]), int(v[1]))
@@ -81,19 +93,19 @@ class MarkerSpec:
     ref: str
     pin: str
     net: str
-    role: Literal["power", "ground"]
+    role: MarkerRole
     direction: Literal["up", "down", "left", "right"] = "down"
     length: int = 10
 @dataclass(frozen=True)
 class PlacedMarker:
     net: str
-    role: Literal["power", "ground"]
+    role: MarkerRole
     anchor: Point
     tip: Point
 @dataclass(frozen=True)
 class RouteSpec:
     net: str
-    kind: Literal["direct", "ortho", "trunk", "diode", "corridor"]
+    kind: Literal["direct", "ortho", "trunk", "diode", "corridor", "auto_net"]
     a: tuple[str, str] | Point | None = None
     b: tuple[str, str] | Point | None = None
     via: tuple[Point, ...] = ()

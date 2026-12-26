@@ -5,9 +5,14 @@ from collections import defaultdict
 
 from cktir.model import Module
 from cktir.motifs import classify_rails
+from cktir.schematic.api import classify_visual_nets
 
 from ..layer_a.bus import fold_module_arrays
-from .types import GRID_STEP, BBox, GuardViolation, Point, Segment, SketchGeometryLock
+from .geom_table import pin_outward_normal
+from .types import GRID_STEP, BBox, GuardViolation, PlacedSketchElement, Point, Segment, SketchGeometryLock
+
+_NON_DEV_KINDS = frozenset({"port", "power", "ground", "vdd", "vss", "gnd"})
+_DIR_NAME = {(1, 0): "right", (-1, 0): "left", (0, -1): "up", (0, 1): "down"}
 
 
 def _on_ortho_seg(pt: Point, seg: Segment) -> bool:
@@ -53,8 +58,181 @@ def _touch_endpoint_on_seg(s1: Segment, s2: Segment) -> Point | None:
     return None
 
 
-def audit_sketch_lock(module: Module, lock: SketchGeometryLock, *, check_port_terminals: bool = False) -> tuple[GuardViolation, ...]:
-    """Audit ``lock`` strictly read-only against lattice, keepout, crossing, short, and SVS invariants."""
+def _collect_pin_entries(module: Module, elems: tuple[PlacedSketchElement, ...]) -> tuple[list[tuple[str, str, str, Point]], dict[tuple[str, str], set[Point]]]:
+    pin_entries: list[tuple[str, str, str, Point]] = []
+    elem_net_pts: dict[tuple[str, str], set[Point]] = defaultdict(set)
+    for e in elems:
+        inst = module.instances.get(e.ref) if e.is_instance else None
+        dev = module.devices.get(e.ref) if inst is None else None
+        for pname, pt in e.pins:
+            net = (
+                inst.pin_bindings.get(pname, "") if inst is not None
+                else (dev.pins.get(pname, "") if dev is not None else (e.ref if e.kind.lower() == "port" else ""))
+            )
+            if net:
+                pin_entries.append((e.ref, pname, net, pt))
+                elem_net_pts[(e.ref, net)].add(pt)
+    return pin_entries, elem_net_pts
+
+
+def find_tier1_signal_stub_abuse(module: Module, lock: SketchGeometryLock) -> tuple[GuardViolation, ...]:
+    """Detect 2..4-pin Tier-1 signal nets split across >=2 disconnected real-conductor islands."""
+    folded = fold_module_arrays(module)
+    tier1 = classify_visual_nets(folded).tier1_signal_nets
+    if not tier1:
+        return ()
+    nc_pts = {m.anchor for m in lock.markers if m.role == "no_connect"}
+    pin_entries, _ = _collect_pin_entries(folded, lock.elements)
+    by_net: dict[str, list[tuple[str, str, Point]]] = defaultdict(list)
+    for ref, pname, net, pt in pin_entries:
+        if net in tier1 and pt not in nc_pts:
+            by_net[net].append((ref, pname, pt))
+
+    real_segs: list[Segment] = [s for _, segs in lock.wires for s in segs]
+    real_segs.extend((r.x_span[0], r.y, r.x_span[1], r.y) for r in lock.rails)
+    elem_by_ref = {e.ref: e for e in lock.elements}
+    for r in lock.rails:
+        for tref, tpin in r.taps:
+            if (el := elem_by_ref.get(tref)) is not None and (pt := dict(el.pins).get(tpin)) is not None and pt[1] != r.y:
+                real_segs.append((pt[0], pt[1], pt[0], r.y))
+
+    parent: dict[str, str] = {}
+
+    def _find(x: str) -> str:
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def _union(a: str, b: str) -> None:
+        ra, rb = _find(a), _find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    snodes = [f"s:{i}" for i in range(len(real_segs))]
+    for sn in snodes:
+        _find(sn)
+    sboxes = [(min(s[0], s[2]), min(s[1], s[3]), max(s[0], s[2]), max(s[1], s[3])) for s in real_segs]
+    for i, (s1, (ax1, ay1, ax2, ay2)) in enumerate(zip(real_segs, sboxes, strict=False)):
+        for j in range(i + 1, len(real_segs)):
+            bx1, by1, bx2, by2 = sboxes[j]
+            if ax1 <= bx2 and bx1 <= ax2 and ay1 <= by2 and by1 <= ay2 and _touch_endpoint_on_seg(s1, real_segs[j]) is not None:
+                _union(snodes[i], snodes[j])
+    for _, jpt in lock.junctions:
+        hits = [snodes[i] for i, s in enumerate(real_segs) if _on_ortho_seg(jpt, s)]
+        for h in hits[1:]:
+            _union(hits[0], h)
+
+    stub_nets = {snet for snet, _, _ in lock.stubs}
+    out: list[GuardViolation] = []
+    for net in sorted(by_net):
+        pins = by_net[net]
+        if net not in stub_nets or not (2 <= len(pins) <= 4):
+            continue
+        pnodes: list[str] = []
+        pt_owner: dict[Point, str] = {}
+        for idx, (_ref, _pname, pt) in enumerate(pins):
+            pnode = f"p:{net}:{idx}"
+            _find(pnode)
+            if pt in pt_owner:
+                _union(pnode, pt_owner[pt])
+            else:
+                pt_owner[pt] = pnode
+            for i, s in enumerate(real_segs):
+                if _on_ortho_seg(pt, s):
+                    _union(pnode, snodes[i])
+            pnodes.append(pnode)
+        roots = {_find(pn) for pn in pnodes}
+        if len(roots) >= 2:
+            pin_refs = tuple(f"{r}.{p}" for r, p, _ in pins)
+            taps_hint = [[r, p] for r, p, _ in pins]
+            coords = (*pins[0][2], *pins[-1][2])
+            out.append(GuardViolation(
+                "TIER1_SIGNAL_STUB_ABUSE",
+                f"Tier-1 signal net '{net}' ({len(pins)} pins) is split across {len(roots)} stub-only islands",
+                refs=(net, *pin_refs),
+                coords=coords,
+                hint=f"Replace stubs on '{net}' with RouteSpec(net='{net}', kind='auto_net', taps={taps_hint})",
+            ))
+    return tuple(out)
+
+
+def _incident_dirs_at_point(pt: Point, segs: list[tuple[str, Segment]]) -> list[tuple[str, Point]]:
+    px, py = pt
+    out: list[tuple[str, Point]] = []
+    for net, (x1, y1, x2, y2) in segs:
+        if x1 == x2 and y1 == y2:
+            continue
+        if (x1, y1) == pt:
+            out.append((net, (0 if x2 == x1 else (1 if x2 > x1 else -1), 0 if y2 == y1 else (1 if y2 > y1 else -1))))
+        elif (x2, y2) == pt:
+            out.append((net, (0 if x1 == x2 else (1 if x1 > x2 else -1), 0 if y1 == y2 else (1 if y1 > y2 else -1))))
+        elif y1 == y2 == py and min(x1, x2) < px < max(x1, x2):
+            out.extend(((net, (-1, 0)), (net, (1, 0))))
+        elif x1 == x2 == px and min(y1, y2) < py < max(y1, y2):
+            out.extend(((net, (0, -1)), (net, (0, 1))))
+    return out
+
+
+def _audit_terminal_departures(lock: SketchGeometryLock, all_net_segs: list[tuple[str, Segment]]) -> list[GuardViolation]:
+    """Flag backward lead fold-backs and single-end sideways terminal entries (exempting pass-through trunks)."""
+    segs_by_x: dict[int, list[tuple[str, Segment]]] = defaultdict(list)
+    segs_by_y: dict[int, list[tuple[str, Segment]]] = defaultdict(list)
+    for item in all_net_segs:
+        _, (x1, y1, x2, y2) = item
+        if x1 == x2:
+            segs_by_x[x1].append(item)
+        if y1 == y2:
+            segs_by_y[y1].append(item)
+
+    viols: list[GuardViolation] = []
+    for e in lock.elements:
+        kl = e.kind.lower()
+        is_term = kl in _NON_DEV_KINDS
+        for pname, pt in e.pins:
+            try:
+                nx, ny = pin_outward_normal(e, pname)
+            except (KeyError, ValueError):
+                continue
+            cand = segs_by_x.get(pt[0], []) + segs_by_y.get(pt[1], [])
+            inc = _incident_dirs_at_point(pt, cand)
+            if not inc:
+                continue
+            unique_dirs = {d for _, d in inc}
+            if kl != "port" and (-nx, -ny) in unique_dirs:
+                net = next(n for n, d in inc if d == (-nx, -ny))
+                exp_name = _DIR_NAME.get((nx, ny), str((nx, ny)))
+                viols.append(GuardViolation(
+                    "TERMINAL_DEPARTURE_VIOLATION",
+                    f"Conductor '{net}' departs backward {(-nx, -ny)} from {e.ref}.{pname} (expected outward {(nx, ny)})",
+                    refs=(net, f"{e.ref}.{pname}"),
+                    coords=pt,
+                    hint=f"Exit {e.ref}.{pname} toward '{exp_name}' by >=10 units first, or mirror/rotate {e.ref}",
+                ))
+            elif is_term and len(unique_dirs) == 1:
+                u = next(iter(unique_dirs))
+                if u[0] * nx + u[1] * ny == 0:
+                    net = inc[0][0]
+                    exp_name = _DIR_NAME.get((nx, ny), str((nx, ny)))
+                    viols.append(GuardViolation(
+                        "TERMINAL_DEPARTURE_VIOLATION",
+                        f"Terminal {e.ref} ({e.kind}) entered sideways along {u} instead of outward {(nx, ny)}",
+                        refs=(net, f"{e.ref}.{pname}"),
+                        coords=pt,
+                        hint=f"Connect {e.ref} along '{exp_name}' (or rotate {e.ref} to match conductor axis)",
+                    ))
+    return viols
+
+
+def audit_sketch_lock(
+    module: Module,
+    lock: SketchGeometryLock,
+    *,
+    check_port_terminals: bool = False,
+    check_signal_continuity: bool = False,
+) -> tuple[GuardViolation, ...]:
+    """Audit ``lock`` strictly read-only against lattice, keepout, crossing, short, departure, and SVS invariants."""
     module = fold_module_arrays(module)
     violations: list[GuardViolation] = []
 
@@ -93,27 +271,15 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock, *, check_port_te
                     hint=f"Separate {a.ref} and {b.ref} by at least {ox2 - ox1 + GRID_STEP}x or {oy2 - oy1 + GRID_STEP}y",
                 ))
 
-    # Build pin net map for crossing & SVS checks
-    pin_entries: list[tuple[str, str, str, Point]] = []
-    elem_net_pts: dict[tuple[str, str], set[Point]] = defaultdict(set)
-    for e in elems:
-        inst = module.instances.get(e.ref) if e.is_instance else None
-        dev = module.devices.get(e.ref) if inst is None else None
-        for pname, pt in e.pins:
-            net = (
-                inst.pin_bindings.get(pname, "") if inst is not None
-                else (dev.pins.get(pname, "") if dev is not None else (e.ref if e.kind.lower() == "port" else ""))
-            )
-            if net:
-                pin_entries.append((e.ref, pname, net, pt))
-                elem_net_pts[(e.ref, net)].add(pt)
+    pin_entries, elem_net_pts = _collect_pin_entries(module, elems)
+    nc_pts = {m.anchor for m in lock.markers if m.role == "no_connect"}
 
-    # 3. FOREIGN_BODY_OR_PIN_CROSSING (uniformly across wires, stubs, and marker leads)
+    # 3. FOREIGN_BODY_OR_PIN_CROSSING (uniformly across wires, stubs, and non-no_connect marker leads)
     wire_net_segs: list[tuple[str, Segment]] = [(n, s) for n, segs in lock.wires for s in segs]
     all_net_segs: list[tuple[str, Segment]] = [
         *wire_net_segs,
         *((n, (a[0], a[1], b[0], b[1])) for n, a, b in lock.stubs),
-        *((m.net, (m.anchor[0], m.anchor[1], m.tip[0], m.tip[1])) for m in lock.markers),
+        *((m.net, (m.anchor[0], m.anchor[1], m.tip[0], m.tip[1])) for m in lock.markers if m.role != "no_connect"),
     ]
     pins_by_x: dict[int, list[tuple[str, str, str, Point]]] = defaultdict(list)
     pins_by_y: dict[int, list[tuple[str, str, str, Point]]] = defaultdict(list)
@@ -163,6 +329,10 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock, *, check_port_te
                     hint=f"Separate '{n1}' and '{n2}' onto distinct {GRID_STEP}-grid tracks",
                 ))
 
+    # 4b. TERMINAL_DEPARTURE_VIOLATION (includes rail bars for pass-through context)
+    dep_segs = [*all_net_segs, *((r.net, (r.x_span[0], r.y, r.x_span[1], r.y)) for r in lock.rails)]
+    violations.extend(_audit_terminal_departures(lock, dep_segs))
+
     # 5. SVS_NET_DIFF (Union-Find over segments, stubs, rails, markers, junctions, implicit ties, and pins)
     parent: dict[str, str] = {}
 
@@ -207,6 +377,8 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock, *, check_port_te
             if _on_ortho_seg((r.marker_x, r.y), s):
                 _union(rnode, snodes[i])
     for m in lock.markers:
+        if m.role == "no_connect":
+            continue
         rnode = f"rail:{m.net}"
         _find(rnode)
         for i, s in enumerate(geom_segs):
@@ -215,13 +387,15 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock, *, check_port_te
 
     net_to_pins: dict[str, list[str]] = defaultdict(list)
     for ref, pname, net, pt in pin_entries:
+        if pt in nc_pts:
+            continue
         pnode = f"pin:{ref}.{pname}"
         _find(pnode)
         for i, s in enumerate(geom_segs):
             if _on_ortho_seg(pt, s):
                 _union(pnode, snodes[i])
         for m in lock.markers:
-            if pt == m.anchor:
+            if m.role != "no_connect" and pt == m.anchor:
                 _union(pnode, f"rail:{m.net}")
         net_to_pins[net].append(pnode)
     for ref, pname, net in lock.implicit_ties:
@@ -258,6 +432,9 @@ def audit_sketch_lock(module: Module, lock: SketchGeometryLock, *, check_port_te
                 hint=f"Add StubSpec('{ref_hint}', '{pin_hint}', '{pname}', direction='right') or PlaceSpec('{pname}', ...)",
             ))
 
+    if check_signal_continuity:
+        violations.extend(find_tier1_signal_stub_abuse(module, lock))
+
     return tuple(violations)
 
 
@@ -277,7 +454,7 @@ def compute_sketch_area_utilization(lock: SketchGeometryLock) -> float:
 
 
 def audit_sketch_aesthetics(module: Module, lock: SketchGeometryLock) -> tuple[GuardViolation, ...]:
-    """Read-only, non-blocking aesthetic diagnostics (crowding, dangling ticks, dup ports, ragged GND)."""
+    """Read-only, non-blocking aesthetic diagnostics (crowding, dangling ticks, dup ports, ragged GND, stub abuse)."""
     from .labels import count_label_collisions, solve_cohort_labels
 
     warns: list[GuardViolation] = []
@@ -303,9 +480,8 @@ def audit_sketch_aesthetics(module: Module, lock: SketchGeometryLock) -> tuple[G
     gnd_m = [m for m in lock.markers if m.role == "ground"]
     if len({m.anchor[0] for m in gnd_m}) >= 3 and len({m.anchor[1] for m in gnd_m}) >= 2:
         warns.append(GuardViolation("RAGGED_GROUND_FLOOR", f"{len(gnd_m)} local ground markers span multiple y-levels", refs=tuple(sorted({m.net for m in gnd_m})), hint="Use an aligned bottom VSS RailSpec"))
+    warns.extend(find_tier1_signal_stub_abuse(module, lock))
     return tuple(warns)
 
-
-_NON_DEV_KINDS = frozenset({"port", "power", "ground", "vdd", "vss", "gnd"})
 
 from .metrics import SKETCH_AUDITED_METRICS, compute_sketch_layout_metrics  # noqa: E402, F401

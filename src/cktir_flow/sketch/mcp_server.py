@@ -45,8 +45,8 @@ def _select_module(design: Any, subckt: str | None) -> Module:
 def _tool_defs() -> list[dict[str, Any]]:
     return [
         {"name": "load_circuit", "description": "Load a SPICE or CktIR circuit into a session and return structural priors.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "spice_text": {"type": "string"}, "subckt": {"type": "string"}, "pdk": {"type": "string"}}}},
-        {"name": "compile_and_guard", "description": "Compile a SketchSpec JSON and audit lattice, keepout, crossing, short, port-terminal, SVS, and aesthetic invariants.", "inputSchema": {"type": "object", "required": ["session_id", "sketch"], "properties": {"session_id": {"type": "string"}, "sketch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}}}},
-        {"name": "patch_sketch", "description": "Apply incremental upsert/remove patch onto the current session SketchSpec and re-run hard + aesthetic audits.", "inputSchema": {"type": "object", "required": ["session_id", "patch"], "properties": {"session_id": {"type": "string"}, "patch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}}}},
+        {"name": "compile_and_guard", "description": "Compile a SketchSpec JSON and audit lattice, keepout, crossing, short, port-terminal, SVS, and aesthetic invariants.", "inputSchema": {"type": "object", "required": ["session_id", "sketch"], "properties": {"session_id": {"type": "string"}, "sketch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}, "check_signal_continuity": {"type": "boolean"}}}},
+        {"name": "patch_sketch", "description": "Apply incremental upsert/remove patch onto the current session SketchSpec and re-run hard + aesthetic audits.", "inputSchema": {"type": "object", "required": ["session_id", "patch"], "properties": {"session_id": {"type": "string"}, "patch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}, "check_signal_continuity": {"type": "boolean"}}}},
         {"name": "move_labels", "description": "Apply frozen-topology label overrides with zero wire or device churn.", "inputSchema": {"type": "object", "required": ["session_id", "label_overrides"], "properties": {"session_id": {"type": "string"}, "label_overrides": {"type": "object"}}}},
         {"name": "render_svg", "description": "Render current session lockfile to themed textbook SVG (plus optional PNG/PDF) and run connectivity audit.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "dc_op": {"type": "object"}, "show_values": {"type": "boolean"}, "theme": {"type": "string"}, "png_path": {"type": "string"}, "pdf_path": {"type": "string"}, "scale": {"type": "number"}}}},
         {"name": "save_lockfile", "description": "Save *.geom.json lockfile (and optional themed SVG/HTML/sketch JSON) and verify <20ms reload.", "inputSchema": {"type": "object", "required": ["session_id", "lock_path"], "properties": {"session_id": {"type": "string"}, "lock_path": {"type": "string"}, "svg_path": {"type": "string"}, "html_path": {"type": "string"}, "sketch_path": {"type": "string"}, "theme": {"type": "string"}, "show_values": {"type": "boolean"}, "dc_op": {"type": "object"}}}},
@@ -73,12 +73,12 @@ class SketchMCPServer:
             raise ValueError(f"Unknown session_id: {sid!r}")
         return self._sessions[sid]
 
-    def _compile_session(self, sess: _Session, spec: SketchSpec, check_ports: bool) -> dict[str, Any]:
+    def _compile_session(self, sess: _Session, spec: SketchSpec, check_ports: bool, check_continuity: bool = True) -> dict[str, Any]:
         lock, comp_v = compile_sketch(sess.module, spec)
         pvals = {e.ref: v for e in lock.elements if (d := sess.module.devices.get(e.ref)) and (v := _passive_value_text(d))}
         pnets = frozenset(sess.module.ports)
         lock = replace(lock, labels=solve_cohort_labels(lock, device_values=pvals, port_nets=pnets))
-        viols = (*comp_v, *audit_sketch_lock(sess.module, lock, check_port_terminals=check_ports))
+        viols = (*comp_v, *audit_sketch_lock(sess.module, lock, check_port_terminals=check_ports, check_signal_continuity=check_continuity))
         warns = audit_sketch_aesthetics(sess.module, lock)
         sess.spec, sess.lock = spec, lock
         ll_ov, lw_hit = count_label_collisions(lock, lock.labels, port_nets=pnets)
@@ -122,7 +122,7 @@ class SketchMCPServer:
                 spec = sketch_spec_from_dict(args["sketch"])
             except Exception as exc:
                 return _schema_error_payload(exc)
-            return self._compile_session(sess, spec, bool(args.get("check_port_terminals", True)))
+            return self._compile_session(sess, spec, bool(args.get("check_port_terminals", True)), bool(args.get("check_signal_continuity", True)))
 
         if name == "patch_sketch":
             if sess.spec is None:
@@ -131,7 +131,7 @@ class SketchMCPServer:
                 patched = patch_sketch_spec(sess.spec, args["patch"])
             except Exception as exc:
                 return _schema_error_payload(exc)
-            return self._compile_session(sess, patched, bool(args.get("check_port_terminals", True)))
+            return self._compile_session(sess, patched, bool(args.get("check_port_terminals", True)), bool(args.get("check_signal_continuity", True)))
 
         if sess.lock is None:
             raise ValueError("No compiled lockfile in session; call compile_and_guard first")
