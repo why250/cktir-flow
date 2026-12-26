@@ -7,6 +7,8 @@ on:
       - "scripts/build_pages_showcase.py"
       - "scripts/eval_real_world_semantics.py"
       - "scripts/_common/**"
+      - "benchmarks/sketch_sg13g2/**"
+      - "benchmarks/sketch_serdes_sky130/**"
       - "src/cktir_flow/**"
       - "pyproject.toml"
       - "CHANGELOG.md"
@@ -57,15 +59,19 @@ jobs:
           path: sg13g2-pll
           fetch-depth: 1
 
-      - name: Set up Python 3.11
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
 
       - name: Install cktir-flow and build Milestone Golden vs Flow comparison page
         run: |
-          python3 -m pip install --upgrade pip
-          pip install ./cktir-host .
+          uv pip install --system ./cktir-host .
           PYTHONPATH=. python3 scripts/build_pages_showcase.py \
             --manifest golden-corpus/manifest.json \
             --cktir-repo cktir-host \

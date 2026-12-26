@@ -51,3 +51,27 @@ def test_serdes_sketch_lockfiles_have_real_routed_wires() -> None:
         if len(lock.wires) > 0:
             routed_modules += 1
     assert routed_modules >= 11, f"Expected >= 11 routed SerDes modules, got {routed_modules}"
+
+
+def test_all_committed_benchmark_lockfiles_satisfy_port_departure() -> None:
+    """Guard Pages builds against TERMINAL_DEPARTURE_VIOLATION on committed benchmark lockfiles."""
+    violations: list[str] = []
+    for folder in ("sketch_sg13g2", "sketch_serdes_sky130"):
+        for p in sorted((ROOT / "benchmarks" / folder).glob("*.geom.json")):
+            data = json.loads(p.read_text(encoding="utf-8"))
+            ports = {
+                e["ref"]: (tuple(e["pins"][0][1]), e["orient"])
+                for e in data.get("elements", [])
+                if e.get("kind") == "port" and e.get("pins")
+            }
+            for _net, segs in data.get("wires", []):
+                for x1, y1, x2, y2 in segs:
+                    for pref, (pt, orient) in ports.items():
+                        if (x1, y1) == pt or (x2, y2) == pt:
+                            other = (x2, y2) if (x1, y1) == pt else (x1, y1)
+                            dx, dy = other[0] - pt[0], other[1] - pt[1]
+                            if orient == "R0" and not (dx > 0 and dy == 0):
+                                violations.append(f"{folder}/{p.name}:{pref} R0 entered ({dx},{dy})")
+                            elif orient == "MY" and not (dx < 0 and dy == 0):
+                                violations.append(f"{folder}/{p.name}:{pref} MY entered ({dx},{dy})")
+    assert not violations, f"Port departure violations found: {violations}"

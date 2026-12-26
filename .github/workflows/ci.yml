@@ -21,19 +21,52 @@ jobs:
     outputs:
       code_changed: ${{ steps.final.outputs.code_changed }}
       full_matrix: ${{ steps.final.outputs.full_matrix }}
+      pages_changed: ${{ steps.final.outputs.pages_changed }}
     steps:
-      - name: Detect whether non-doc files changed
-        id: detect
-        if: github.event_name != 'pull_request'
+      - name: Default full matrix for schedule and manual dispatch
+        id: detect_manual
+        if: github.event_name != 'pull_request' && github.event_name != 'push'
         run: |
           echo "code_changed=true" >> "$GITHUB_OUTPUT"
           echo "full_matrix=true" >> "$GITHUB_OUTPUT"
+          echo "pages_changed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout PR diff base
-        if: github.event_name == 'pull_request'
+      - name: Checkout diff base
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Classify changed files on push to main
+        id: detect_push
+        if: github.event_name == 'push'
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            echo "No valid before SHA; defaulting to full matrix."
+            echo "code_changed=true" >> "$GITHUB_OUTPUT"
+            echo "full_matrix=true" >> "$GITHUB_OUTPUT"
+            echo "pages_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$BEFORE_SHA" "$HEAD_SHA")"
+          echo "Changed files on push:"
+          echo "$changed"
+          if echo "$changed" | grep -qvE '(^docs/|\.md$|^LICENSE$|^\.gitignore$)'; then
+            echo "code_changed=true" >> "$GITHUB_OUTPUT"
+            echo "full_matrix=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Docs-only merge to main; skipping heavy push CI."
+            echo "code_changed=false" >> "$GITHUB_OUTPUT"
+            echo "full_matrix=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$changed" | grep -qE '^(scripts/build_pages_showcase\.py|scripts/eval_real_world_semantics\.py|scripts/_common/|benchmarks/sketch_sg13g2/|benchmarks/sketch_serdes_sky130/|src/cktir_flow/sketch/|\.github/workflows/pages\.yml)'; then
+            echo "pages_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pages_changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Classify changed files and CI tier on PR
         id: detect_pr
@@ -56,15 +89,22 @@ jobs:
           else
             echo "full_matrix=false" >> "$GITHUB_OUTPUT"
           fi
+          if echo "$changed" | grep -qE '^(scripts/build_pages_showcase\.py|scripts/eval_real_world_semantics\.py|scripts/_common/|benchmarks/sketch_sg13g2/|benchmarks/sketch_serdes_sky130/|src/cktir_flow/sketch/|\.github/workflows/pages\.yml)'; then
+            echo "pages_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pages_changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Finalize outputs
         id: final
         if: always()
         run: |
-          code_val="${{ steps.detect.outputs.code_changed || steps.detect_pr.outputs.code_changed || 'true' }}"
-          full_val="${{ steps.detect.outputs.full_matrix || steps.detect_pr.outputs.full_matrix || 'false' }}"
+          code_val="${{ steps.detect_manual.outputs.code_changed || steps.detect_push.outputs.code_changed || steps.detect_pr.outputs.code_changed || 'true' }}"
+          full_val="${{ steps.detect_manual.outputs.full_matrix || steps.detect_push.outputs.full_matrix || steps.detect_pr.outputs.full_matrix || 'false' }}"
+          pages_val="${{ steps.detect_manual.outputs.pages_changed || steps.detect_push.outputs.pages_changed || steps.detect_pr.outputs.pages_changed || 'false' }}"
           echo "code_changed=$code_val" >> "$GITHUB_OUTPUT"
           echo "full_matrix=$full_val" >> "$GITHUB_OUTPUT"
+          echo "pages_changed=$pages_val" >> "$GITHUB_OUTPUT"
 
   test:
     name: test (3.12)
@@ -416,3 +456,36 @@ jobs:
             exit 1
           fi
           echo "Verified: cktir==5.6.0 is rejected by cktir-flow==$FLOW_VER due to cktir>=6.0.0"
+
+  pages-smoke:
+    name: pages-smoke (lockfiles & showcase dry-run)
+    needs: changes
+    if: needs.changes.outputs.pages_changed == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout cktir host (main)
+        uses: actions/checkout@v4
+        with:
+          repository: why250/cktir
+          ref: main
+          path: _cktir_host
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install cktir (host) and cktir-flow[dev]
+        run: uv pip install --system -e ./_cktir_host -e ".[dev]"
+
+      - name: Verify Pages showcase tests and lockfile departure guards
+        run: |
+          pytest -q -rs tests/test_pages_showcase.py tests/test_sketch_pages_upgrade.py
