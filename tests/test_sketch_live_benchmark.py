@@ -22,15 +22,6 @@ _REQUIRES_SINGLE_GROUND_AUDIT = pytest.mark.skipif(
     reason="Requires cktir PR #157 (<tspan>, theme-neutral & unmarked single-ground SVG audit)",
 )
 
-# Pre-M17 showcase fixtures retain stub-connected Tier-1 signal nets now honestly surfaced by M15 G3
-# (TIER1_SIGNAL_STUB_ABUSE); M17 will refactor them to continuous auto_net trunks.
-_PRE_M17_TIER1_STUB_COUNTS: dict[str, int] = {
-    "ahuja_ota_24dev": 1,
-    "folded_cascode_ota": 2,
-    "strongarm_comp": 2,
-}
-
-
 @_REQUIRES_SINGLE_GROUND_AUDIT
 def test_fixture_benchmark_passes_all_8_circuits_and_emits_gallery(tmp_path: Path) -> None:
     summary = run_benchmark(mode="fixture", out_dir=tmp_path)
@@ -48,7 +39,7 @@ def test_fixture_benchmark_passes_all_8_circuits_and_emits_gallery(tmp_path: Pat
 
     for r in summary["rows"]:
         assert r["violations"] == 0, r
-        assert r["aesthetic_warnings"] == _PRE_M17_TIER1_STUB_COUNTS.get(r["name"], 0), r
+        assert r["aesthetic_warnings"] == 0, r
         assert r["svg_audit_passed"] is True, r
         assert r["label_label_overlaps"] == 0, r
         if r["devices"] <= 8:
@@ -57,7 +48,11 @@ def test_fixture_benchmark_passes_all_8_circuits_and_emits_gallery(tmp_path: Pat
             assert r["lockfile_rerender_ms"] <= 30.0, r
         assert (tmp_path / f"{r['name']}.geom.json").is_file()
 
-    assert summary["total_crossings"] == 0
+    for r in summary["rows"]:
+        # Continuous cross-coupled latch (strongarm_comp) requires 2 orthogonal crossings; all others stay 0.
+        expected_max_xing = 2 if r["name"] == "strongarm_comp" else 0
+        assert r["crossings"] <= expected_max_xing, r
+    assert summary["total_crossings"] <= 2
     assert summary["total_label_label_overlaps"] == 0
     assert summary["total_label_wire_hits"] == 0
     assert (tmp_path / "benchmark_summary.json").is_file()
@@ -90,8 +85,8 @@ def test_m7_ahuja_dual_rail_parity_port_circles_and_ohm_escaping() -> None:
 
     lock, viols = compile_sketch(mod, spec)
     assert viols == ()
-    assert audit_sketch_lock(mod, lock, check_port_terminals=True) == ()
-    assert [w for w in audit_sketch_aesthetics(mod, lock) if w.code != "TIER1_SIGNAL_STUB_ABUSE"] == []
+    assert audit_sketch_lock(mod, lock, check_port_terminals=True, check_signal_continuity=True) == ()
+    assert audit_sketch_aesthetics(mod, lock) == ()
     rail_nets = {r.net for r in lock.rails}
     assert {"VDD", "VSS"} <= rail_nets
 
@@ -117,5 +112,5 @@ def test_m9_all_12_touchstones_zero_aesthetic_warnings() -> None:
         lock, cv = compile_sketch(mod, spec)
         assert cv == (), name
         lock = replace(lock, labels=solve_cohort_labels(lock, port_nets=frozenset(mod.ports)))
-        assert audit_sketch_lock(mod, lock, check_port_terminals=True) == (), name
-        assert [w for w in audit_sketch_aesthetics(mod, lock) if w.code != "TIER1_SIGNAL_STUB_ABUSE"] == [], name
+        assert audit_sketch_lock(mod, lock, check_port_terminals=True, check_signal_continuity=True) == (), name
+        assert audit_sketch_aesthetics(mod, lock) == (), name
