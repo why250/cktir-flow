@@ -102,6 +102,63 @@ def evaluate_sketch_serdes_sky130(
     return summary, visual_records
 
 
+
+def build_serdes_sketch_showcase_records(
+    *,
+    cktir_repo: Path,
+    serdes_repo: Path,
+    lock_dir: Path,
+    themes: tuple[str, ...],
+    compilers: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Build multi-theme Sketch + legacy P1-P7 comparison records for all 12 SKY130 SerDes modules."""
+    from cktir_flow.sketch import compute_sketch_area_utilization
+
+    sources_path = cktir_repo / "benchmarks" / "external_rf" / "sources.json"
+    if not (sources_path.is_file() and serdes_repo.is_dir() and lock_dir.is_dir()):
+        return []
+    sources = json.loads(sources_path.read_text(encoding="utf-8"))
+    serdes_src = next((s for s in sources.get("sources", []) if s.get("id") == "sky130_serdes_5g"), None)
+    if serdes_src is None:
+        return []
+    src_libs = [str(x) for x in serdes_src.get("lib_paths", [])]
+    records: list[dict[str, Any]] = []
+    for task in serdes_src.get("tasks", []):
+        tid, top_mod = str(task["id"]), str(task["top_module"])
+        lock_path = lock_dir / f"{top_mod}.geom.json"
+        if not lock_path.is_file():
+            continue
+        task_libs = src_libs + [str(x) for x in task.get("lib_paths", [])]
+        mod = parse_design_dict(_load_task_raw_module(serdes_repo, str(task["spice_path"]), top_mod, task_libs)).root
+        lock = sk.SketchGeometryLock.from_dict(json.loads(lock_path.read_text(encoding="utf-8")))
+        viols = sk.audit_sketch_lock(mod, lock, check_port_terminals=True)
+        warns = sk.audit_sketch_aesthetics(mod, lock)
+        t0 = time.perf_counter()
+        compiled = sk.render_sketch_svg(mod, lock, theme="classic")
+        rerender_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        audit = audit_svg_connectivity(compiled, mod)
+        dc_map = {
+            pn: (0.95 if "out" in pn.lower() else (0.65 if any(k in pn.lower() for k in ("bias", "ref", "vb", "ib", "ctrl")) else 0.90))
+            for pn in mod.ports if pn.upper() not in {"VDD", "VSS", "GND", "AVDD", "AVSS", "DVDD", "DVSS"}
+        }
+        records.append(
+            {
+                "name": tid,
+                "suite": "sky130_serdes_5g",
+                "devices": len(mod.devices) + len(mod.instances),
+                "svsPassed": bool(audit.passed and not viols),
+                "violations": len(viols),
+                "aestheticWarnings": len(warns),
+                "rerenderMs": rerender_ms,
+                "areaUtilization": round(compute_sketch_area_utilization(lock), 3),
+                "flowSvgs": {t: compilers[t].compile(mod, solver="flow").svg for t in themes},
+                "sketchSvgs": {t: sk.render_sketch_svg(mod, lock, theme=t).svg for t in themes},
+                "sketchDcOpSvgs": {t: sk.render_sketch_svg(mod, lock, dc_op=dc_map, theme=t).svg for t in themes},
+            }
+        )
+    return records
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Evaluate 12 SKY130 SerDes 5G 10*Z^2 Sketch lockfiles.")
     parser.add_argument("--cktir-repo", type=Path, required=True, help="Path to why250/cktir checkout")

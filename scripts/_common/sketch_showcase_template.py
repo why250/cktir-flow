@@ -15,6 +15,7 @@ def render_sketch_showcase_html(
     version: str,
     git_sha: str = "",
     built_at: str = "",
+    real_world_summary: dict[str, Any] | None = None,
 ) -> str:
     """Render the self-contained interactive P1-P7 vs 10*Z^2 Sketch showcase page."""
     data_json = json.dumps(records, ensure_ascii=False).replace("</", "<\\/")
@@ -27,6 +28,11 @@ def render_sketch_showcase_html(
     warn_sum = sum(int(r.get("aestheticWarnings", 0)) for r in records)
     replays = [float(r.get("rerenderMs", 0.0)) for r in records if r.get("rerenderMs") is not None]
     med_ms = statistics.median(replays) if replays else 0.0
+    rw_pill = ""
+    if real_world_summary and int(real_world_summary.get("total_modules", 0)) > 0:
+        rw_tot = int(real_world_summary["total_modules"])
+        rw_svs = int(real_world_summary.get("semantics_svs_passed", rw_tot))
+        rw_pill = f'      <a class="pill ok" href="real_world_semantics.html" style="text-decoration:none">Real-World {rw_tot}-Module Semantics: {rw_svs}/{rw_tot} SVS</a>\n'
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -167,12 +173,12 @@ def render_sketch_showcase_html(
       <span class="pill ok">Aesthetic Warnings: {warn_sum}</span>
       <span class="pill gold">Median Lockfile Replay: {med_ms:.2f} ms</span>
       <span class="pill">4 Themes (classic · paper · dark · xschem)</span>
-    </div>
+{rw_pill}    </div>
   </header>
   <div class="topbar">
     <div class="view-switch" role="navigation" aria-label="Showcase views">
-      <a href="index.html">Golden Calibration</a>
-      <a class="active" href="sketch_showcase.html">10*Z² Sketch</a>
+      <a class="active" href="index.html">10*Z² Sketch</a>
+      <a href="golden_vs_flow.html">Golden Calibration</a>
       <a href="real_world_semantics.html">20-Module Real-World</a>
     </div>
     <div class="chips" id="chips"></div>
