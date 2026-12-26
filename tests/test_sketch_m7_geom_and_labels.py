@@ -5,7 +5,6 @@ from pathlib import Path
 
 from cktir import parse_design_dict
 
-from cktir_flow.layer_a.primitives import SymbolRender, symbol_center_xy
 from cktir_flow.sketch import (
     BranchSpec,
     PlacedSketchElement,
@@ -78,11 +77,6 @@ def test_label_solver_enforces_breathing_gap_on_mirrored_diff_pair() -> None:
     assert ll_strict == 0
     assert lw_hits == 0
     assert ll_gap == 0
-
-
-def test_symbol_center_xy_matches_bbox_midpoint() -> None:
-    sym = SymbolRender(svg="", pins={}, bbox=(10.0, 20.0, 50.0, 80.0))
-    assert symbol_center_xy(sym) == (30.0, 50.0)
 
 
 def test_m9_multi_theme_style_profiles_and_lockfile_replay(tmp_path: Path) -> None:

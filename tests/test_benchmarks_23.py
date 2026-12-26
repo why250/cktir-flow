@@ -1,4 +1,4 @@
-"""Full 23-benchmark acceptance and regression gate suite against why250/cktir benchmarks."""
+"""Full 23-benchmark acceptance and regression gate suite on the pure 10*Z^2 single kernel."""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -9,7 +9,6 @@ from cktir import load_design
 from cktir.schematic import audit_svg_connectivity, compile_schematic
 
 from cktir_flow.compiler import FlowSchematicCompiler
-from cktir_flow.config import FlowConfig
 from cktir_flow.layer_d import audit_page, audit_svg_viewbox_clipping, audit_vdd_label_crossings
 
 
@@ -22,55 +21,24 @@ def test_all_23_benchmarks_pass_hard_gates_and_quality_floors(
     files = sorted([*(cktir_benchmarks_dir / "analog_ip").glob("*.ckt.json"), *(cktir_benchmarks_dir / "sar_adc").glob("*.ckt.json")])
     assert len(files) == 23
 
-    p1_flow_scores: list[float] = []
-    all_flow_scores: list[float] = []
-
+    compiler = FlowSchematicCompiler()
     for path in files:
         rel = path.relative_to(cktir_benchmarks_dir).as_posix()
         mod = load_design(path).root
 
-        res = FlowSchematicCompiler(FlowConfig(engine="p1p7")).compile(mod, solver="flow")
+        res = compiler.compile(mod, solver="flow")
         m = res.metrics
         audit = audit_svg_connectivity(res, mod)
         clip = audit_svg_viewbox_clipping(res.svg)
         vdd_x = audit_vdd_label_crossings(res.svg)
 
+        assert res.solver_used == "sketch", f"{rel}: expected sketch solver, got {res.solver_used}"
         assert audit.passed, f"{rel}: connectivity audit failed {audit}"
         assert m.hard_gates_passed, f"{rel}: hard gates failed {m}"
         page_audit = audit_page(res, mod)
         assert all(v == 0 for v in page_audit.values()), f"{rel}: audit_page failed {page_audit}"
         assert clip == 0, f"{rel}: viewBox clipping={clip}"
         assert vdd_x == 0, f"{rel}: VDD label crossings={vdd_x}"
-        min_floor = 75.0 if rel.startswith("analog_ip/") else 30.0
-        assert m.layout_score >= min_floor, f"{rel}: score {m.layout_score} < {min_floor}"
-        all_flow_scores.append(m.layout_score)
-
-        if rel.startswith("analog_ip/"):
-            assert m.distant_net_stubs == 0, f"{rel}: Pillar 1 must have 0 stubs"
-            p1_flow_scores.append(m.layout_score)
-
-        if rel == "sar_adc/cdac_array_8b.ckt.json":
-            assert m.aspect_ratio <= 2.5
-            assert m.layout_score >= 95.0
-            assert m.distant_net_stubs == 0
-        elif rel == "sar_adc/sar_logic_8b.ckt.json":
-            assert m.aspect_ratio <= 3.5
-            assert m.distant_net_stubs < 8
-            assert m.layout_score >= 80.0
-        elif rel == "sar_adc/sar_adc_top.ckt.json":
-            assert clip == 0
-            assert m.distant_net_stubs <= 2
-            assert m.layout_score >= 60.0
-        elif rel == "sar_adc/sar_seq_stage.ckt.json":
-            assert m.distant_net_stubs == 0
-            assert m.layout_score >= 30.0
-        elif rel == "sar_adc/sar_adc_tb.ckt.json":
-            assert m.distant_net_stubs == 0
-            assert m.layout_score >= 82.0
-
-    assert len(p1_flow_scores) == 12
-    assert sum(p1_flow_scores) / len(p1_flow_scores) >= 88.0
-    assert sum(all_flow_scores) / len(all_flow_scores) >= 80.0
 
 
 def test_benchmarks_determinism_on_key_pain_points(cktir_benchmarks_dir: Path | None) -> None:

@@ -2,11 +2,21 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from cktir.model import Module
 
 from .config import MILP_NODE_LIMIT
+
+
+@dataclass(frozen=True)
+class SketchPlacementResult:
+    """Compatibility placement result exposing both `placed_devs` and `placements`."""
+
+    placed_devs: dict[str, Any]
+    placements: dict[str, Any]
+    grid_step: float = 10.0
 
 
 class _SketchPlacementShim:
@@ -25,11 +35,13 @@ class _SketchPlacementShim:
         col_map: Mapping[str, int] | None = None,
         quotient_boxes: Sequence[Any] = (),
         enable_general_flow_backbone: bool = True,
-    ) -> Any:
+    ) -> SketchPlacementResult:
         del motifs, boxes, power_rails, ground_rails, col_map, quotient_boxes, enable_general_flow_backbone
         from .compiler import FlowSchematicCompiler
 
-        return FlowSchematicCompiler().compile_geometry(module)
+        plan = FlowSchematicCompiler().compile_geometry(module)
+        devs = {ref: p for ref, p in plan.placements.items() if ref in module.devices}
+        return SketchPlacementResult(placed_devs=devs, placements=dict(plan.placements), grid_step=plan.grid_step)
 
 
 class SimulatedAnnealingPlacementSolver(_SketchPlacementShim):
@@ -47,8 +59,9 @@ class HighsMilpPlacementSolver(_SketchPlacementShim):
 
     name: str = "milp"
 
-    def __init__(self, *, node_limit: int = MILP_NODE_LIMIT) -> None:
+    def __init__(self, *, node_limit: int = MILP_NODE_LIMIT, time_limit_s: float = 1.0) -> None:
         self.node_limit = max(1, int(node_limit))
+        self.time_limit_s = float(time_limit_s)
 
 
-__all__ = ["HighsMilpPlacementSolver", "SimulatedAnnealingPlacementSolver"]
+__all__ = ["HighsMilpPlacementSolver", "SimulatedAnnealingPlacementSolver", "SketchPlacementResult"]

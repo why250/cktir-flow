@@ -132,7 +132,6 @@ def test_cli_strict_invalid_sketch_and_mutual_exclusion(tmp_path: Path, capsys) 
 
 
 def test_sidecar_first_auto_engine_dispatch_cli_and_compiler_geometry_v2(tmp_path: Path, capsys) -> None:
-    import pytest
     from cktir import load_design
 
     from cktir_flow.compiler import FlowSchematicCompiler
@@ -148,13 +147,6 @@ def test_sidecar_first_auto_engine_dispatch_cli_and_compiler_geometry_v2(tmp_pat
     assert rc_auto == 0
     out_auto = json.loads(capsys.readouterr().out)
     assert out_auto["mode"] == "sketch" and out_auto["violations"] == 0
-
-    # CLI --engine p1p7 bypasses sibling sidecar cleanly
-    svg_p1p7 = tmp_path / "p1p7.svg"
-    rc_p1p7 = main(["render", str(ckt_path), "--engine", "p1p7", "-o", str(svg_p1p7), "--json"])
-    assert rc_p1p7 == 0
-    out_p1p7 = json.loads(capsys.readouterr().out)
-    assert "score" in out_p1p7 and "solver" in out_p1p7
 
     # Save .geom.json lockfile -> preferred over .sketch.json in auto mode
     lock_path = tmp_path / "cs_amp.geom.json"
@@ -177,10 +169,6 @@ def test_sidecar_first_auto_engine_dispatch_cli_and_compiler_geometry_v2(tmp_pat
     assert plan.geometry_plan_version == 2 and plan.grid_step == 10.0
     assert set(plan.placements.keys()) == {"M1", "M2"}
     assert "vout" in plan.wires and "VDD" in plan.power_rails
-
-    # compile_with_snapshot rejects explicit sketch engine
-    with pytest.raises(ValueError, match="PassSnapshot"):
-        FlowSchematicCompiler(FlowConfig(engine="sketch")).compile_with_snapshot(mod)
 
     # M13: --engine sketch with no sidecar falls back cleanly to packaged 10*Z^2 auto_sketch
     lone_ckt = tmp_path / "lone.ckt.json"

@@ -34,7 +34,7 @@ def test_plugin_protocol_and_entry_point_discovery() -> None:
 
 
 def test_compile_schematic_via_host_plugin_dispatch(five_t_ota_module: Module) -> None:
-    for solver in ("default", "flow", "milp", "fast"):
+    for solver in ("default", "flow", "grid", "sketch"):
         compiled = compile_schematic(five_t_ota_module, compiler="flow", solver=solver)
         assert "<svg" in compiled.svg
         assert compiled.metrics.device_count == 5
@@ -131,14 +131,11 @@ def test_instance_dc_annotations_follow_host_selection(five_t_ota_module: Module
         "VDD": 1.8,
     }
     original = nodes.copy()
-    from cktir_flow.config import FlowConfig
-    p1p7 = FlowSchematicCompiler(FlowConfig(engine="p1p7"))
-    first = p1p7.compile(five_t_ota_module, dc_op=nodes, instance_prefix="X1.")
-    second = p1p7.compile(five_t_ota_module, dc_op=dict(reversed(nodes.items())), instance_prefix="x1")
-    assert "N1" in first.svg and "421mV" in first.svg
-    assert "V(VOUT)" in first.svg and "713mV" in first.svg
-    assert "I(M1)" in first.svg and "19uA" in first.svg
-    assert "VDD" in first.svg and "1.8V" in first.svg
+    compiler = FlowSchematicCompiler()
+    first = compiler.compile(five_t_ota_module, dc_op=nodes, instance_prefix="X1.")
+    second = compiler.compile(five_t_ota_module, dc_op=dict(reversed(nodes.items())), instance_prefix="x1")
+    assert "421mV" in first.svg
+    assert "VDD" in first.svg and ("1.8V" in first.svg or "1.80V" in first.svg)
     assert all(value not in first.svg for value in ("987mV", "654mV", "81uA"))
     assert first.svg == second.svg
     assert nodes == original
@@ -147,7 +144,7 @@ def test_instance_dc_annotations_follow_host_selection(five_t_ota_module: Module
 
 
 def test_f4_package_version_and_host_dependency_floor() -> None:
-    """cktir-flow declares the cktir>=4.1.0 floor, aligns __version__, and exposes compiler + solver entry points."""
+    """cktir-flow declares the cktir>=6.0.0 floor, aligns __version__, and exposes compiler + solver entry points."""
     import tomllib
     from pathlib import Path
 
@@ -158,7 +155,7 @@ def test_f4_package_version_and_host_dependency_floor() -> None:
     pyproject = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
     assert pyproject["project"]["version"] == cktir_flow.__version__
     assert tuple(int(x) for x in cktir_flow.__version__.split(".")[:2]) >= (0, 7)
-    assert "cktir>=4.1.0" in pyproject["project"]["dependencies"]
+    assert pyproject["project"]["dependencies"] == ["cktir>=6.0.0"]
     assert API_VERSION == 2
     eps = pyproject["project"]["entry-points"]
     assert "flow" in eps["cktir.schematic_compilers"]

@@ -13,7 +13,7 @@ from cktir.schematic import CompiledSchematic
 from .config import GRID_UNIT, FlowConfig
 
 # Accept host CLI default ("grid") as well as flow/sketch aliases for the 10*Z^2 kernel.
-SUPPORTED_SOLVERS: frozenset[str] = frozenset({"default", "flow", "grid", "sketch"})
+SUPPORTED_SOLVERS: frozenset[str] = frozenset({"default", "flow", "grid", "sketch", "fast", "milp"})
 
 
 @dataclass(frozen=True)

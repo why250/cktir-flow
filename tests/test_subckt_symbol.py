@@ -1,17 +1,13 @@
 """Unit tests for the canonical Layer A hierarchical subcircuit symbol engine."""
 from __future__ import annotations
 
-from cktir.model import Instance, Module, Port
-
-from cktir_flow.layer_a.box import build_instance_box
-from cktir_flow.layer_a.primitives import draw_subckt_block
 from cktir_flow.layer_a.subckt_symbol import (
     SubcktPinLayout,
     classify_subckt_pins,
     compute_subckt_geometry,
     detect_subckt_shape,
+    render_subckt_symbol,
 )
-from cktir_flow.layer_a.symbols import render_instance_box
 
 
 def test_five_bucket_semantic_pin_classification() -> None:
@@ -87,8 +83,7 @@ def test_logic_controller_bit_bus_outputs_vs_dac_inputs() -> None:
 
 
 def test_iconic_shape_detection_and_geometry_parity() -> None:
-    """Inverter, buffer, and opamp/comparator detect iconic shapes with exact box<->render pin parity."""
-    # Inverter
+    """Inverter, buffer, and opamp/comparator detect iconic shapes with exact geometry<->render pin parity."""
     inv_lay = classify_subckt_pins(
         {"A": "in1", "Y": "out1", "VDD": "VDD", "VSS": "VSS"},
         module_name="inv_x1",
@@ -98,37 +93,19 @@ def test_iconic_shape_detection_and_geometry_parity() -> None:
     assert inv_lay.shape == "inverter"
     assert detect_subckt_shape("buf_x2", ["IN"], [], ["OUT"], ["VDD"], ["VSS"]) == "buffer"
 
-    # Op-amp with differential inputs, control bias, single output, and rails
-    op_inst = Instance(
-        name="XOP1",
+    op_lay = classify_subckt_pins(
+        {"VINP": "vp", "VINN": "vn", "EN": "en", "VOUT": "vo", "VDD": "VDD", "VSS": "VSS"},
         module_name="ota_folded_cascode",
-        pin_bindings={
-            "VINP": "vp",
-            "VINN": "vn",
-            "EN": "en",
-            "VOUT": "vo",
-            "VDD": "VDD",
-            "VSS": "VSS",
-        },
-    )
-    mod = Module(
-        name="tb",
-        ports={"vp": Port(name="vp", direction="in"), "vo": Port(name="vo", direction="out")},
-        instances={"XOP1": op_inst},
-    )
-    box = build_instance_box(
-        op_inst,
         power_rails={"VDD"},
         ground_rails={"VSS"},
-        module_ports=mod.ports,
     )
-    assert box.shape == "opamp"
-    sym = render_instance_box(box, op_inst, 300.0, 240.0)
-    assert sym.pins == {pt.name: (300.0 + pt.local_dx, 240.0 + pt.local_dy) for pt in box.pins}
-    assert sym.pins["VDD"][1] < sym.pins["VINP"][1] < sym.pins["VSS"][1]
-    assert sym.pins["VINP"][0] < sym.pins["VOUT"][0]
-    assert "<polygon" in sym.svg
-    assert "+" in sym.svg and "-" in sym.svg
+    assert op_lay.shape == "opamp"
+    assert compute_subckt_geometry("XOP1", "ota_folded_cascode", op_lay).width > 0
+    svg, pins, _bbox = render_subckt_symbol(300.0, 240.0, name="XOP1", module_name="ota_folded_cascode", layout=op_lay)
+    assert pins["VDD"][1] < pins["VINP"][1] < pins["VSS"][1]
+    assert pins["VINP"][0] < pins["VOUT"][0]
+    assert "<polygon" in svg
+    assert "+" in svg and "-" in svg
 
 
 def test_grouped_rect_control_divider_and_adaptive_width() -> None:
@@ -158,19 +135,7 @@ def test_grouped_rect_control_divider_and_adaptive_width() -> None:
         ),
     )
     assert geom_wide.width > geom_narrow.width
-    sym = draw_subckt_block(
-        400.0,
-        300.0,
-        name="XCTLE",
-        module_name="serdes_rx_ctle_shunt_5g_w3_pdk",
-        ports=["VIN_DIFF_P", "CTRL_GAIN_TRIM_0", "VOUT_DIFF_P", "AVDD_1P8", "AVSS_1P8"],
-        left_ports=["VIN_DIFF_P"],
-        left_controls=["CTRL_GAIN_TRIM_0"],
-        right_ports=["VOUT_DIFF_P"],
-        top_ports=["AVDD_1P8"],
-        bottom_ports=["AVSS_1P8"],
-        shape="rect",
-    )
-    assert geom_wide.left_divider_y is not None and "stroke-dasharray" in sym.svg
-    assert sym.pins["VIN_DIFF_P"][1] < sym.pins["CTRL_GAIN_TRIM_0"][1]
-    assert sym.pins["AVDD_1P8"][1] < sym.pins["VIN_DIFF_P"][1] < sym.pins["AVSS_1P8"][1]
+    svg, pins, _bbox = render_subckt_symbol(400.0, 300.0, name="XCTLE", module_name="serdes_rx_ctle_shunt_5g_w3_pdk", layout=SubcktPinLayout(left_inputs=("VIN_DIFF_P",), left_controls=("CTRL_GAIN_TRIM_0",), right_outputs=("VOUT_DIFF_P",), top_power=("AVDD_1P8",), bottom_ground_neg=("AVSS_1P8",), shape="rect"))
+    assert geom_wide.left_divider_y is not None and "stroke-dasharray" in svg
+    assert pins["VIN_DIFF_P"][1] < pins["CTRL_GAIN_TRIM_0"][1]
+    assert pins["AVDD_1P8"][1] < pins["VIN_DIFF_P"][1] < pins["AVSS_1P8"][1]

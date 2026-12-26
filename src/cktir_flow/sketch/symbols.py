@@ -75,7 +75,7 @@ def _passive_glyph(kind: str) -> str:
             f'<polygon points="-9,-3 -5,-6 -6,-2" fill="{_S.fg}"/><polygon points="9,-3 5,-6 6,-2" fill="{_S.fg}"/>'
             f'<circle cx="-6" cy="4" r="1.8" fill="{_S.fg}"/><circle cx="6" cy="4" r="1.8" fill="{_S.fg}"/>'
         )
-    if kind in ("vswitch", "sw"):
+    if kind in ("vswitch", "sw", "vccs", "vcvs", "cccs", "ccvs"):
         return (
             f'<path d="M 0 -20 L 0 -8 M 0 8 L -6 -6 M 0 8 L 0 20 M -20 -10 L -10 -10 M -20 10 L -10 10" {_WIRE_STROKE}/>'
             f'<path d="M -10 -10 L -10 10 M -10 0 L -4 0" stroke="{_S.fg}" stroke-width="1" stroke-dasharray="2,2" fill="none"/>'

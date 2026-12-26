@@ -30,7 +30,7 @@ _KIND_ALIASES = {
     "npn": "npn", "pnp": "pnp", "res": "passive", "resistor": "passive", "r": "passive", "cap": "passive",
     "capacitor": "passive", "varactor": "passive", "varicap": "passive", "c": "passive", "ind": "passive",
     "inductor": "passive", "l": "passive", "diode": "diode", "d": "diode", "mutual": "mutual", "k": "mutual",
-    "vswitch": "vswitch", "sw": "vswitch", "vsrc": "passive", "vsource": "passive", "v": "passive",
+    "vswitch": "vswitch", "sw": "vswitch", "vccs": "vswitch", "vcvs": "vswitch", "cccs": "vswitch", "ccvs": "vswitch", "vsrc": "passive", "vsource": "passive", "v": "passive",
     "isrc": "passive", "isource": "passive", "i": "passive", "port": "terminal", "power": "terminal",
     "ground": "terminal", "vdd": "terminal", "vss": "terminal", "gnd": "terminal",
 }

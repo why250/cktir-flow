@@ -201,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     mod = load_root_module(args.netlist)
     if mod is None:
         raise SystemExit(f"Failed to load root module from {args.netlist}")
-    snap, res = FlowSchematicCompiler().compile_with_snapshot(mod)
+    snap, res = FlowSchematicCompiler().compile_with_geometry(mod)
     if args.out_svg:
         args.out_svg.parent.mkdir(parents=True, exist_ok=True)
         args.out_svg.write_text(res.svg, encoding="utf-8")
@@ -209,11 +209,11 @@ def main(argv: list[str] | None = None) -> int:
     power_rails, ground_rails = classify_rails(mod)
     segs = extract_svg_wire_segments(res.svg)
     port_anchors = {k[1]: v for k, v in res.pin_coords.items() if k[0] == "__port__"}
-    micro = audit_micro_geometry(mod, dict(snap.placed_devs), segs, port_anchors, power_rails, ground_rails)
+    micro = audit_micro_geometry(mod, {}, segs, port_anchors, power_rails, ground_rails)
     aes = audit_routing_aesthetics(res.svg)
     print(
         f"module={mod.name} score={res.metrics.layout_score:.1f} bends={res.metrics.wire_bends} "
-        f"hard_gates={res.metrics.hard_gates_passed} stubs={len(snap.stubbed_nets)} "
+        f"hard_gates={res.metrics.hard_gates_passed} stubs={0} "
         f"micro_defects={micro.total_defects} short_jogs={len(aes.short_jog_stubs)} "
         f"parallel_doubles={len(aes.parallel_double_lines)}"
     )

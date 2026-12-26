@@ -43,7 +43,7 @@ def test_auto_sketch_flat_ota_honest_metrics_and_determinism(five_t_ota_module: 
 
 
 @pytest.mark.skipif(not _has_tspan_svg_audit(), reason="Default auto-sketch cutover requires host cktir with <tspan> SVG audit")
-def test_default_compiler_cutover_and_p1p7_opt_in(five_t_ota_module: Module) -> None:
+def test_default_compiler_cutover_and_retired_p1p7_rejected(five_t_ota_module: Module) -> None:
     # Default FlowSchematicCompiler() / host compile_schematic() uses 10*Z^2 sketch kernel
     comp_default = compile_schematic(five_t_ota_module, compiler="flow", solver="grid")
     assert comp_default.solver_used == "sketch"
@@ -55,10 +55,9 @@ def test_default_compiler_cutover_and_p1p7_opt_in(five_t_ota_module: Module) -> 
     assert plan.grid_step == 10.0
     assert set(plan.placements.keys()) == set(five_t_ota_module.devices.keys())
 
-    # Transitional M13 opt-in: engine="p1p7" still uses legacy 20*Z^2 stack
-    plan_legacy = FlowSchematicCompiler(FlowConfig(engine="p1p7")).compile_geometry(five_t_ota_module)
-    assert plan_legacy.geometry_plan_version == 1
-    assert plan_legacy.grid_step == 20.0
+    # M14: legacy engine="p1p7" is retired and rejected
+    with pytest.raises(ValueError, match="Unknown engine"):
+        FlowConfig(engine="p1p7")
 
 
 def test_auto_sketch_hierarchical_and_array_folded_benchmarks(cktir_benchmarks_dir: Path | None) -> None:

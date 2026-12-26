@@ -189,23 +189,6 @@ def test_curated_calibration_plans_cover_all_six_and_compile_strictly(tmp_path: 
     assert '"semanticReadabilityPassed": true' in html_out
 
 
-def test_two_terminal_passives_auto_orient_to_neighbors() -> None:
-    """Symmetric passives (res/cap/ind) swap P/N pins automatically to face rails and connected nodes."""
-
-    from cktir_flow.layer_a.primitives import draw_two_terminal
-
-    # Direct primitive check: swap_pn flips symmetric passives, leaves diode polarity intact
-    cap_std = draw_two_terminal(100, 100, kind="cap", ref="C1", title="C1", subtitle="1p", horizontal=True)
-    cap_swp = draw_two_terminal(100, 100, kind="cap", ref="C1", title="C1", subtitle="1p", horizontal=True, swap_pn=True)
-    assert cap_std.pins["P"][0] < cap_std.pins["N"][0]
-    assert cap_swp.pins["P"][0] > cap_swp.pins["N"][0]
-
-    dio_std = draw_two_terminal(100, 100, kind="diode", ref="D1", title="D1", subtitle="D", horizontal=True)
-    dio_swp = draw_two_terminal(100, 100, kind="diode", ref="D1", title="D1", subtitle="D", horizontal=True, swap_pn=True)
-    assert dio_std.pins == dio_swp.pins
-
-
-
 def test_pages_showcase_includes_mobile_responsive_layout() -> None:
     mod = _load_showcase_module()
     html_out = mod.render_golden_vs_flow_html([], version="0.31.0")

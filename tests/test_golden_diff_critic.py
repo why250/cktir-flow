@@ -4,19 +4,8 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
-from cktir.model import Device, Module, Port
-
-from cktir_flow import FlowSchematicCompiler
-from cktir_flow.layer_a import GridPoint
-from cktir_flow.layer_a.primitives import render_device_symbol
-from cktir_flow.layer_c import (
-    CongestionHotspot,
-    extract_congestion_hotspots,
-)
-from cktir_flow.layer_c.congestion_feedback import detect_congested_columns
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -77,62 +66,6 @@ def _write_synthetic_manifest(tmp_path: Path, cal_ids: list[str], heldout_ids: l
 
 
 # --- PR1: Real Router Congestion Heatmap & Telemetry ---
-
-
-def test_extract_congestion_hotspots_from_history_and_gridpoints() -> None:
-    history = {GridPoint(4, 2): 9.0, GridPoint(1, 3): 3.0}
-    occupancy = {GridPoint(4, 2): 4, GridPoint(1, 3): 2}
-    hs = extract_congestion_hotspots(history, occupancy, grid_unit=20, top_k=5)
-    assert len(hs) == 2
-    assert hs[0].grid_x == 4 and hs[0].grid_y == 2
-    assert hs[0].x == 80.0 and hs[0].y == 40.0
-    assert hs[0].cost == 9.0 and hs[0].occupancy == 4
-    assert hs[0].as_dict()["x"] == 80.0
-
-    # Fallback to occupancy >= 2 when history is empty
-    hs_occ = extract_congestion_hotspots({}, {(5, 1): 3, (2, 1): 1}, grid_unit=20)
-    assert len(hs_occ) == 1
-    assert hs_occ[0].grid_x == 5 and hs_occ[0].cost == 2.0
-
-
-def test_detect_congested_columns_prefers_real_router_hotspots() -> None:
-    devs = {
-        f"R{i}": Device(ref=f"R{i}", kind="res", variant="ideal", pins={"P": f"n{i}", "N": f"n{i + 1}"})
-        for i in range(6)
-    }
-    mod = Module(name="CONG_TEST", ports={"n0": Port("n0", "in")}, devices=devs)
-    placed = {
-        f"R{i}": render_device_symbol(devs[f"R{i}"], float(80 * (i // 2)), float(80 * (i % 2)))
-        for i in range(6)
-    }
-    bad_page = SimpleNamespace(
-        svg="<svg/>",
-        metrics=SimpleNamespace(wire_device_crossings=2, label_collisions=0, hard_gates_passed=False),
-    )
-    # Place real hotspot squarely on column 2 (x=160)
-    hotspots = (
-        CongestionHotspot(x=160.0, y=40.0, grid_x=8, grid_y=2, cost=12.0, occupancy=4),
-        CongestionHotspot(x=80.0, y=40.0, grid_x=4, grid_y=2, cost=3.0, occupancy=2),
-    )
-    cols = detect_congested_columns(mod, placed, bad_page, congestion_hotspots=hotspots)
-    assert cols[0] == 2
-    assert 1 in cols
-
-
-def test_compile_with_snapshot_records_congestion_hotspots_tuple() -> None:
-    mod = Module(
-        name="SNAP_TEST",
-        ports={"IN": Port("IN", "in"), "OUT": Port("OUT", "out")},
-        devices={
-            "M1": Device(ref="M1", kind="nmos", variant="4t", pins={"D": "OUT", "G": "IN", "S": "VSS", "B": "VSS"}),
-            "R1": Device(ref="R1", kind="res", variant="ideal", pins={"P": "VDD", "N": "OUT"}),
-        },
-    )
-    snap, _ = FlowSchematicCompiler().compile_with_snapshot(mod, solver="flow")
-    assert isinstance(snap.congestion_hotspots, tuple)
-
-
-# --- PR2: Dual-Modality Critic & Two-Track Triage Router ---
 
 
 def test_golden_diff_critic_rejects_heldout_split(tmp_path: Path) -> None:
@@ -229,7 +162,7 @@ def test_golden_diff_critic_airgap_grounding_and_triage(tmp_path: Path) -> None:
     ticket = json.loads(ticket_file.read_text(encoding="utf-8"))
     assert ticket["schema_version"] == "algo-ticket-v1"
     assert ticket["audit_first_rule"]["module"] == "src/cktir_flow/layer_d/semantic_audit.py"
-    assert "src/cktir_flow/layer_c/" in ticket["solver_scope"]["allowed_dirs"]
+    assert "src/cktir_flow/sketch/" in ticket["solver_scope"]["allowed_dirs"]
     assert ticket["acceptance_criteria"]["heldout_regression_alert"] is False
 
     queue = json.loads((triage_out / "sidecar_plan_queue.json").read_text(encoding="utf-8"))

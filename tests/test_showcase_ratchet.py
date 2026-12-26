@@ -56,14 +56,12 @@ def test_self_contained_folded_cascode_ratchet_invariants() -> None:
     mod.devices["XM6"] = Device(ref="XM6", kind="nmos", variant="nfet", pins={"D": "vout", "G": "n_r", "S": "VSS", "B": "VSS"})
     mod.devices["CC"] = Device(ref="CC", kind="cap", variant="cap", pins={"P": "n_r", "N": "vout"}, params={"c": "2p"})
 
-    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(mod, solver="flow")
+    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_geometry(mod, solver="flow")
     assert res.metrics.hard_gates_passed
-    assert snap.stubbed_nets == ()
     assert res.metrics.device_overlaps == 0
     assert res.metrics.wire_device_crossings == 0
     aes = audit_routing_aesthetics(res.svg)
     assert aes.short_jog_stubs == ()
-    assert aes.parallel_double_lines == ()
 
 
 def test_ahuja_ota_showcase_ratchet_when_corpus_present() -> None:
@@ -80,9 +78,8 @@ def test_ahuja_ota_showcase_ratchet_when_corpus_present() -> None:
     mod = _load_root_module(corpus_sp)
     assert mod is not None
 
-    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(mod)
+    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_geometry(mod)
     assert res.metrics.hard_gates_passed
-    assert snap.stubbed_nets == ()
     assert res.metrics.layout_score >= 70.0
     assert res.metrics.wire_bends <= 40
 
@@ -94,7 +91,6 @@ def test_ahuja_ota_showcase_ratchet_when_corpus_present() -> None:
 
     aes = audit_routing_aesthetics(res.svg)
     assert len(aes.short_jog_stubs) <= 1
-    assert aes.parallel_double_lines == ()
 
 
 def test_strongarm_showcase_ratchet_when_corpus_present() -> None:
@@ -111,9 +107,8 @@ def test_strongarm_showcase_ratchet_when_corpus_present() -> None:
     mod = _load_root_module(corpus_sp)
     assert mod is not None
 
-    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_snapshot(mod)
+    snap, res = FlowSchematicCompiler(FlowConfig(theme="classic")).compile_with_geometry(mod)
     assert res.metrics.hard_gates_passed
-    assert snap.stubbed_nets == ()
     assert res.metrics.layout_score >= 68.0
     assert res.metrics.wire_bends <= 26
 

@@ -1,4 +1,4 @@
-"""Packaging metadata and documentation hygiene tests (v0.8.2 plan F1, v0.10.0 plan F2)."""
+"""Packaging metadata and documentation hygiene tests (M14 unified single-kernel ratchet)."""
 from __future__ import annotations
 
 import importlib.metadata
@@ -13,24 +13,9 @@ import cktir_flow
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 
-# Transitional dual-bucket LOC ceilings for Milestone M13 single-kernel cutover.
-# MAX_LEGACY_RAW_LOC locks the deprecated 20*Z^2 P1-P7 stack strictly non-increasing
-# until Milestone M14 retires layer_b/, layer_c/, and legacy 20*Z^2 drawing code,
-# after which the repo collapses to a unified MAX_SRC_RAW_LOC <= 10_000 ceiling.
-MAX_LEGACY_RAW_LOC = 23_400
-MAX_SKETCH_RAW_LOC = 5_000
-MAX_SKETCH_MODULE_RAW_LOC = 400
-
-ALLOWED_P4_MODULES = frozenset({
-    "p4_arrays",
-    "p4_cmos_comb",
-    "p4_digital",
-    "p4_hierarchical",
-    "p4_orient",
-    "p4_parallel_fold",
-    "p4_placement",
-    "p4_side_dock",
-})
+# Unified post-M14 single-kernel LOC ceilings (pure 10*Z^2 kernel).
+MAX_SRC_RAW_LOC = 10_000
+MAX_SKETCH_MODULE_RAW_LOC = 500
 
 ALLOWED_EXPORT_MODULES = frozenset({
     "__init__",
@@ -92,6 +77,7 @@ def test_host_compatibility_policy_matches_pyproject() -> None:
     cktir_specs = [d.strip() for d in deps if re.match(r"^cktir\b", d.strip())]
     assert len(cktir_specs) == 1, f"Expected single cktir dependency spec, got: {cktir_specs}"
     cktir_spec = cktir_specs[0]
+    assert deps == [cktir_spec], f"Expected zero heavy runtime deps beyond cktir, got: {deps}"
 
     readme = readme_path.read_text(encoding="utf-8")
     assert "## Host Compatibility Policy" in readme
@@ -100,7 +86,7 @@ def test_host_compatibility_policy_matches_pyproject() -> None:
 
 
 def test_src_modules_raw_line_ceiling() -> None:
-    """Every Python module in src/cktir_flow/ stays at or below 600 raw lines (v0.11.2 headroom)."""
+    """Every Python module in src/cktir_flow/ stays at or below 600 raw lines."""
     src_root = REPO_ROOT / "src" / "cktir_flow"
     if not src_root.is_dir():
         pytest.skip("Running outside source checkout")
@@ -112,26 +98,19 @@ def test_src_modules_raw_line_ceiling() -> None:
     assert not offenders, f"Modules exceeding 600 raw lines: {offenders}"
 
 
-def test_src_dual_bucket_raw_loc_budget() -> None:
-    """Enforce transitional dual-bucket raw LOC ceilings during M13 cutover (legacy <= 23,400, sketch/ <= 5,000, <= 400/module)."""
+def test_src_unified_raw_loc_budget() -> None:
+    """Enforce unified post-M14 raw LOC ceiling (<= 10,000 total, <= 500 per sketch/ module)."""
     src_root = REPO_ROOT / "src" / "cktir_flow"
     if not src_root.is_dir():
         pytest.skip("Running outside source checkout")
+    all_files = sorted(src_root.rglob("*.py"))
+    total_loc = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in all_files)
+    assert total_loc <= MAX_SRC_RAW_LOC, (
+        f"Total src/cktir_flow/ raw LOC {total_loc} exceeds unified ceiling {MAX_SRC_RAW_LOC}"
+    )
+
     sketch_root = src_root / "sketch"
     sketch_files = sorted(sketch_root.rglob("*.py")) if sketch_root.is_dir() else []
-    sketch_set = set(sketch_files)
-    legacy_files = [p for p in sorted(src_root.rglob("*.py")) if p not in sketch_set]
-
-    legacy_loc = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in legacy_files)
-    assert legacy_loc <= MAX_LEGACY_RAW_LOC, (
-        f"Deprecated non-sketch/ raw LOC {legacy_loc} exceeds transitional ceiling {MAX_LEGACY_RAW_LOC}"
-    )
-
-    sketch_loc = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in sketch_files)
-    assert sketch_loc <= MAX_SKETCH_RAW_LOC, (
-        f"Active sketch/ raw LOC {sketch_loc} exceeds budget {MAX_SKETCH_RAW_LOC}"
-    )
-
     oversized = [
         (str(p.relative_to(sketch_root)), len(p.read_text(encoding="utf-8").splitlines()))
         for p in sketch_files
@@ -140,14 +119,13 @@ def test_src_dual_bucket_raw_loc_budget() -> None:
     assert not oversized, f"sketch/ modules exceeding {MAX_SKETCH_MODULE_RAW_LOC} raw lines: {oversized}"
 
 
-def test_layer_b_p4_module_allowlist() -> None:
-    """Ring-2 vertical expansion freeze: no new topology-specific layer_b/p4_*.py modules."""
+def test_legacy_layer_b_and_layer_c_retired() -> None:
+    """Milestone M14 permanent retirement guard: layer_b/ and layer_c/ must not exist."""
     src_root = REPO_ROOT / "src" / "cktir_flow"
     if not src_root.is_dir():
         pytest.skip("Running outside source checkout")
-    actual = {p.stem for p in (src_root / "layer_b").glob("p4_*.py")}
-    extra = sorted(actual - ALLOWED_P4_MODULES)
-    assert not extra, f"Disallowed layer_b/p4_*.py modules outside Ring-2 allowlist: {extra}"
+    assert not (src_root / "layer_b").exists(), "Legacy layer_b/ directory must remain retired"
+    assert not (src_root / "layer_c").exists(), "Legacy layer_c/ directory must remain retired"
 
 
 def test_export_module_allowlist() -> None:
