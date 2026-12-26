@@ -1,76 +1,77 @@
 # cktir-flow Architecture
 
-`cktir-flow` is the **headless LLM schematic compiler and stateful MCP tool** for [CktIR](https://github.com/why250/cktir)—designed as the LaTeX / browser layout engine for analog and mixed-signal schematics: a deterministic typesetting kernel, zero-trust SVS referee, and multi-EDA geometry compiler that gets more valuable as frontier LLMs/VLMs grow stronger, rather than competing with them on raw aesthetic intuition.
+`cktir-flow` is the **pure $\Lambda = 10\mathbb{Z}^2$ headless LLM schematic compiler and stateful MCP server** for [CktIR](https://github.com/why250/cktir)—designed as the LaTeX / browser layout engine for analog and mixed-signal schematics: a deterministic typesetting kernel, zero-trust SVS referee, and multi-EDA geometry compiler that gets more valuable as frontier LLMs/VLMs grow stronger, rather than competing with them on raw aesthetic intuition.
 
-## 1.4 Three-Ring In-Repo Architecture Boundary
+## 1.4 Single-Kernel Target Architecture & Transitional Ring Boundaries
 
-Aligned with `why250/cktir/docs/architecture.md` Section 1.4, `src/cktir_flow/` remains a single Apache-2.0 package within the three-repository ecosystem (`why250/cktir`, `why250/cktir-flow`, `why250/cktir-eda`), while internal modules are governed in three explicit rings that separate the active $10\mathbb{Z}^2$ LLM micro-kernel from the frozen $20\mathbb{Z}^2$ zero-LLM fallback stack:
+Aligned with `why250/cktir/docs/architecture.md` Section 1.4, `src/cktir_flow/` remains a single Apache-2.0 package within the three-repository ecosystem (`why250/cktir`, `why250/cktir-flow`, `why250/cktir-eda`), pivoting cleanly onto **one sole $\Lambda = 10\mathbb{Z}^2$ foundation (`src/cktir_flow/sketch/`)** while retiring the legacy $20\mathbb{Z}^2$ `P1–P7` heuristic stack (`layer_b/`, `layer_c/`, and legacy `layer_a/` drawing code) across Milestones M13–M14:
 
-- **Ring 1A — Active Core (`src/cktir_flow/sketch/` + shared CLI/HTML shell):** The primary investment zone (`2,845` raw LOC across `15` modules in `sketch/`, governed by `MAX_SKETCH_RAW_LOC = 5,000` and `MAX_SKETCH_MODULE_RAW_LOC = 400`). Owns the exact-on-lattice $\Lambda = 10\mathbb{Z}^2$ relational sketch algebra (`SketchSpec`: `branches`, `mirrors`, `repeats`, `places`, `rails`, `routes`, `stubs`, `markers`), bounded local corridor routing (`corridor.py`), constructive Union-Find SVS and aesthetic guards (`guard.py`), symmetry-cohort label solver (`labels.py`), multi-theme SVG + DC-OP badge + `[data-net]` renderer (`render_svg.py`, `style.py`), bidirectional `ModuleGeometryPlan v2` lockfiles (`*.geom.json`, `geom_export.py`), headless LLM/VLM synthesis (`live_synth.py`), and the 7-tool zero-dependency Stdio MCP server (`mcp_server.py`, `cktir-flow mcp`), together with the shared CLI/facade/offline HTML shell (`cli.py`, `compiler.py`, `config.py`, `export/static_html.py`).
-- **Ring 1B & Ring 2 — Zero-LLM Deterministic Fallback Engine (`layer_a/`–`layer_d/`, `P1–P7` on $20\mathbb{Z}^2$, Maintenance-Frozen):** The legacy four-layer `P1–P7` compiler (`21,402` raw LOC across `layer_a/`–`layer_d/`, plus `1,972` raw LOC in root/export = `23,374` non-`sketch/` raw LOC, frozen under `MAX_LEGACY_RAW_LOC = 23,400`). Explicitly demoted to a **millisecond-scale zero-LLM / zero-sidecar deterministic fallback** (`--engine p1p7`, or `--engine auto` when no `.geom.json` / `.sketch.json` sidecar is present) and historical regression baseline. Scope-frozen and LOC-frozen: zero new topology-specific `layer_b/p4_*.py` modules (`ALLOWED_P4_MODULES`), zero new aesthetic heuristic tuning; maintained strictly for SVS and hard-gate reliability (`0` opens / `0` shorts / `0` overlaps).
-- **Ring 3 — External Editor Format Bridges & Corpus Calibration Tooling (Format-Frozen & Migrated):** External EDA interchange exporters (`rnl.py`, `canvas_json.py`, `eda_source_v3.py`, plus native Xschem/KiCad/LTspice backends with exact `2.0x` $10\mathbb{Z}^2 \to 20\mathbb{Z}^2$ Xschem scaling) live in [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`), leaving only zero-breakage lazy forwarding shims in `src/cktir_flow/export/__init__.py` (`ALLOWED_EXPORT_MODULES`) alongside `layer_d/golden_calibration.py`, `layer_d/golden_metrics.py`, and `scripts/*`. Format-expansion freeze: `src/cktir_flow/export/` accepts **zero** new external editor or third-party EDA exporters.
+- **Ring 1 — Active Single Kernel (`src/cktir_flow/sketch/` + shared CLI/HTML/array-folding shell):** Sole strategic layout, routing, SVS-guard, and rendering kernel on $\Lambda = 10\mathbb{Z}^2$ (`2,845 / 5,000` raw LOC across `15` modules in `sketch/`, governed by `MAX_SKETCH_RAW_LOC = 5,000` and `MAX_SKETCH_MODULE_RAW_LOC = 400`). Owns both the **zero-LLM deterministic fallback** (`sketch/auto_sketch.py`, landing in M13) and **stateful multi-turn Agentic LLM/VLM synthesis** (shared tool runtime powering `cktir-flow mcp` and single-command `cktir-flow render --llm`), emitting `SketchGeometryLock` / `ModuleGeometryPlan v2` (`*.geom.json`) plus multi-theme SVG, DC-OP badges, `[data-net]` highlighting, and offline HTML (`export/static_html.py`).
+- **Deprecated Legacy Stack (`layer_a/`–`layer_d/` $20\mathbb{Z}^2$ `P1–P7`, Scheduled for M14 Retirement):** The legacy four-layer heuristic compiler (`21,402` raw LOC across `layer_a/`–`layer_d/`, plus `1,972` raw LOC in root/export = `23,374` non-`sketch/` raw LOC) is **deprecated**—it is **not** a permanent fallback engine. It is locked strictly non-increasing under the transitional `MAX_LEGACY_RAW_LOC = 23,400` ratchet (and `ALLOWED_P4_MODULES` freeze) only while M13 cuts over default `--engine auto`, `--recursive`, and `--rnl`/`--eda-source*` paths to $10\mathbb{Z}^2$. In M14, `layer_b/`, `layer_c/`, and $20\mathbb{Z}^2$ symbol renderers are retired, collapsing the repository to a unified `MAX_SRC_RAW_LOC <= 10,000` single-kernel ceiling.
+- **Ring 3 — External EDA Bridges (`why250/cktir-eda`, Migrated & Frozen):** External EDA interchange exporters (`rnl.py`, `canvas_json.py`, `eda_source_v3.py`, plus native Xschem/KiCad/LTspice backends with exact `2.0x` $10\mathbb{Z}^2 \to 20\mathbb{Z}^2$ Xschem scaling landed in `cktir-eda@15cbb036da04`) live in [`why250/cktir-eda`](https://github.com/why250/cktir-eda) (`>=0.5.0`), consuming `ModuleGeometryPlan` natively. Only zero-breakage lazy forwarding shims remain in `src/cktir_flow/export/__init__.py` (`ALLOWED_EXPORT_MODULES`). Format-expansion freeze: `src/cktir_flow/export/` accepts **zero** new external editor or third-party EDA exporters.
 
-### Codebase Footprint & Dual-Bucket Hygiene Ratchets (`main@49b4d69`, `v0.29.0` RC)
+### Codebase Footprint & Transitional Hygiene Ratchets (`main@33eb5c9`, post-`#214`)
 
 | Bucket | Files | Raw LOC | Share | Governance & Budget |
 |---|---:|---:|---:|---|
-| `sketch/` | 15 | 2,845 | 10.9% | **Ring 1A Active Core** (`<= 5,000` raw LOC; `<= 400` per module) |
-| `layer_c/` | 32 | 8,698 | 33.2% | Ring 1B Fallback ($20\mathbb{Z}^2$ MILP, VPSC, negotiated A*) |
-| `layer_b/` | 21 | 6,801 | 25.9% | Ring 1B/2 Fallback ($20\mathbb{Z}^2$ P1–P7 pipeline; `ALLOWED_P4_MODULES` frozen) |
-| `layer_d/` | 12 | 3,346 | 12.8% | Ring 1B Fallback (single-parse scene, 8-axis scoring & audits) |
-| `layer_a/` | 12 | 2,557 | 9.8% | Ring 1B Fallback ($20\mathbb{Z}^2$ Box IR, catalog, themes, shared array folding) |
+| `sketch/` | 15 | 2,845 | 10.9% | **Ring 1 Active Single Kernel** (`<= 5,000` raw LOC; `<= 400` per module) |
+| `layer_c/` | 32 | 8,698 | 33.2% | Deprecated $20\mathbb{Z}^2$ stack (scheduled for M14 retirement) |
+| `layer_b/` | 21 | 6,801 | 25.9% | Deprecated $20\mathbb{Z}^2$ P1–P7 pipeline (`ALLOWED_P4_MODULES`; M14 retirement) |
+| `layer_d/` | 12 | 3,346 | 12.8% | Deprecated scorer/scene (reusable SVG helpers migrate before M14 retirement) |
+| `layer_a/` | 12 | 2,557 | 9.8% | Deprecated $20\mathbb{Z}^2$ Box IR/symbols (shared `bus.py` & `subckt_symbol.py` retained) |
 | `(root)` + `export/` | 9 | 1,972 | 7.5% | Shared CLI/facade/viewer/HTML shell + Ring-3 `cktir-eda` lazy shims |
-| **Non-`sketch/` Subtotal** | **86** | **23,374** | **89.1%** | **Frozen bucket (`MAX_LEGACY_RAW_LOC = 23,400`, monotonic non-increasing)** |
-| **Total `src/cktir_flow/`** | **101** | **26,219** | **100.0%** | **Per-module hard cap `<= 600` (`<= 560` soft)** |
+| **Non-`sketch/` Subtotal** | **86** | **23,374** | **89.1%** | **Transitional cap (`MAX_LEGACY_RAW_LOC = 23,400`, strictly non-increasing)** |
+| **Total `src/cktir_flow/`** | **101** | **26,219** | **100.0%** | **Target post-M14 unified cap: `MAX_SRC_RAW_LOC <= 10,000`** |
 
 ### Automated Guardrails & Stopping Rules
 
-- **Dual-Bucket Hygiene Ratchets (`tests/test_packaging_hygiene.py`):** Enforces per-module raw LOC `<= 600` (`<= 560` soft), `sketch/*.py <= 400`, decoupled dual-bucket raw LOC ceilings (`MAX_LEGACY_RAW_LOC = 23,400` for non-`sketch/` code and `MAX_SKETCH_RAW_LOC = 5,000` for `sketch/`), strict allowlists on `layer_b/p4_*.py` (`ALLOWED_P4_MODULES`) and `export/*.py` (`ALLOWED_EXPORT_MODULES`), AST import-graph dead-module checks, and anti-patch guardrails.
-- **Autonomous Micro-Geometry Loop Stopping Rule:** Scheduled micro-geometry runs on the fallback `P1–P7` stack may open a PR **only** when triggered by a hard-gate failure (`hard_gates_passed == False`), an SVS defect, or a cross-circuit readability regression (`min_support >= 3` calibration circuits). Zero-regression runs exit cleanly as a no-op report.
+- **Transitional Dual-Bucket Ratchets (`tests/test_packaging_hygiene.py`):** Enforces per-module raw LOC `<= 600` (`<= 560` soft), `sketch/*.py <= 400`, `MAX_LEGACY_RAW_LOC = 23,400` (non-`sketch/`, monotonic non-increasing until M14 retirement), `MAX_SKETCH_RAW_LOC = 5,000`, strict allowlists on `layer_b/p4_*.py` (`ALLOWED_P4_MODULES`) and `export/*.py` (`ALLOWED_EXPORT_MODULES`), AST import-graph dead-module checks, and anti-patch guardrails.
+- **Legacy Micro-Geometry Loop Stopping Rule:** No new aesthetic heuristic tuning or feature work is accepted on the deprecated `P1–P7` stack; only SVS/hard-gate fixes required during the M13 transition are permitted.
 
-## Ring 1A — Relational Sketch Micro-Kernel (`src/cktir_flow/sketch/`)
+## Active Kernel — Relational Sketch Micro-Kernel (`src/cktir_flow/sketch/`)
 
-The active $\Lambda = 10\mathbb{Z}^2$ compiler separates LLM/VLM layout intent ($\mathcal{T}_{\text{sketch}}$) from deterministic geometric execution and formal verification:
+The $\Lambda = 10\mathbb{Z}^2$ kernel separates LLM/VLM layout intent ($\mathcal{T}_{\text{sketch}}$) and zero-LLM auto-sketch generation from deterministic geometric execution and formal verification:
 
-1. **Relational Algebra (`types.py`, `compiler.py`, `priors.py`):** Declarative `SketchSpec` (`branches`, `mirrors`, `repeats`, `places`, `rails`, `routes`, `stubs`, `markers`) with hierarchical `module.instances` (`resolve_subckt_geometry`), folded `DeviceArray`/`InstanceArray`/`PortBus` parity, and sidecar discovery (`<stem>.{geom,sketch}.json` plus `FlowConfig.sketch_dir/<module_name>.{geom,sketch}.json`).
+1. **Relational Algebra & Sidecar Dispatch (`types.py`, `compiler.py`, `priors.py`):** Declarative `SketchSpec` (`branches`, `mirrors`, `repeats`, `places`, `rails`, `routes`, `stubs`, `markers`) with hierarchical `module.instances` (`resolve_subckt_geometry`), folded `DeviceArray`/`InstanceArray`/`PortBus` parity, and sidecar discovery (`<stem>.{geom,sketch}.json` plus `FlowConfig.sketch_dir/<module_name>.{geom,sketch}.json`).
 2. **Exact-on-Lattice Symbols & Local Routing (`geom_table.py`, `symbols.py`, `corridor.py`):** All terminals land strictly on $10\mathbb{Z}^2$ under every dihedral pose; `corridor.py` performs bounded local orthogonal A* detouring against frozen obstacles without non-local global rip-up.
-3. **Constructive SVS & Aesthetic Referee (`guard.py`, `labels.py`):** Union-Find SVS hard guard (`audit_sketch_lock`), non-blocking aesthetic checks (`audit_sketch_aesthetics`), and frozen-topology symmetry-cohort label placement (`solve_cohort_labels`), exposed via the zero-output `cktir-flow audit` CI/CD gate.
+3. **Constructive SVS & Aesthetic Referee (`guard.py`, `labels.py`):** Union-Find SVS hard guard (`audit_sketch_lock`), aesthetic diagnostics (`audit_sketch_aesthetics`), and frozen-topology symmetry-cohort label placement (`solve_cohort_labels`), exposed via the zero-output `cktir-flow audit` CI/CD gate.
 4. **Themes, Rendering & Lockfiles (`style.py`, `render_svg.py`, `geom_export.py`, `pipeline.py`):** Four parity themes (`classic`/`textbook-v1`, `paper`, `dark`, `xschem`), themed `<g class="dc-op-badges">` node-voltage pills, interactive `[data-net]` highlighting, `<20 ms` deterministic replay from `*.geom.json` (`ModuleGeometryPlan v2`), and zero-CDN offline HTML (`export/static_html.py`).
-5. **Headless LLM/VLM & MCP Entry Points (`live_synth.py`, `mcp_server.py`):** Stdlib-only CLI synthesis (`--llm`, `--vlm-polish`, `--png`, `--pdf`) and the zero-dependency JSON-RPC 2.0 Stdio MCP server (`cktir-flow mcp`).
+5. **Dual Agent Entry Points (`live_synth.py`, `mcp_server.py`):** Stdlib-only CLI synthesis (`--llm`, `--vlm-polish`, `--png`, `--pdf`) and the zero-dependency JSON-RPC 2.0 Stdio MCP server (`cktir-flow mcp`).
 
-## Ring 1B — Zero-LLM Fallback Stack (`layer_a/`–`layer_d/`, Frozen)
+## Deprecated Legacy Stack (`layer_a/`–`layer_d/`, Retiring in M14)
 
-Preserved strictly as a zero-LLM fallback (`--engine p1p7`) and historical baseline on $\Lambda = 20\mathbb{Z}^2$ (`GRID_UNIT = 20`):
+Temporarily preserved during M13 strictly for opt-in regression comparison (`--engine p1p7`) before removal in M14:
 
-- **Layer A (`src/cktir_flow/layer_a/`):** $20\mathbb{Z}^2$ Box IR, `device_catalog.py`, `primitives.py`, `theme.py`, `subckt_symbol.py`, and shared `bus.py` (`fold_module_arrays`).
-- **Layer B (`src/cktir_flow/layer_b/`):** Immutable `PassSnapshot` pipeline `P1`–`P7` (topology, symmetry, passive boxing, placement/orientation, 3-tier net closure, SVG annotation) plus zero-coordinate `SemanticHints` (`semantics_bridge.py`). Legacy ordinal `semantic-layout-plan-v1..v3` was retired in M3.
-- **Layer C (`src/cktir_flow/layer_c/`):** 2D slot refinement, VPSC legalization, deterministic `highspy` MILP jog elimination, and negotiated orthogonal A* routing.
+- **Layer A (`src/cktir_flow/layer_a/`):** $20\mathbb{Z}^2$ Box IR, `device_catalog.py`, `primitives.py`, `theme.py`, `subckt_symbol.py`, and shared `bus.py` (`fold_module_arrays`). Shared array/subckt/theme utilities migrate cleanly into the single-kernel core in M14.
+- **Layer B (`src/cktir_flow/layer_b/`):** Immutable `PassSnapshot` pipeline `P1`–`P7` plus `semantics_bridge.py` (whose zero-coordinate `SemanticHints` concept carries forward into `sketch/auto_sketch.py`). Legacy ordinal `semantic-layout-plan-v1..v3` was already retired in M3.
+- **Layer C (`src/cktir_flow/layer_c/`):** 2D slot refinement, VPSC legalization, `highspy` MILP jog elimination, and negotiated orthogonal A* routing.
 - **Layer D (`src/cktir_flow/layer_d/`):** Single-parse SVG scene (`parse_schematic_svg_once`), 8-axis defect scoring, and hard-gate audits.
 
-## Dual-Engine (`sketch/` vs. `P1–P7`) & Dual-MCP Ownership
+## Transitional Engine Dispatch & Dual-MCP Ownership
 
-| Dimension | Relational Sketch Micro-Kernel (`sketch/`, **Primary**) | `P1–P7` Pipeline (`layer_a`–`layer_d`, **Fallback**) |
+| Dimension | Relational Sketch Micro-Kernel (`sketch/`, **Sole Target Engine**) | `P1–P7` Pipeline (`layer_a`–`layer_d`, **Deprecated — Retiring M14**) |
 | :--- | :--- | :--- |
-| **Entry Points** | Sidecar-first `--engine auto` (sibling or `sketch_dir` `.geom.json` / `.sketch.json`), explicit `--engine sketch` / `--sketch` / `--geom` / `--llm`, `cktir-flow audit`, `cktir-flow mcp` | Zero-sidecar `--engine auto` fallback, explicit `--engine p1p7`, `--use-cktir-semantics` |
+| **Entry Points** | Sidecar-first `--engine auto` (sibling or `sketch_dir` `.geom.json` / `.sketch.json`; plus `auto_sketch.py` fallback starting M13), explicit `--engine sketch` / `--sketch` / `--geom` / `--llm`, `cktir-flow audit`, `cktir-flow mcp` | Explicit `--engine p1p7` only during M13 transition; removed in M14 |
 | **Coordinate Lattice** | $\Lambda = 10\mathbb{Z}^2$ exact-on-lattice symbols, `SketchGeometryLock` (`ModuleGeometryPlan v2`, `<20 ms` replay) | $\Lambda = 20\mathbb{Z}^2$ (`GRID_UNIT = 20`), `ModuleGeometryPlan v1` |
-| **Primary Role** | Headless LLM/VLM schematic typesetting kernel, SVS referee, multi-EDA lockfile compiler, and stateful MCP canvas | Millisecond zero-LLM fallback compiler and historical `cktir.semantics` regression baseline |
-| **Current Status (M12)** | 4-theme + DC-OP badge + `[data-net]` parity, `cktir-flow audit`, `FlowConfig.sketch_dir`, `12/12` touchstones + `8/8` fixtures + `12/12` SKY130 SerDes 5G lockfiles (`max=7.17 ms`), zero-CDN Pages, Xschem `2.0x` bridge in `cktir-eda` | Scope-frozen (`ALLOWED_P4_MODULES`) and LOC-frozen (`MAX_LEGACY_RAW_LOC = 23,400`); bug-fix / SVS maintenance only |
+| **Role** | Sole layout, routing, SVS referee, multi-EDA lockfile compiler, and stateful MCP canvas | Transitional diff baseline during M13 cutover only |
+| **Status (post-`#214`)** | 4-theme + DC-OP badge + `[data-net]` parity, `cktir-flow audit`, `FlowConfig.sketch_dir`, `12/12` touchstones + `8/8` fixtures + `12/12` SKY130 SerDes + `8/8` SG13G2 lockfiles (`routed_analog_sketch.py` promoted in M13), zero-CDN Pages, Xschem `2.0x` bridge (`cktir-eda@15cbb036da04`) | Deprecated and LOC-frozen (`MAX_LEGACY_RAW_LOC = 23,400`); retired in M14 |
 
 ### Dual-MCP Tool Ownership Split
 
 | Server | Command | Owned Scope |
 | :--- | :--- | :--- |
 | **Host IR & Simulation MCP** | `cktir mcp` (`why250/cktir`) | Circuit IR authoring, ERC, `ngspice`/`Xyce` simulation, PVT/MC sizing, SVS, and single-shot `cktir_render_svg` |
-| **Schematic Sketch MCP** | `cktir-flow mcp` (`src/cktir_flow/sketch/mcp_server.py`) | Stateful schematic-canvas tools (`load_circuit`, `compile_and_guard`, `patch_sketch`, `move_labels`, `render_svg` with optional PNG/PDF rasterization, `save_lockfile`, `get_prompt_contract`) for iterative LLM/VLM refinement |
+| **Schematic Sketch MCP** | `cktir-flow mcp` (`src/cktir_flow/sketch/mcp_server.py`) | Stateful schematic-canvas tools (`load_circuit`, `compile_and_guard`, `patch_sketch`, `move_labels`, `render_svg` with optional PNG/PDF rasterization, `save_lockfile`, `get_prompt_contract`; expanding with `inspect_pins` and structural VLM loop in M16) |
 
-## Forward Direction (Post-M12 North Star)
+## M13–M17 Single-Kernel Convergence Roadmap
 
-With `sketch/` cleanly decoupled from the frozen `P1–P7` budget, future milestones focus strictly on elevating `cktir-flow` as a headless LLM schematic compiler rather than building an interactive Web GUI:
-
-1. **Live End-to-End LLM Benchmarking:** Establish real frontier-model `pass@k`, repair-iteration, area-utilization, and blind visual parity baselines via `cktir-flow mcp` / `--mode live` on circuits with real multi-segment signal routing (not only pre-baked lockfiles or stub-only nets).
-2. **`rustc`-Grade Actionable Diagnostics & Local Routing:** Expand `guard.py` and `corridor.py` with analog LLM failure-mode checks, obstacle-aware suggested `via` waypoints, executable repair hints, and active `pdk` propagation in `load_circuit`.
-3. **Structural VLM Critique Loop:** Upgrade `--vlm-polish` from 1-shot frozen-topology label nudging to a bounded multi-round visual review loop driving `patch_sketch` structural fixes under strict SVS/aesthetic gating.
-4. **$10\mathbb{Z}^2$ Symbol Parity & Agent Knowledge:** Close remaining analog/RF symbol gaps in `sketch/` (controlled sources, op-amp/OTA/comparator, `tcoil`, `varicap`, `tline`) and ship concise topology style guides / agent skills.
+| Milestone | Scope | Key Exit Gate |
+| :--- | :--- | :--- |
+| **M13** | Packaged zero-LLM $10\mathbb{Z}^2$ `sketch/auto_sketch.py`, honest `LayoutMetrics` / `audited_metrics`, default `compiler.py` & `cli.py` cutover (`--recursive`, `--rnl`, `--eda-source*` off `PassSnapshot`), CI `cktir-eda@15cbb036da04` pin bump | Host `cktir` L2 bridges (`flow-rnl`, `flow-canvas`, `xschem`, `kicad`, `ltspice`) + L3 `SAR12` strict audit pass on $10\mathbb{Z}^2$ |
+| **M14** | Retire legacy $20\mathbb{Z}^2$ `layer_b/`, `layer_c/`, and legacy `layer_a/` drawing modules; preserve `bus.py`/`subckt_symbol.py`/entry-point shims; extract reusable SVG scene checks for `sketch/` | Unified `MAX_SRC_RAW_LOC <= 10,000` (net `~-17k` LOC removed), CI tests green |
+| **M15** | Razavi textbook visual contract (power-rail T-taps without dots, crisp typography/stroke hierarchy), analog $10\mathbb{Z}^2$ macro symbols (`opamp`/`ota`, `comp`, `gm`, controlled sources, `tgate`/`cswitch`, `varicap`/`zener`, `no_connect`), trunk/T-tap router, anti-stub-soup (`TIER1_SIGNAL_STUB_ABUSE`) & `TERMINAL_DEPARTURE_VIOLATION` guards | `0` Tier-1 stub-soup violations, `0` backward pin exits, $D_4$ lattice tests pass |
+| **M16** | SVS-preserving Virtual Gate & Slice Folding (`virtual_fold.py`) for 30–120+ transistor flat netlists; unified stateful multi-turn Agent runtime sharing `inspect_pins` + `patch_sketch` + PNG + structural VLM critique across `cktir-flow mcp` and single-command `cktir-flow render --llm` | Zero-churn SVS equivalence on folded gates + multi-turn tool-calling CLI/MCP parity |
+| **M17** | Re-synthesize all 12 SKY130 SerDes + 8 SG13G2 circuits (committing both `*.sketch.json` and `*.geom.json` with continuous Tier-1 wires & virtual gate folding) + 15–60 device real analog IP live LLM benchmark | Zero-CDN Pages updated (`cktir-flow` + `cktir-eda`), live LLM convergence & visual sign-off |
 
 ## Architectural Charter & Historical Plans
 

@@ -13,6 +13,10 @@ import cktir_flow
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 
+# Transitional dual-bucket LOC ceilings for Milestone M13 single-kernel cutover.
+# MAX_LEGACY_RAW_LOC locks the deprecated 20*Z^2 P1-P7 stack strictly non-increasing
+# until Milestone M14 retires layer_b/, layer_c/, and legacy 20*Z^2 drawing code,
+# after which the repo collapses to a unified MAX_SRC_RAW_LOC <= 10_000 ceiling.
 MAX_LEGACY_RAW_LOC = 23_400
 MAX_SKETCH_RAW_LOC = 5_000
 MAX_SKETCH_MODULE_RAW_LOC = 400
@@ -109,7 +113,7 @@ def test_src_modules_raw_line_ceiling() -> None:
 
 
 def test_src_dual_bucket_raw_loc_budget() -> None:
-    """Enforce decoupled dual-bucket raw LOC ceilings: frozen non-sketch/ (<= 23,400) and active sketch/ (<= 5,000, <= 400/module)."""
+    """Enforce transitional dual-bucket raw LOC ceilings during M13 cutover (legacy <= 23,400, sketch/ <= 5,000, <= 400/module)."""
     src_root = REPO_ROOT / "src" / "cktir_flow"
     if not src_root.is_dir():
         pytest.skip("Running outside source checkout")
@@ -120,7 +124,7 @@ def test_src_dual_bucket_raw_loc_budget() -> None:
 
     legacy_loc = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in legacy_files)
     assert legacy_loc <= MAX_LEGACY_RAW_LOC, (
-        f"Frozen non-sketch/ raw LOC {legacy_loc} exceeds budget {MAX_LEGACY_RAW_LOC}"
+        f"Deprecated non-sketch/ raw LOC {legacy_loc} exceeds transitional ceiling {MAX_LEGACY_RAW_LOC}"
     )
 
     sketch_loc = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in sketch_files)
