@@ -194,7 +194,7 @@ def _spec_item_id(coll: str, item: Any) -> Any:
         return item.net
     if coll in ("stubs", "markers"):
         return (item.ref, item.pin, item.net)
-    return (item.net, item.kind, item.a, item.b, item.diode_ref, item.coord)
+    return (item.net, item.kind, item.a, item.b, item.diode_ref, item.coord, item.taps)
 
 
 def patch_sketch_spec(base: SketchSpec, patch: Mapping[str, Any]) -> SketchSpec:

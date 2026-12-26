@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from .auto_sketch import build_auto_sketch_spec, compile_auto_sketch
 from .compiler import compile_sketch
-from .corridor import FrozenObstacles, route_bounded_corridor
+from .corridor import FrozenObstacles, route_bounded_corridor, suggest_clear_via
 from .geom_export import discover_sketch_sidecar, lock_to_geometry_plan
 from .geom_table import SymbolGeometry, pin_outward_normal, resolve_subckt_geometry, resolve_symbol_geometry
 from .guard import (
@@ -16,6 +16,7 @@ from .guard import (
 from .labels import solve_cohort_labels, split_math_identifier
 from .live_synth import load_sketch_prompt_contract, rasterize_svg, run_headless_llm_synthesis
 from .mcp_server import serve_stdio
+from .net_router import route_auto_net
 from .pipeline import (
     apply_label_overrides,
     patch_sketch_spec,
@@ -58,6 +59,6 @@ __all__ = [
     "discover_sketch_sidecar", "extract_synthesis_priors", "find_tier1_signal_stub_abuse", "load_sketch_prompt_contract",
     "lock_to_geometry_plan", "patch_sketch_spec", "pin_outward_normal", "rasterize_svg", "render_from_lockfile",
     "render_sketch_svg", "render_symbol_svg", "resolve_style_profile", "resolve_subckt_geometry",
-    "resolve_symbol_geometry", "route_bounded_corridor", "run_headless_llm_synthesis", "serve_stdio",
+    "resolve_symbol_geometry", "route_auto_net", "route_bounded_corridor", "suggest_clear_via", "run_headless_llm_synthesis", "serve_stdio",
     "sketch_spec_from_dict", "solve_cohort_labels", "split_math_identifier", "synthesize_sketch_loop",
 ]

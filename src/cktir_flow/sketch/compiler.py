@@ -9,7 +9,8 @@ from cktir.motifs import classify_rails
 from ..layer_a.bus import fold_module_arrays
 from ..layer_a.subckt_symbol import classify_subckt_pins
 from .corridor import FrozenObstacles, route_bounded_corridor
-from .geom_table import resolve_subckt_geometry, resolve_symbol_geometry
+from .geom_table import pin_outward_normal, resolve_subckt_geometry, resolve_symbol_geometry
+from .net_router import route_auto_net
 from .types import (
     GRID_STEP,
     BBox,
@@ -217,7 +218,44 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
             vx, vy = _DIR_VEC[mk.direction]
             markers.append(PlacedMarker(mk.net, mk.role, pt, (pt[0] + vx * mk.length, pt[1] + vy * mk.length)))
 
+    def _build_obs() -> FrozenObstacles:
+        fpins = tuple(
+            ((module.instances[r_ref].pin_bindings if r_ref in module.instances else (module.devices[r_ref].pins if r_ref in module.devices else {})).get(pname, r_ref), pt)
+            for r_ref, el in elems.items() for pname, pt in el.pins
+        )
+        return FrozenObstacles(
+            keepouts=tuple((r_ref, el.keepout) for r_ref, el in elems.items()),
+            foreign_pins=fpins,
+            existing_wires=(
+                tuple((wn, s) for wn, segs in wires.items() for s in segs)
+                + tuple((sn, (a[0], a[1], t[0], t[1])) for sn, a, t in stubs)
+                + tuple((m.net, (m.anchor[0], m.anchor[1], m.tip[0], m.tip[1])) for m in markers if m.role != "no_connect")
+            ),
+        )
+
+    def _ep_normal(ep: tuple[str, str] | Point | None) -> Point | None:
+        if ep is None or isinstance(ep[0], int):
+            return None
+        el = elems.get(str(ep[0]))
+        if el is None:
+            return None
+        try:
+            return pin_outward_normal(el, str(ep[1]))
+        except (KeyError, ValueError):
+            return None
+
     def _compile_route(rt: RouteSpec) -> None:
+        if rt.kind == "auto_net":
+            tap_list = [(p, _ep_normal(tp)) for tp in rt.taps if (p := _resolve_ep(tp, elems)) is not None]
+            if len(tap_list) < 2:
+                violations.append(GuardViolation("SVS_NET_DIFF", f"auto_net '{rt.net}' requires >= 2 resolved taps", refs=(rt.net,)))
+                return
+            res = route_auto_net(tap_list, obstacles=_build_obs(), net=rt.net, side=rt.side, pad_grids=rt.pad_grids, max_bends=rt.max_bends)
+            if isinstance(res, GuardViolation):
+                violations.append(res)
+            else:
+                wires[rt.net].extend(res)
+            return
         if rt.kind == "diode":
             el = elems.get(rt.diode_ref)
             if el is None:
@@ -268,20 +306,10 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
                     wires[rt.net].extend(((p1[0], p1[1], p2[0], p1[1]), (p2[0], p1[1], p2[0], p2[1])))
             return
         if rt.kind == "corridor":
-            fpins = tuple(
-                ((module.instances[r_ref].pin_bindings if r_ref in module.instances else (module.devices[r_ref].pins if r_ref in module.devices else {})).get(pname, r_ref), pt)
-                for r_ref, el in elems.items() for pname, pt in el.pins
-            )
-            obs = FrozenObstacles(
-                keepouts=tuple((r_ref, el.keepout) for r_ref, el in elems.items()),
-                foreign_pins=fpins,
-                existing_wires=(
-                    tuple((wn, s) for wn, segs in wires.items() for s in segs)
-                    + tuple((sn, (a[0], a[1], t[0], t[1])) for sn, a, t in stubs)
-                    + tuple((m.net, (m.anchor[0], m.anchor[1], m.tip[0], m.tip[1])) for m in markers)
-                ),
-            )
-            res = route_bounded_corridor(pa, pb, obstacles=obs, net=rt.net, side=rt.side, pad_grids=rt.pad_grids, max_bends=rt.max_bends)
+            obs = _build_obs()
+            n_a = _ep_normal(rt.a)
+            n_b = _ep_normal(rt.b)
+            res = route_bounded_corridor(pa, pb, obstacles=obs, net=rt.net, side=rt.side, pad_grids=rt.pad_grids, max_bends=rt.max_bends, src_normal=n_a, dst_normal=n_b)
             if isinstance(res, GuardViolation):
                 violations.append(res)
             else:
