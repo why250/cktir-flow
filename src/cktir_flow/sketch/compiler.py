@@ -10,7 +10,7 @@ from ..layer_a.bus import fold_module_arrays
 from ..layer_a.subckt_symbol import classify_subckt_pins
 from .corridor import FrozenObstacles, route_bounded_corridor
 from .geom_table import pin_outward_normal, resolve_subckt_geometry, resolve_symbol_geometry
-from .net_router import route_auto_net
+from .net_router import reroute_high_crossing_auto_nets, route_auto_net
 from .types import (
     GRID_STEP,
     BBox,
@@ -315,12 +315,34 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
             else:
                 wires[rt.net].extend(res)
 
-    for rt in sketch.routes:
+    def _auto_sort_key(rt: RouteSpec) -> tuple[int, int, str]:
+        pts = [p for tp in rt.taps if (p := _resolve_ep(tp, elems)) is not None]
+        hpwl = (max(p[0] for p in pts) - min(p[0] for p in pts)) + (max(p[1] for p in pts) - min(p[1] for p in pts)) if pts else 0
+        return (len(pts), hpwl, rt.net)
+
+    ordered_routes = [rt for rt in sketch.routes if rt.kind != "auto_net"] + sorted(
+        (rt for rt in sketch.routes if rt.kind == "auto_net"), key=_auto_sort_key
+    )
+    auto_records: list[tuple[str, list[tuple[Point, Point | None]], str, int, int, list[Segment]]] = []
+    labeled_auto_nets: list[str] = []
+    for rt in ordered_routes:
         before = len(wires[rt.net])
         _compile_route(rt)
-        if rt.label and len(wires[rt.net]) > before:
+        if rt.kind == "auto_net" and len(wires[rt.net]) > before:
+            taps_res = [(p, _ep_normal(tp)) for tp in rt.taps if (p := _resolve_ep(tp, elems)) is not None]
+            auto_records.append((rt.net, taps_res, rt.side, rt.pad_grids, rt.max_bends, list(wires[rt.net][before:])))
+            if rt.label:
+                labeled_auto_nets.append(rt.net)
+        elif rt.label and len(wires[rt.net]) > before:
             best = max(wires[rt.net][before:], key=lambda s: abs(s[2] - s[0]) + abs(s[3] - s[1]))
             route_labels.append((rt.net, ((best[0] + best[2]) // 2, (best[1] + best[3]) // 2)))
+
+    if len(auto_records) >= 2:
+        reroute_high_crossing_auto_nets(auto_records, wires, _build_obs)
+    for net_name in labeled_auto_nets:
+        if wires[net_name]:
+            best = max(wires[net_name], key=lambda s: abs(s[2] - s[0]) + abs(s[3] - s[1]))
+            route_labels.append((net_name, ((best[0] + best[2]) // 2, (best[1] + best[3]) // 2)))
 
     implicit_ties = tuple(
         (ref, pname, dev.pins[pname])
