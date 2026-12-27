@@ -1,8 +1,9 @@
 """Read-only deterministic trunk-and-T-tap multi-pin local net router on Lambda = 10*Z^2."""
 from __future__ import annotations
 
+import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from .corridor import (
     FrozenObstacles,
@@ -154,6 +155,32 @@ def _select_best_trunk(
     return best_result
 
 
+
+def _route_metrics(segs: Sequence[Segment], foreign_wires: list[Segment]) -> tuple[int, int, int]:
+    """Return (crossings, bends, manhattan_len) for tie-breaking crossing-aware detours."""
+    cross = sum(_crossing_count((s[0], s[1]), (s[2], s[3]), foreign_wires) for s in segs)
+    bends = max(0, len(segs) - 1)
+    mlen = sum(abs(s[2] - s[0]) + abs(s[3] - s[1]) for s in segs)
+    return (cross, bends, mlen)
+
+
+def _probe_detour_if_crossing(
+    direct: tuple[Segment, ...], a: Point, b: Point, *, obstacles: FrozenObstacles, net: str,
+    side: str, pad_grids: int, max_bends: int, src_normal: Point | None, dst_normal: Point | None, crossing_penalty: int,
+) -> tuple[Segment, ...]:
+    fw = [s for wn, s in obstacles.existing_wires if wn != net]
+    base_m = _route_metrics(direct, fw)
+    if base_m[0] == 0:
+        return direct
+    cand = route_bounded_corridor(
+        a, b, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids,
+        max_bends=max_bends, max_expanded_nodes=4_000,
+        src_normal=src_normal, dst_normal=dst_normal, crossing_penalty=crossing_penalty,
+    )
+    if isinstance(cand, GuardViolation) or not cand:
+        return direct
+    return cand if _route_metrics(cand, fw) < base_m else direct
+
 def route_auto_net(
     taps: Sequence[tuple[Point, Point | None]],
     *,
@@ -162,6 +189,7 @@ def route_auto_net(
     side: str = "auto",
     pad_grids: int = 4,
     max_bends: int = 4,
+    crossing_penalty: int = 200,
 ) -> tuple[Segment, ...] | GuardViolation:
     """Deterministic read-only trunk-and-T-tap multi-pin router on 10*Z^2."""
     dedup: dict[Point, Point | None] = {}
@@ -178,10 +206,13 @@ def route_auto_net(
         (p1, n1), (p2, n2) = ordered[0], ordered[1]
         direct = _try_l_route(p1, p2, obstacles, net, endpoints, a_normal=n1, b_normal=n2)
         if direct is not None:
-            return direct
+            return _probe_detour_if_crossing(
+                direct, p1, p2, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids,
+                max_bends=max_bends, src_normal=n1, dst_normal=n2, crossing_penalty=crossing_penalty,
+            )
         return route_bounded_corridor(
             p1, p2, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids, max_bends=max_bends,
-            max_expanded_nodes=12_000, src_normal=n1, dst_normal=n2,
+            max_expanded_nodes=12_000, src_normal=n1, dst_normal=n2, crossing_penalty=crossing_penalty,
         )
 
     tree_segs: list[Segment] = []
@@ -208,8 +239,13 @@ def route_auto_net(
             connected.add(pt)
             continue
         anchor = _nearest_tree_anchor(pt, tree_segs)
-        # (a) 0-bend or 1-bend L-tap directly to nearest tree anchor
+        # (a) 0-bend or 1-bend L-tap directly to nearest tree anchor (detour if crossing)
         branch = _try_l_route(pt, anchor, obstacles, net, endpoints | {anchor}, a_normal=norm)
+        if branch is not None:
+            branch = _probe_detour_if_crossing(
+                branch, pt, anchor, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids,
+                max_bends=max_bends, src_normal=norm, dst_normal=None, crossing_penalty=crossing_penalty,
+            )
         # (b) Outward 10-unit departure step + 1-bend L-route
         if branch is None and norm is not None:
             dep = (pt[0] + norm[0] * GRID_STEP, pt[1] + norm[1] * GRID_STEP)
@@ -236,3 +272,73 @@ def route_auto_net(
         connected.add(pt)
 
     return tuple(tree_segs)
+
+
+def _total_wire_crossings(wires: dict[str, list[Segment]]) -> tuple[int, dict[str, int]]:
+    horiz = [(wn, y1, min(x1, x2), max(x1, x2)) for wn, segs in wires.items() for x1, y1, x2, y2 in segs if y1 == y2 and x1 != x2]
+    vert = [(wn, x1, min(y1, y2), max(y1, y2)) for wn, segs in wires.items() for x1, y1, x2, y2 in segs if x1 == x2 and y1 != y2]
+    per_net: dict[str, int] = {}
+    total = 0
+    for hn, hy, hx1, hx2 in horiz:
+        for vn, vx, vy1, vy2 in vert:
+            if hn != vn and hx1 < vx < hx2 and vy1 < hy < vy2:
+                total += 1
+                per_net[hn] = per_net.get(hn, 0) + 1
+                per_net[vn] = per_net.get(vn, 0) + 1
+    return total, per_net
+
+
+def reroute_high_crossing_auto_nets(
+    auto_records: Sequence[tuple[str, Sequence[tuple[Point, Point | None]], str, int, int, list[Segment]]],
+    wires: dict[str, list[Segment]], build_obs: Callable[[], FrozenObstacles], *,
+    max_passes: int = 2, top_k: int = 6, crossing_penalty: int = 240, time_budget_ms: float = 15.0,
+) -> int:
+    """Bounded deterministic Rip-Up-and-Reroute over top-K crossing auto_net routes (<15 ms)."""
+    if len(auto_records) < 2:
+        return 0
+    t0 = time.perf_counter()
+    start_total, _ = _total_wire_crossings(wires)
+    cur_total = start_total
+    if cur_total == 0:
+        return 0
+
+    records = [list(rec) for rec in auto_records]
+    for _ in range(max_passes):
+        if (time.perf_counter() - t0) * 1000.0 >= time_budget_ms:
+            break
+        cur_total, per_net = _total_wire_crossings(wires)
+        if cur_total == 0:
+            break
+        cands = sorted(
+            (r for r in records if per_net.get(r[0], 0) > 0),
+            key=lambda r: (-per_net.get(r[0], 0), r[0]),
+        )[:top_k]
+        improved = False
+        for rec in cands:
+            if (time.perf_counter() - t0) * 1000.0 >= time_budget_ms:
+                break
+            net, taps, side, pad_grids, max_bends, old_segs = rec
+            orig_net_segs = list(wires[net])
+            remaining = list(orig_net_segs)
+            for s in old_segs:
+                if s in remaining:
+                    remaining.remove(s)
+            wires[net] = remaining
+            res = route_auto_net(
+                taps, obstacles=build_obs(), net=net, side=side,
+                pad_grids=pad_grids, max_bends=max_bends, crossing_penalty=crossing_penalty,
+            )
+            if isinstance(res, GuardViolation) or not res:
+                wires[net] = orig_net_segs
+                continue
+            wires[net] = [*remaining, *res]
+            new_total, _ = _total_wire_crossings(wires)
+            if new_total < cur_total:
+                rec[5] = list(res)
+                cur_total = new_total
+                improved = True
+            else:
+                wires[net] = orig_net_segs
+        if not improved:
+            break
+    return max(0, start_total - cur_total)

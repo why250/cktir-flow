@@ -139,6 +139,7 @@ def route_bounded_corridor(
     max_expanded_nodes: int = 12_000,
     src_normal: Point | None = None,
     dst_normal: Point | None = None,
+    crossing_penalty: int = 120,
 ) -> tuple[Segment, ...] | GuardViolation:
     """Deterministic orthogonal A* on 10*Z^2 strictly inside a bounded envelope.
 
@@ -222,7 +223,7 @@ def route_bounded_corridor(
             if any(_colinear_overlap_foreign((x, y), npt, fw) for fw in foreign_wires):
                 continue
 
-            cross_pen = sum(120 for fw in foreign_wires if _ortho_crossing((x, y), npt, fw))
+            cross_pen = sum(crossing_penalty for fw in foreign_wires if _ortho_crossing((x, y), npt, fw))
             adj_pen = 4 if any(_adjacent_parallel_foreign((x, y), npt, fw) for fw in foreign_wires) else 0
             dep_pen = 0
             if (x, y) == src and src_normal is not None and (ux, uy) != src_normal:
