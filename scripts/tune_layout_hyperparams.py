@@ -7,13 +7,13 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from calibrate_scorer import _compile_spice_to_svg
-from cktir_flow import FlowConfig, FlowSchematicCompiler
-from cktir_flow.layer_d import (
+from _common.golden_calibration_runner import (
     DEFAULT_CALIBRATION_WEIGHTS,
     evaluate_calibration_pairs,
     extract_layout_features,
 )
+from calibrate_scorer import _compile_spice_to_svg
+from cktir_flow import FlowConfig, FlowSchematicCompiler
 
 SEARCH_GRID: dict[str, tuple[float, ...]] = {
     "crossing_penalty_weight": (8.0, 12.0, 16.0, 22.0),

@@ -16,22 +16,17 @@ class _SymbolLike(Protocol):
     bbox: tuple[float, float, float, float]
     pins: Mapping[str, tuple[float, float]]
 
-
 def symbol_center_xy(sym: _SymbolLike) -> tuple[float, float]:
-    x1, y1, x2, y2 = sym.bbox
-    return ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
+    return ((sym.bbox[0] + sym.bbox[2]) / 2.0, (sym.bbox[1] + sym.bbox[3]) / 2.0)
 
-_INPUT_PORT_PREFIXES: tuple[str, ...] = ("VIN", "VIP", "IN", "CLK")
-_BIAS_PORT_PREFIXES: tuple[str, ...] = ("VB", "IB", "BIAS", "VREF", "IREF")
-_SUPPLY_PIN_NAMES: frozenset[str] = frozenset({"S", "P", "PLUS", "POS", "E", "A"})
-_SINK_PIN_NAMES: frozenset[str] = frozenset({"D", "N", "MINUS", "NEG", "C", "K"})
-_TWO_TERM_PASSIVE_KINDS: frozenset[str] = frozenset({"res", "cap", "ind", "diode"})
-_SWITCH_KINDS: frozenset[str] = frozenset({"vswitch", "switch"})
-
+_INPUT_PORT_PREFIXES = ("VIN", "VIP", "IN", "CLK")
+_BIAS_PORT_PREFIXES = ("VB", "IB", "BIAS", "VREF", "IREF")
+_SINK_PINS = frozenset({"D", "N", "MINUS", "NEG", "C", "K", "2"})
+_PASSIVE_KINDS = frozenset({"res", "cap", "ind", "diode"})
+_SWITCH_KINDS = frozenset({"vswitch", "switch"})
 
 @dataclass(frozen=True)
 class SemanticReadabilityReport:
-    """Structured semantic readability & circuit aesthetic audit for a compiled schematic."""
 
     dc_inversions: tuple[tuple[str, str], ...] = ()
     input_intrusions: tuple[str, ...] = ()
@@ -48,459 +43,213 @@ class SemanticReadabilityReport:
 
     @property
     def aesthetic_warning_count(self) -> int:
-        return (
-            len(self.bridge_span_violations)
-            + len(self.bias_colinearity_violations)
-            + len(self.switch_driver_violations)
-            + len(self.outward_mirror_gates)
-        )
+        return len(self.bridge_span_violations) + len(self.bias_colinearity_violations) + len(self.switch_driver_violations) + len(self.outward_mirror_gates)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
-            "passed": self.passed,
-            "dc_inversions": [list(pair) for pair in self.dc_inversions],
-            "input_intrusions": list(self.input_intrusions),
-            "bridge_span_violations": list(self.bridge_span_violations),
-            "bias_colinearity_violations": [
-                {"net": net, "refs": list(refs)} for net, refs in self.bias_colinearity_violations
-            ],
-            "switch_driver_violations": [list(pair) for pair in self.switch_driver_violations],
-            "outward_mirror_gates": list(self.outward_mirror_gates),
-            "signal_path_reversals": [list(pair) for pair in self.signal_path_reversals],
-            "aesthetic_warning_count": self.aesthetic_warning_count,
-            **({"micro_geometry": self.micro_geometry.to_dict()} if self.micro_geometry is not None else {}),
-        }
+        d: dict[str, Any] = {"passed": self.passed, "dc_inversions": [list(p) for p in self.dc_inversions], "input_intrusions": list(self.input_intrusions), "bridge_span_violations": list(self.bridge_span_violations), "bias_colinearity_violations": [{"net": n, "refs": list(rs)} for n, rs in self.bias_colinearity_violations], "switch_driver_violations": [list(p) for p in self.switch_driver_violations], "outward_mirror_gates": list(self.outward_mirror_gates), "signal_path_reversals": [list(p) for p in self.signal_path_reversals], "aesthetic_warning_count": self.aesthetic_warning_count}
+        if self.micro_geometry is not None:
+            d["micro_geometry"] = self.micro_geometry.to_dict()
+        return d
 
-
-def _is_primary_signal_input_port(port_name: str, direction: str, all_rails: set[str]) -> bool:
-    if port_name in all_rails:
+def _is_primary_input(name: str, direction: str, rails: set[str]) -> bool:
+    if name in rails or any(name.upper().startswith(p) for p in _BIAS_PORT_PREFIXES):
         return False
-    up = port_name.upper()
-    if any(up.startswith(pref) for pref in _BIAS_PORT_PREFIXES):
-        return False
-    if direction == "in":
-        return True
-    return any(up.startswith(pref) for pref in _INPUT_PORT_PREFIXES)
+    return direction == "in" or any(name.upper().startswith(p) for p in _INPUT_PORT_PREFIXES)
 
+def _is_vdd_src(dev: Device, p_rails: set[str]) -> bool:
+    k = dev.kind.lower()
+    return any(dev.pins.get(p) in p_rails for p in ("P", "PLUS", "POS", "1")) if k == "isrc" else (k == "pmos" and dev.pins.get("S") in p_rails and dev.pins.get("D") not in p_rails)
 
-def _is_vdd_source_device(dev: Device, power_rails: set[str]) -> bool:
-    kind = dev.kind.lower()
-    if kind == "isrc":
-        return any(dev.pins.get(p) in power_rails for p in ("P", "PLUS", "POS", "1"))
-    if kind == "pmos":
-        return dev.pins.get("S") in power_rails and dev.pins.get("D") not in power_rails
-    return False
-
-
-def _is_vss_sink_device(dev: Device, ground_rails: set[str]) -> bool:
-    kind = dev.kind.lower()
-    if kind == "isrc":
-        return any(dev.pins.get(p) in ground_rails for p in ("N", "MINUS", "NEG", "2"))
-    if kind == "nmos":
-        return dev.pins.get("S") in ground_rails and dev.pins.get("D") not in ground_rails
-    return False
-
+def _is_vss_sink(dev: Device, g_rails: set[str]) -> bool:
+    k = dev.kind.lower()
+    return any(dev.pins.get(p) in g_rails for p in ("N", "MINUS", "NEG", "2")) if k == "isrc" else (k == "nmos" and dev.pins.get("S") in g_rails and dev.pins.get("D") not in g_rails)
 
 def audit_dc_flow_monotonicity(
-    module: Module,
-    placed_devs: Mapping[str, _SymbolLike],
-    power_rails: Collection[str],
-    ground_rails: Collection[str],
-    *,
-    y_tolerance: float = 20.0,
+    module: Module, placed_devs: Mapping[str, _SymbolLike], power_rails: Collection[str],
+    ground_rails: Collection[str], *, y_tolerance: float = 20.0,
 ) -> tuple[tuple[str, str], ...]:
-    """Detect direct VDD-to-VSS DC conduction inversions where an upstream device sits below its downstream load."""
-    p_rails = set(power_rails)
-    g_rails = set(ground_rails)
+    p_rails, g_rails = set(power_rails), set(ground_rails)
     all_rails = p_rails | g_rails
     inversions: list[tuple[str, str]] = []
     seen: set[tuple[str, str]] = set()
-
-    for ref_u in sorted(placed_devs):
+    sorted_refs = sorted(placed_devs)
+    for ref_u in sorted_refs:
         dev_u = module.devices.get(ref_u)
         if dev_u is None:
             continue
         _, cy_u = symbol_center_xy(placed_devs[ref_u])
-        kind_u = dev_u.kind.lower()
-
-        if kind_u == "isrc" and _is_vdd_source_device(dev_u, p_rails):
-            out_nets = {
-                net
-                for pin, net in dev_u.pins.items()
-                if net not in all_rails and pin.upper() in _SINK_PIN_NAMES | {"2", "N", "MINUS"}
+        ku = dev_u.kind.lower()
+        if ku == "isrc" and _is_vdd_src(dev_u, p_rails):
+            out_nets = {n for p, n in dev_u.pins.items() if n not in all_rails and p.upper() in _SINK_PINS} or {
+                n for n in dev_u.pins.values() if n not in all_rails
             }
-            if not out_nets:
-                out_nets = {net for net in dev_u.pins.values() if net not in all_rails}
-            for ref_v in sorted(placed_devs):
-                if ref_v == ref_u:
-                    continue
+            for ref_v in sorted_refs:
                 dev_v = module.devices.get(ref_v)
-                if dev_v is None or dev_v.kind.lower() != "pmos":
-                    continue
-                if dev_v.pins.get("S") in out_nets:
-                    _, cy_v = symbol_center_xy(placed_devs[ref_v])
-                    if cy_u > cy_v + y_tolerance and (ref_u, ref_v) not in seen:
+                if (ref_v != ref_u and dev_v and dev_v.kind.lower() == "pmos" and dev_v.pins.get("S") in out_nets
+                        and cy_u > symbol_center_xy(placed_devs[ref_v])[1] + y_tolerance and (ref_u, ref_v) not in seen):
                         seen.add((ref_u, ref_v))
                         inversions.append((ref_u, ref_v))
-
-        if kind_u == "pmos":
-            d_net = dev_u.pins.get("D")
-            if d_net and d_net not in all_rails:
-                for ref_v in sorted(placed_devs):
-                    if ref_v == ref_u:
-                        continue
-                    dev_v = module.devices.get(ref_v)
-                    if dev_v is None or not _is_vss_sink_device(dev_v, g_rails):
-                        continue
-                    if dev_v.pins.get("D") == d_net:
-                        _, cy_v = symbol_center_xy(placed_devs[ref_v])
-                        if cy_u > cy_v + y_tolerance and (ref_u, ref_v) not in seen:
-                            seen.add((ref_u, ref_v))
-                            inversions.append((ref_u, ref_v))
-
+        if ku == "pmos" and (d_net := dev_u.pins.get("D")) and d_net not in all_rails:
+            for ref_v in sorted_refs:
+                dev_v = module.devices.get(ref_v)
+                if (ref_v != ref_u and dev_v and _is_vss_sink(dev_v, g_rails) and dev_v.pins.get("D") == d_net
+                        and cy_u > symbol_center_xy(placed_devs[ref_v])[1] + y_tolerance and (ref_u, ref_v) not in seen):
+                        seen.add((ref_u, ref_v))
+                        inversions.append((ref_u, ref_v))
     return tuple(inversions)
 
-
 def audit_input_signal_intrusion(
-    module: Module,
-    placed_devs: Mapping[str, _SymbolLike],
-    power_rails: Collection[str],
-    ground_rails: Collection[str],
-    *,
-    x_tolerance: float = 40.0,
+    module: Module, placed_devs: Mapping[str, _SymbolLike], power_rails: Collection[str],
+    ground_rails: Collection[str], *, x_tolerance: float = 40.0,
 ) -> tuple[str, ...]:
-    """Detect non-input-stage devices placed strictly to the left of primary signal input devices."""
     all_rails = set(power_rails) | set(ground_rails)
-    in_ports = {
-        pname
-        for pname, port in module.ports.items()
-        if _is_primary_signal_input_port(pname, getattr(port, "direction", "inout"), all_rails)
-    }
-    if not in_ports:
-        return ()
-
-    input_devs: set[str] = set()
-    for ref, dev in module.devices.items():
-        if ref not in placed_devs:
-            continue
-        if any(net in in_ports for net in dev.pins.values()):
-            input_devs.add(ref)
+    in_ports = {n for n, p in module.ports.items() if _is_primary_input(n, getattr(p, "direction", "inout"), all_rails)}
+    input_devs = {r for r, d in module.devices.items() if r in placed_devs and any(n in in_ports for n in d.pins.values())}
     if not input_devs:
         return ()
-
-    input_stage_nets: set[str] = set()
-    for ref in input_devs:
-        for pin, net in module.devices[ref].pins.items():
-            if net not in all_rails and pin.upper() in {"S", "D", "P", "N"}:
-                input_stage_nets.add(net)
-
+    stage_nets = {n for r in input_devs for p, n in module.devices[r].pins.items() if n not in all_rails and p.upper() in {"S", "D", "P", "N"}}
+    in_sources = {module.devices[r].pins.get("S") for r in input_devs if module.devices[r].pins.get("S") not in all_rails}
     min_in_x = min(symbol_center_xy(placed_devs[r])[0] for r in input_devs)
-    intruders: list[str] = []
-    for ref in sorted(placed_devs):
-        if ref in input_devs:
-            continue
-        dev = module.devices.get(ref)
-        if dev is None:
-            continue
-        cx, _ = symbol_center_xy(placed_devs[ref])
-        if cx < min_in_x - x_tolerance:
-            if not any(net in input_stage_nets for net in dev.pins.values()):
-                intruders.append(ref)
-            else:
-                in_sources = {
-                    module.devices[r].pins.get("S")
-                    for r in input_devs
-                    if module.devices[r].pins.get("S") not in all_rails
-                }
-                if not any(net in in_sources for net in dev.pins.values()):
-                    intruders.append(ref)
+    return tuple(
+        r for r in sorted(placed_devs)
+        if r not in input_devs and (dev := module.devices.get(r)) is not None
+        and symbol_center_xy(placed_devs[r])[0] < min_in_x - x_tolerance
+        and (not any(n in stage_nets for n in dev.pins.values()) or not any(n in in_sources for n in dev.pins.values()))
+    )
 
-    return tuple(intruders)
-
-
-def find_passive_bridge_chains(
-    module: Module,
-    all_rails: set[str],
-) -> list[tuple[tuple[str, ...], str, str]]:
-    """Collapse series 2-terminal passive chains (e.g. Miller R+C) into logical (refs, net_a, net_b) bridges."""
+def find_passive_bridge_chains(module: Module, all_rails: set[str]) -> list[tuple[tuple[str, ...], str, str]]:
     net_devs: dict[str, set[str]] = defaultdict(set)
     passive_ends: dict[str, tuple[str, str]] = {}
     for ref, dev in module.devices.items():
         for net in dev.pins.values():
             if net:
                 net_devs[net].add(ref)
-        if dev.kind.lower() in _TWO_TERM_PASSIVE_KINDS:
+        if dev.kind.lower() in _PASSIVE_KINDS:
             nets = [n for n in dev.pins.values() if n]
             if len(nets) == 2 and nets[0] != nets[1] and nets[0] not in all_rails and nets[1] not in all_rails:
                 passive_ends[ref] = (nets[0], nets[1])
-
     if not passive_ends:
         return []
-
-    port_set = set(module.ports.keys())
-    series_nodes = {
-        net
-        for net, refs in net_devs.items()
-        if net not in all_rails
-        and net not in port_set
-        and len(refs) == 2
-        and all(r in passive_ends for r in refs)
-    }
-
+    ports = set(module.ports)
+    series_nodes = {n for n, rs in net_devs.items() if n not in all_rails and n not in ports and len(rs) == 2 and all(r in passive_ends for r in rs)}
     visited: set[str] = set()
     chains: list[tuple[tuple[str, ...], str, str]] = []
     for start in sorted(passive_ends):
         if start in visited:
             continue
-        # Walk connected component over series_nodes
-        stack = [start]
-        comp: set[str] = set()
+        stack, comp = [start], set()
         while stack:
             cur = stack.pop()
             if cur in comp:
                 continue
             comp.add(cur)
-            for net in passive_ends[cur]:
-                if net in series_nodes:
-                    for nxt in net_devs[net]:
-                        if nxt not in comp:
-                            stack.append(nxt)
+            stack.extend(nxt for net in passive_ends[cur] if net in series_nodes for nxt in net_devs[net] if nxt not in comp)
         visited.update(comp)
-        ext_nets = [
-            net
-            for r in comp
-            for net in passive_ends[r]
-            if net not in series_nodes
-        ]
-        if len(ext_nets) == 2 and ext_nets[0] != ext_nets[1]:
-            chains.append((tuple(sorted(comp)), ext_nets[0], ext_nets[1]))
+        ext = [net for r in comp for net in passive_ends[r] if net not in series_nodes]
+        if len(ext) == 2 and ext[0] != ext[1]:
+            chains.append((tuple(sorted(comp)), ext[0], ext[1]))
     return chains
 
-
 def audit_bridge_chord_spans(
-    module: Module,
-    placed_devs: Mapping[str, _SymbolLike],
-    power_rails: Collection[str],
-    ground_rails: Collection[str],
-    *,
-    x_tolerance: float = 80.0,
+    module: Module, placed_devs: Mapping[str, _SymbolLike], power_rails: Collection[str],
+    ground_rails: Collection[str], *, x_tolerance: float = 80.0,
 ) -> tuple[str, ...]:
-    """Detect interior 2-terminal passive bridge chains drifting outside their anchor stage span [x_u, x_v]."""
     all_rails = set(power_rails) | set(ground_rails)
     chains = find_passive_bridge_chains(module, all_rails)
     if not chains:
         return ()
-
-    net_anchor_xs: dict[str, list[float]] = defaultdict(list)
+    anchor_xs: dict[str, list[float]] = defaultdict(list)
     for ref, sym in placed_devs.items():
-        dev = module.devices.get(ref)
-        if dev is None or dev.kind.lower() in _TWO_TERM_PASSIVE_KINDS:
-            continue
-        cx, _ = symbol_center_xy(sym)
-        for net in dev.pins.values():
-            if net and net not in all_rails:
-                net_anchor_xs[net].append(cx)
-
-    violations: list[str] = []
-    for chain_refs, net_a, net_b in chains:
-        xs_a = net_anchor_xs.get(net_a)
-        xs_b = net_anchor_xs.get(net_b)
-        if not xs_a or not xs_b:
-            continue
-        lo_x = min(min(xs_a), min(xs_b)) - x_tolerance
-        hi_x = max(max(xs_a), max(xs_b)) + x_tolerance
-        for ref in chain_refs:
-            if ref not in placed_devs:
-                continue
-            cx, _ = symbol_center_xy(placed_devs[ref])
-            if cx < lo_x or cx > hi_x:
-                violations.append(ref)
-    return tuple(sorted(set(violations)))
-
+        if (dev := module.devices.get(ref)) and dev.kind.lower() not in _PASSIVE_KINDS:
+            cx, _ = symbol_center_xy(sym)
+            for net in dev.pins.values():
+                if net and net not in all_rails:
+                    anchor_xs[net].append(cx)
+    viols: set[str] = set()
+    for refs, na, nb in chains:
+        xa, xb = anchor_xs.get(na), anchor_xs.get(nb)
+        if xa and xb:
+            lo, hi = min(min(xa), min(xb)) - x_tolerance, max(max(xa), max(xb)) + x_tolerance
+            viols.update(r for r in refs if r in placed_devs and not (lo <= symbol_center_xy(placed_devs[r])[0] <= hi))
+    return tuple(sorted(viols))
 
 def audit_common_gate_bias_colinearity(
-    module: Module,
-    placed_devs: Mapping[str, _SymbolLike],
-    power_rails: Collection[str],
-    ground_rails: Collection[str],
-    *,
-    band_height: float = 340.0,
-    y_tolerance: float = 60.0,
+    module: Module, placed_devs: Mapping[str, _SymbolLike], power_rails: Collection[str],
+    ground_rails: Collection[str], *, band_height: float = 340.0, y_tolerance: float = 60.0,
 ) -> tuple[tuple[str, tuple[str, ...]], ...]:
-    """Detect matched rail-tied common-gate bias/mirror MOSFETs staggered vertically within the same band."""
-    p_rails = set(power_rails)
-    g_rails = set(ground_rails)
+    p_rails, g_rails = set(power_rails), set(ground_rails)
     all_rails = p_rails | g_rails
-    in_ports = {
-        pname
-        for pname, port in module.ports.items()
-        if _is_primary_signal_input_port(pname, getattr(port, "direction", "inout"), all_rails)
-    }
-
+    in_ports = {n for n, p in module.ports.items() if _is_primary_input(n, getattr(p, "direction", "inout"), all_rails)}
     groups: dict[tuple[str, str], list[tuple[str, float]]] = defaultdict(list)
     for ref in sorted(placed_devs):
         dev = module.devices.get(ref)
-        if dev is None:
+        if dev is None or (k := dev.kind.lower()) not in ("nmos", "pmos"):
             continue
-        kind = dev.kind.lower()
-        if kind not in ("nmos", "pmos"):
-            continue
-        g_net = dev.pins.get("G", "")
-        s_net = dev.pins.get("S", "")
-        if not g_net or g_net in all_rails or g_net in in_ports:
-            continue
-        # Only check rail-tied bias/mirror devices (excludes cascode stacks whose S is interior)
-        if kind == "pmos" and s_net not in p_rails:
-            continue
-        if kind == "nmos" and s_net not in g_rails:
-            continue
-        _, cy = symbol_center_xy(placed_devs[ref])
-        groups[(g_net, kind)].append((ref, cy))
-
-    violations: list[tuple[str, tuple[str, ...]]] = []
-    for (g_net, _kind), items in sorted(groups.items()):
+        gn, sn = dev.pins.get("G", ""), dev.pins.get("S", "")
+        if gn and gn not in all_rails and gn not in in_ports and ((k == "pmos" and sn in p_rails) or (k == "nmos" and sn in g_rails)):
+            groups[(gn, k)].append((ref, symbol_center_xy(placed_devs[ref])[1]))
+    viols: list[tuple[str, tuple[str, ...]]] = []
+    for (gn, _k), items in sorted(groups.items()):
         if len(items) < 2:
             continue
-        # Cluster into horizontal bands so 2-band folded layouts never false-positive across bands
         by_y = sorted(items, key=lambda kv: kv[1])
         bands: list[list[tuple[str, float]]] = [[by_y[0]]]
-        for item in by_y[1:]:
-            if item[1] - bands[-1][-1][1] > band_height:
-                bands.append([item])
-            else:
-                bands[-1].append(item)
-        for band in bands:
-            if len(band) >= 2 and (band[-1][1] - band[0][1]) > y_tolerance:
-                violations.append((g_net, tuple(sorted(r for r, _ in band))))
-    return tuple(violations)
-
+        for it in by_y[1:]:
+            (bands.append([it]) if it[1] - bands[-1][-1][1] > band_height else bands[-1].append(it))
+        viols.extend((gn, tuple(sorted(r for r, _ in b))) for b in bands if len(b) >= 2 and b[-1][1] - b[0][1] > y_tolerance)
+    return tuple(viols)
 
 def audit_switch_driver_adjacency(
-    module: Module,
-    placed_devs: Mapping[str, _SymbolLike],
-    placed_insts: Mapping[str, _SymbolLike],
-    power_rails: Collection[str],
-    ground_rails: Collection[str],
-    *,
-    max_distance: float = 1100.0,
+    module: Module, placed_devs: Mapping[str, _SymbolLike], placed_insts: Mapping[str, _SymbolLike],
+    power_rails: Collection[str], ground_rails: Collection[str], *, max_distance: float = 1100.0,
 ) -> tuple[tuple[str, str], ...]:
-    """Detect ideal switches placed excessively far from their driving inverter/buffer instance."""
     if not placed_insts:
         return ()
     all_rails = set(power_rails) | set(ground_rails)
-    inst_driven_nets: dict[str, list[str]] = defaultdict(list)
+    driven: dict[str, list[str]] = defaultdict(list)
     for iref, inst in module.instances.items():
-        if iref not in placed_insts:
-            continue
-        for pname, net in inst.pin_bindings.items():
-            if not net or net in all_rails:
-                continue
-            up = pname.upper()
-            if up in {"Y", "Q", "OUT", "VOUT", "ZN", "Z"} or "OUT" in up:
-                inst_driven_nets[net].append(iref)
-
-    if not inst_driven_nets:
-        return ()
-
-    violations: list[tuple[str, str]] = []
+        if iref in placed_insts:
+            for pn, net in inst.pin_bindings.items():
+                if net and net not in all_rails and (pn.upper() in {"Y", "Q", "OUT", "VOUT", "ZN", "Z"} or "OUT" in pn.upper()):
+                    driven[net].append(iref)
+    viols: list[tuple[str, str]] = []
     for ref in sorted(placed_devs):
         dev = module.devices.get(ref)
         if dev is None or dev.kind.lower() not in _SWITCH_KINDS:
             continue
-        ctrl_nets = {
-            net
-            for pname, net in dev.pins.items()
-            if pname.upper() in {"CP", "CN", "G", "CTRL"} and net in inst_driven_nets
-        }
-        if not ctrl_nets:
-            continue
         sx, sy = symbol_center_xy(placed_devs[ref])
-        for cnet in sorted(ctrl_nets):
-            drivers = inst_driven_nets[cnet]
-            nearest_iref, nearest_d = min(
-                (
-                    (iref, math.hypot(sx - symbol_center_xy(placed_insts[iref])[0], sy - symbol_center_xy(placed_insts[iref])[1]))
-                    for iref in drivers
-                ),
-                key=lambda kv: kv[1],
-            )
-            if nearest_d > max_distance:
-                violations.append((ref, f"inst:{nearest_iref}"))
-    return tuple(violations)
+        for cnet in sorted({n for p, n in dev.pins.items() if p.upper() in {"CP", "CN", "G", "CTRL"} and n in driven}):
+            iref, dist = min(((ir, math.hypot(sx - symbol_center_xy(placed_insts[ir])[0], sy - symbol_center_xy(placed_insts[ir])[1])) for ir in driven[cnet]), key=lambda kv: kv[1])
+            if dist > max_distance:
+                viols.append((ref, f"inst:{iref}"))
+    return tuple(viols)
 
-
-
-def audit_signal_path_monotonicity(
-    placed_devs: Mapping[str, _SymbolLike],
-    placed_insts: Mapping[str, _SymbolLike],
-    signal_paths: Sequence[Sequence[str]],
-    *,
-    x_tolerance: float = 20.0,
-) -> tuple[tuple[str, str], ...]:
-    """Detect left-to-right signal propagation reversals along declared v3 ``signal_paths``."""
-    if not signal_paths:
-        return ()
-    reversals: list[tuple[str, str]] = []
-    seen: set[tuple[str, str]] = set()
+def audit_signal_path_monotonicity(placed_devs: Mapping[str, _SymbolLike], placed_insts: Mapping[str, _SymbolLike], signal_paths: Sequence[Sequence[str]], *, x_tolerance: float = 20.0) -> tuple[tuple[str, str], ...]:
+    reversals, seen = [], set()
     for path in signal_paths:
-        for i in range(len(path) - 1):
-            u, v = path[i], path[i + 1]
-            su = placed_devs.get(u) or placed_insts.get(u)
-            sv = placed_devs.get(v) or placed_insts.get(v)
-            if su is None or sv is None:
-                continue
-            if symbol_center_xy(su)[0] > symbol_center_xy(sv)[0] + x_tolerance and (u, v) not in seen:
+        for u, v in zip(path, path[1:], strict=False):
+            su, sv = placed_devs.get(u) or placed_insts.get(u), placed_devs.get(v) or placed_insts.get(v)
+            if su and sv and symbol_center_xy(su)[0] > symbol_center_xy(sv)[0] + x_tolerance and (u, v) not in seen:
                 seen.add((u, v))
                 reversals.append((u, v))
     return tuple(reversals)
 
-
 def audit_semantic_readability(
-    module: Module,
-    placed_devs: Mapping[str, _SymbolLike],
-    power_rails: Collection[str],
-    ground_rails: Collection[str],
-    *,
-    placed_insts: Mapping[str, _SymbolLike] = (),
-    sym_pairs: Sequence[tuple[str, str]] = (),
-    signal_paths: Sequence[Sequence[str]] = (),
+    module: Module, placed_devs: Mapping[str, _SymbolLike], power_rails: Collection[str],
+    ground_rails: Collection[str], *, placed_insts: Mapping[str, _SymbolLike] = (),
+    sym_pairs: Sequence[tuple[str, str]] = (), signal_paths: Sequence[Sequence[str]] = (),
     wire_segments: Sequence[tuple[float, float, float, float]] | None = None,
     port_anchors: Mapping[str, tuple[float, float]] | None = None,
 ) -> SemanticReadabilityReport:
-    """Run DC monotonicity, input signal-flow intrusion, and universal circuit aesthetic audits."""
     inst_map: Mapping[str, _SymbolLike] = dict(placed_insts) if placed_insts else {}
+    mg = audit_micro_geometry(module, placed_devs, wire_segments, port_anchors or {}, power_rails, ground_rails) if wire_segments is not None else None
     return SemanticReadabilityReport(
-        dc_inversions=audit_dc_flow_monotonicity(module, placed_devs, power_rails, ground_rails),
-        input_intrusions=audit_input_signal_intrusion(module, placed_devs, power_rails, ground_rails),
-        bridge_span_violations=audit_bridge_chord_spans(module, placed_devs, power_rails, ground_rails),
-        bias_colinearity_violations=audit_common_gate_bias_colinearity(
-            module, placed_devs, power_rails, ground_rails
-        ),
-        switch_driver_violations=audit_switch_driver_adjacency(
-            module, placed_devs, inst_map, power_rails, ground_rails
-        ),
-        outward_mirror_gates=(),
-        signal_path_reversals=audit_signal_path_monotonicity(
-            placed_devs, inst_map, signal_paths
-        ),
-        micro_geometry=(
-            audit_micro_geometry(
-                module, placed_devs, wire_segments, port_anchors or {}, power_rails, ground_rails
-            )
-            if wire_segments is not None
-            else None
-        ),
+        audit_dc_flow_monotonicity(module, placed_devs, power_rails, ground_rails),
+        audit_input_signal_intrusion(module, placed_devs, power_rails, ground_rails),
+        audit_bridge_chord_spans(module, placed_devs, power_rails, ground_rails),
+        audit_common_gate_bias_colinearity(module, placed_devs, power_rails, ground_rails),
+        audit_switch_driver_adjacency(module, placed_devs, inst_map, power_rails, ground_rails),
+        (), audit_signal_path_monotonicity(placed_devs, inst_map, signal_paths), mg,
     )
 
-
-__all__ = [
-    "SemanticReadabilityReport",
-    "audit_bridge_chord_spans",
-    "audit_common_gate_bias_colinearity",
-    "audit_dc_flow_monotonicity",
-    "audit_input_signal_intrusion",
-    "audit_semantic_readability",
-    "audit_signal_path_monotonicity",
-    "audit_switch_driver_adjacency",
-    "find_passive_bridge_chains",
-]
+__all__ = ["SemanticReadabilityReport", "audit_bridge_chord_spans", "audit_common_gate_bias_colinearity", "audit_dc_flow_monotonicity", "audit_input_signal_intrusion", "audit_semantic_readability", "audit_signal_path_monotonicity", "audit_switch_driver_adjacency", "find_passive_bridge_chains"]

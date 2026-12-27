@@ -35,6 +35,19 @@ def _segment_intersects_bbox(
     return t0 <= t1
 
 
+def audit_svg_text_clipping(svg: str, *, tol: float = 0.5, scene: ParsedSchematicScene | None = None) -> int:
+    """Count ``<text>`` elements whose estimated bounding box extends outside the SVG viewBox."""
+    sc = scene or parse_schematic_svg_once(svg)
+    if sc.viewbox is None:
+        return 0
+    vx, vy, vw, vh = sc.viewbox
+    vx2, vy2 = vx + vw, vy + vh
+    return sum(
+        1 for _txt, (x1, y1, x2, y2) in sc.text_boxes
+        if x1 < vx - tol or x2 > vx2 + tol or y1 < vy - tol or y2 > vy2 + tol
+    )
+
+
 def audit_svg_viewbox_clipping(svg: str, *, tol: float = 0.5, scene: ParsedSchematicScene | None = None) -> int:
     """Count wire/shape endpoints or anchors falling outside the SVG viewBox."""
     sc = scene or parse_schematic_svg_once(svg)
@@ -43,24 +56,19 @@ def audit_svg_viewbox_clipping(svg: str, *, tol: float = 0.5, scene: ParsedSchem
     vx, vy, vw, vh = sc.viewbox
     vx2, vy2 = vx + vw, vy + vh
     clipped = sum(
-        1
-        for px, py in sc.shape_points
+        1 for px, py in sc.shape_points
         if px < vx - tol or px > vx2 + tol or py < vy - tol or py > vy2 + tol
     )
-    from .visual_audit import audit_svg_text_clipping
-    clipped += audit_svg_text_clipping(svg, tol=tol, scene=sc)
-    return clipped
+    return clipped + audit_svg_text_clipping(svg, tol=tol, scene=sc)
 
 
 def audit_vdd_label_crossings(svg: str, *, scene: ParsedSchematicScene | None = None) -> int:
     """Count signal wire segments crossing over any red power-rail label text box (e.g., VDD)."""
     sc = scene or parse_schematic_svg_once(svg)
-    crossings = 0
-    for seg in sc.signal_wire_segments:
-        for tbox in sc.power_text_boxes:
-            if _segment_intersects_bbox(*seg, tbox):
-                crossings += 1
-    return crossings
+    return sum(
+        1 for seg in sc.signal_wire_segments for tbox in sc.power_text_boxes
+        if _segment_intersects_bbox(*seg, tbox)
+    )
 
 
 def audit_devices_above_vdd(
@@ -76,14 +84,6 @@ def audit_devices_above_vdd(
     return sum(1 for bbox in device_bboxes if bbox[1] < sc.top_power_rail_y - tol)
 
 
-def extract_svg_device_bboxes(
-    svg: str, *, scene: ParsedSchematicScene | None = None,
-) -> list[tuple[float, float, float, float]]:
-    """Extract geometric bounding boxes of rendered device/instance groups from SVG."""
-    sc = scene or parse_schematic_svg_once(svg)
-    return list(sc.device_bboxes)
-
-
 def audit_page(compiled: object, module: object) -> dict[str, int]:
     """Run a single uniform pure-SVG audit over any CompiledSchematic."""
     from cktir.schematic import audit_svg_connectivity
@@ -91,21 +91,17 @@ def audit_page(compiled: object, module: object) -> dict[str, int]:
     svg = getattr(compiled, "svg", "")
     sc = parse_schematic_svg_once(svg)
     audit = audit_svg_connectivity(compiled, module)
-    outside_points = audit_svg_viewbox_clipping(svg, scene=sc)
-    vdd_cross = audit_vdd_label_crossings(svg, scene=sc)
-    svg_dev_bboxes = extract_svg_device_bboxes(svg, scene=sc)
-    above_vdd = audit_devices_above_vdd(svg, svg_dev_bboxes, scene=sc)
     return {
         "opens": len(audit.opens),
         "shorts": len(audit.shorts),
         "floating_ports": len(audit.floating_ports),
-        "outside_points": outside_points,
-        "vdd_label_crossings": vdd_cross,
-        "inverted_above_vdd": above_vdd,
+        "outside_points": audit_svg_viewbox_clipping(svg, scene=sc),
+        "vdd_label_crossings": audit_vdd_label_crossings(svg, scene=sc),
+        "inverted_above_vdd": audit_devices_above_vdd(svg, list(sc.device_bboxes), scene=sc),
     }
 
 
 __all__ = [
     "_parse_path_segments", "_tag", "audit_devices_above_vdd", "audit_page",
-    "audit_svg_viewbox_clipping", "audit_vdd_label_crossings", "extract_svg_device_bboxes",
+    "audit_svg_text_clipping", "audit_svg_viewbox_clipping", "audit_vdd_label_crossings",
 ]

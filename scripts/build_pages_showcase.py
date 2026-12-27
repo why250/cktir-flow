@@ -16,6 +16,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from _common import git_sha, load_manifest_entries, load_root_module
+from _common.golden_calibration_runner import (
+    DEFAULT_CALIBRATION_WEIGHTS,
+    evaluate_calibration_pairs,
+    extract_layout_features,
+)
 from _common.golden_sketch_specs import compile_golden_sketch_themes
 from _common.real_world_template import render_real_world_semantics_html
 from _common.showcase_data import (
@@ -28,11 +33,6 @@ from _common.showcase_data import (
 from _common.showcase_template import render_golden_vs_flow_html
 from _common.sketch_showcase_template import render_sketch_showcase_html
 from cktir_flow import FlowConfig, FlowSchematicCompiler, __version__
-from cktir_flow.layer_d import (
-    DEFAULT_CALIBRATION_WEIGHTS,
-    evaluate_calibration_pairs,
-    extract_layout_features,
-)
 from eval_real_world_semantics import evaluate_real_world_semantics
 
 __all__ = [
