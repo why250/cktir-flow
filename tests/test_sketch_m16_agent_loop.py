@@ -70,7 +70,7 @@ def test_agent_loop_two_phase_placement_inspect_pins_then_patch_auto_net() -> No
     assert res["attempts"] == 2
     assert res["violations"] == ()
     assert res["audit"].passed is True
-    assert res["vlm_telemetry"] == {"rounds": 0, "accepted_patches": 0, "errors": []}
+    assert res["vlm_telemetry"] == {"rounds": 0, "accepted_patches": 0, "accepted_actions": 0, "errors": [], "skipped_reason": "disabled"}
 
 
 def test_agent_loop_structural_vlm_accepts_good_patch_and_rolls_back_bad_patch() -> None:

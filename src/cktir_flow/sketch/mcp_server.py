@@ -14,6 +14,7 @@ from typing import Any, TextIO
 from cktir.model import Module
 from cktir.schematic import audit_svg_connectivity
 
+from .compact import compact_sketch_spec
 from .compiler import compile_sketch
 from .geom_table import pin_outward_normal
 from .guard import audit_sketch_aesthetics, audit_sketch_lock, compute_sketch_area_utilization
@@ -22,11 +23,12 @@ from .live_synth import load_sketch_prompt_contract, rasterize_svg
 from .pipeline import apply_label_overrides, patch_sketch_spec, render_from_lockfile, sketch_spec_from_dict
 from .priors import extract_synthesis_priors
 from .render_svg import _passive_value_text, render_sketch_svg
+from .semantic_ops import SUPPORTED_SEMANTIC_ACTIONS, apply_semantic_action
 from .types import PlacedSketchElement, SketchGeometryLock, SketchSpec
 from .virtual_fold import VirtualCellKind, fold_virtual_cells
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "cktir-flow-sketch", "version": "1.1"}
+SERVER_INFO = {"name": "cktir-flow-sketch", "version": "1.2"}
 _NORMAL_DIR = {(0, -1): "up", (0, 1): "down", (-1, 0): "left", (1, 0): "right"}
 
 
@@ -73,7 +75,6 @@ def _inspect_pins_payload(module: Module, lock: SketchGeometryLock, refs: set[st
             pins_info[pname] = {"x": px, "y": py, "net": pmap.get(pname), "outward": [nx, ny], "dir": _NORMAL_DIR.get((nx, ny), "right")}
         elem_out[el.ref] = {"kind": el.kind, "x": el.x, "y": el.y, "orient": el.orient, "keepout": list(el.keepout), "pins": pins_info}
 
-    # Connected components per net over wires + rails + stubs
     unconnected: list[dict[str, Any]] = []
     for net, plist in sorted(net_pins.items()):
         if len(plist) < 2:
@@ -126,6 +127,8 @@ def _tool_defs() -> list[dict[str, Any]]:
         {"name": "patch_sketch", "description": "Apply incremental upsert/remove patch onto the current session SketchSpec and re-run hard + aesthetic audits.", "inputSchema": {"type": "object", "required": ["session_id", "patch"], "properties": {"session_id": {"type": "string"}, "patch": {"type": "object"}, "check_port_terminals": {"type": "boolean"}, "check_signal_continuity": {"type": "boolean"}}}},
         {"name": "inspect_pins", "description": "Inspect resolved 10*Z^2 pin coordinates, outward departure normals, unconnected nets, and clear routing lanes after placement.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "refs": {"type": "array", "items": {"type": "string"}}}}},
         {"name": "fold_virtual_cells", "description": "Fold non-analog CMOS inv/tgate/nand2/nor2 cells into SVS-verified virtual instances with drill-down sub-modules.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "kinds": {"type": "array", "items": {"type": "string"}}}}},
+        {"name": "compact_sketch", "description": "Compact whitespace on the current 10*Z^2 SketchSpec while locking MirrorSpec/BranchSpec invariants with atomic SVS rollback.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "min_col_gap": {"type": "integer"}, "min_row_gap": {"type": "integer"}, "max_aspect_ratio": {"type": "number"}}}},
+        {"name": "apply_semantic_action", "description": f"Apply a deterministic semantic layout action ({', '.join(SUPPORTED_SEMANTIC_ACTIONS)}) with atomic SVS/guard rollback.", "inputSchema": {"type": "object", "required": ["session_id", "action"], "properties": {"session_id": {"type": "string"}, "action": {"type": "string"}, "params": {"type": "object"}}}},
         {"name": "move_labels", "description": "Apply frozen-topology label overrides with zero wire or device churn.", "inputSchema": {"type": "object", "required": ["session_id", "label_overrides"], "properties": {"session_id": {"type": "string"}, "label_overrides": {"type": "object"}}}},
         {"name": "render_svg", "description": "Render current session lockfile to themed textbook SVG (plus optional PNG/PDF) and run connectivity audit.", "inputSchema": {"type": "object", "required": ["session_id"], "properties": {"session_id": {"type": "string"}, "dc_op": {"type": "object"}, "show_values": {"type": "boolean"}, "theme": {"type": "string"}, "png_path": {"type": "string"}, "pdf_path": {"type": "string"}, "scale": {"type": "number"}}}},
         {"name": "save_lockfile", "description": "Save *.geom.json lockfile (and optional themed SVG/HTML with folded sub-sheets/sketch JSON) and verify <20ms reload.", "inputSchema": {"type": "object", "required": ["session_id", "lock_path"], "properties": {"session_id": {"type": "string"}, "lock_path": {"type": "string"}, "svg_path": {"type": "string"}, "html_path": {"type": "string"}, "sketch_path": {"type": "string"}, "theme": {"type": "string"}, "show_values": {"type": "boolean"}, "dc_op": {"type": "object"}}}},
@@ -142,7 +145,7 @@ def _schema_error_payload(exc: Exception) -> dict[str, Any]:
 
 
 class SketchMCPServer:
-    """Stateful in-memory handler for the 9 cktir-flow sketch MCP tools."""
+    """Stateful in-memory handler for the 11 cktir-flow sketch MCP tools."""
 
     def __init__(self) -> None:
         self._sessions: dict[str, _Session] = {}
@@ -165,15 +168,17 @@ class SketchMCPServer:
             raise ValueError(f"Unknown session_id: {sid!r}")
         return self._sessions[sid]
 
+    def _label_lock(self, mod: Module, lock: SketchGeometryLock) -> SketchGeometryLock:
+        pvals = {e.ref: v for e in lock.elements if (d := mod.devices.get(e.ref)) and (v := _passive_value_text(d))}
+        return replace(lock, labels=solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(mod.ports)))
+
     def _compile_session(self, sess: _Session, spec: SketchSpec, check_ports: bool, check_continuity: bool = True) -> dict[str, Any]:
         lock, comp_v = compile_sketch(sess.module, spec)
-        pvals = {e.ref: v for e in lock.elements if (d := sess.module.devices.get(e.ref)) and (v := _passive_value_text(d))}
-        pnets = frozenset(sess.module.ports)
-        lock = replace(lock, labels=solve_cohort_labels(lock, device_values=pvals, port_nets=pnets))
+        lock = self._label_lock(sess.module, lock)
         viols = (*comp_v, *audit_sketch_lock(sess.module, lock, check_port_terminals=check_ports, check_signal_continuity=check_continuity))
         warns = audit_sketch_aesthetics(sess.module, lock)
         sess.spec, sess.lock = spec, lock
-        ll_ov, lw_hit = count_label_collisions(lock, lock.labels, port_nets=pnets)
+        ll_ov, lw_hit = count_label_collisions(lock, lock.labels, port_nets=frozenset(sess.module.ports))
         return {
             "ok": len(viols) == 0,
             "svs_equal": not any(v.code == "SVS_NET_DIFF" for v in viols),
@@ -208,13 +213,9 @@ class SketchMCPServer:
             sess.sub_modules.update(res.sub_modules)
             sess.lock, sess.spec = None, None
             return {
-                "ok": True,
-                "svs_verified": True,
-                "folded_summary": dict(res.summary),
-                "device_count_before": before,
-                "element_count_after": len(res.top_module.devices) + len(res.top_module.instances),
-                "sub_modules": sorted(res.sub_modules),
-                "priors": extract_synthesis_priors(res.top_module),
+                "ok": True, "svs_verified": True, "folded_summary": dict(res.summary),
+                "device_count_before": before, "element_count_after": len(res.top_module.devices) + len(res.top_module.instances),
+                "sub_modules": sorted(res.sub_modules), "priors": extract_synthesis_priors(res.top_module),
             }
 
         if name == "compile_and_guard":
@@ -235,6 +236,40 @@ class SketchMCPServer:
 
         if sess.lock is None:
             raise ValueError("No compiled lockfile in session; call compile_and_guard first")
+
+        if name == "compact_sketch":
+            if sess.spec is None:
+                raise ValueError("No compiled SketchSpec in session; call compile_and_guard first")
+            cres = compact_sketch_spec(
+                sess.module, sess.spec,
+                min_col_gap=int(args.get("min_col_gap", 30)),
+                min_row_gap=int(args.get("min_row_gap", 30)),
+                max_aspect_ratio=float(args.get("max_aspect_ratio", 2.8)),
+            )
+            if cres.committed:
+                sess.spec, sess.lock = cres.spec, self._label_lock(sess.module, cres.lock)
+            return {
+                "ok": True, "committed": cres.committed, "reason": cres.reason,
+                "before_util": cres.before_util, "after_util": cres.after_util,
+                "before_aspect": cres.before_aspect, "after_aspect": cres.after_aspect,
+                "before_crossings": cres.before_crossings, "after_crossings": cres.after_crossings,
+            }
+
+        if name == "apply_semantic_action":
+            if sess.spec is None:
+                raise ValueError("No compiled SketchSpec in session; call compile_and_guard first")
+            payload = dict(args.get("params") or {})
+            for k, v in args.items():
+                if k not in ("session_id", "params"):
+                    payload[k] = v
+            sres = apply_semantic_action(sess.module, sess.spec, payload, compact_fn=compact_sketch_spec)
+            if sres.committed:
+                sess.spec, sess.lock = sres.spec, self._label_lock(sess.module, sres.lock)
+            return {
+                "ok": sres.committed, "action": sres.action, "committed": sres.committed,
+                "reason": sres.reason, "violations": list(sres.violations),
+                "area_utilization": compute_sketch_area_utilization(sess.lock),
+            }
 
         if name == "inspect_pins":
             refs = {str(r) for r in args["refs"]} if args.get("refs") else None
