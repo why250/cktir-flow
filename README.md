@@ -16,6 +16,13 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 | **[`why250/cktir-flow`](https://github.com/why250/cktir-flow)** *(this repo)* | $\mathcal{T} \to \mathcal{G}_{\text{gauge}}$ · Schematic Compiler | Pure-Python $\Lambda = 10\mathbb{Z}^2$ schematic compiler, zero-LLM `auto_sketch`, stateful MCP & `--llm` synthesis, Union-Find SVS & SVG connectivity referee, `ModuleGeometryPlan v2` handoff, and offline Web Viewer | `pip install "cktir[schematic]"` |
 | **[`why250/cktir-eda`](https://github.com/why250/cktir-eda)** | Ring-3 · Native EDA & Interchange Bridges | Bidirectional `Xschem`, `KiCad`, and `LTspice` frontends/backends, `VLSIR` & physical `layout_constraints`, plus `flow-rnl` / `flow-canvas` / `eda_source_v3` geometry exporters | `pip install "cktir[eda]"` |
 
+## Strategic Positioning & Post-M18 Maintenance Mode
+
+Per the [CktIR Ecosystem Strategic Positioning Charter](https://github.com/why250/cktir/blob/main/docs/architecture.md#strategic-positioning-differentiation-and-anti-wheel-reinvention), `cktir-flow` serves a focused infrastructure role (**<= 10% ecosystem effort**, entering **Maintenance Mode** upon M18 closure):
+
+- **What `cktir-flow` owns:** An Apache-2.0, pure-Python, zero-GUI headless schematic layout kernel (`10Z^2`, `0` violations, deterministic topology readability) supporting `cktir` CI verification and `cktir-eda` coordinate handoff (e.g., Xschem `.sch` generation).
+- **What `cktir-flow` explicitly stops pursuing:** Competing with interactive web canvas editors such as `analog-canvas` on publication-grade Razavi typesetting, multi-turn VLM visual polish milestones (`M19+`), or interactive editing UX. Interactive schematic refinement and gallery publishing belong in external frontends (`xschem`, `analog-canvas`) connected via `cktir-eda`.
+
 ## Long-Term Vision & Positioning
 
 `cktir-flow` is designed to be **the LaTeX / browser layout engine for analog & mixed-signal schematics**—a deterministic typesetting kernel, SVS referee, and multi-EDA geometry compiler that gets **more valuable as frontier LLMs/VLMs grow stronger**, rather than competing with them on raw aesthetic intuition:
