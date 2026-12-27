@@ -43,6 +43,7 @@ from cktir_flow.sketch.guard import find_tier1_signal_stub_abuse
 from cktir_flow.sketch.labels import count_label_collisions
 from cktir_flow.sketch.virtual_fold import classify_rails
 from scripts._common.llm_client import make_multimodal_transport
+from scripts._common.razavi_parity_cases import build_razavi_parity_cases
 from scripts.eval_sketch_touchstones import build_touchstone_cases, count_wire_crossings
 from scripts.visual_diff_check import _svg_metrics, compute_metric_deltas, render_triptych_png
 
@@ -400,6 +401,36 @@ def _write_gallery_html(out_path: Path, summary: dict[str, Any], rows: list[dict
     out_path.write_text(doc, encoding="utf-8")
 
 
+
+def compute_m17_m18_delta(baseline: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
+    """Compute quantitative M17-vs-M18 delta metrics for aggregate and matched circuits."""
+    keys = (
+        "first_pass_rate",
+        "post_repair_pass_rate",
+        "tier1_routed_ratio",
+        "median_area_utilization",
+        "max_aspect_ratio",
+        "total_crossings",
+        "max_lockfile_rerender_ms",
+    )
+    agg: dict[str, dict[str, float]] = {}
+    for k in keys:
+        if k in baseline and k in current:
+            b, c = float(baseline[k]), float(current[k])
+            agg[k] = {"m17": round(b, 4), "m18": round(c, 4), "delta": round(c - b, 4)}
+    b_rows = {r["name"]: r for r in baseline.get("rows", []) if "name" in r}
+    per_circuit: dict[str, dict[str, float]] = {}
+    for r in current.get("rows", []):
+        name = r.get("name")
+        if name in b_rows:
+            br = b_rows[name]
+            per_circuit[name] = {
+                "util_delta": round(float(r.get("area_utilization", 0.0)) - float(br.get("area_utilization", 0.0)), 4),
+                "aspect_delta": round(float(r.get("aspect_ratio", 0.0)) - float(br.get("aspect_ratio", 0.0)), 3),
+                "crossings_delta": int(r.get("crossings", 0)) - int(br.get("crossings", 0)),
+            }
+    return {"aggregate": agg, "per_circuit": per_circuit}
+
 def run_benchmark(
     *,
     mode: str = "fixture",
@@ -417,6 +448,8 @@ def run_benchmark(
     model: str = "fixture",
     temperature: float = 0.0,
     workers: int = 1,
+    use_seed_skeleton: bool = True,
+    baseline_summary: Path | None = None,
 ) -> dict[str, Any]:
     """Run the 3-panel triptych benchmark (``core8``, ``analog12plus``, or ``all``) and emit v2 artifacts."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -430,6 +463,11 @@ def run_benchmark(
         for item in build_analog12plus_cases(cktir_repo=cktir_repo, sg13g2_repo=sg13g2_repo):
             if item[0] not in seen:
                 case_tuples.append(item)
+    if suite in ("razavi_parity", "all"):
+        seen = {n for n, _, _, _ in case_tuples}
+        for item in build_razavi_parity_cases():
+            if item[0] not in seen:
+                case_tuples.append(item)
 
     def _run_one(item: tuple[str, Module, SketchSpec, bool]) -> tuple[dict[str, Any], tuple[str, str, str]]:
         name, mod, fixture_spec, rec_fold = item
@@ -440,6 +478,7 @@ def run_benchmark(
         vlm_rounds = 0
         vlm_accepted = 0
         vlm_errors: list[str] = []
+        vlm_skipped_reason = "disabled" if mode == "fixture" else "" 
         active_mod = mod
 
         if mode == "fixture":
@@ -480,6 +519,16 @@ def run_benchmark(
             vlm_rounds = int(vlm_tel.get("rounds", 0))
             vlm_accepted = int(vlm_tel.get("accepted_patches", 0))
             vlm_errors = [str(e) for e in vlm_tel.get("errors", [])]
+            vlm_skipped_reason = str(vlm_tel.get("skipped_reason", ""))
+            if vlm_rounds == 0 and not vlm_skipped_reason:
+                if max_vlm_rounds <= 0 or vlm_transport is None:
+                    vlm_skipped_reason = "disabled"
+                elif viols:
+                    vlm_skipped_reason = "initial_violations"
+                elif not audit.passed:
+                    vlm_skipped_reason = "svg_audit_failed"
+                else:
+                    vlm_skipped_reason = "done_by_vlm" 
 
         lock_path = out_dir / f"{name}.geom.json"
         lock_path.write_text(json.dumps(lock.to_dict(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -531,6 +580,7 @@ def run_benchmark(
             "vlm_rounds": vlm_rounds,
             "vlm_accepted_patches": vlm_accepted,
             "vlm_errors": vlm_errors,
+            "vlm_skipped_reason": vlm_skipped_reason,
             "elapsed_s": round(time.perf_counter() - t_start, 2),
             "triptych_png": str(triptych_png) if png_ok else None,
         }
@@ -567,6 +617,7 @@ def run_benchmark(
         "max_repairs": int(max_repairs),
         "max_vlm_rounds": int(max_vlm_rounds),
         "strict_continuity": bool(strict_continuity),
+        "use_seed_skeleton": bool(use_seed_skeleton),
         "total_count": total,
         "passed_count": passed_cnt,
         "first_pass_rate": round(first_pass_cnt / max(1, total), 4),
@@ -581,6 +632,9 @@ def run_benchmark(
         "rows": rows,
         "visual_signoff_pairs": _select_visual_signoff_pairs(rows),
     }
+    if baseline_summary is not None and baseline_summary.is_file():
+        base_data = json.loads(baseline_summary.read_text(encoding="utf-8"))
+        summary["m17_vs_m18_delta"] = compute_m17_m18_delta(base_data, summary)
     payload_text = json.dumps(summary, indent=2, ensure_ascii=False) + "\n"
     (out_dir / "benchmark_summary.json").write_text(payload_text, encoding="utf-8")
     (out_dir / "live_benchmark_summary.json").write_text(payload_text, encoding="utf-8")
@@ -591,7 +645,7 @@ def run_benchmark(
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Sketch benchmark & 3-panel triptych evaluator (core8 / analog12plus).")
     p.add_argument("--mode", default="fixture", choices=["fixture", "live"], help="Evaluation mode (default: fixture).")
-    p.add_argument("--suite", default="core8", choices=["core8", "analog12plus", "all"], help="Benchmark suite (default: core8).")
+    p.add_argument("--suite", default="core8", choices=["core8", "analog12plus", "razavi_parity", "all"], help="Benchmark suite (default: core8).")
     p.add_argument("--out-dir", type=Path, required=True, help="Output directory for triptychs, JSON summary, and HTML gallery.")
     p.add_argument("--provider", default="auto", choices=["auto", "gemini", "openai"], help="LLM provider for live mode.")
     p.add_argument("--model", default=None, help="LLM model name override for live mode.")
@@ -610,6 +664,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--cktir-repo", type=Path, default=None, help="Optional local why250/cktir checkout for analog12plus.")
     p.add_argument("--sg13g2-repo", type=Path, default=None, help="Optional local SG13G2 repo path.")
+    p.add_argument("--no-seed-skeleton", action="store_true", help="Disable Turn-0 auto_sketch seed skeleton (A/B ablation).")
+    p.add_argument("--baseline-summary", type=Path, default=None, help="Optional M17 baseline JSON for delta computation.")
     return p
 
 
