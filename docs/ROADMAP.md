@@ -3,7 +3,7 @@
 > **Single-page status truth** for humans and agents. Historical plans live in [`docs/plans/archive/`](plans/archive/); active milestone plans live in [`docs/plans/`](plans/).
 
 - **Last updated:** `2026-12-27`
-- **Current `main` baseline:** `cktir-flow` `v0.30.0` (`#230`, post-M17)
+- **Current `main` baseline:** `cktir-flow` `main@8d5372e` (`v0.30.0` + M18 Wave 0 / Wave 1A–1E / Wave 2A `#231`–`#237` merged)
 - **Core footprint:** `43` files, `9,542 / 10,000` raw LOC (`458` headroom; `guard.py` `487/500`, `cli.py` `505/560`)
 - **Runtime dependencies:** `["cktir>=6.0.0"]` only (zero `numpy`, zero `highspy`)
 
@@ -13,14 +13,22 @@ Plan Gate: [`docs/plans/sketch-m18-textbook-compaction-low-crossing-and-semantic
 
 | Wave | PR | Gaps | Status | Scope (Disjoint Within Wave) | `+LOC` Quota / Target |
 |---|---|---|---|---|---|
-| **Wave 0** | **PR-0 (`#231`)** | Contracts | Open | Freeze M18 Wave-DAG contracts, write-sets, and handoff packets | `0` (`9,542`) |
-| **Wave 1A** | **PR-1A** | `G1` | Planned | Reclaim `>= 650` raw LOC from `layer_d/` into `scripts/_common/` (**merges FIRST**) | `<= -650` (`<= 8,892`) |
-| **Wave 1B** | **PR-1B** | `G2` | Planned | Add `sketch/compact.py` + `test_sketch_m18_compact.py` | `<= +280` (`util >= 0.28`, `AR <= 2.8`) |
-| **Wave 1C** | **PR-1C** | `G3` | Planned | Crossing-aware `auto_net` ordering, corridor detour & bounded R&R | `<= +140` (crossings `<= 52`, `-60%`) |
-| **Wave 1D** | **PR-1D** | `G4A` | Planned | Turn-0 `seed_skeleton` (`priors.py`) + `sketch/semantic_ops.py` (callback-decoupled) | `<= +280` (`6` semantic actions) |
-| **Wave 1E** | **PR-1E** | `G5A` | Planned | Clean-room `razavi_parity` (`8` circuits) harness + `--no-seed-skeleton` | `0` (`scripts/` + `tests/` only) |
-| **Wave 2A** | **PR-2A (Join)** | `G4B` | Planned | Exclusive shared-hub join: `sketch/__init__.py`, `mcp_server.py` (#10/#11), `agent_loop.py`, prompt | `<= +120` (`<= 9,712 / 10,000`) |
+| **Wave 0** | **PR-0 (`#231`)** | Contracts | Merged | Freeze M18 Wave-DAG contracts, write-sets, and handoff packets | `0` (`9,542`) |
+| **Wave 1A** | **PR-1A (`#232`)** | `G1` | Merged | Reclaim `>= 650` raw LOC from `layer_d/` into `scripts/_common/` (**merges FIRST**) | `<= -650` (`<= 8,892`) |
+| **Wave 1B** | **PR-1B (`#233`)** | `G2` | Merged | Add `sketch/compact.py` + `test_sketch_m18_compact.py` | `<= +280` (`util >= 0.28`, `AR <= 2.8`) |
+| **Wave 1C** | **PR-1C (`#234`)** | `G3` | Merged | Crossing-aware `auto_net` ordering, corridor detour & bounded R&R | `<= +140` (crossings `<= 52`, `-60%`) |
+| **Wave 1D** | **PR-1D (`#235`)** | `G4A` | Merged | Turn-0 `seed_skeleton` (`priors.py`) + `sketch/semantic_ops.py` (callback-decoupled) | `<= +280` (`6` semantic actions) |
+| **Wave 1E** | **PR-1E (`#236`)** | `G5A` | Merged | Clean-room `razavi_parity` (`8` circuits) harness + `--no-seed-skeleton` | `0` (`scripts/` + `tests/` only) |
+| **Wave 2A** | **PR-2A (`#237`)** | `G4B` | Merged | Exclusive shared-hub join: `sketch/__init__.py`, `mcp_server.py` (#10/#11), `agent_loop.py`, prompt | `<= +120` (`<= 9,712 / 10,000`) |
 | **Wave 2B** | **PR-2B (Sign-Off)** | `G5B` | Planned | Live `analog12plus` + `razavi_parity` A/B run, paired PNG sign-off, archive & closure | `0` (`pass@1 >= 60%`, `9/9`, VLM `>= 70%`) |
+
+
+## 1A. Post-M18 Maintenance Mode Policy
+
+Per [`why250/cktir/docs/architecture.md#strategic-positioning-differentiation-and-anti-wheel-reinvention`](https://github.com/why250/cktir/blob/main/docs/architecture.md#strategic-positioning-differentiation-and-anti-wheel-reinvention), **`M18` is the final feature-expansion milestone for `cktir-flow`**. Upon Wave 2B closure:
+
+- **In scope (Maintenance Mode, <= 10% ecosystem effort):** Bug fixes, SVS/0-violation correctness regressions, host `cktir` compatibility updates, and clean coordinate handoff for `cktir-eda`.
+- **Out of scope (Frozen):** New aesthetic/typesetting milestones (`M19+`), chasing `analog-canvas` visual parity, or expanding interactive canvas UX. Primary ecosystem investment shifts to `why250/cktir` (Semantic IR & electrical Verifier) and `why250/cktir-eda` (real-world de-gauging, cross-PDK migration & external tool bridges).
 
 ## 2. Latest Completed Milestone (`M17` — Final Convergence of `M13`–`M17`)
 
