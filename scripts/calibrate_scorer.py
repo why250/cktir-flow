@@ -12,15 +12,27 @@ from cktir.import_spice import import_spice_file
 from cktir.parser import load_design
 
 from cktir_flow import FlowSchematicCompiler
-from scripts._common.golden_calibration_runner import (
-    DEFAULT_CALIBRATION_WEIGHTS,
-    evaluate_calibration_pairs,
-    extract_corpus_priors,
-    extract_layout_features,
-    fit_bradley_terry_weights,
-    render_visual_diff_png,
-    write_calibration_reports,
-)
+
+try:
+    from scripts._common.golden_calibration_runner import (
+        DEFAULT_CALIBRATION_WEIGHTS,
+        evaluate_calibration_pairs,
+        extract_corpus_priors,
+        extract_layout_features,
+        fit_bradley_terry_weights,
+        render_visual_diff_png,
+        write_calibration_reports,
+    )
+except ModuleNotFoundError:
+    from _common.golden_calibration_runner import (
+        DEFAULT_CALIBRATION_WEIGHTS,
+        evaluate_calibration_pairs,
+        extract_corpus_priors,
+        extract_layout_features,
+        fit_bradley_terry_weights,
+        render_visual_diff_png,
+        write_calibration_reports,
+    )
 
 
 def _compile_spice_to_svg(compiler: FlowSchematicCompiler, spice_path: Path) -> str | None:

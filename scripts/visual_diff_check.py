@@ -19,6 +19,7 @@ from cktir_flow.layer_d import (
     audit_routing_aesthetics,
     extract_svg_wire_segments,
 )
+
 try:
     from scripts._common.golden_calibration_runner import extract_layout_features, render_visual_diff_png
 except ModuleNotFoundError:
