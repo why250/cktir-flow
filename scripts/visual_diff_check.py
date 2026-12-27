@@ -19,7 +19,10 @@ from cktir_flow.layer_d import (
     audit_routing_aesthetics,
     extract_svg_wire_segments,
 )
-from scripts._common.golden_calibration_runner import extract_layout_features, render_visual_diff_png
+try:
+    from scripts._common.golden_calibration_runner import extract_layout_features, render_visual_diff_png
+except ModuleNotFoundError:
+    from _common.golden_calibration_runner import extract_layout_features, render_visual_diff_png
 
 _SVG_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _WS_RE = re.compile(r"\s+")
