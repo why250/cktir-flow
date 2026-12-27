@@ -2,12 +2,27 @@
 
 > **Single-page status truth** for humans and agents. Historical plans live in [`docs/plans/archive/`](plans/archive/); active milestone plans live in [`docs/plans/`](plans/).
 
-- **Last updated:** `2026-12-26`
-- **Current `main` baseline:** `cktir-flow` post-M17 (`#223`–`#228`, all Waves 0–2 merged)
+- **Last updated:** `2026-12-27`
+- **Current `main` baseline:** `cktir-flow` `v0.30.0` (`#230`, post-M17)
 - **Core footprint:** `43` files, `9,542 / 10,000` raw LOC (`458` headroom; `guard.py` `487/500`, `cli.py` `505/560`)
 - **Runtime dependencies:** `["cktir>=6.0.0"]` only (zero `numpy`, zero `highspy`)
 
-## 1. Latest Completed Milestone (`M17` — Final Convergence of `M13`–`M17`)
+## 1. Active Milestone (`M18` — Textbook Compaction, Low-Crossing Routing & Semantic VLM)
+
+Plan Gate: [`docs/plans/sketch-m18-textbook-compaction-low-crossing-and-semantic-vlm-plan.md`](plans/sketch-m18-textbook-compaction-low-crossing-and-semantic-vlm-plan.md) (`#231`, `Status: Plan Gate — Parallel Wave-DAG`).
+
+| Wave | PR | Gaps | Status | Scope (Disjoint Within Wave) | `+LOC` Quota / Target |
+|---|---|---|---|---|---|
+| **Wave 0** | **PR-0 (`#231`)** | Contracts | Open | Freeze M18 Wave-DAG contracts, write-sets, and handoff packets | `0` (`9,542`) |
+| **Wave 1A** | **PR-1A** | `G1` | Planned | Reclaim `>= 650` raw LOC from `layer_d/` into `scripts/_common/` (**merges FIRST**) | `<= -650` (`<= 8,892`) |
+| **Wave 1B** | **PR-1B** | `G2` | Planned | Add `sketch/compact.py` + `test_sketch_m18_compact.py` | `<= +280` (`util >= 0.28`, `AR <= 2.8`) |
+| **Wave 1C** | **PR-1C** | `G3` | Planned | Crossing-aware `auto_net` ordering, corridor detour & bounded R&R | `<= +140` (crossings `<= 52`, `-60%`) |
+| **Wave 1D** | **PR-1D** | `G4A` | Planned | Turn-0 `seed_skeleton` (`priors.py`) + `sketch/semantic_ops.py` (callback-decoupled) | `<= +280` (`6` semantic actions) |
+| **Wave 1E** | **PR-1E** | `G5A` | Planned | Clean-room `razavi_parity` (`8` circuits) harness + `--no-seed-skeleton` | `0` (`scripts/` + `tests/` only) |
+| **Wave 2A** | **PR-2A (Join)** | `G4B` | Planned | Exclusive shared-hub join: `sketch/__init__.py`, `mcp_server.py` (#10/#11), `agent_loop.py`, prompt | `<= +120` (`<= 9,712 / 10,000`) |
+| **Wave 2B** | **PR-2B (Sign-Off)** | `G5B` | Planned | Live `analog12plus` + `razavi_parity` A/B run, paired PNG sign-off, archive & closure | `0` (`pass@1 >= 60%`, `9/9`, VLM `>= 70%`) |
+
+## 2. Latest Completed Milestone (`M17` — Final Convergence of `M13`–`M17`)
 
 Plan Gate (archived): [`docs/plans/archive/sketch-m17-resynthesis-and-live-llm-signoff-plan.md`](plans/archive/sketch-m17-resynthesis-and-live-llm-signoff-plan.md) (`#223`, merged).
 
@@ -19,7 +34,7 @@ Plan Gate (archived): [`docs/plans/archive/sketch-m17-resynthesis-and-live-llm-s
 | **Wave 1C** | Slice 3 (`#227`) | Merged | Re-synthesize `12/12` SKY130 SerDes modules with virtual CMOS folding + strict `--strict` continuity | `benchmarks/sketch_serdes_sky130/*`, `scripts/eval_sketch_serdes_sky130.py`, `tests/test_sketch_serdes_sky130.py` |
 | **Wave 2** | Slice 4 (`#228`, `G4` + `G5`) | Merged (`#228`; `gemini-4-helium MEDIUM`: `8/9` / `88.9%` pass, `100%` Tier-1 routed) | `analog12plus` (`12–53` dev) live frontier LLM/VLM sign-off ([`m17_live_helium_summary.json`](reports/m17_live_helium_summary.json)), zero-CDN Pages refresh, `ROADMAP`/`CHANGELOG` closure, `cktir-eda` Pages follow-up | `scripts/eval_sketch_live_benchmark.py`, `scripts/_common/llm_client.py`, `scripts/build_pages_showcase.py`, `docs/reports/m17_live_helium_summary.json`, `docs/ROADMAP.md`, `CHANGELOG.md` |
 
-## 2. Recent Milestone Summary (`M13`–`M17`)
+## 3. Recent Milestone Summary (`M13`–`M17`)
 
 | Milestone | PRs | Summary |
 |---|---|---|
@@ -29,15 +44,15 @@ Plan Gate (archived): [`docs/plans/archive/sketch-m17-resynthesis-and-live-llm-s
 | **M16** | `#221` / `#222` | 9-tool stateful MCP workbench (`inspect_pins`, `fold_virtual_cells`), SVS-verified CMOS folding, unified agent loop & structural VLM rollback |
 | **M17** | `#223`, `#224`, `#225`, `#227`, `#228` | Asset re-synthesis (`20` PDK modules), `12–53` device live LLM sign-off (`8/9` / `88.9%` on `gemini-4-helium MEDIUM`), Pages closure |
 
-## 3. Cross-Repo Version Alignment
+## 4. Cross-Repo Version Alignment
 
 | Repository | Role | Current Floor / Pin | CI / Release Coupling |
 |---|---|---|---|
 | [`why250/cktir`](https://github.com/why250/cktir) | Host IR, SPICE/SVS kernel, shared workflow docs | `v6.0.0` (`API_VERSION = 2`) | `ci.yml` tests against `main` and pinned `v6.0.0` wheel |
-| [`why250/cktir-flow`](https://github.com/why250/cktir-flow) | Deterministic $10\mathbb{Z}^2$ schematic compiler plugin | `0.29.x` (`cktir>=6.0.0`) | Must stay `<= 10,000` raw LOC; zero third-party core deps |
-| [`why250/cktir-eda`](https://github.com/why250/cktir-eda) | Xschem / KiCad / Cadence EDA bridge | `v0.5.0` (`15cbb036`) | Pinned in `ci.yml`; Pages refresh follows M17 Wave 2 |
+| [`why250/cktir-flow`](https://github.com/why250/cktir-flow) | Deterministic $10\mathbb{Z}^2$ schematic compiler plugin | `0.30.0` (`cktir>=6.0.0`) | Must stay `<= 10,000` raw LOC; zero third-party core deps |
+| [`why250/cktir-eda`](https://github.com/why250/cktir-eda) | Xschem / KiCad / Cadence EDA bridge | `v0.5.0` (`5be14e96`, `#39`) | Pinned in `ci.yml`; daily nightly guardrails aligned |
 
-## 4. Serial vs. Parallel Execution Rule
+## 5. Serial vs. Parallel Execution Rule
 
 - **Tightly-coupled core kernel milestones** (shared edits to `src/cktir_flow/sketch/` or `cli.py`): follow `One milestone, one PR` with sequential slice commits per [`why250/cktir/docs/development-workflow.md`](https://github.com/why250/cktir/blob/main/docs/development-workflow.md).
 - **Orthogonal multi-asset or multi-module milestones** (e.g., M17 Wave 1B/1C): follow **Wave DAG + Disjoint Write-Set** concurrent Track PRs per [`why250/cktir/docs/improvement-plan-template.md`](https://github.com/why250/cktir/blob/main/docs/improvement-plan-template.md), executed via single-orchestrator batched merge approval.
