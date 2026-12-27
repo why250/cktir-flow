@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cktir-flow"
-version = "0.29.0"
+version = "0.30.0"
 description = "Pure 10Z^2 deterministic schematic compiler, SVS referee, and MCP server for CktIR"
 readme = "README.md"
 license = "Apache-2.0"

@@ -145,7 +145,7 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
 
 ## Benchmarks & Golden Calibration
 
-### Current Release (`v0.29.0` + M13/M14 Single-Kernel Convergence)
+### Current Release (`v0.30.0` — Pure $10\mathbb{Z}^2$ Single-Kernel, M13–M17)
 
 | Evaluation Suite | Scope / Sample Size | Result | Key Metrics |
 | :--- | :---: | :--- | :--- |

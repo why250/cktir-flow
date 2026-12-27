@@ -10,7 +10,7 @@ from .semantics import SemanticHints, seed_hints_from_semantics
 from .solvers import HighsMilpPlacementSolver, SimulatedAnnealingPlacementSolver
 from .viewer import build_viewer_html, serve_web_viewer
 
-__version__ = "0.29.0"
+__version__ = "0.30.0"
 
 __all__ = [
     "CrossingStyle", "DEFAULT_SYMBOL_MAP", "FlowCanvasJsonBackend", "FlowConfig", "FlowRnlBackend", "FlowSchematicCompiler",

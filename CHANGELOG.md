@@ -4,6 +4,8 @@ All notable changes to **cktir-flow** are documented in this file.
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-27
+
 ### Added
 - **Single-Kernel $10\mathbb{Z}^2$ Cutover & Legacy P1–P7 Retirement (M13–M14, `#215`–`#218`):** Made pure $10\mathbb{Z}^2$ auto-sketch the sole schematic engine, retired legacy P1–P7 solvers, removed `numpy`/`highspy` runtime dependencies (keeping only `cktir>=6.0.0`), and compacted `src/cktir_flow/` to `43` files (`9,542 / 10,000` raw LOC).
 - **Razavi Analog Symbols, `auto_net` Router & Strict Guards (M15, `#219`–`#220`):** Added Razavi $10\mathbb{Z}^2$ symbols (`tcoil`, `cswitch`, `tgate`, `vcvs`, `opamp`, `ota`, `comp`, `gm`, `gm_diff`), multi-pin `auto_net` trunk routing, `TIER1_SIGNAL_STUB_ABUSE` continuity guard, and `TERMINAL_DEPARTURE_VIOLATION` guard.
