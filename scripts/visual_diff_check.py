@@ -8,22 +8,18 @@ import html
 import io
 import json
 import re
-import sys as _sys
 from pathlib import Path
 from typing import Any
 
 from cktir.motifs import classify_rails
 
 from cktir_flow import FlowSchematicCompiler
-
-if str(Path(__file__).resolve().parent) not in _sys.path:
-    _sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _common.golden_calibration_runner import extract_layout_features, render_visual_diff_png
 from cktir_flow.layer_d import (
     audit_micro_geometry,
     audit_routing_aesthetics,
     extract_svg_wire_segments,
 )
+from scripts._common.golden_calibration_runner import extract_layout_features, render_visual_diff_png
 
 _SVG_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _WS_RE = re.compile(r"\s+")
