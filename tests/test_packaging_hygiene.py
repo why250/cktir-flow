@@ -17,6 +17,33 @@ _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 MAX_SRC_RAW_LOC = 10_000
 MAX_SKETCH_MODULE_RAW_LOC = 500
 
+# Post-M18 Maintenance Mode freeze (docs/ROADMAP.md Section 1A).
+FROZEN_POST_M18_SKETCH_MODULES = frozenset({
+    "__init__.py",
+    "agent_loop.py",
+    "auto_sketch.py",
+    "compact.py",
+    "compiler.py",
+    "corridor.py",
+    "geom_export.py",
+    "geom_table.py",
+    "guard.py",
+    "labels.py",
+    "live_synth.py",
+    "mcp_server.py",
+    "metrics.py",
+    "net_router.py",
+    "pipeline.py",
+    "priors.py",
+    "render_svg.py",
+    "semantic_ops.py",
+    "style.py",
+    "symbols.py",
+    "types.py",
+    "virtual_fold.py",
+})
+_POST_M18_PLAN_RE = re.compile(r"\bm(?:19|[2-9]\d)\b", re.IGNORECASE)
+
 ALLOWED_EXPORT_MODULES = frozenset({
     "__init__",
     "static_html",
@@ -117,6 +144,30 @@ def test_src_unified_raw_loc_budget() -> None:
         if len(p.read_text(encoding="utf-8").splitlines()) > MAX_SKETCH_MODULE_RAW_LOC
     ]
     assert not oversized, f"sketch/ modules exceeding {MAX_SKETCH_MODULE_RAW_LOC} raw lines: {oversized}"
+
+
+def test_post_m18_maintenance_mode_sketch_module_and_plan_freeze() -> None:
+    """Block accidental M19+ expansion in Maintenance Mode (see docs/ROADMAP.md Section 1A)."""
+    sketch_root = REPO_ROOT / "src" / "cktir_flow" / "sketch"
+    if not sketch_root.is_dir():
+        pytest.skip("Running outside source checkout")
+    actual_modules = {p.name for p in sketch_root.glob("*.py")}
+    assert actual_modules == FROZEN_POST_M18_SKETCH_MODULES, (
+        "src/cktir_flow/sketch/ module set is frozen in Post-M18 Maintenance Mode "
+        "(docs/ROADMAP.md Section 1A). Route Xschem usability and external geometry "
+        "adapters to why250/cktir-eda, and IR folding/semantics to why250/cktir. "
+        f"Added={sorted(actual_modules - FROZEN_POST_M18_SKETCH_MODULES)}, "
+        f"Removed={sorted(FROZEN_POST_M18_SKETCH_MODULES - actual_modules)}"
+    )
+
+    plans_dir = REPO_ROOT / "docs" / "plans"
+    if plans_dir.is_dir():
+        forbidden_plans = [p.name for p in sorted(plans_dir.glob("*.md")) if _POST_M18_PLAN_RE.search(p.name)]
+        assert not forbidden_plans, (
+            "Active M19+ plan gate(s) detected in Post-M18 Maintenance Mode "
+            "(docs/ROADMAP.md Section 1A). Route new feature plans to why250/cktir-eda "
+            f"or why250/cktir: {forbidden_plans}"
+        )
 
 
 def test_legacy_layer_b_and_layer_c_retired() -> None:

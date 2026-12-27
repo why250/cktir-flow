@@ -20,7 +20,7 @@ Plan Gate (archived): [`docs/plans/archive/sketch-m18-textbook-compaction-low-cr
 | **Wave 1D** | **PR-1D (`#235`)** | `G4A` | Merged | Turn-0 `seed_skeleton` (`priors.py`) + `sketch/semantic_ops.py` (callback-decoupled) | `<= +280` (`6` semantic actions) |
 | **Wave 1E** | **PR-1E (`#236`)** | `G5A` | Merged | Clean-room `razavi_parity` (`8` circuits) harness + `--no-seed-skeleton` | `0` (`scripts/` + `tests/` only) |
 | **Wave 2A** | **PR-2A (`#237`)** | `G4B` | Merged | Exclusive shared-hub join: `sketch/__init__.py`, `mcp_server.py` (#10/#11), `agent_loop.py`, prompt | `<= +120` (`<= 9,712 / 10,000`) |
-| **Wave 2B** | **PR-2B (`#239`)** | `G5B` | Closing | Live `analog12plus` `9/9 (100%)` sign-off (`max_AR 5.321 -> 4.298`, `BANDGAP_REF` X `21 -> 1`, `CHARGE_PUMP` X `8 -> 2`), `razavi_parity` `8/8` offline + `razavi_01` live `pass@1`, plan archive & closure | `0` (`9,284 / 10,000`) |
+| **Wave 2B** | **PR-2B (`#239`)** | `G5B` | Merged | Live `analog12plus` `9/9 (100%)` sign-off (`max_AR 5.321 -> 4.298`, `BANDGAP_REF` X `21 -> 1`, `CHARGE_PUMP` X `8 -> 2`), `razavi_parity` `8/8` offline + `razavi_01` live `pass@1`, plan archive & closure | `0` (`9,284 / 10,000`) |
 
 
 ## 1A. Post-M18 Maintenance Mode Policy
@@ -29,6 +29,7 @@ Per [`why250/cktir/docs/architecture.md#strategic-positioning-differentiation-an
 
 - **In scope (Maintenance Mode, <= 10% ecosystem effort):** Bug fixes, SVS/0-violation correctness regressions, host `cktir` compatibility updates, and clean coordinate handoff for `cktir-eda`.
 - **Out of scope (Frozen):** New aesthetic/typesetting milestones (`M19+`), chasing `analog-canvas` visual parity, or expanding interactive canvas UX. Primary ecosystem investment shifts to `why250/cktir` (Semantic IR & electrical Verifier) and `why250/cktir-eda` (real-world de-gauging, cross-PDK migration & external tool bridges).
+- **Downstream Phase 1 & CI Freeze Guard:** Downstream Xschem usability (`XschemBackend` Gates `G1`–`G5`) and optional external `analog-canvas` `.icproj.json -> ModuleGeometryPlan v2` coordinate ingestion live in [`why250/cktir-eda/docs/ROADMAP.md`](https://github.com/why250/cktir-eda/blob/main/docs/ROADMAP.md). The Post-M18 freeze (`src/cktir_flow/sketch/*.py` module set and no active `M19+` plans under `docs/plans/`) is enforced by `tests/test_packaging_hygiene.py`.
 
 ## 2. Latest Completed Milestone (`M17` — Final Convergence of `M13`–`M17`)
 
