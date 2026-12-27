@@ -29,14 +29,14 @@ from _common import (
 from _common import (
     make_multimodal_transport as _common_make_multimodal_transport,
 )
-from cktir_flow import FlowSchematicCompiler
-from cktir_flow.layer_d import (
+from _common.golden_calibration_runner import (
     DEFAULT_CALIBRATION_WEIGHTS,
     evaluate_calibration_pairs,
     extract_layout_features,
-    extract_svg_wire_segments,
     render_visual_diff_png,
 )
+from cktir_flow import FlowSchematicCompiler
+from cktir_flow.layer_d import extract_svg_wire_segments
 from cktir_flow.layer_d.semantic_audit import audit_semantic_readability
 
 _USER_AGENT = "cktir-flow-golden-diff-critic/0.26"

@@ -1,26 +1,13 @@
-"""Layer D exports: pure-SVG zero-defect audits, scene parser, and golden calibration."""
+"""Layer D exports: pure-SVG zero-defect audits, scene parser, and layout metrics."""
 from __future__ import annotations
 
 from .defects import (
     audit_devices_above_vdd,
     audit_page,
+    audit_svg_text_clipping,
     audit_svg_viewbox_clipping,
     audit_vdd_label_crossings,
-    extract_svg_device_bboxes,
 )
-from .golden_calibration import (
-    DEFAULT_CALIBRATION_WEIGHTS,
-    CalibrationReport,
-    CorpusPriors,
-    PairwiseAuditEntry,
-    evaluate_calibration_pairs,
-    extract_corpus_priors,
-    fit_bradley_terry_weights,
-    render_visual_diff_png,
-    score_feature_vector,
-    write_calibration_reports,
-)
-from .golden_metrics import LayoutFeatureVector, extract_layout_features
 from .micro_geometry_audit import MicroGeometryAuditReport, audit_micro_geometry, extract_svg_wire_segments
 from .routing_aesthetics import (
     ParallelDoubleLine,
@@ -41,25 +28,16 @@ from .semantic_audit import (
     audit_switch_driver_adjacency,
     find_passive_bridge_chains,
 )
-from .visual_audit import (
-    audit_svg_text_clipping,
-    audit_svg_text_overlaps,
-    estimate_text_bbox,
-)
 
 __all__ = [
-    "CalibrationReport", "CorpusPriors", "DEFAULT_CALIBRATION_WEIGHTS",
-    "LayoutFeatureVector", "MicroGeometryAuditReport", "ParsedSchematicScene",
-    "ParallelDoubleLine", "PairwiseAuditEntry", "RoutingAestheticsReport", "SemanticReadabilityReport",
+    "MicroGeometryAuditReport", "ParsedSchematicScene",
+    "ParallelDoubleLine", "RoutingAestheticsReport", "SemanticReadabilityReport",
     "ShortJogStub", "TextEntry", "WirePathEntry",
     "audit_bridge_chord_spans", "audit_common_gate_bias_colinearity", "audit_dc_flow_monotonicity",
-    "audit_devices_above_vdd", "audit_page", "audit_input_signal_intrusion", "audit_micro_geometry",
-    "audit_routing_aesthetics", "audit_semantic_readability", "audit_svg_text_clipping",
-    "audit_svg_text_overlaps", "audit_svg_viewbox_clipping", "audit_switch_driver_adjacency",
+    "audit_devices_above_vdd", "audit_input_signal_intrusion", "audit_micro_geometry",
+    "audit_page", "audit_routing_aesthetics", "audit_semantic_readability",
+    "audit_svg_text_clipping", "audit_svg_viewbox_clipping", "audit_switch_driver_adjacency",
     "audit_vdd_label_crossings", "detect_parallel_double_lines", "detect_short_jog_stubs",
-    "estimate_text_bbox", "evaluate_calibration_pairs", "extract_corpus_priors",
-    "extract_layout_features", "extract_svg_device_bboxes",
     "extract_svg_wire_segments", "find_passive_bridge_chains",
-    "fit_bradley_terry_weights", "parse_schematic_svg_once", "render_visual_diff_png",
-    "score_feature_vector", "write_calibration_reports",
+    "parse_schematic_svg_once",
 ]

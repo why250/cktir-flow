@@ -12,7 +12,10 @@ from cktir.import_spice import import_spice_file
 from cktir.parser import load_design
 
 from cktir_flow import FlowSchematicCompiler
-from cktir_flow.layer_d import (
+
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _common.golden_calibration_runner import (
     DEFAULT_CALIBRATION_WEIGHTS,
     evaluate_calibration_pairs,
     extract_corpus_priors,
