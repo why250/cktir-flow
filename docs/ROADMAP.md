@@ -3,13 +3,13 @@
 > **Single-page status truth** for humans and agents. Historical plans live in [`docs/plans/archive/`](plans/archive/); active milestone plans live in [`docs/plans/`](plans/).
 
 - **Last updated:** `2026-12-27`
-- **Current `main` baseline:** `cktir-flow` `main@8d5372e` (`v0.30.0` + M18 Wave 0 / Wave 1A–1E / Wave 2A `#231`–`#237` merged)
-- **Core footprint:** `43` files, `9,542 / 10,000` raw LOC (`458` headroom; `guard.py` `487/500`, `cli.py` `505/560`)
+- **Current `main` baseline:** `cktir-flow` `v0.30.0` + Milestone `M18` (`#231`–`#239`)
+- **Core footprint:** `42` files, `9,284 / 10,000` raw LOC (`716` headroom; `guard.py` `487/500`, `cli.py` `505/560`, `mcp_server.py` `372/430`, `agent_loop.py` `240/280`)
 - **Runtime dependencies:** `["cktir>=6.0.0"]` only (zero `numpy`, zero `highspy`)
 
-## 1. Active Milestone (`M18` — Textbook Compaction, Low-Crossing Routing & Semantic VLM)
+## 1. Latest Completed Milestone (`M18` — Textbook Compaction, Low-Crossing Routing & Semantic VLM)
 
-Plan Gate: [`docs/plans/sketch-m18-textbook-compaction-low-crossing-and-semantic-vlm-plan.md`](plans/sketch-m18-textbook-compaction-low-crossing-and-semantic-vlm-plan.md) (`#231`, `Status: Plan Gate — Parallel Wave-DAG`).
+Plan Gate (archived): [`docs/plans/archive/sketch-m18-textbook-compaction-low-crossing-and-semantic-vlm-plan.md`](plans/archive/sketch-m18-textbook-compaction-low-crossing-and-semantic-vlm-plan.md) (`#231`, merged & archived). Sign-Off Report: [`docs/reports/m18_live_parity_summary.json`](reports/m18_live_parity_summary.json).
 
 | Wave | PR | Gaps | Status | Scope (Disjoint Within Wave) | `+LOC` Quota / Target |
 |---|---|---|---|---|---|
@@ -20,7 +20,7 @@ Plan Gate: [`docs/plans/sketch-m18-textbook-compaction-low-crossing-and-semantic
 | **Wave 1D** | **PR-1D (`#235`)** | `G4A` | Merged | Turn-0 `seed_skeleton` (`priors.py`) + `sketch/semantic_ops.py` (callback-decoupled) | `<= +280` (`6` semantic actions) |
 | **Wave 1E** | **PR-1E (`#236`)** | `G5A` | Merged | Clean-room `razavi_parity` (`8` circuits) harness + `--no-seed-skeleton` | `0` (`scripts/` + `tests/` only) |
 | **Wave 2A** | **PR-2A (`#237`)** | `G4B` | Merged | Exclusive shared-hub join: `sketch/__init__.py`, `mcp_server.py` (#10/#11), `agent_loop.py`, prompt | `<= +120` (`<= 9,712 / 10,000`) |
-| **Wave 2B** | **PR-2B (Sign-Off)** | `G5B` | Planned | Live `analog12plus` + `razavi_parity` A/B run, paired PNG sign-off, archive & closure | `0` (`pass@1 >= 60%`, `9/9`, VLM `>= 70%`) |
+| **Wave 2B** | **PR-2B (`#239`)** | `G5B` | Closing | Live `analog12plus` `9/9 (100%)` sign-off (`max_AR 5.321 -> 4.298`, `BANDGAP_REF` X `21 -> 1`, `CHARGE_PUMP` X `8 -> 2`), `razavi_parity` `8/8` offline + `razavi_01` live `pass@1`, plan archive & closure | `0` (`9,284 / 10,000`) |
 
 
 ## 1A. Post-M18 Maintenance Mode Policy
@@ -42,7 +42,7 @@ Plan Gate (archived): [`docs/plans/archive/sketch-m17-resynthesis-and-live-llm-s
 | **Wave 1C** | Slice 3 (`#227`) | Merged | Re-synthesize `12/12` SKY130 SerDes modules with virtual CMOS folding + strict `--strict` continuity | `benchmarks/sketch_serdes_sky130/*`, `scripts/eval_sketch_serdes_sky130.py`, `tests/test_sketch_serdes_sky130.py` |
 | **Wave 2** | Slice 4 (`#228`, `G4` + `G5`) | Merged (`#228`; `gemini-4-helium MEDIUM`: `8/9` / `88.9%` pass, `100%` Tier-1 routed) | `analog12plus` (`12–53` dev) live frontier LLM/VLM sign-off ([`m17_live_helium_summary.json`](reports/m17_live_helium_summary.json)), zero-CDN Pages refresh, `ROADMAP`/`CHANGELOG` closure, `cktir-eda` Pages follow-up | `scripts/eval_sketch_live_benchmark.py`, `scripts/_common/llm_client.py`, `scripts/build_pages_showcase.py`, `docs/reports/m17_live_helium_summary.json`, `docs/ROADMAP.md`, `CHANGELOG.md` |
 
-## 3. Recent Milestone Summary (`M13`–`M17`)
+## 3. Recent Milestone Summary (`M13`–`M18`)
 
 | Milestone | PRs | Summary |
 |---|---|---|
@@ -51,6 +51,7 @@ Plan Gate (archived): [`docs/plans/archive/sketch-m17-resynthesis-and-live-llm-s
 | **M15** | `#219` / `#220` | Razavi $10\mathbb{Z}^2$ analog symbols, `auto_net` trunk router, continuity & departure guards |
 | **M16** | `#221` / `#222` | 9-tool stateful MCP workbench (`inspect_pins`, `fold_virtual_cells`), SVS-verified CMOS folding, unified agent loop & structural VLM rollback |
 | **M17** | `#223`, `#224`, `#225`, `#227`, `#228` | Asset re-synthesis (`20` PDK modules), `12–53` device live LLM sign-off (`8/9` / `88.9%` on `gemini-4-helium MEDIUM`), Pages closure |
+| **M18** | `#231`–`#239` | `layer_d/` slimming (`-956` LOC), $10\mathbb{Z}^2$ compactor, crossing-aware R&R router, 6 semantic VLM ops, 11-tool MCP (`v1.2`), `analog12plus` `9/9 (100%)` live sign-off & `razavi_parity` suite |
 
 ## 4. Cross-Repo Version Alignment
 
