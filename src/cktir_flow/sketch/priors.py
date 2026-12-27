@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import asdict
 from typing import Any
 
 from cktir.model import Module
 from cktir.motifs import classify_rails, detect_motifs
 
 from ..layer_a.bus import fold_module_arrays
+from .semantic_ops import SUPPORTED_SEMANTIC_ACTIONS
 
 _BIAS_TOKENS = ("bias", "vb", "ib", "vref", "vcm", "clk", "rst", "en")
 _PASSIVE_KINDS = frozenset({"res", "r", "cap", "c", "ind", "l"})
@@ -120,3 +122,30 @@ def extract_synthesis_priors(module: Module, *, high_fanout_threshold: int = 8) 
         "signal_adjacency": {net: sorted(refs) for net, refs in sorted(net_refs.items())},
         "semantics": semantics,
     }
+
+
+def build_seed_sketch_prior(
+    module: Module,
+    *,
+    use_seed_skeleton: bool = True,
+    min_elements: int = 8,
+    use_cktir_semantics: bool = False,
+) -> dict[str, Any] | None:
+    """Build an optional editable Turn-0 SketchSpec skeleton via auto_sketch for >= min_elements."""
+    if not use_seed_skeleton:
+        return None
+    folded = fold_module_arrays(module)
+    elem_count = len(folded.devices) + len(folded.instances)
+    if elem_count < min_elements:
+        return None
+    from .auto_sketch import build_auto_sketch_spec
+
+    spec = build_auto_sketch_spec(folded, use_cktir_semantics=use_cktir_semantics)
+    payload = asdict(spec)
+    payload["_seed_meta"] = {
+        "source": "auto_sketch",
+        "element_count": elem_count,
+        "editable": True,
+        "supported_semantic_actions": list(SUPPORTED_SEMANTIC_ACTIONS),
+    }
+    return payload
