@@ -6,7 +6,7 @@ Official deterministic schematic compiler plugin for [CktIR](https://github.com/
 
 > **Foundational Charter:** Read the position paper on **gauge-invariant analog schematic textualization** (`I(S) = E (+) M (+) T (+) G_gauge`, analog visual grammar axioms, and PR semantic/visual diff contracts) in [`why250/cktir`](https://github.com/why250/cktir/blob/main/docs/papers/gauge-invariant-analog-schematic-textualization.md).
 
-`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into publication-grade, zero-trust-audited SVG schematics on a **single pure-Python $\Lambda = 10\mathbb{Z}^2$ relational sketch micro-kernel** (`GRID_UNIT = 10`, zero heavy third-party dependencies — only `cktir>=6.0.0`). In default `--engine auto` mode, sibling `<stem>.geom.json` / `<stem>.sketch.json` sidecars replay or compile directly (`<20 ms`, `ModuleGeometryPlan v2`), while zero-sidecar circuits compile deterministically through `sketch/auto_sketch.py` (with optional `--use-cktir-semantics`).
+`cktir-flow` compiles coordinate-free `cktir.model.Module` graphs (and SPICE netlists) into deterministic, zero-trust-audited SVG schematics on a **single pure-Python $\Lambda = 10\mathbb{Z}^2$ relational sketch micro-kernel** (`GRID_UNIT = 10`, zero heavy third-party dependencies — only `cktir>=6.0.0`). In default `--engine auto` mode, sibling `<stem>.geom.json` / `<stem>.sketch.json` sidecars replay or compile directly (`<20 ms`, `ModuleGeometryPlan v2`), while zero-sidecar circuits compile deterministically through `sketch/auto_sketch.py` (with optional `--use-cktir-semantics`).
 
 ## Three-Repository Ecosystem
 
@@ -23,9 +23,9 @@ Per the [CktIR Ecosystem Strategic Positioning Charter](https://github.com/why25
 - **What `cktir-flow` owns:** An Apache-2.0, pure-Python, zero-GUI headless schematic layout kernel (`10Z^2`, `0` violations, deterministic topology readability) supporting `cktir` CI verification and `cktir-eda` coordinate handoff (e.g., Xschem `.sch` generation).
 - **What `cktir-flow` explicitly stops pursuing:** Competing with interactive web canvas editors such as `analog-canvas` on publication-grade Razavi typesetting, multi-turn VLM visual polish milestones (`M19+`), or interactive editing UX. Interactive schematic refinement and gallery publishing belong in external frontends (`xschem`, `analog-canvas`) connected via `cktir-eda`.
 
-## Long-Term Vision & Positioning
+## Architectural Role (Deterministic Headless Layout & Geometry Kernel)
 
-`cktir-flow` is designed to be **the LaTeX / browser layout engine for analog & mixed-signal schematics**—a deterministic typesetting kernel, SVS referee, and multi-EDA geometry compiler that gets **more valuable as frontier LLMs/VLMs grow stronger**, rather than competing with them on raw aesthetic intuition:
+Following M18 closure, `cktir-flow` operates as a **frozen Post-M18 pure-Python $\Lambda = 10\mathbb{Z}^2$ headless layout kernel, SVS referee, and `ModuleGeometryPlan v2` geometry producer** serving `cktir` CI and `cktir-eda` — rather than an active publication-typesetting competitor to interactive editors such as `analog-canvas` or `xschem`:
 
 - **Upward-Open Control (3-Level Progressive Override):** Smoothly scales from zero-coordinate macro semantics (`--use-cktir-semantics`), to relational `*.sketch.json` / `*.geom.json` specifications where `cktir-flow` acts as a Legalizer + Completer, to interactive MCP / `--llm` synthesis with VLM visual critique & incremental refinement.
 - **Deterministic Guarantees That Models Cannot Replace:** Strict integer-lattice snapping ($\Lambda = 10\mathbb{Z}^2$, `GRID_UNIT = 10`), zero-overlap legalization, bounded local orthogonal routing, zero-trust Union-Find SVS + SVG connectivity verification, and deterministic `ModuleGeometryPlan v2` handoff into real EDA tools (`Xschem`, `KiCad`, `LTspice`, `RNL`, `Canvas JSON`).
