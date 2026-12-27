@@ -4,6 +4,14 @@ All notable changes to **cktir-flow** are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **M18 Textbook Compaction, Low-Crossing Routing, 11-Tool MCP & Semantic VLM (`#231`–`#239`):**
+  - **Layer D Slimming (`#232`):** Relocated script-only calibration/metrics helpers to `scripts/_common/golden_calibration_runner.py`, folded `audit_svg_text_clipping` into `layer_d/defects.py`, compacted `layer_d/semantic_audit.py` (`506 -> 255` LOC), and reclaimed `-956` raw LOC (`src/cktir_flow/` steady state `9,284 / 10,000` raw LOC across `42` files with `716` LOC headroom).
+  - **10*Z^2 Whitespace Compactor (`sketch/compact.py`, `#233`):** Added `compact_sketch_spec` / `CompactResult` with `MirrorSpec` axis locking, `BranchSpec` alignment, congestion-adaptive gaps, piecewise-monotonic `via` remapping, and atomic SVS/guard/crossing/label-overlap rollback.
+  - **Crossing-Aware Router & Bounded R&R (`sketch/{compiler,corridor,net_router}.py`, `#234`):** Parameterized `crossing_penalty`, sorted `auto_net` nets by `(len(taps), hpwl, net_name)` after explicit routes, and added bounded deterministic rip-up & reroute (`reroute_high_crossing_auto_nets`, `max_passes=2`, `top_k=6`, `time_budget_ms=15.0`).
+  - **Turn-0 `seed_skeleton`, 6 Semantic VLM Actions & 11-Tool MCP (`#235`, `#237`):** Added `build_seed_sketch_prior` (`>= 8` elements, toggleable via `--no-seed-skeleton`), `sketch/semantic_ops.py` (`compact_layout`, `swap_columns`, `align_row`, `align_column`, `flip_device`, `shift_group`), MCP Tool #10 (`compact_sketch`) & Tool #11 (`apply_semantic_action`, server `v1.2`), enriched VLM metrics payload, strict multi-metric monotonic rollback, and explicit `vlm_skipped_reason` telemetry.
+  - **Clean-Room `razavi_parity` Suite & M18 Sign-Off (`#236`, `#239`):** Added 8 Apache-2.0 Razavi textbook circuits (`scripts/_common/razavi_parity_cases.py`) and committed [`docs/reports/m18_live_parity_summary.json`](docs/reports/m18_live_parity_summary.json): `analog12plus` live `gemini-4-helium MEDIUM` reached **`9/9` (`100.0%`)** post-repair pass rate (`LC_VCO` now passes, `100.0%` `tier1_routed_ratio`, `max_aspect_ratio` `5.321 -> 4.298`, `BANDGAP_REF` crossings `21 -> 1`, `CHARGE_PUMP` crossings `8 -> 2`, `9/9` entered VLM with `0` silent errors), paired with `8/8` `razavi_parity` offline SVS baseline and live `razavi_01_cs_active_load` `pass@1` (`0` crossings, `AR=1.35`).
+
 ## [0.30.0] - 2026-12-27
 
 ### Added
