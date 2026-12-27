@@ -9,14 +9,18 @@
 
 ## 1. Active Milestone (`M18` — Textbook Compaction, Low-Crossing Routing & Semantic VLM)
 
-Plan Gate: [`docs/plans/sketch-m18-textbook-compaction-low-crossing-and-semantic-vlm-plan.md`](plans/sketch-m18-textbook-compaction-low-crossing-and-semantic-vlm-plan.md) (`Status: Plan Gate`).
+Plan Gate: [`docs/plans/sketch-m18-textbook-compaction-low-crossing-and-semantic-vlm-plan.md`](plans/sketch-m18-textbook-compaction-low-crossing-and-semantic-vlm-plan.md) (`#231`, `Status: Plan Gate — Parallel Wave-DAG`).
 
-| Slice | Gaps | Status | Scope | Key Target |
-|---|---|---|---|---|
-| **Slice 1** | `G1` | Planned | Reclaim `>= 650` raw LOC from `layer_d/` into `scripts/_common/` and prune zero-caller helpers | `src/cktir_flow/ <= 8,892 / 10,000` LOC |
-| **Slice 2** | `G2` + `G3` | Planned | Add `sketch/compact.py` (MCP Tool #10), deterministic `auto_net` ordering, corridor detour & bounded R&R | `util >= 0.28`, `AR <= 2.8`, crossings `<= 52` (`-60%`) |
-| **Slice 3** | `G4` | Planned | Add Turn-0 `seed_skeleton`, `sketch/semantic_ops.py` (MCP Tool #11), enriched VLM telemetry & strict rollback | `pass@1 >= 60%`, VLM accept `>= 70%` |
-| **Slice 4** | `G5` | Planned | Add clean-room `razavi_parity` (`8` circuits), live LLM A/B sign-off vs M17, paired PNG review & closure | `analog12plus` `9/9` pass, `m18_live_parity_summary.json` |
+| Wave | PR | Gaps | Status | Scope (Disjoint Within Wave) | `+LOC` Quota / Target |
+|---|---|---|---|---|---|
+| **Wave 0** | **PR-0 (`#231`)** | Contracts | Open | Freeze M18 Wave-DAG contracts, write-sets, and handoff packets | `0` (`9,542`) |
+| **Wave 1A** | **PR-1A** | `G1` | Planned | Reclaim `>= 650` raw LOC from `layer_d/` into `scripts/_common/` (**merges FIRST**) | `<= -650` (`<= 8,892`) |
+| **Wave 1B** | **PR-1B** | `G2` | Planned | Add `sketch/compact.py` + `test_sketch_m18_compact.py` | `<= +280` (`util >= 0.28`, `AR <= 2.8`) |
+| **Wave 1C** | **PR-1C** | `G3` | Planned | Crossing-aware `auto_net` ordering, corridor detour & bounded R&R | `<= +140` (crossings `<= 52`, `-60%`) |
+| **Wave 1D** | **PR-1D** | `G4A` | Planned | Turn-0 `seed_skeleton` (`priors.py`) + `sketch/semantic_ops.py` (callback-decoupled) | `<= +280` (`6` semantic actions) |
+| **Wave 1E** | **PR-1E** | `G5A` | Planned | Clean-room `razavi_parity` (`8` circuits) harness + `--no-seed-skeleton` | `0` (`scripts/` + `tests/` only) |
+| **Wave 2A** | **PR-2A (Join)** | `G4B` | Planned | Exclusive shared-hub join: `sketch/__init__.py`, `mcp_server.py` (#10/#11), `agent_loop.py`, prompt | `<= +120` (`<= 9,712 / 10,000`) |
+| **Wave 2B** | **PR-2B (Sign-Off)** | `G5B` | Planned | Live `analog12plus` + `razavi_parity` A/B run, paired PNG sign-off, archive & closure | `0` (`pass@1 >= 60%`, `9/9`, VLM `>= 70%`) |
 
 ## 2. Latest Completed Milestone (`M17` — Final Convergence of `M13`–`M17`)
 
