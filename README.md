@@ -161,6 +161,22 @@ For a sidecar with `{"nodes":{"XT.X1.N1":0.421,"XT.X10.N1":0.987,"VDD":1.8}}`, F
 | **8-Circuit Sketch Benchmark (`fixture`, `M9`)** | `n=8` | **`8/8` pass (`100%` first-pass)** | `0` violations (`check_port_terminals=True`), `8/8` `audit_svg_connectivity` pass, `0` `audit_sketch_aesthetics` warnings across all 8 circuits |
 | **Hierarchical Sketch & MCP E2E (`SAR_ADC_8B_TOP`, `M3`)** | `n=1` (`7` instances) | **`hard_gates_passed`** | `0` overlaps, hierarchical `module.instances` + folded arrays on $10\mathbb{Z}^2$ via `cktir-flow mcp` |
 
+## External High-Fidelity Frontends (Optional)
+
+`cktir-flow` is intentionally scoped as an **Apache-2.0, pure-Python, zero-GUI deterministic layout kernel** (baseline SVG + `ModuleGeometryPlan v2` `.geom.json` export for CI verification and `cktir-eda` / Xschem handoff). It does **not** bundle Node.js runtimes, interactive canvas editors, or AGPL-3.0 code.
+
+When you want publication-grade HarfBuzz vector renders or interactive canvas refinement on top of deterministic `cktir-flow` layouts, treat `.geom.json` as a **process-isolated handoff contract** to an external frontend—for example, the standalone AGPL-3.0 fork [`why250/analog-canvas`](https://github.com/why250/analog-canvas) (`scripts/import_cktir_geom.py`):
+
+```bash
+# 1. Compile and audit a 0-violation .geom.json in cktir-flow (Apache-2.0, pure Python)
+# 2. Hand off .geom.json to an externally installed frontend process (independent license/runtime)
+python3 /path/to/analog-canvas/scripts/import_cktir_geom.py path/to/sheet.geom.json --out-dir out_renders/
+```
+
+Two recommended workflows (see [Large Mixed-Signal Playbook](docs/guides/large-mixed-signal-10z2-sketch-playbook.md#4-external-high-fidelity-frontends-via-geomjson-optional)):
+- **Batch documentation sync**: Chip repositories invoke the external CLI optionally via an environment variable (e.g., `ANALOG_CANVAS_CLI`), while CI runs only pure-Python `cktir-flow` audits.
+- **Cold-start native refinement**: Use `.geom.json` to generate an initial `.icproj.json` draft in seconds, then refine natively inside the external editor/MCP canvas without overwriting from `.geom.json` afterward so native symbols, annotations, and layout tools remain unconstrained.
+
 ## License
 
 Apache-2.0
@@ -172,4 +188,6 @@ Apache-2.0
 - [CLI & Export Formats](docs/cli-and-exports.md)
 - [Relational Sketch Synthesis Prompt Contract](docs/sketch-synthesis-prompt.md)
 - [Codebase Audit & Refactoring Plan](docs/codebase-audit-and-refactoring-plan.md)
+- [Large Mixed-Signal $10\mathbb{Z}^2$ Sketch Authoring Playbook](docs/guides/large-mixed-signal-10z2-sketch-playbook.md)
+- [Post-M18 Complex Mixed-Signal Sketch Improvements RFC](docs/plans/post-m18-complex-mixed-signal-sketch-improvements.md)
 - [Archived Milestone Plans](docs/plans/archive/)
