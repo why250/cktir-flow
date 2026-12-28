@@ -231,6 +231,10 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
                 + tuple((sn, (a[0], a[1], t[0], t[1])) for sn, a, t in stubs)
                 + tuple((m.net, (m.anchor[0], m.anchor[1], m.tip[0], m.tip[1])) for m in markers if m.role != "no_connect")
             ),
+            marker_bars=tuple(
+                (m.net, (m.tip[0] - GRID_STEP, m.tip[1], m.tip[0] + GRID_STEP, m.tip[1]))
+                for m in markers if m.role in ("power", "ground")
+            ),
         )
 
     def _ep_normal(ep: tuple[str, str] | Point | None) -> Point | None:

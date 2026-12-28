@@ -1,14 +1,18 @@
 """Wave 1B tests: relational branch/mirror/place/rail/route compiler and bounded read-only corridor router."""
 from __future__ import annotations
 
+import time
+
 from cktir import parse_design_dict
 
 from cktir_flow.sketch.compiler import compile_sketch
 from cktir_flow.sketch.corridor import FrozenObstacles, route_bounded_corridor
+from cktir_flow.sketch.guard import audit_sketch_lock
 from cktir_flow.sketch.types import (
     GRID_STEP,
     BranchSpec,
     GuardViolation,
+    MarkerSpec,
     MirrorSpec,
     PlaceSpec,
     RailSpec,
@@ -111,3 +115,85 @@ def test_corridor_prefers_detour_over_foreign_crossing_and_avoids_10px_hugging()
     # Horizontal run should prefer y=130 (20px from y=110) over y=100 (10px hugging)
     h_ys = [y1 for x1, y1, x2, y2 in res_par if y1 == y2 and abs(x2 - x1) >= 40]
     assert 130 in h_ys and 100 not in h_ys, res_par
+
+
+def test_auto_net_avoids_power_marker_tbar_keepout() -> None:
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "MARKER_KEEPOUT_TEST",
+        "ports": {"vin": "in", "vout": "out", "VDD": "inout", "VSS": "inout"},
+        "devices": {
+            "M1": "pmos (n1 vin VDD B=VDD) w=2u l=180n",
+            "M2": "nmos (n1 vin VSS B=VSS) w=1u l=180n",
+            "M3": "pmos (n2 vin VDD B=VDD) w=2u l=180n",
+            "M4": "nmos (n2 vin VSS B=VSS) w=1u l=180n",
+            "M5": "pmos (vout n1 VDD B=VDD) w=2u l=180n",
+            "M6": "nmos (vout n1 VSS B=VSS) w=1u l=180n",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    # inv2 (x=200) sits between inv1 (x=100) and inv3 (x=300); M3.S is at (200, 120)
+    # with power marker tip at (200, 110) and T-bar [190..210, 110].
+    # M1.D is at (100, 110) and M5.G is at (280, 110), so the straight y=110 track
+    # would collide with M3's VDD marker T-bar unless _build_obs() registers marker_bars.
+    spec = SketchSpec(
+        module_name="MARKER_KEEPOUT_TEST",
+        branches=(
+            BranchSpec(id="inv1", items=("M1", "M2"), axis_x=100, top_y=70, gap=10),
+            BranchSpec(id="inv2", items=("M3", "M4"), axis_x=200, top_y=120, gap=10),
+            BranchSpec(id="inv3", items=("M5", "M6"), axis_x=300, top_y=90, gap=10),
+        ),
+        markers=(
+            MarkerSpec(ref="M1", pin="S", net="VDD", role="power", direction="up", length=10),
+            MarkerSpec(ref="M2", pin="S", net="VSS", role="ground", direction="down", length=10),
+            MarkerSpec(ref="M3", pin="S", net="VDD", role="power", direction="up", length=10),
+            MarkerSpec(ref="M4", pin="S", net="VSS", role="ground", direction="down", length=10),
+            MarkerSpec(ref="M5", pin="S", net="VDD", role="power", direction="up", length=10),
+            MarkerSpec(ref="M6", pin="S", net="VSS", role="ground", direction="down", length=10),
+        ),
+        routes=(
+            RouteSpec(net="n1", kind="auto_net", taps=(("M1", "D"), ("M2", "D"), ("M5", "G"), ("M6", "G")), pad_grids=6, max_bends=6),
+        ),
+        stubs=(
+            StubSpec(ref="M1", pin="G", net="vin", direction="left", length=20),
+            StubSpec(ref="M2", pin="G", net="vin", direction="left", length=20),
+            StubSpec(ref="M3", pin="G", net="vin", direction="left", length=20),
+            StubSpec(ref="M4", pin="G", net="vin", direction="left", length=20),
+            StubSpec(ref="M3", pin="D", net="n2", direction="right", length=20),
+            StubSpec(ref="M4", pin="D", net="n2", direction="right", length=20),
+            StubSpec(ref="M5", pin="D", net="vout", direction="right", length=20),
+            StubSpec(ref="M6", pin="D", net="vout", direction="right", length=20),
+        ),
+    )
+    lock, violations = compile_sketch(mod, spec)
+    assert violations == (), violations
+    audit_viols = audit_sketch_lock(mod, lock)
+    assert audit_viols == (), audit_viols
+    # Explicitly verify n1 never passes through M3's VDD marker T-bar [190..210, 110].
+    n1_segs = dict(lock.wires).get("n1", ())
+    assert n1_segs
+    for x1, y1, x2, y2 in n1_segs:
+        if y1 == y2 == 110:
+            assert not (min(x1, x2) < 210 and max(x1, x2) > 190), f"n1 crossed marker T-bar: {(x1, y1, x2, y2)}"
+
+
+def test_corridor_max_expansions_fast_fails_with_blocker_and_hint() -> None:
+    # Walled-off 2-pin net inside a wide pad_grids envelope; max_expansions=500 must fast-fail < 50 ms.
+    wall = FrozenObstacles(
+        keepouts=(
+            ("M_WALL_L", (130, -200, 170, 400)),
+            ("M_FAR", (500, 500, 540, 540)),
+        ),
+    )
+    t0 = time.perf_counter()
+    res = route_bounded_corridor(
+        (100, 100), (200, 100),
+        obstacles=wall, net="v_blocked", pad_grids=12, max_bends=8, max_expansions=500,
+    )
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    assert elapsed_ms < 50.0, f"Expected fast-fail < 50 ms, took {elapsed_ms:.2f} ms"
+    assert isinstance(res, GuardViolation)
+    assert res.code == "CORRIDOR_UNROUTABLE"
+    assert "M_WALL_L" in res.refs
+    assert "500" in res.message
+    assert res.hint
