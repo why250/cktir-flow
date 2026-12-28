@@ -54,3 +54,19 @@ Always align `MarkerSpec` and `StubSpec` directions with the pin's outward norma
    - Leave at least `180–200` vertical grid units between stacked rows of stdcells or transistors so horizontal corridor tracks stay clear of `±10` power/ground marker T-bars.
 4. **Always inspect rendered 1400px+ PNGs**:
    - Passing `audit_sketch_lock` with `0` violations guarantees electrical SVS and geometric hygiene; a quick visual contact-sheet pass catches readability/symmetry opportunities (e.g., mirroring differential loads, aligning bypass T-gates above decoder inverters).
+---
+
+## 4. External High-Fidelity Frontends via `.geom.json` (Optional)
+
+`cktir-flow` stays strictly **Apache-2.0, pure-Python, and zero-GUI**. Rather than chasing interactive editor aesthetics inside `src/cktir_flow/`, hand off verified `ModuleGeometryPlan v2` (`.geom.json`) lockfiles across a clean process boundary to an external renderer or editor (e.g., Xschem via `cktir-eda`, or the standalone AGPL-3.0 [`why250/analog-canvas`](https://github.com/why250/analog-canvas) CLI importer `scripts/import_cktir_geom.py`).
+
+### Architectural & License Boundaries
+- **Contract-only coupling**: Only `.geom.json` crosses the boundary. Do not vendor external AGPL source, add Node.js runtime dependencies, or embed `--renderer analog-canvas` inside `cktir-flow`.
+- **Single-sided evolution**: Improvements to external symbol mappings, textbook annotations, or post-import auto-tidy belong solely in the external importer (`why250/analog-canvas`), keeping `cktir-flow` decoupled from upstream CLI or symbol-catalog churn.
+
+### Two-Track Usage Pattern
+1. **Track A — Batch Engineering Documentation (Automated Projection)**:
+   - Keep CI strictly pure-Python (`cktir-flow` 0-violation lockfile audit + baseline SVG).
+   - In downstream chip repositories (or an optional `cktir-eda` export bridge), discover the external CLI via environment variable (e.g., `ANALOG_CANVAS_CLI`) and invoke `import_cktir_geom.py` in a subprocess to batch-refresh `.svg`/`.png` gallery renders.
+2. **Track B — Publication / Showcase Schematics (Cold-Start + Native Refinement)**:
+   - Fixed $10\mathbb{Z}^2$ coordinates intentionally prioritize deterministic CI hygiene over frontend-specific aesthetics. For hero figures or papers, run `import_cktir_geom.py` once to cold-start a `.icproj.json` draft, then refine natively inside the external canvas/MCP workflow and keep that `.icproj.json` as an independent showcase source (do not overwrite it from `.geom.json`).
