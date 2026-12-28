@@ -209,8 +209,12 @@ def _subckt_glyph(el: PlacedSketchElement, pin_nets: Mapping[str, str] | None = 
     parts = [f'<rect x="{bx1}" y="{by1}" width="{w}" height="{h}" {stroke_attrs(_S.stroke_body, fill=_S.bg)}/>']
     sides = dict(el.pin_sides)
     has_top = any(sides.get(p, "left") == "top" for p, _ in el.pins)
+    hdr_y_f = (by1 + by2) / 2 + 2.5 if has_top else by1 + 11.0
+    left_pad = max((10.0 + len(pn) * 4.2 for pn, (_, ay) in el.pins if sides.get(pn, "left") == "left" and abs((ay - el.y) + 2.5 - hdr_y_f) < 10.0), default=4.0)
+    right_pad = max((10.0 + len(pn) * 4.2 for pn, (_, ay) in el.pins if sides.get(pn, "left") == "right" and abs((ay - el.y) + 2.5 - hdr_y_f) < 10.0), default=4.0)
     hdr = el.module_name or el.ref
-    avail_w = max(20.0, w - 8.0)
+    avail_w = max(16.0, w - left_pad - right_pad)
+    hdr_x = (bx1 + left_pad + bx2 - right_pad) / 2
     fs = min(8.0, avail_w / (max(len(hdr), 1) * 0.58))
     if fs < 5.5:
         fs = 5.5
@@ -218,8 +222,7 @@ def _subckt_glyph(el: PlacedSketchElement, pin_nets: Mapping[str, str] | None = 
         if len(hdr) > max_chars:
             hdr = hdr[: max_chars - 1] + "…"
     fs_str = f"{fs:.1f}".rstrip("0").rstrip(".")
-    hdr_y = f"{(by1 + by2) / 2 + 2.5:g}" if has_top else f"{by1 + 11:g}"
-    parts.append(f'<text x="0" y="{hdr_y}" text-anchor="middle" font-family="{_S.font_family}" font-size="{fs_str}" font-weight="600" fill="{_S.fg}">{escape(hdr)}</text>')
+    parts.append(f'<text x="{hdr_x:g}" y="{hdr_y_f:g}" text-anchor="middle" font-family="{_S.font_family}" font-size="{fs_str}" font-weight="600" fill="{_S.fg}">{escape(hdr)}</text>')
     nets = pin_nets or {}
     for pname, (ax, ay) in el.pins:
         lx, ly = ax - el.x, ay - el.y
