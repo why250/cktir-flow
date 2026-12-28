@@ -171,6 +171,8 @@ def route_bounded_corridor(
     max_expanded_nodes: int | None = None,
     src_normal: Point | None = None,
     dst_normal: Point | None = None,
+    strict_src_normal: bool = False,
+    strict_dst_normal: bool = False,
     crossing_penalty: int = 120,
 ) -> tuple[Segment, ...] | GuardViolation:
     """Deterministic orthogonal A* on 10*Z^2 strictly inside a bounded envelope.
@@ -244,9 +246,9 @@ def route_bounded_corridor(
                 continue
             npt = (nx, ny)
             ux, uy = dx // GRID_STEP, dy // GRID_STEP
-            if (x, y) == src and src_normal is not None and (ux, uy) == (-src_normal[0], -src_normal[1]):
+            if (x, y) == src and src_normal is not None and ((strict_src_normal and (ux, uy) != src_normal) or (ux, uy) == (-src_normal[0], -src_normal[1])):
                 continue
-            if npt == dst and dst_normal is not None and (-ux, -uy) == (-dst_normal[0], -dst_normal[1]):
+            if npt == dst and dst_normal is not None and ((strict_dst_normal and (-ux, -uy) != dst_normal) or (-ux, -uy) == (-dst_normal[0], -dst_normal[1])):
                 continue
             if npt in foreign_pin_pts:
                 continue
