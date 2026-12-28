@@ -1,0 +1,512 @@
+{
+  "module_name": "vco5g_lc_core_oct_pdk",
+  "branches": [],
+  "mirrors": [],
+  "places": [
+    {
+      "ref": "Xctail",
+      "orient": "R0",
+      "at": [
+        60,
+        260
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xrbias",
+      "orient": "R0",
+      "at": [
+        160,
+        140
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xnbias",
+      "orient": "R0",
+      "at": [
+        160,
+        420
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xrf_t",
+      "orient": "R90",
+      "at": [
+        260,
+        340
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xcf_t",
+      "orient": "R0",
+      "at": [
+        330,
+        440
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xmp1",
+      "orient": "MY",
+      "at": [
+        450,
+        120
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xmp2",
+      "orient": "R0",
+      "at": [
+        630,
+        120
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xind",
+      "orient": "R0",
+      "at": [
+        540,
+        220
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xvarp",
+      "orient": "R0",
+      "at": [
+        720,
+        220
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xvarn",
+      "orient": "R180",
+      "at": [
+        720,
+        360
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xmn1",
+      "orient": "MY",
+      "at": [
+        450,
+        420
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xmn2",
+      "orient": "R0",
+      "at": [
+        630,
+        420
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xtail",
+      "orient": "R0",
+      "at": [
+        540,
+        520
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xbank",
+      "orient": "R0",
+      "at": [
+        900,
+        280
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    }
+  ],
+  "rails": [
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 10,
+      "x_span": [
+        40,
+        960
+      ],
+      "marker_x": 460,
+      "taps": [
+        [
+          "Xctail",
+          "P"
+        ],
+        [
+          "Xrbias",
+          "P"
+        ],
+        [
+          "Xmp1",
+          "S"
+        ],
+        [
+          "Xmp2",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 600,
+      "x_span": [
+        40,
+        960
+      ],
+      "marker_x": 460,
+      "taps": [
+        [
+          "Xctail",
+          "N"
+        ],
+        [
+          "Xnbias",
+          "S"
+        ],
+        [
+          "Xcf_t",
+          "N"
+        ],
+        [
+          "Xtail",
+          "S"
+        ]
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "net": "tail",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xmn1",
+          "S"
+        ],
+        [
+          "Xmn2",
+          "S"
+        ],
+        [
+          "Xtail",
+          "D"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    },
+    {
+      "net": "vbias_f",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xrf_t",
+          "N"
+        ],
+        [
+          "Xcf_t",
+          "P"
+        ],
+        [
+          "Xtail",
+          "G"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    },
+    {
+      "net": "vbias_lc",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xrbias",
+          "N"
+        ],
+        [
+          "Xrf_t",
+          "P"
+        ],
+        [
+          "Xnbias",
+          "D"
+        ],
+        [
+          "Xnbias",
+          "G"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    },
+    {
+      "net": "vctrl",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xvarp",
+          "N"
+        ],
+        [
+          "Xvarn",
+          "N"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    },
+    {
+      "net": "vn",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xvarn",
+          "P"
+        ],
+        [
+          "Xmn1",
+          "G"
+        ],
+        [
+          "Xmn2",
+          "D"
+        ],
+        [
+          "Xmp1",
+          "G"
+        ],
+        [
+          "Xmp2",
+          "D"
+        ],
+        [
+          "Xind",
+          "n"
+        ],
+        [
+          "Xbank",
+          "vn"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    },
+    {
+      "net": "vp",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xvarp",
+          "P"
+        ],
+        [
+          "Xmn1",
+          "D"
+        ],
+        [
+          "Xmn2",
+          "G"
+        ],
+        [
+          "Xmp1",
+          "D"
+        ],
+        [
+          "Xmp2",
+          "G"
+        ],
+        [
+          "Xind",
+          "p"
+        ],
+        [
+          "Xbank",
+          "vp"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    }
+  ],
+  "stubs": [
+    {
+      "ref": "Xvarp",
+      "pin": "N",
+      "net": "vctrl",
+      "direction": "right",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xmp1",
+      "pin": "D",
+      "net": "vp",
+      "direction": "left",
+      "length": 30,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xmp2",
+      "pin": "D",
+      "net": "vn",
+      "direction": "right",
+      "length": 30,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xbank",
+      "pin": "b0",
+      "net": "b0",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xbank",
+      "pin": "b1",
+      "net": "b1",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xbank",
+      "pin": "b2",
+      "net": "b2",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xbank",
+      "pin": "b3",
+      "net": "b3",
+      "direction": "left",
+      "length": 20,
+      "show_port_circle": true
+    }
+  ],
+  "markers": [
+    {
+      "ref": "Xind",
+      "pin": "sub",
+      "net": "vss",
+      "role": "ground",
+      "direction": "down",
+      "length": 10
+    },
+    {
+      "ref": "Xbank",
+      "pin": "vdd",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xbank",
+      "pin": "vss",
+      "net": "vss",
+      "role": "ground",
+      "direction": "down",
+      "length": 10
+    }
+  ],
+  "repeats": []
+}

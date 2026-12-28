@@ -57,10 +57,10 @@ def test_serdes_sketch_lockfiles_have_real_routed_wires() -> None:
     lock_dir = ROOT / "benchmarks" / "sketch_serdes_sky130"
     lockfiles = sorted(lock_dir.glob("*.geom.json"))
     specfiles = sorted(lock_dir.glob("*.sketch.json"))
-    assert len(lockfiles) == 12
-    assert len(specfiles) == 12
+    assert len(lockfiles) == 25
+    assert len(specfiles) == 25
     routed_modules = 0
-    railed_modules = 0
+    powered_modules = 0
     for p in lockfiles:
         mod_name = p.name.removesuffix(".geom.json")
         spec = sketch_spec_from_dict(json.loads((lock_dir / f"{mod_name}.sketch.json").read_text(encoding="utf-8")))
@@ -68,10 +68,10 @@ def test_serdes_sketch_lockfiles_have_real_routed_wires() -> None:
         lock = SketchGeometryLock.from_dict(json.loads(p.read_text(encoding="utf-8")))
         if len(lock.wires) > 0:
             routed_modules += 1
-        if len(lock.rails) >= 1:
-            railed_modules += 1
-    assert routed_modules >= 11, f"Expected >= 11 routed SerDes modules, got {routed_modules}"
-    assert railed_modules >= 10, f"Expected >= 10 railed SerDes modules, got {railed_modules}"
+        if len(lock.rails) >= 1 or len(lock.markers) >= 1:
+            powered_modules += 1
+    assert routed_modules >= 24, f"Expected >= 24 routed SerDes modules, got {routed_modules}"
+    assert powered_modules >= 23, f"Expected >= 23 powered SerDes modules, got {powered_modules}"
 
 
 def test_all_committed_benchmark_lockfiles_satisfy_port_departure() -> None:
