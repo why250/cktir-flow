@@ -1,0 +1,567 @@
+{
+  "module_name": "divab2_diff_latch",
+  "branches": [],
+  "mirrors": [],
+  "places": [
+    {
+      "ref": "Xtgp_p",
+      "orient": "R270",
+      "at": [
+        140,
+        120
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xtgp_n",
+      "orient": "R270",
+      "at": [
+        140,
+        220
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xtgn_p",
+      "orient": "R270",
+      "at": [
+        140,
+        360
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xtgn_n",
+      "orient": "R270",
+      "at": [
+        140,
+        460
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xrp",
+      "orient": "R0",
+      "at": [
+        300,
+        420
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xkp1",
+      "orient": "R0",
+      "at": [
+        390,
+        130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xkn1",
+      "orient": "R0",
+      "at": [
+        390,
+        420
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xkp2",
+      "orient": "MY",
+      "at": [
+        510,
+        130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xkn2",
+      "orient": "MY",
+      "at": [
+        510,
+        420
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xrn",
+      "orient": "MY",
+      "at": [
+        600,
+        130
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xop",
+      "orient": "R0",
+      "at": [
+        760,
+        180
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xon",
+      "orient": "R0",
+      "at": [
+        760,
+        380
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xcc",
+      "orient": "R0",
+      "at": [
+        940,
+        280
+      ],
+      "align_pin": null,
+      "explicit_bulk": false,
+      "symbol_hint": "box"
+    }
+  ],
+  "rails": [
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 10,
+      "x_span": [
+        40,
+        1020
+      ],
+      "marker_x": 520,
+      "taps": [
+        [
+          "Xkp1",
+          "S"
+        ],
+        [
+          "Xkp2",
+          "S"
+        ],
+        [
+          "Xrn",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 530,
+      "x_span": [
+        40,
+        1020
+      ],
+      "marker_x": 520,
+      "taps": [
+        [
+          "Xrp",
+          "S"
+        ],
+        [
+          "Xkn1",
+          "S"
+        ],
+        [
+          "Xkn2",
+          "S"
+        ]
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "net": "dn_in",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xtgn_n",
+          "D"
+        ],
+        [
+          "Xtgn_p",
+          "D"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    },
+    {
+      "net": "dp_in",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xtgp_n",
+          "D"
+        ],
+        [
+          "Xtgp_p",
+          "D"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    },
+    {
+      "net": "int_n",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xtgn_n",
+          "S"
+        ],
+        [
+          "Xtgn_p",
+          "S"
+        ],
+        [
+          "Xkp1",
+          "G"
+        ],
+        [
+          "Xkn1",
+          "G"
+        ],
+        [
+          "Xkp2",
+          "D"
+        ],
+        [
+          "Xkn2",
+          "D"
+        ],
+        [
+          "Xrn",
+          "D"
+        ],
+        [
+          "Xop",
+          "a"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    },
+    {
+      "net": "int_p",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xtgp_n",
+          "S"
+        ],
+        [
+          "Xtgp_p",
+          "S"
+        ],
+        [
+          "Xkp1",
+          "D"
+        ],
+        [
+          "Xkn1",
+          "D"
+        ],
+        [
+          "Xkp2",
+          "G"
+        ],
+        [
+          "Xkn2",
+          "G"
+        ],
+        [
+          "Xrp",
+          "D"
+        ],
+        [
+          "Xon",
+          "a"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    },
+    {
+      "net": "qn",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xon",
+          "y"
+        ],
+        [
+          "Xcc",
+          "an"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    },
+    {
+      "net": "qp",
+      "kind": "auto_net",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "h",
+      "coord": 0,
+      "taps": [
+        [
+          "Xop",
+          "y"
+        ],
+        [
+          "Xcc",
+          "ap"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 8,
+      "max_bends": 6,
+      "label": false
+    },
+    {
+      "net": "ck",
+      "kind": "trunk",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "v",
+      "coord": 210,
+      "taps": [
+        [
+          "Xtgp_n",
+          "G"
+        ],
+        [
+          "Xtgn_n",
+          "G"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    },
+    {
+      "net": "ckb",
+      "kind": "trunk",
+      "a": null,
+      "b": null,
+      "via": [],
+      "axis": "v",
+      "coord": 240,
+      "taps": [
+        [
+          "Xtgp_p",
+          "G"
+        ],
+        [
+          "Xtgn_p",
+          "G"
+        ]
+      ],
+      "diode_ref": "",
+      "diode_side": "inner",
+      "side": "auto",
+      "pad_grids": 4,
+      "max_bends": 4,
+      "label": false
+    }
+  ],
+  "stubs": [
+    {
+      "ref": "Xtgp_p",
+      "pin": "D",
+      "net": "dp_in",
+      "direction": "left",
+      "length": 40,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xtgn_p",
+      "pin": "D",
+      "net": "dn_in",
+      "direction": "left",
+      "length": 40,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xtgn_n",
+      "pin": "G",
+      "net": "ck",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xtgp_p",
+      "pin": "G",
+      "net": "ckb",
+      "direction": "up",
+      "length": 20,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xrp",
+      "pin": "G",
+      "net": "rst",
+      "direction": "left",
+      "length": 30,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xrn",
+      "pin": "G",
+      "net": "rst_n",
+      "direction": "right",
+      "length": 30,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xop",
+      "pin": "y",
+      "net": "qp",
+      "direction": "right",
+      "length": 30,
+      "show_port_circle": true
+    },
+    {
+      "ref": "Xon",
+      "pin": "y",
+      "net": "qn",
+      "direction": "right",
+      "length": 30,
+      "show_port_circle": true
+    }
+  ],
+  "markers": [
+    {
+      "ref": "Xop",
+      "pin": "vdd",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xop",
+      "pin": "vss",
+      "net": "vss",
+      "role": "ground",
+      "direction": "down",
+      "length": 10
+    },
+    {
+      "ref": "Xon",
+      "pin": "vdd",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xon",
+      "pin": "vss",
+      "net": "vss",
+      "role": "ground",
+      "direction": "down",
+      "length": 10
+    },
+    {
+      "ref": "Xcc",
+      "pin": "vdd",
+      "net": "vdd",
+      "role": "power",
+      "direction": "up",
+      "length": 10
+    },
+    {
+      "ref": "Xcc",
+      "pin": "vss",
+      "net": "vss",
+      "role": "ground",
+      "direction": "down",
+      "length": 10
+    }
+  ],
+  "repeats": []
+}

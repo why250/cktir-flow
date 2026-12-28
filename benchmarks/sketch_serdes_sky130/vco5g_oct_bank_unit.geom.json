@@ -1,0 +1,708 @@
+{
+  "module_name": "vco5g_oct_bank_unit",
+  "grid_step": 10,
+  "geometry_plan_version": 2,
+  "elements": [
+    {
+      "ref": "Xcap_p",
+      "kind": "cap",
+      "x": 100,
+      "y": 240,
+      "orient": "R90",
+      "pins": [
+        [
+          "P",
+          [
+            80,
+            240
+          ]
+        ],
+        [
+          "N",
+          [
+            120,
+            240
+          ]
+        ]
+      ],
+      "keepout": [
+        80,
+        232,
+        120,
+        248
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xcap_n",
+      "kind": "cap",
+      "x": 580,
+      "y": 240,
+      "orient": "R270",
+      "pins": [
+        [
+          "P",
+          [
+            600,
+            240
+          ]
+        ],
+        [
+          "N",
+          [
+            560,
+            240
+          ]
+        ]
+      ],
+      "keepout": [
+        560,
+        232,
+        600,
+        248
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xoff_p",
+      "kind": "pmos",
+      "x": 230,
+      "y": 120,
+      "orient": "R0",
+      "pins": [
+        [
+          "S",
+          [
+            240,
+            100
+          ]
+        ],
+        [
+          "G",
+          [
+            210,
+            120
+          ]
+        ],
+        [
+          "D",
+          [
+            240,
+            140
+          ]
+        ]
+      ],
+      "keepout": [
+        210,
+        100,
+        246,
+        140
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xoff_n",
+      "kind": "pmos",
+      "x": 450,
+      "y": 120,
+      "orient": "MY",
+      "pins": [
+        [
+          "S",
+          [
+            440,
+            100
+          ]
+        ],
+        [
+          "G",
+          [
+            470,
+            120
+          ]
+        ],
+        [
+          "D",
+          [
+            440,
+            140
+          ]
+        ]
+      ],
+      "keepout": [
+        434,
+        100,
+        470,
+        140
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xsw",
+      "kind": "nmos",
+      "x": 340,
+      "y": 240,
+      "orient": "R90",
+      "pins": [
+        [
+          "D",
+          [
+            320,
+            230
+          ]
+        ],
+        [
+          "G",
+          [
+            340,
+            260
+          ]
+        ],
+        [
+          "S",
+          [
+            360,
+            230
+          ]
+        ]
+      ],
+      "keepout": [
+        320,
+        224,
+        360,
+        260
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Cbpp",
+      "kind": "cap",
+      "x": 170,
+      "y": 360,
+      "orient": "R0",
+      "pins": [
+        [
+          "P",
+          [
+            170,
+            340
+          ]
+        ],
+        [
+          "N",
+          [
+            170,
+            380
+          ]
+        ]
+      ],
+      "keepout": [
+        162,
+        340,
+        178,
+        380
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xon_p",
+      "kind": "nmos",
+      "x": 250,
+      "y": 360,
+      "orient": "R0",
+      "pins": [
+        [
+          "D",
+          [
+            260,
+            340
+          ]
+        ],
+        [
+          "G",
+          [
+            230,
+            360
+          ]
+        ],
+        [
+          "S",
+          [
+            260,
+            380
+          ]
+        ]
+      ],
+      "keepout": [
+        230,
+        340,
+        266,
+        380
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Xon_n",
+      "kind": "nmos",
+      "x": 430,
+      "y": 360,
+      "orient": "MY",
+      "pins": [
+        [
+          "D",
+          [
+            420,
+            340
+          ]
+        ],
+        [
+          "G",
+          [
+            450,
+            360
+          ]
+        ],
+        [
+          "S",
+          [
+            420,
+            380
+          ]
+        ]
+      ],
+      "keepout": [
+        414,
+        340,
+        450,
+        380
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    },
+    {
+      "ref": "Cbpn",
+      "kind": "cap",
+      "x": 510,
+      "y": 360,
+      "orient": "R0",
+      "pins": [
+        [
+          "P",
+          [
+            510,
+            340
+          ]
+        ],
+        [
+          "N",
+          [
+            510,
+            380
+          ]
+        ]
+      ],
+      "keepout": [
+        502,
+        340,
+        518,
+        380
+      ],
+      "cohort": "",
+      "explicit_bulk": false,
+      "is_instance": false,
+      "module_name": "",
+      "pin_sides": [],
+      "symbol_hint": "box"
+    }
+  ],
+  "wires": [
+    [
+      "en",
+      [
+        [
+          210,
+          260,
+          470,
+          260
+        ],
+        [
+          210,
+          120,
+          210,
+          260
+        ],
+        [
+          230,
+          360,
+          230,
+          260
+        ],
+        [
+          450,
+          360,
+          450,
+          260
+        ],
+        [
+          470,
+          120,
+          470,
+          260
+        ]
+      ]
+    ],
+    [
+      "sn",
+      [
+        [
+          360,
+          340,
+          560,
+          340
+        ],
+        [
+          360,
+          230,
+          360,
+          340
+        ],
+        [
+          440,
+          140,
+          440,
+          340
+        ],
+        [
+          560,
+          240,
+          560,
+          340
+        ]
+      ]
+    ],
+    [
+      "sp",
+      [
+        [
+          120,
+          340,
+          320,
+          340
+        ],
+        [
+          120,
+          240,
+          120,
+          340
+        ],
+        [
+          240,
+          140,
+          240,
+          340
+        ],
+        [
+          320,
+          230,
+          320,
+          340
+        ]
+      ]
+    ],
+    [
+      "vdd",
+      [
+        [
+          40,
+          10,
+          640,
+          10
+        ],
+        [
+          240,
+          100,
+          240,
+          10
+        ],
+        [
+          440,
+          100,
+          440,
+          10
+        ]
+      ]
+    ],
+    [
+      "vss",
+      [
+        [
+          40,
+          450,
+          640,
+          450
+        ],
+        [
+          170,
+          380,
+          170,
+          450
+        ],
+        [
+          260,
+          380,
+          260,
+          450
+        ],
+        [
+          420,
+          380,
+          420,
+          450
+        ],
+        [
+          510,
+          380,
+          510,
+          450
+        ]
+      ]
+    ]
+  ],
+  "junctions": [
+    [
+      "en",
+      [
+        230,
+        260
+      ]
+    ],
+    [
+      "en",
+      [
+        450,
+        260
+      ]
+    ],
+    [
+      "sn",
+      [
+        440,
+        340
+      ]
+    ],
+    [
+      "sp",
+      [
+        240,
+        340
+      ]
+    ],
+    [
+      "vdd",
+      [
+        240,
+        10
+      ]
+    ],
+    [
+      "vdd",
+      [
+        440,
+        10
+      ]
+    ],
+    [
+      "vss",
+      [
+        170,
+        450
+      ]
+    ],
+    [
+      "vss",
+      [
+        260,
+        450
+      ]
+    ],
+    [
+      "vss",
+      [
+        420,
+        450
+      ]
+    ],
+    [
+      "vss",
+      [
+        510,
+        450
+      ]
+    ]
+  ],
+  "stubs": [
+    [
+      "vp",
+      [
+        80,
+        240
+      ],
+      [
+        40,
+        240
+      ]
+    ],
+    [
+      "vn",
+      [
+        600,
+        240
+      ],
+      [
+        640,
+        240
+      ]
+    ],
+    [
+      "en",
+      [
+        340,
+        260
+      ],
+      [
+        340,
+        290
+      ]
+    ]
+  ],
+  "rails": [
+    {
+      "net": "vdd",
+      "role": "power",
+      "y": 10,
+      "x_span": [
+        40,
+        640
+      ],
+      "marker_x": 340,
+      "taps": [
+        [
+          "Xoff_p",
+          "S"
+        ],
+        [
+          "Xoff_n",
+          "S"
+        ]
+      ]
+    },
+    {
+      "net": "vss",
+      "role": "ground",
+      "y": 450,
+      "x_span": [
+        40,
+        640
+      ],
+      "marker_x": 340,
+      "taps": [
+        [
+          "Cbpp",
+          "N"
+        ],
+        [
+          "Xon_p",
+          "S"
+        ],
+        [
+          "Xon_n",
+          "S"
+        ],
+        [
+          "Cbpn",
+          "N"
+        ]
+      ]
+    }
+  ],
+  "labels": [],
+  "implicit_ties": [
+    [
+      "Xoff_p",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xoff_n",
+      "B",
+      "vdd"
+    ],
+    [
+      "Xsw",
+      "B",
+      "vss"
+    ],
+    [
+      "Xon_p",
+      "B",
+      "vss"
+    ],
+    [
+      "Xon_n",
+      "B",
+      "vss"
+    ]
+  ],
+  "viewbox": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "markers": [],
+  "route_labels": [],
+  "stub_port_circles": [
+    true,
+    true,
+    true
+  ]
+}
