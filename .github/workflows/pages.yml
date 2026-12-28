@@ -6,6 +6,7 @@ on:
     paths:
       - "scripts/build_pages_showcase.py"
       - "scripts/eval_real_world_semantics.py"
+      - "scripts/eval_sketch_serdes_sky130.py"
       - "scripts/_common/**"
       - "benchmarks/sketch_sg13g2/**"
       - "benchmarks/sketch_serdes_sky130/**"

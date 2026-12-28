@@ -96,3 +96,96 @@ def test_all_committed_benchmark_lockfiles_satisfy_port_departure() -> None:
                             elif orient == "MY" and not (dx < 0 and dy == 0):
                                 violations.append(f"{folder}/{p.name}:{pref} MY entered ({dx},{dy})")
     assert not violations, f"Port departure violations found: {violations}"
+
+
+def test_build_serdes_sketch_showcase_records_includes_inner_textbook_core_sheets(tmp_path: Path) -> None:
+    """build_serdes_sketch_showcase_records discovers inner core lockfiles beyond the 12 sources.json top modules."""
+    from cktir import parse_design_dict
+
+    from cktir_flow import FlowSchematicCompiler
+    from cktir_flow.sketch import (
+        BranchSpec,
+        MarkerSpec,
+        PlaceSpec,
+        RouteSpec,
+        SketchSpec,
+        compile_sketch,
+    )
+    from eval_sketch_serdes_sky130 import build_serdes_sketch_showcase_records
+
+    cktir_repo = tmp_path / "cktir"
+    serdes_repo = tmp_path / "serdes"
+    lock_dir = tmp_path / "locks"
+    (cktir_repo / "benchmarks" / "external_rf").mkdir(parents=True)
+    (serdes_repo / "spice").mkdir(parents=True)
+    lock_dir.mkdir(parents=True)
+
+    spice_txt = (
+        ".subckt inner_core_inv IN OUT VDD VSS\n"
+        "MP1 OUT IN VDD VDD sky130_fd_pr__pfet_01v8 W=2u L=0.18u\n"
+        "MN1 OUT IN VSS VSS sky130_fd_pr__nfet_01v8 W=1u L=0.18u\n"
+        ".ends inner_core_inv\n"
+        ".subckt top_wrapper IN OUT VDD VSS\n"
+        "MP1 OUT IN VDD VDD sky130_fd_pr__pfet_01v8 W=2u L=0.18u\n"
+        "MN1 OUT IN VSS VSS sky130_fd_pr__nfet_01v8 W=1u L=0.18u\n"
+        ".ends top_wrapper\n"
+    )
+    (serdes_repo / "spice" / "demo.spice").write_text(spice_txt, encoding="utf-8")
+    (cktir_repo / "benchmarks" / "external_rf" / "sources.json").write_text(
+        json.dumps(
+            {
+                "sources": [
+                    {
+                        "id": "sky130_serdes_5g",
+                        "lib_paths": [],
+                        "tasks": [{"id": "sky130_serdes_demo", "top_module": "top_wrapper", "spice_path": "spice/demo.spice"}],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    for mod_name in ("top_wrapper", "inner_core_inv"):
+        doc = {
+            "$schema": "cktir/v0.2",
+            "module": mod_name,
+            "ports": {"IN": "in", "OUT": "out", "VDD": "inout", "VSS": "inout"},
+            "devices": {
+                "MP1": "pmos (OUT IN VDD B=VDD) w=2u l=180n",
+                "MN1": "nmos (OUT IN VSS B=VSS) w=1u l=180n",
+            },
+        }
+        mod = parse_design_dict(doc).root
+        spec = SketchSpec(
+            module_name=mod_name,
+            branches=(BranchSpec(id="b1", items=("MP1", "MN1"), axis_x=100, top_y=60, gap=10),),
+            places=(
+                PlaceSpec(ref="IN", orient="R0", at=(40, 100)),
+                PlaceSpec(ref="OUT", orient="MY", at=(160, 100)),
+            ),
+            markers=(
+                MarkerSpec(ref="MP1", pin="S", net="VDD", role="power", direction="up", length=10),
+                MarkerSpec(ref="MN1", pin="S", net="VSS", role="ground", direction="down", length=10),
+            ),
+            routes=(
+                RouteSpec(net="IN", kind="trunk", axis="v", coord=60, taps=(("IN", "P"), ("MP1", "G"), ("MN1", "G"))),
+                RouteSpec(net="OUT", kind="auto_net", taps=(("MP1", "D"), ("MN1", "D"), ("OUT", "P"))),
+            ),
+        )
+        lock, viols = compile_sketch(mod, spec)
+        assert viols == ()
+        (lock_dir / f"{mod_name}.geom.json").write_text(json.dumps(lock.to_dict()), encoding="utf-8")
+
+    recs = build_serdes_sketch_showcase_records(
+        cktir_repo=cktir_repo,
+        serdes_repo=serdes_repo,
+        lock_dir=lock_dir,
+        themes=("classic",),
+        compilers={"classic": FlowSchematicCompiler()},
+    )
+    by_name = {r["name"]: r for r in recs}
+    assert set(by_name) == {"sky130_serdes_demo", "inner_core_inv"}
+    assert by_name["sky130_serdes_demo"]["suite"] == "sky130_serdes_5g"
+    assert by_name["inner_core_inv"]["suite"] == "sky130_serdes_textbook_core"
+    assert by_name["inner_core_inv"]["violations"] == 0
