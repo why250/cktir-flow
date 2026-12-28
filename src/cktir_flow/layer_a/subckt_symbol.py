@@ -36,8 +36,8 @@ _CONTROL_TOKEN_RE = re.compile(
 )
 _CONTROL_BUS_RE = re.compile(r"^(?:F|FB|T|S|C|W|K|B|SA|SB|SAB|SBB|SEL|CTL|CTRL|SW|CAL|TRIM|CODE|DLY)[0-9]+B?$")
 _CONTROL_SUFFIX_RE = re.compile(r"^[A-Z0-9_]+_(?:EN|ENB|PD|RST|RSTB|SEL|CTRL|CTL|MODE|CFG|TRIM|CAL|CODE|SW|TUNE|DLY|GAIN|B)$")
-_SYMMETRIC_PAIRS = frozenset({("P", "N"), ("PLUS", "MINUS"), ("POS", "NEG"), ("A", "B"), ("1", "2"), ("IN", "OUT"), ("T1", "T2")})
-_STDCELL_LOGIC_RE = re.compile(r"(?:^|_)(?:inv|buf|nand|nor|and|or|df)[a-z0-9]*", re.IGNORECASE)
+_SYMMETRIC_PAIRS = frozenset({("P", "N"), ("PA", "PB"), ("AP", "AN"), ("PLUS", "MINUS"), ("POS", "NEG"), ("A", "B"), ("1", "2"), ("IN", "OUT"), ("T1", "T2")})
+_STDCELL_LOGIC_RE = re.compile(r"(?:^|_)(?:inv|buf|nand|nor|and|or|df|dly)[a-z0-9]*", re.IGNORECASE)
 
 _INV_TOKENS = frozenset({"INV", "INVERTER", "NOT"})
 _BUF_TOKENS = frozenset({"BUF", "BUFFER"})
