@@ -654,3 +654,22 @@ def test_passive_value_text_filters_pdk_geometry_and_spice_templates() -> None:
     assert _passive_value_text(Device("C2", "cap", "sky130_fd_pr__cap_mim_m3_1", {"P": "a", "N": "b"}, params={"l": "32", "w": "32", "mult": "1"})) == ""
     assert _passive_value_text(Device("R2", "res", "sky130_fd_pr__res_high_po", {"P": "a", "N": "b"}, params={"l": "{l_rload}", "w": "0.35"})) == ""
     assert _passive_value_text(Device("C3", "cap", "c", {"P": "a", "N": "b"}, params={"c": "{c_l}"})) == ""
+
+
+def test_subckt_box_header_clears_middle_side_pin_label() -> None:
+    el = PlacedSketchElement(
+        ref="Xind",
+        kind="subckt",
+        x=540,
+        y=220,
+        orient="R0",
+        pins=(("ct", (500, 220)), ("p", (540, 190)), ("n", (530, 250)), ("sub", (550, 250))),
+        keepout=(500, 190, 580, 250),
+        is_instance=True,
+        module_name="vco5g_ind_oct_2n5_pdk",
+        pin_sides=(("ct", "left"), ("p", "top"), ("n", "bottom"), ("sub", "bottom")),
+    )
+    svg = render_symbol_svg(el)
+    assert 'y="2.5"' in svg
+    assert 'x="0"' not in svg.split("</text>")[0]  # shifted right to clear left-edge 'ct' label
+    assert "…</text>" in svg
