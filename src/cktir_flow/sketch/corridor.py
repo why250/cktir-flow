@@ -9,11 +9,12 @@ from .types import GRID_STEP, BBox, GuardViolation, Point, Segment
 
 @dataclass(frozen=True)
 class FrozenObstacles:
-    """Immutable snapshot of placed keepouts, foreign pins, and existing wire segments."""
+    """Immutable snapshot of placed keepouts, foreign pins, existing wires, and marker T-bars."""
 
     keepouts: tuple[tuple[str, BBox], ...] = ()
     foreign_pins: tuple[tuple[str, Point], ...] = ()
     existing_wires: tuple[tuple[str, Segment], ...] = ()
+    marker_bars: tuple[tuple[str, Segment], ...] = ()
 
 
 def _pt_in_box_strict(px: int, py: int, box: BBox) -> bool:
@@ -49,6 +50,34 @@ def _ortho_crossing(a: Point, b: Point, seg: Segment) -> bool:
         hit_y = (ay1 < by1 <= ay2) if b[1] > a[1] else (ay1 <= by1 < ay2)
         return hit_y and bx1 < ax1 < bx2
     return False
+
+
+def _hits_marker_bar(a: Point, b: Point, bar: Segment) -> bool:
+    ax1, ay1, ax2, ay2 = min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
+    bx1, by1, bx2, by2 = min(bar[0], bar[2]), min(bar[1], bar[3]), max(bar[0], bar[2]), max(bar[1], bar[3])
+    if ay1 == ay2 and by1 == by2:
+        return ay1 == by1 and ax1 < bx2 and bx1 < ax2
+    if ax1 == ax2 and by1 == by2:
+        return bx1 < ax1 < bx2 and ay1 <= by1 <= ay2
+    if ax1 == ax2 and bx1 == bx2:
+        return ax1 == bx1 and ay1 < by2 and by1 < ay2
+    if ay1 == ay2 and bx1 == bx2:
+        return by1 < ay1 < by2 and ax1 <= bx1 <= ax2
+    return False
+
+
+def _nearest_blocker_ref(src: Point, dst: Point, keepouts: tuple[tuple[str, BBox], ...]) -> str | None:
+    if not keepouts:
+        return None
+    mx, my = (src[0] + dst[0]) // 2, (src[1] + dst[1]) // 2
+    return min(
+        keepouts,
+        key=lambda item: (
+            (item[1][0] - mx if mx < item[1][0] else (mx - item[1][2] if mx > item[1][2] else 0))
+            + (item[1][1] - my if my < item[1][1] else (my - item[1][3] if my > item[1][3] else 0)),
+            item[0],
+        ),
+    )[0]
 
 
 def _adjacent_parallel_foreign(a: Point, b: Point, seg: Segment) -> bool:
@@ -93,6 +122,8 @@ def is_segment_clear(a: Point, b: Point, obstacles: FrozenObstacles, net: str, e
     for pnet, pt in obstacles.foreign_pins:
         if pnet != net and pt not in endpoints and x1 <= pt[0] <= x2 and y1 <= pt[1] <= y2:
             return False
+    if any(mnet != net and _hits_marker_bar(a, b, bar) for mnet, bar in obstacles.marker_bars):
+        return False
     return all(not (wnet != net and _colinear_overlap_foreign(a, b, seg)) for wnet, seg in obstacles.existing_wires)
 
 
@@ -136,7 +167,8 @@ def route_bounded_corridor(
     side: str = "auto",
     pad_grids: int = 4,
     max_bends: int = 4,
-    max_expanded_nodes: int = 12_000,
+    max_expansions: int = 15_000,
+    max_expanded_nodes: int | None = None,
     src_normal: Point | None = None,
     dst_normal: Point | None = None,
     crossing_penalty: int = 120,
@@ -176,7 +208,9 @@ def route_bounded_corridor(
     endpoints = {src, dst}
     foreign_pin_pts = {pt for pnet, pt in obstacles.foreign_pins if pnet != net and pt not in endpoints}
     foreign_wires = [seg for wnet, seg in obstacles.existing_wires if wnet != net]
+    foreign_marker_bars = [bar for mnet, bar in obstacles.marker_bars if mnet != net]
     keepout_boxes = [box for _, box in obstacles.keepouts]
+    expansion_limit = max_expanded_nodes if max_expanded_nodes is not None else max_expansions
 
     start_state = (src[0], src[1], 0)
     heap: list[tuple[int, int, int, int, int, int]] = [
@@ -186,7 +220,7 @@ def route_bounded_corridor(
     came_from: dict[tuple[int, int, int], tuple[int, int, int]] = {}
     expanded = 0
 
-    while heap and expanded < max_expanded_nodes:
+    while heap and expanded < expansion_limit:
         _f, bends, g, x, y, d_idx = heapq.heappop(heap)
         st = (x, y, d_idx)
         if best_cost.get(st, (10**9, 10**9)) < (g, bends):
@@ -222,6 +256,8 @@ def route_bounded_corridor(
                 continue
             if any(_colinear_overlap_foreign((x, y), npt, fw) for fw in foreign_wires):
                 continue
+            if any(_hits_marker_bar((x, y), npt, bar) for bar in foreign_marker_bars):
+                continue
 
             cross_pen = sum(crossing_penalty for fw in foreign_wires if _ortho_crossing((x, y), npt, fw))
             adj_pen = 4 if any(_adjacent_parallel_foreign((x, y), npt, fw) for fw in foreign_wires) else 0
@@ -237,6 +273,9 @@ def route_bounded_corridor(
                 heapq.heappush(heap, (ng + h, nbends, ng, nx, ny, nd))
 
     via = suggest_clear_via(src, dst, obstacles, net)
+    blocker = _nearest_blocker_ref(src, dst, obstacles.keepouts)
+    budget_note = f", expansion budget {expansion_limit} exhausted" if expanded >= expansion_limit else ""
+    blocker_note = f" (nearest blocker: {blocker})" if blocker else ""
     hint = (
         f"Try ortho via=[[{via[0]}, {via[1]}]] or increase pad_grids/max_bends"
         if via is not None
@@ -244,7 +283,8 @@ def route_bounded_corridor(
     )
     return GuardViolation(
         code="CORRIDOR_UNROUTABLE",
-        message=f"No bounded corridor for net '{net}' from {src} to {dst} within pad_grids={pad_grids}, max_bends={max_bends}",
+        message=f"No bounded corridor for net '{net}' from {src} to {dst} within pad_grids={pad_grids}, max_bends={max_bends}{budget_note}{blocker_note}",
+        refs=(net, blocker) if blocker else (net,),
         coords=(*src, *dst),
         hint=hint,
     )
