@@ -35,12 +35,12 @@ def split_math_identifier(raw: str, role: LabelRole) -> tuple[str, str]:
     if not text:
         return ("", "")
     if role == "device":
-        if len(text) >= 2 and text[0] in ("X", "x") and text[1].isalpha():
+        if len(text) >= 3 and text[0] in ("X", "x") and text[1] in _DEV_CLASS_PREFIXES and (text[1] == "M" or text[2].isdigit()):
             text = text[1:]
         if "_" in text:
             stem, sub = text.split("_", 1)
             return (stem, sub.replace("_", ""))
-        if len(text) >= 2 and text[0].upper() in _DEV_CLASS_PREFIXES:
+        if len(text) >= 2 and (text[0].upper() in _DEV_CLASS_PREFIXES or text[0] in ("X", "x")):
             return (text[0], text[1:])
         m = _DEV_SPLIT_RE.match(text)
         if m:

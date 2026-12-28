@@ -184,3 +184,30 @@ def test_stdcell_left_in_right_out_heuristic_and_explicit_precedence() -> None:
     )
     assert explicit.right_outputs == ("P1",)
     assert explicit.left_inputs == ("P6",)
+
+
+def test_symmetric_pa_pb_ap_an_and_dly_stdcell_classification() -> None:
+    ind = classify_subckt_pins(
+        {"pa": "outp", "pb": "outn", "ct": "vdd"},
+        module_name="serdes_ind_oct",
+        power_rails={"vdd"},
+    )
+    assert ind.left_inputs == ("pa",)
+    assert ind.right_outputs == ("pb",)
+    assert ind.top_power == ("ct",)
+
+    var = classify_subckt_pins(
+        {"ap": "tank_p", "an": "tank_n"},
+        module_name="sky130_varactor_cell",
+    )
+    assert var.left_inputs == ("ap",)
+    assert var.right_outputs == ("an",)
+
+    dly = classify_subckt_pins(
+        {"P1": "clk_in", "P2": "VSS", "P3": "VSS", "P4": "VDD", "P5": "VDD", "P6": "clk_dly"},
+        module_name="sky130_fd_sc_hd__dlygate4sd3_1",
+        power_rails={"VDD"},
+        ground_rails={"VSS"},
+    )
+    assert dly.left_inputs == ("P1",)
+    assert dly.right_outputs == ("P6",)
