@@ -197,3 +197,71 @@ def test_corridor_max_expansions_fast_fails_with_blocker_and_hint() -> None:
     assert "M_WALL_L" in res.refs
     assert "500" in res.message
     assert res.hint
+
+
+def test_stdcell_two_stage_chain_flows_left_to_right_with_zero_violations() -> None:
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "STDCELL_CHAIN",
+        "ports": {"a": "in", "b": "in", "y": "out", "VDD": "inout", "VSS": "inout"},
+        "instances": {
+            "X1": "sky130_fd_sc_hd__inv_2 (P1=a P2=VSS P3=VSS P4=VDD P5=VDD P6=n_mid)",
+            "X2": "sky130_fd_sc_hd__nand2_1 (P1=n_mid P2=b P3=VSS P4=VSS P5=VDD P6=VDD P7=y)",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    spec = SketchSpec(
+        module_name="STDCELL_CHAIN",
+        places=(
+            PlaceSpec(ref="X1", orient="R0", at=(100, 120)),
+            PlaceSpec(ref="X2", orient="R0", at=(280, 120)),
+        ),
+        rails=(
+            RailSpec("VDD", "power", 40, (60, 340), 200),
+            RailSpec("VSS", "ground", 200, (60, 340), 200),
+        ),
+        routes=(
+            RouteSpec(net="n_mid", kind="auto_net", taps=(("X1", "P6"), ("X2", "P1")), pad_grids=4, max_bends=4),
+        ),
+        stubs=(
+            StubSpec(ref="X1", pin="P1", net="a", direction="left", length=20),
+            StubSpec(ref="X2", pin="P2", net="b", direction="left", length=20),
+            StubSpec(ref="X2", pin="P7", net="y", direction="right", length=20),
+        ),
+    )
+    lock, violations = compile_sketch(mod, spec)
+    assert violations == (), violations
+    by_ref = {e.ref: e for e in lock.elements}
+    x1_sides = dict(by_ref["X1"].pin_sides)
+    x2_sides = dict(by_ref["X2"].pin_sides)
+    assert x1_sides["P6"] == "right" and x1_sides["P1"] == "left"
+    assert x2_sides["P1"] == "left" and x2_sides["P2"] == "left" and x2_sides["P7"] == "right"
+    assert dict(by_ref["X1"].pins)["P6"][0] > by_ref["X1"].x
+    assert dict(by_ref["X2"].pins)["P1"][0] < by_ref["X2"].x
+    assert audit_sketch_lock(mod, lock) == ()
+
+
+def test_compile_sketch_solve_labels_option() -> None:
+    mod = _make_ota_diff_module()
+    spec = SketchSpec(
+        module_name="DIFF_CORE",
+        branches=(BranchSpec(id="left", items=("M3", "M1"), axis_x=100, top_y=60, gap=20),),
+        mirrors=(MirrorSpec(id="right", source_id="left", symmetry_x=160, ref_map=(("M3", "M4"), ("M1", "M2"))),),
+        places=(PlaceSpec(ref="R1", orient="R90", align_pin=("P", "M1", "D", 20, 0)),),
+        rails=(RailSpec("VDD", "power", 40, (80, 240), 160),),
+        markers=(
+            MarkerSpec(ref="M1", pin="S", net="v_tail", role="no_connect"),
+        ),
+        routes=(
+            RouteSpec(net="n_l", kind="diode", diode_ref="M3"),
+            RouteSpec(net="n_l", kind="trunk", axis="h", coord=80, taps=(("M3", "G"), ("M4", "G"))),
+            RouteSpec(net="v_tail", kind="trunk", axis="h", coord=180, taps=(("M1", "S"), ("M2", "S"))),
+        ),
+        stubs=(StubSpec(ref="M1", pin="G", net="vinp", direction="left", length=20),),
+    )
+    lock_default, v1 = compile_sketch(mod, spec)
+    lock_labeled, v2 = compile_sketch(mod, spec, solve_labels=True)
+    assert v1 == () and v2 == ()
+    assert lock_default.labels == ()
+    assert len(lock_labeled.labels) > 0
+    assert lock_labeled.to_dict()["labels"]

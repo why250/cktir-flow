@@ -405,13 +405,11 @@ def _cmd_render(args: argparse.Namespace) -> int:
 
 def _cmd_audit(args: argparse.Namespace) -> int:
     import time
-    from dataclasses import replace
 
     from cktir.schematic import audit_svg_connectivity
 
     from . import sketch as sk
     from .sketch.labels import count_label_collisions
-    from .sketch.render_svg import _passive_value_text
 
     if not args.input.exists() or (args.geom and args.sketch):
         print("error: input missing or --geom/--sketch mutually exclusive", file=sys.stderr)
@@ -422,10 +420,7 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         if src_p is None:
             raise FileNotFoundError(f"No sibling .geom.json or .sketch.json sidecar found for {args.input}")
         raw = json.loads(src_p.read_text(encoding="utf-8"))
-        lock, c_viols = (sk.SketchGeometryLock.from_dict(raw), ()) if kind == "geom" else sk.compile_sketch(module, sk.sketch_spec_from_dict(raw))
-        if kind != "geom":
-            pvals = {e.ref: v for e in lock.elements if (d := module.devices.get(e.ref)) and (v := _passive_value_text(d))}
-            lock = replace(lock, labels=sk.solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(module.ports)))
+        lock, c_viols = (sk.SketchGeometryLock.from_dict(raw), ()) if kind == "geom" else sk.compile_sketch(module, sk.sketch_spec_from_dict(raw), solve_labels=True)
         viols, warns = c_viols + sk.audit_sketch_lock(module, lock, check_port_terminals=True, check_signal_continuity=bool(getattr(args, 'strict_continuity', False))), sk.audit_sketch_aesthetics(module, lock)
         t0 = time.perf_counter()
         page = sk.render_sketch_svg(module, lock)

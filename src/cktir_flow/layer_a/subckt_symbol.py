@@ -37,6 +37,7 @@ _CONTROL_TOKEN_RE = re.compile(
 _CONTROL_BUS_RE = re.compile(r"^(?:F|FB|T|S|C|W|K|B|SA|SB|SAB|SBB|SEL|CTL|CTRL|SW|CAL|TRIM|CODE|DLY)[0-9]+B?$")
 _CONTROL_SUFFIX_RE = re.compile(r"^[A-Z0-9_]+_(?:EN|ENB|PD|RST|RSTB|SEL|CTRL|CTL|MODE|CFG|TRIM|CAL|CODE|SW|TUNE|DLY|GAIN|B)$")
 _SYMMETRIC_PAIRS = frozenset({("P", "N"), ("PLUS", "MINUS"), ("POS", "NEG"), ("A", "B"), ("1", "2"), ("IN", "OUT"), ("T1", "T2")})
+_STDCELL_LOGIC_RE = re.compile(r"(?:^|_)(?:inv|buf|nand|nor|and|or|df)[a-z0-9]*", re.IGNORECASE)
 
 _INV_TOKENS = frozenset({"INV", "INVERTER", "NOT"})
 _BUF_TOKENS = frozenset({"BUF", "BUFFER"})
@@ -166,6 +167,7 @@ def classify_subckt_pins(
     is_quad_source = bool(mod_toks & {"DIV", "DIV2", "VCO", "OSC", "GEN", "PLL"})
     is_quad_sink = has_quad_iq and not is_quad_source and any(_is_output_pin(pn) and _norm_pin(pn) not in {"QP", "QN"} for pn in pin_bindings)
     is_logic_driver = bool(mod_toks & {"LOGIC", "CTRL", "FSM", "CONTROLLER", "DECODER", "ENCODER"})
+    is_stdcell = bool(_STDCELL_LOGIC_RE.search(module_name))
     top_p, bot_p, left_in, left_ctrl, right_out = [], [], [], [], []
 
     for pname, net in pin_bindings.items():
@@ -190,7 +192,7 @@ def classify_subckt_pins(
         is_logic_bit_out = is_logic_driver and bool(re.match(r"^(?:B_[PN]|BIT|SW|CTRL)\d+$", up))
         is_quad_i_out = has_quad_iq and is_quad_source and up in {"IP", "IN"}
         is_diff_v_out = has_vp_vn_pair and has_explicit_pos_rail and has_explicit_neg_rail and up in {"VP", "VN"}
-        if _is_output_pin(pname) or is_derived_clk_out or is_logic_bit_out or is_quad_i_out or is_diff_v_out:
+        if _is_output_pin(pname) or (is_stdcell and up == "X") or is_derived_clk_out or is_logic_bit_out or is_quad_i_out or is_diff_v_out:
             right_out.append(pname)
             continue
         if _is_control_pin(pname):
@@ -210,6 +212,8 @@ def classify_subckt_pins(
         elif mod_toks & {"GEN", "BGR", "BANDGAP", "OSC"} and not (mod_toks & {"LOGIC", "SW", "SWITCH"}):
             right_out.extend(left_in)
             left_in.clear()
+        if not right_out and is_stdcell and len(left_in) >= 2:
+            right_out.append(left_in.pop())
 
     shape = detect_subckt_shape(module_name, left_in, left_ctrl, right_out, top_p, bot_p)
     return SubcktPinLayout(tuple(left_in), tuple(left_ctrl), tuple(right_out), tuple(top_p), tuple(bot_p), shape=shape)

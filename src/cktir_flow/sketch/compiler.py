@@ -126,7 +126,7 @@ def _compute_junctions(wires: dict[str, list[Segment]]) -> tuple[tuple[str, Poin
     return tuple(out)
 
 
-def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLock, tuple[GuardViolation, ...]]:
+def compile_sketch(module: Module, sketch: SketchSpec, *, solve_labels: bool = False) -> tuple[SketchGeometryLock, tuple[GuardViolation, ...]]:
     """Deterministically compile a relational ``SketchSpec`` onto 10*Z^2 with Strict Locality."""
     module = fold_module_arrays(module)
     elems: dict[str, PlacedSketchElement] = {}
@@ -362,4 +362,12 @@ def compile_sketch(module: Module, sketch: SketchSpec) -> tuple[SketchGeometryLo
         junctions=_compute_junctions(wires), stubs=tuple(stubs), rails=sketch.rails,
         implicit_ties=implicit_ties, markers=tuple(markers), route_labels=tuple(route_labels), stub_port_circles=spc,
     )
+    if solve_labels:
+        from dataclasses import replace
+
+        from .labels import solve_cohort_labels
+        from .render_svg import _passive_value_text
+
+        pvals = {e.ref: v for e in lock.elements if (d := module.devices.get(e.ref)) and (v := _passive_value_text(d))}
+        lock = replace(lock, labels=solve_cohort_labels(lock, device_values=pvals, port_nets=frozenset(module.ports)))
     return lock, tuple(violations)

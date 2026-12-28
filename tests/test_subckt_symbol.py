@@ -139,3 +139,48 @@ def test_grouped_rect_control_divider_and_adaptive_width() -> None:
     assert geom_wide.left_divider_y is not None and "stroke-dasharray" in svg
     assert pins["VIN_DIFF_P"][1] < pins["CTRL_GAIN_TRIM_0"][1]
     assert pins["AVDD_1P8"][1] < pins["VIN_DIFF_P"][1] < pins["AVSS_1P8"][1]
+
+
+def test_stdcell_left_in_right_out_heuristic_and_explicit_precedence() -> None:
+    """SKY130 stdcells partition trailing positional or X/Y/Q output pins to right while preserving explicit overrides."""
+    inv_pos = classify_subckt_pins(
+        {"P1": "a_in", "P2": "VSS", "P3": "VSS", "P4": "VDD", "P5": "VDD", "P6": "y_out"},
+        module_name="sky130_fd_sc_hd__inv_2",
+        power_rails={"VDD"},
+        ground_rails={"VSS"},
+    )
+    assert inv_pos.left_inputs == ("P1",)
+    assert inv_pos.right_outputs == ("P6",)
+    assert inv_pos.top_power == ("P4", "P5")
+    assert inv_pos.bottom_ground_neg == ("P2", "P3")
+
+    and_x = classify_subckt_pins(
+        {"A": "in_a", "B": "in_b", "VPWR": "VDD", "VGND": "VSS", "X": "out_x"},
+        module_name="sky130_fd_sc_hd__and2_1",
+        power_rails={"VDD"},
+        ground_rails={"VSS"},
+    )
+    assert and_x.left_inputs == ("A", "B")
+    assert and_x.right_outputs == ("X",)
+    assert and_x.top_power == ("VPWR",)
+    assert and_x.bottom_ground_neg == ("VGND",)
+
+    dff_pos = classify_subckt_pins(
+        {"P1": "clk", "P2": "d", "P3": "rst_b", "P4": "VSS", "P5": "VSS", "P6": "VDD", "P7": "VDD", "P8": "q_out"},
+        module_name="sky130_fd_sc_hd__dfrtp_1",
+        power_rails={"VDD"},
+        ground_rails={"VSS"},
+    )
+    assert dff_pos.left_inputs == ("P1", "P2", "P3")
+    assert dff_pos.right_outputs == ("P8",)
+
+    # Explicit port_directions precedence remains untouched
+    explicit = classify_subckt_pins(
+        {"P1": "a_in", "P6": "y_out", "VDD": "VDD", "VSS": "VSS"},
+        module_name="sky130_fd_sc_hd__inv_2",
+        power_rails={"VDD"},
+        ground_rails={"VSS"},
+        port_directions={"P1": "out", "P6": "in"},
+    )
+    assert explicit.right_outputs == ("P1",)
+    assert explicit.left_inputs == ("P6",)
