@@ -237,6 +237,8 @@ def compile_sketch(module: Module, sketch: SketchSpec, *, solve_labels: bool = F
             ),
         )
 
+    strict_subckt_pts = frozenset(pt for el in elems.values() if el.is_instance for _, pt in el.pins)
+
     def _ep_normal(ep: tuple[str, str] | Point | None) -> Point | None:
         if ep is None or isinstance(ep[0], int):
             return None
@@ -254,7 +256,7 @@ def compile_sketch(module: Module, sketch: SketchSpec, *, solve_labels: bool = F
             if len(tap_list) < 2:
                 violations.append(GuardViolation("SVS_NET_DIFF", f"auto_net '{rt.net}' requires >= 2 resolved taps", refs=(rt.net,)))
                 return
-            res = route_auto_net(tap_list, obstacles=_build_obs(), net=rt.net, side=rt.side, pad_grids=rt.pad_grids, max_bends=rt.max_bends)
+            res = route_auto_net(tap_list, obstacles=_build_obs(), net=rt.net, side=rt.side, pad_grids=rt.pad_grids, max_bends=rt.max_bends, strict_outward=strict_subckt_pts)
             if isinstance(res, GuardViolation):
                 violations.append(res)
             else:
@@ -313,7 +315,10 @@ def compile_sketch(module: Module, sketch: SketchSpec, *, solve_labels: bool = F
             obs = _build_obs()
             n_a = _ep_normal(rt.a)
             n_b = _ep_normal(rt.b)
-            res = route_bounded_corridor(pa, pb, obstacles=obs, net=rt.net, side=rt.side, pad_grids=rt.pad_grids, max_bends=rt.max_bends, src_normal=n_a, dst_normal=n_b)
+            sa, sb = pa in strict_subckt_pts, pb in strict_subckt_pts
+            res = route_bounded_corridor(pa, pb, obstacles=obs, net=rt.net, side=rt.side, pad_grids=rt.pad_grids, max_bends=rt.max_bends, src_normal=n_a, dst_normal=n_b, strict_src_normal=sa, strict_dst_normal=sb)
+            if isinstance(res, GuardViolation) and (sa or sb):
+                res = route_bounded_corridor(pa, pb, obstacles=obs, net=rt.net, side=rt.side, pad_grids=rt.pad_grids, max_bends=rt.max_bends, src_normal=n_a, dst_normal=n_b)
             if isinstance(res, GuardViolation):
                 violations.append(res)
             else:
@@ -342,7 +347,7 @@ def compile_sketch(module: Module, sketch: SketchSpec, *, solve_labels: bool = F
             route_labels.append((rt.net, ((best[0] + best[2]) // 2, (best[1] + best[3]) // 2)))
 
     if len(auto_records) >= 2:
-        reroute_high_crossing_auto_nets(auto_records, wires, _build_obs)
+        reroute_high_crossing_auto_nets(auto_records, wires, _build_obs, strict_outward=strict_subckt_pts)
     for net_name in labeled_auto_nets:
         if wires[net_name]:
             best = max(wires[net_name], key=lambda s: abs(s[2] - s[0]) + abs(s[3] - s[1]))

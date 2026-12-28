@@ -265,3 +265,69 @@ def test_compile_sketch_solve_labels_option() -> None:
     assert lock_default.labels == ()
     assert len(lock_labeled.labels) > 0
     assert lock_labeled.to_dict()["labels"]
+
+
+def test_corridor_strict_normal_forces_outward_step() -> None:
+    obs = FrozenObstacles(keepouts=(("X1", (40, 80, 100, 120)),))
+    segs = route_bounded_corridor(
+        (100, 100),
+        (100, 140),
+        obstacles=obs,
+        net="n_out",
+        src_normal=(1, 0),
+        strict_src_normal=True,
+    )
+    assert not isinstance(segs, GuardViolation), segs
+    first = next(s for s in segs if (s[0], s[1]) == (100, 100) or (s[2], s[3]) == (100, 100))
+    other = (first[2], first[3]) if (first[0], first[1]) == (100, 100) else (first[0], first[1])
+    assert other[1] == 100 and other[0] >= 110, f"Expected outward +x departure >=10, got {first}"
+
+
+def test_subckt_pin_strict_outward_departure_auto_net() -> None:
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "CTLE_SHUNT_MINI",
+        "ports": {"vdd": "inout", "outn": "out", "vss": "inout"},
+        "devices": {
+            "R1": "res (P=outn N=vss) r=50",
+        },
+        "instances": {
+            "Xind": "ind_oct_cell (pa=vdd pb=outn ct=vdd)",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    # Place R1.P directly below Xind's right-side pin pb so naive L-route would hug the box border downward
+    probe_spec = SketchSpec(module_name="CTLE_SHUNT_MINI", places=(PlaceSpec(ref="Xind", orient="R0", at=(200, 100)),))
+    probe_lock, _ = compile_sketch(mod, probe_spec)
+    xind_el = next(e for e in probe_lock.elements if e.ref == "Xind")
+    pb_pt = dict(xind_el.pins)["pb"]
+    pb_side = dict(xind_el.pin_sides)["pb"]
+    assert pb_side in ("left", "right")
+
+    spec = SketchSpec(
+        module_name="CTLE_SHUNT_MINI",
+        places=(
+            PlaceSpec(ref="Xind", orient="R0", at=(200, 100)),
+            PlaceSpec(ref="R1", orient="R0", align_pin=("P", "Xind", "pb", 0, 70)),
+        ),
+        routes=(
+            RouteSpec(net="outn", kind="auto_net", taps=(("Xind", "pb"), ("R1", "P")), pad_grids=4, max_bends=4),
+        ),
+        stubs=(
+            StubSpec(ref="Xind", pin="pa", net="vdd", direction="left", length=20),
+            StubSpec(ref="Xind", pin="ct", net="vdd", direction="up", length=20),
+            StubSpec(ref="R1", pin="N", net="vss", direction="down", length=20),
+        ),
+    )
+    lock, violations = compile_sketch(mod, spec)
+    assert violations == (), violations
+    assert audit_sketch_lock(mod, lock) == ()
+    segs = dict(lock.wires)["outn"]
+    touching = [s for s in segs if (s[0], s[1]) == pb_pt or (s[2], s[3]) == pb_pt]
+    assert len(touching) == 1
+    s = touching[0]
+    other = (s[2], s[3]) if (s[0], s[1]) == pb_pt else (s[0], s[1])
+    expected_dx = 10 if pb_side == "right" else -10
+    assert other[1] == pb_pt[1] and (other[0] - pb_pt[0]) * expected_dx > 0 and abs(other[0] - pb_pt[0]) >= 10, (
+        f"Expected horizontal outward departure from {pb_pt} ({pb_side}), got segment {s}"
+    )

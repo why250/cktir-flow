@@ -21,12 +21,12 @@ def _point_on_seg(pt: Point, seg: Segment) -> bool:
     return (y1 == y2 == py and min(x1, x2) <= px <= max(x1, x2)) or (x1 == x2 == px and min(y1, y2) <= py <= max(y1, y2))
 
 
-def _is_backward(a: Point, b: Point, normal: Point | None) -> bool:
+def _is_backward(a: Point, b: Point, normal: Point | None, *, strict: bool = False) -> bool:
     if normal is None or a == b:
         return False
     ux = 0 if b[0] == a[0] else (1 if b[0] > a[0] else -1)
     uy = 0 if b[1] == a[1] else (1 if b[1] > a[1] else -1)
-    return (ux, uy) == (-normal[0], -normal[1])
+    return (ux, uy) != normal if strict else (ux, uy) == (-normal[0], -normal[1])
 
 
 def _crossing_count(a: Point, b: Point, foreign_wires: list[Segment]) -> int:
@@ -42,17 +42,19 @@ def _try_l_route(
     *,
     a_normal: Point | None = None,
     b_normal: Point | None = None,
+    a_strict: bool = False,
+    b_strict: bool = False,
 ) -> tuple[Segment, ...] | None:
     if a == b:
         return ()
     if a[0] == b[0] or a[1] == b[1]:
-        if not _is_backward(a, b, a_normal) and not _is_backward(b, a, b_normal) and is_segment_clear(a, b, obs, net, endpoints):
+        if not _is_backward(a, b, a_normal, strict=a_strict) and not _is_backward(b, a, b_normal, strict=b_strict) and is_segment_clear(a, b, obs, net, endpoints):
             return ((a[0], a[1], b[0], b[1]),)
         return None
     fw = [s for wn, s in obs.existing_wires if wn != net]
     best: tuple[int, tuple[Segment, ...]] | None = None
     for mid in ((b[0], a[1]), (a[0], b[1])):
-        if _is_backward(a, mid, a_normal) or _is_backward(b, mid, b_normal):
+        if _is_backward(a, mid, a_normal, strict=a_strict) or _is_backward(b, mid, b_normal, strict=b_strict):
             continue
         if is_segment_clear(a, mid, obs, net, endpoints) and is_segment_clear(mid, b, obs, net, endpoints):
             cost = _crossing_count(a, mid, fw) + _crossing_count(mid, b, fw)
@@ -83,6 +85,7 @@ def _select_best_trunk(
     obs: FrozenObstacles,
     net: str,
     endpoints: set[Point],
+    strict_outward: frozenset[Point] = frozenset(),
 ) -> tuple[list[Segment], set[Point]] | None:
     pts = [p for p, _ in taps]
     min_x, max_x = min(p[0] for p in pts), max(p[0] for p in pts)
@@ -105,11 +108,14 @@ def _select_best_trunk(
         cross = _crossing_count((min_x, y), (max_x, y), fw)
         tap_dist = 0
         for pt, norm in taps:
+            is_strict = pt in strict_outward
             if pt[1] == y:
+                if is_strict and norm is not None and (norm[1] != 0 or (norm[0] > 0 and max_x <= pt[0]) or (norm[0] < 0 and min_x >= pt[0])):
+                    continue
                 connected.append((pt, None))
             else:
                 tgt = (pt[0], y)
-                if not _is_backward(pt, tgt, norm) and is_segment_clear(pt, tgt, obs, net, endpoints):
+                if not _is_backward(pt, tgt, norm, strict=is_strict) and is_segment_clear(pt, tgt, obs, net, endpoints):
                     connected.append((pt, (pt[0], pt[1], tgt[0], tgt[1])))
                     tap_dist += abs(pt[1] - y)
                     cross += _crossing_count(pt, tgt, fw)
@@ -134,11 +140,14 @@ def _select_best_trunk(
         cross = _crossing_count((x, min_y), (x, max_y), fw)
         tap_dist = 0
         for pt, norm in taps:
+            is_strict = pt in strict_outward
             if pt[0] == x:
+                if is_strict and norm is not None and (norm[0] != 0 or (norm[1] > 0 and max_y <= pt[1]) or (norm[1] < 0 and min_y >= pt[1])):
+                    continue
                 connected.append((pt, None))
             else:
                 tgt = (x, pt[1])
-                if not _is_backward(pt, tgt, norm) and is_segment_clear(pt, tgt, obs, net, endpoints):
+                if not _is_backward(pt, tgt, norm, strict=is_strict) and is_segment_clear(pt, tgt, obs, net, endpoints):
                     connected.append((pt, (pt[0], pt[1], tgt[0], tgt[1])))
                     tap_dist += abs(pt[0] - x)
                     cross += _crossing_count(pt, tgt, fw)
@@ -167,6 +176,7 @@ def _route_metrics(segs: Sequence[Segment], foreign_wires: list[Segment]) -> tup
 def _probe_detour_if_crossing(
     direct: tuple[Segment, ...], a: Point, b: Point, *, obstacles: FrozenObstacles, net: str,
     side: str, pad_grids: int, max_bends: int, src_normal: Point | None, dst_normal: Point | None, crossing_penalty: int,
+    strict_src_normal: bool = False, strict_dst_normal: bool = False,
 ) -> tuple[Segment, ...]:
     fw = [s for wn, s in obstacles.existing_wires if wn != net]
     base_m = _route_metrics(direct, fw)
@@ -175,11 +185,29 @@ def _probe_detour_if_crossing(
     cand = route_bounded_corridor(
         a, b, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids,
         max_bends=max_bends, max_expanded_nodes=4_000,
-        src_normal=src_normal, dst_normal=dst_normal, crossing_penalty=crossing_penalty,
+        src_normal=src_normal, dst_normal=dst_normal,
+        strict_src_normal=strict_src_normal, strict_dst_normal=strict_dst_normal, crossing_penalty=crossing_penalty,
     )
     if isinstance(cand, GuardViolation) or not cand:
         return direct
     return cand if _route_metrics(cand, fw) < base_m else direct
+
+def _corridor_with_fallback(
+    src: Point, dst: Point, *, obstacles: FrozenObstacles, net: str, side: str, pad_grids: int, max_bends: int,
+    src_normal: Point | None, dst_normal: Point | None, strict_src: bool, strict_dst: bool, crossing_penalty: int = 120,
+) -> tuple[Segment, ...] | GuardViolation:
+    res = route_bounded_corridor(
+        src, dst, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids, max_bends=max_bends,
+        max_expanded_nodes=12_000, src_normal=src_normal, dst_normal=dst_normal,
+        strict_src_normal=strict_src, strict_dst_normal=strict_dst, crossing_penalty=crossing_penalty,
+    )
+    if isinstance(res, GuardViolation) and (strict_src or strict_dst):
+        return route_bounded_corridor(
+            src, dst, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids, max_bends=max_bends,
+            max_expanded_nodes=12_000, src_normal=src_normal, dst_normal=dst_normal, crossing_penalty=crossing_penalty,
+        )
+    return res
+
 
 def route_auto_net(
     taps: Sequence[tuple[Point, Point | None]],
@@ -190,6 +218,7 @@ def route_auto_net(
     pad_grids: int = 4,
     max_bends: int = 4,
     crossing_penalty: int = 200,
+    strict_outward: frozenset[Point] = frozenset(),
 ) -> tuple[Segment, ...] | GuardViolation:
     """Deterministic read-only trunk-and-T-tap multi-pin router on 10*Z^2."""
     dedup: dict[Point, Point | None] = {}
@@ -204,29 +233,32 @@ def route_auto_net(
     endpoints = {pt for pt, _ in ordered}
     if len(ordered) == 2:
         (p1, n1), (p2, n2) = ordered[0], ordered[1]
-        direct = _try_l_route(p1, p2, obstacles, net, endpoints, a_normal=n1, b_normal=n2)
+        s1, s2 = p1 in strict_outward, p2 in strict_outward
+        direct = _try_l_route(p1, p2, obstacles, net, endpoints, a_normal=n1, b_normal=n2, a_strict=s1, b_strict=s2)
         if direct is not None:
             return _probe_detour_if_crossing(
                 direct, p1, p2, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids,
                 max_bends=max_bends, src_normal=n1, dst_normal=n2, crossing_penalty=crossing_penalty,
+                strict_src_normal=s1, strict_dst_normal=s2,
             )
-        return route_bounded_corridor(
+        return _corridor_with_fallback(
             p1, p2, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids, max_bends=max_bends,
-            max_expanded_nodes=12_000, src_normal=n1, dst_normal=n2, crossing_penalty=crossing_penalty,
+            src_normal=n1, dst_normal=n2, strict_src=s1, strict_dst=s2, crossing_penalty=crossing_penalty,
         )
 
     tree_segs: list[Segment] = []
     connected: set[Point] = set()
-    trunk = _select_best_trunk(ordered, obstacles, net, endpoints)
+    trunk = _select_best_trunk(ordered, obstacles, net, endpoints, strict_outward)
     if trunk is not None:
         tree_segs, connected = trunk
     else:
         (p1, n1), (p2, n2) = ordered[0], ordered[1]
-        seed = _try_l_route(p1, p2, obstacles, net, endpoints, a_normal=n1, b_normal=n2)
+        s1, s2 = p1 in strict_outward, p2 in strict_outward
+        seed = _try_l_route(p1, p2, obstacles, net, endpoints, a_normal=n1, b_normal=n2, a_strict=s1, b_strict=s2)
         if seed is None:
-            res = route_bounded_corridor(
+            res = _corridor_with_fallback(
                 p1, p2, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids, max_bends=max_bends,
-                max_expanded_nodes=12_000, src_normal=n1, dst_normal=n2,
+                src_normal=n1, dst_normal=n2, strict_src=s1, strict_dst=s2,
             )
             if isinstance(res, GuardViolation):
                 return res
@@ -239,12 +271,14 @@ def route_auto_net(
             connected.add(pt)
             continue
         anchor = _nearest_tree_anchor(pt, tree_segs)
+        sp = pt in strict_outward
         # (a) 0-bend or 1-bend L-tap directly to nearest tree anchor (detour if crossing)
-        branch = _try_l_route(pt, anchor, obstacles, net, endpoints | {anchor}, a_normal=norm)
+        branch = _try_l_route(pt, anchor, obstacles, net, endpoints | {anchor}, a_normal=norm, a_strict=sp)
         if branch is not None:
             branch = _probe_detour_if_crossing(
                 branch, pt, anchor, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids,
                 max_bends=max_bends, src_normal=norm, dst_normal=None, crossing_penalty=crossing_penalty,
+                strict_src_normal=sp,
             )
         # (b) Outward 10-unit departure step + 1-bend L-route
         if branch is None and norm is not None:
@@ -255,9 +289,9 @@ def route_auto_net(
                     branch = ((pt[0], pt[1], dep[0], dep[1]), *tail)
         # (c) Bounded corridor fallback
         if branch is None:
-            res = route_bounded_corridor(
+            res = _corridor_with_fallback(
                 pt, anchor, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids, max_bends=max_bends,
-                max_expanded_nodes=12_000, src_normal=norm,
+                src_normal=norm, dst_normal=None, strict_src=sp, strict_dst=False,
             )
             if isinstance(res, GuardViolation):
                 via = suggest_clear_via(pt, anchor, obstacles, net)
@@ -292,6 +326,7 @@ def reroute_high_crossing_auto_nets(
     auto_records: Sequence[tuple[str, Sequence[tuple[Point, Point | None]], str, int, int, list[Segment]]],
     wires: dict[str, list[Segment]], build_obs: Callable[[], FrozenObstacles], *,
     max_passes: int = 2, top_k: int = 6, crossing_penalty: int = 240, time_budget_ms: float = 15.0,
+    strict_outward: frozenset[Point] = frozenset(),
 ) -> int:
     """Bounded deterministic Rip-Up-and-Reroute over top-K crossing auto_net routes (<15 ms)."""
     if len(auto_records) < 2:
@@ -327,6 +362,7 @@ def reroute_high_crossing_auto_nets(
             res = route_auto_net(
                 taps, obstacles=build_obs(), net=net, side=side,
                 pad_grids=pad_grids, max_bends=max_bends, crossing_penalty=crossing_penalty,
+                strict_outward=strict_outward,
             )
             if isinstance(res, GuardViolation) or not res:
                 wires[net] = orig_net_segs
