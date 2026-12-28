@@ -16,23 +16,25 @@ from .symbols import render_symbol_svg
 from .types import LabelPlacement, Point, Segment, SketchGeometryLock
 
 _S = TEXTBOOK_STYLE
-_PASSIVE_VALUE_KEYS = ("value", "r", "c", "l")
-_PASSIVE_KINDS = frozenset({"res", "r", "cap", "c", "ind", "l"})
+_PASSIVE_VALUE_KEYS: dict[str, tuple[str, ...]] = {
+    "res": ("value", "r"),
+    "r": ("value", "r"),
+    "cap": ("value", "c"),
+    "c": ("value", "c"),
+    "ind": ("value", "l"),
+    "l": ("value", "l"),
+}
 
 
 def _passive_value_text(dev: Device) -> str:
     """Return compact textbook value string for passive devices (e.g. '2pF', '10kΩ')."""
     k = str(dev.kind).lower()
-    if k not in _PASSIVE_KINDS or not dev.params:
+    keys = _PASSIVE_VALUE_KEYS.get(k)
+    if not keys or not dev.params:
         return ""
-    raw = ""
-    for pk in _PASSIVE_VALUE_KEYS:
-        if pk in dev.params and str(dev.params[pk]).strip():
-            raw = str(dev.params[pk]).strip()
-            break
-    if not raw:
-        raw = str(next(iter(dev.params.values()))).strip()
-    if not raw:
+    params_ci = {str(pk).lower(): str(pv).strip() for pk, pv in dev.params.items()}
+    raw = next((params_ci[pk] for pk in keys if params_ci.get(pk)), "")
+    if not raw or any(ch in raw for ch in ("{", "}", "=")):
         return ""
     if k in ("res", "r") and not raw.endswith(("Ω", "ohm", "OHM")):
         raw = f"{raw}Ω"

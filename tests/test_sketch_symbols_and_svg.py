@@ -600,3 +600,52 @@ def test_m7_serdes_primitives_diode_sub_ties_mutual_and_vswitch() -> None:
     lock_pn, viols_pn = compile_sketch(mod_pn, spec_pn)
     assert viols_pn == () and ("D2", "DNW", "VSS") in lock_pn.implicit_ties
     assert audit_sketch_lock(mod_pn, lock_pn) == ()
+
+
+def test_subckt_box_header_avoids_top_pin_and_clamps_long_name() -> None:
+    el_top = PlacedSketchElement(
+        ref="Xind",
+        kind="subckt",
+        x=100,
+        y=100,
+        orient="R0",
+        pins=(("pa", (60, 100)), ("pb", (140, 100)), ("ct", (100, 70))),
+        keepout=(60, 70, 140, 130),
+        is_instance=True,
+        module_name="serdes_ind_oct_10g_center_tap",
+        pin_sides=(("pa", "left"), ("pb", "right"), ("ct", "top")),
+    )
+    svg_top = render_symbol_svg(el_top)
+    assert 'y="2.5"' in svg_top  # vertically centered away from top pin label at y=-16
+    assert 'font-size="5.5"' in svg_top
+    assert "…</text>" in svg_top
+
+    el_plain = PlacedSketchElement(
+        ref="Xldo",
+        kind="subckt",
+        x=100,
+        y=100,
+        orient="R0",
+        pins=(("in", (60, 100)), ("out", (140, 100))),
+        keepout=(60, 70, 140, 130),
+        is_instance=True,
+        module_name="LDO",
+        pin_sides=(("in", "left"), ("out", "right")),
+    )
+    svg_plain = render_symbol_svg(el_plain)
+    assert 'y="-19"' in svg_plain
+    assert 'font-size="8"' in svg_plain
+    assert ">LDO</text>" in svg_plain
+
+
+def test_passive_value_text_filters_pdk_geometry_and_spice_templates() -> None:
+    from cktir.model import Device
+
+    from cktir_flow.sketch.render_svg import _passive_value_text
+
+    assert _passive_value_text(Device("R1", "res", "r", {"P": "a", "N": "b"}, params={"r": "10k"})) == "10kΩ"
+    assert _passive_value_text(Device("C1", "cap", "c", {"P": "a", "N": "b"}, params={"c": "2p"})) == "2pF"
+    assert _passive_value_text(Device("L1", "ind", "l", {"P": "a", "N": "b"}, params={"l": "1.2n"})) == "1.2nH"
+    assert _passive_value_text(Device("C2", "cap", "sky130_fd_pr__cap_mim_m3_1", {"P": "a", "N": "b"}, params={"l": "32", "w": "32", "mult": "1"})) == ""
+    assert _passive_value_text(Device("R2", "res", "sky130_fd_pr__res_high_po", {"P": "a", "N": "b"}, params={"l": "{l_rload}", "w": "0.35"})) == ""
+    assert _passive_value_text(Device("C3", "cap", "c", {"P": "a", "N": "b"}, params={"c": "{c_l}"})) == ""

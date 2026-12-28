@@ -207,9 +207,19 @@ def _subckt_glyph(el: PlacedSketchElement, pin_nets: Mapping[str, str] | None = 
     bx1, by1, bx2, by2 = el.keepout[0] - el.x, el.keepout[1] - el.y, el.keepout[2] - el.x, el.keepout[3] - el.y
     w, h = bx2 - bx1, by2 - by1
     parts = [f'<rect x="{bx1}" y="{by1}" width="{w}" height="{h}" {stroke_attrs(_S.stroke_body, fill=_S.bg)}/>']
-    hdr = el.module_name or el.ref
-    parts.append(f'<text x="0" y="{by1 + 11}" text-anchor="middle" font-family="{_S.font_family}" font-size="8" font-weight="600" fill="{_S.fg}">{escape(hdr)}</text>')
     sides = dict(el.pin_sides)
+    has_top = any(sides.get(p, "left") == "top" for p, _ in el.pins)
+    hdr = el.module_name or el.ref
+    avail_w = max(20.0, w - 8.0)
+    fs = min(8.0, avail_w / (max(len(hdr), 1) * 0.58))
+    if fs < 5.5:
+        fs = 5.5
+        max_chars = max(4, int(avail_w / (fs * 0.58)))
+        if len(hdr) > max_chars:
+            hdr = hdr[: max_chars - 1] + "…"
+    fs_str = f"{fs:.1f}".rstrip("0").rstrip(".")
+    hdr_y = f"{(by1 + by2) / 2 + 2.5:g}" if has_top else f"{by1 + 11:g}"
+    parts.append(f'<text x="0" y="{hdr_y}" text-anchor="middle" font-family="{_S.font_family}" font-size="{fs_str}" font-weight="600" fill="{_S.fg}">{escape(hdr)}</text>')
     nets = pin_nets or {}
     for pname, (ax, ay) in el.pins:
         lx, ly = ax - el.x, ay - el.y
