@@ -40,7 +40,14 @@ def discover_sketch_sidecar(
 
 def lock_to_geometry_plan(module: Module, lock: SketchGeometryLock) -> ModuleGeometryPlan:
     """Convert a verified 10*Z^2 SketchGeometryLock into a v2 ModuleGeometryPlan."""
-    from ..compiler import ModuleGeometryPlan, PlacedSymbolPlan
+    from ..compiler import (
+        GeometryImplicitTie,
+        GeometryMarker,
+        GeometryRail,
+        GeometryStub,
+        ModuleGeometryPlan,
+        PlacedSymbolPlan,
+    )
 
     placements: dict[str, PlacedSymbolPlan] = {}
     xs: list[float] = []
@@ -74,8 +81,37 @@ def lock_to_geometry_plan(module: Module, lock: SketchGeometryLock) -> ModuleGeo
         ys.extend((p1[1], p2[1]))
     vb = (min(xs) - 40.0, min(ys) - 40.0, max(xs) - min(xs) + 80.0, max(ys) - min(ys) + 80.0) if xs and ys else (0.0, 0.0, 0.0, 0.0)
     pwr, gnd = classify_rails(module)
+    stubs = tuple(
+        GeometryStub(net=n, anchor=(float(a[0]), float(a[1])), tip=(float(t[0]), float(t[1])))
+        for n, a, t in lock.stubs
+    )
+    rails = tuple(
+        GeometryRail(
+            net=r.net,
+            role=str(r.role),
+            y=float(r.y),
+            x_span=(float(r.x_span[0]), float(r.x_span[1])),
+            marker_x=float(r.marker_x),
+            taps=tuple((str(ref), str(pin)) for ref, pin in r.taps),
+        )
+        for r in lock.rails
+    )
+    markers = tuple(
+        GeometryMarker(
+            net=m.net,
+            role=str(m.role),
+            anchor=(float(m.anchor[0]), float(m.anchor[1])),
+            tip=(float(m.tip[0]), float(m.tip[1])),
+        )
+        for m in lock.markers
+    )
+    implicit_ties = tuple(
+        GeometryImplicitTie(ref=str(ref), pin=str(pin), net=str(net))
+        for ref, pin, net in lock.implicit_ties
+    )
     return ModuleGeometryPlan(
         module_name=module.name, grid_step=float(lock.grid_step), placements=placements,
         wires={n: tuple(s) for n, s in sorted(wires_by_net.items())}, geometry_plan_version=2,
         viewbox=vb, power_rails=frozenset(pwr), ground_rails=frozenset(gnd),
+        stubs=stubs, rails=rails, markers=markers, implicit_ties=implicit_ties,
     )

@@ -33,6 +33,46 @@ class PlacedSymbolPlan:
 
 
 @dataclass(frozen=True)
+class GeometryStub:
+    """Port or net stub segment anchored at a pin or wire with an outer label tip."""
+
+    net: str
+    anchor: tuple[float, float]
+    tip: tuple[float, float]
+
+
+@dataclass(frozen=True)
+class GeometryRail:
+    """Continuous horizontal power/ground rail with marker x-position and device taps."""
+
+    net: str
+    role: str
+    y: float
+    x_span: tuple[float, float]
+    marker_x: float
+    taps: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class GeometryMarker:
+    """Compact local power/ground/no-connect marker anchored at a pin."""
+
+    net: str
+    role: str
+    anchor: tuple[float, float]
+    tip: tuple[float, float]
+
+
+@dataclass(frozen=True)
+class GeometryImplicitTie:
+    """Implicit substrate/bulk tie (e.g. MOS B pin tied locally to vdd/vss)."""
+
+    ref: str
+    pin: str
+    net: str
+
+
+@dataclass(frozen=True)
 class ModuleGeometryPlan:
     """Versioned module placement and routed wire-segment handoff for downstream EDA backends."""
 
@@ -47,6 +87,10 @@ class ModuleGeometryPlan:
     local_left_ports: tuple[tuple[str, tuple[float, float]], ...] = ()
     local_right_ports: tuple[tuple[str, tuple[float, float]], ...] = ()
     parallel_fold_groups: tuple[tuple[str, str, tuple[str, ...]], ...] = ()
+    stubs: tuple[GeometryStub, ...] = ()
+    rails: tuple[GeometryRail, ...] = ()
+    markers: tuple[GeometryMarker, ...] = ()
+    implicit_ties: tuple[GeometryImplicitTie, ...] = ()
 
 
 def has_highspy() -> bool:

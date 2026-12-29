@@ -81,3 +81,36 @@ def test_compile_geometry_mixed_devices_and_instances(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Unknown engine"):
         FlowConfig(engine="p1p7")
     assert parse_design_dict({"$schema": "cktir/v0.2", "module": "TINY", "ports": {"A": "in", "B": "out"}, "devices": {"R1": "res (A B) 1k"}}).ok
+
+
+def test_compile_geometry_preserves_rich_fidelity_fields() -> None:
+    """compile_geometry() must forward stubs, rails, markers, and implicit_ties for pure-fidelity EDA import."""
+    from cktir.parser import parse_design_dict
+
+    from cktir_flow.compiler import FlowSchematicCompiler
+
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "FIVE_T_OTA",
+        "ports": {"INP": "in", "INM": "in", "OUT": "out", "VBIAS": "in", "VDD": "inout", "VSS": "inout"},
+        "devices": {
+            "M1": "nmos.svt (N1 INM TAIL B=VSS) w=2u l=180n",
+            "M2": "nmos.svt (OUT INP TAIL B=VSS) w=2u l=180n",
+            "M3": "pmos.svt (N1 N1 VDD B=VDD) w=4u l=180n",
+            "M4": "pmos.svt (OUT N1 VDD B=VDD) w=4u l=180n",
+            "M5": "nmos.svt (TAIL VBIAS VSS B=VSS) w=4u l=360n",
+        },
+    }
+    design = parse_design_dict(doc)
+    assert design.ok and design.root is not None
+    plan = FlowSchematicCompiler().compile_geometry(design.root)
+    assert len(plan.implicit_ties) == 5
+    assert {(t.ref, t.pin, t.net) for t in plan.implicit_ties} == {
+        ("M1", "B", "VSS"),
+        ("M2", "B", "VSS"),
+        ("M3", "B", "VDD"),
+        ("M4", "B", "VDD"),
+        ("M5", "B", "VSS"),
+    }
+    assert len(plan.stubs) >= 1
+    assert len(plan.rails) >= 1 or len(plan.markers) >= 1
