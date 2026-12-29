@@ -110,6 +110,27 @@ def _connect_series_pair(
                 return
 
 
+def _clean_ortho_polyline(pts: list[Point]) -> list[Segment]:
+    """Expand orthogonal hops and fold collinear merges + 180-degree backtrack spurs."""
+    poly: list[Point] = []
+    for pt in pts:
+        if poly and poly[-1][0] != pt[0] and poly[-1][1] != pt[1]:
+            poly.append((pt[0], poly[-1][1]))
+        poly.append(pt)
+    cleaned: list[Point] = []
+    for pt in poly:
+        while cleaned and cleaned[-1] == pt:
+            cleaned.pop()
+        while len(cleaned) >= 2 and (
+            (cleaned[-2][0] == cleaned[-1][0] == pt[0])
+            or (cleaned[-2][1] == cleaned[-1][1] == pt[1])
+        ):
+            cleaned.pop()
+        if not cleaned or cleaned[-1] != pt:
+            cleaned.append(pt)
+    return [(a[0], a[1], b[0], b[1]) for a, b in zip(cleaned, cleaned[1:], strict=False) if a != b]
+
+
 def _compute_junctions(wires: dict[str, list[Segment]]) -> tuple[tuple[str, Point], ...]:
     out: list[tuple[str, Point]] = []
     for net in sorted(wires):
@@ -304,12 +325,7 @@ def compile_sketch(module: Module, sketch: SketchSpec, *, solve_labels: bool = F
             violations.append(GuardViolation("FOREIGN_BODY_OR_PIN_CROSSING", f"Both L-elbows blocked for direct route '{rt.net}'", coords=(*pa, *pb), hint="Use ortho(via=...) or corridor"))
             return
         if rt.kind == "ortho":
-            pts = [pa, *rt.via, pb]
-            for p1, p2 in zip(pts, pts[1:], strict=False):
-                if p1[0] == p2[0] or p1[1] == p2[1]:
-                    wires[rt.net].append((p1[0], p1[1], p2[0], p2[1]))
-                else:
-                    wires[rt.net].extend(((p1[0], p1[1], p2[0], p1[1]), (p2[0], p1[1], p2[0], p2[1])))
+            wires[rt.net].extend(_clean_ortho_polyline([pa, *rt.via, pb]))
             return
         if rt.kind == "corridor":
             obs = _build_obs()

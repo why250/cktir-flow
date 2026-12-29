@@ -266,32 +266,34 @@ def route_auto_net(
         tree_segs.extend(seed)
         connected.update((p1, p2))
 
+    norm_by_pt = {pt: n for pt, n in ordered if n is not None}
     for pt, norm in ordered:
         if pt in connected or any(_point_on_seg(pt, s) for s in tree_segs):
             connected.add(pt)
             continue
         anchor = _nearest_tree_anchor(pt, tree_segs)
-        sp = pt in strict_outward
+        sp, sa = pt in strict_outward, anchor in strict_outward
+        anorm = norm_by_pt.get(anchor) if sa else None
         # (a) 0-bend or 1-bend L-tap directly to nearest tree anchor (detour if crossing)
-        branch = _try_l_route(pt, anchor, obstacles, net, endpoints | {anchor}, a_normal=norm, a_strict=sp)
+        branch = _try_l_route(pt, anchor, obstacles, net, endpoints | {anchor}, a_normal=norm, b_normal=anorm, a_strict=sp, b_strict=sa)
         if branch is not None:
             branch = _probe_detour_if_crossing(
                 branch, pt, anchor, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids,
-                max_bends=max_bends, src_normal=norm, dst_normal=None, crossing_penalty=crossing_penalty,
+                max_bends=max_bends, src_normal=norm, dst_normal=anorm, crossing_penalty=crossing_penalty,
                 strict_src_normal=sp,
             )
         # (b) Outward 10-unit departure step + 1-bend L-route
         if branch is None and norm is not None:
             dep = (pt[0] + norm[0] * GRID_STEP, pt[1] + norm[1] * GRID_STEP)
             if is_segment_clear(pt, dep, obstacles, net, endpoints | {dep}):
-                tail = _try_l_route(dep, anchor, obstacles, net, endpoints | {dep, anchor})
+                tail = _try_l_route(dep, anchor, obstacles, net, endpoints | {dep, anchor}, a_normal=norm, b_normal=anorm, b_strict=sa)
                 if tail is not None:
                     branch = ((pt[0], pt[1], dep[0], dep[1]), *tail)
         # (c) Bounded corridor fallback
         if branch is None:
             res = _corridor_with_fallback(
                 pt, anchor, obstacles=obstacles, net=net, side=side, pad_grids=pad_grids, max_bends=max_bends,
-                src_normal=norm, dst_normal=None, strict_src=sp, strict_dst=False,
+                src_normal=norm, dst_normal=anorm, strict_src=sp, strict_dst=sa,
             )
             if isinstance(res, GuardViolation):
                 via = suggest_clear_via(pt, anchor, obstacles, net)

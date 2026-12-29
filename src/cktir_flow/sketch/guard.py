@@ -8,11 +8,9 @@ from cktir.motifs import classify_rails
 from cktir.schematic.api import classify_visual_nets
 
 from ..layer_a.bus import fold_module_arrays
-from .geom_table import pin_outward_normal
+from .geom_table import _NON_DEV_KINDS as _NON_DEV_KINDS  # noqa: F401
+from .geom_table import audit_dangling_wire_endpoints, audit_terminal_departures
 from .types import GRID_STEP, BBox, GuardViolation, PlacedSketchElement, Point, Segment, SketchGeometryLock
-
-_NON_DEV_KINDS = frozenset({"port", "power", "ground", "vdd", "vss", "gnd"})
-_DIR_NAME = {(1, 0): "right", (-1, 0): "left", (0, -1): "up", (0, 1): "down"}
 
 
 def _on_ortho_seg(pt: Point, seg: Segment) -> bool:
@@ -158,73 +156,6 @@ def find_tier1_signal_stub_abuse(module: Module, lock: SketchGeometryLock) -> tu
     return tuple(out)
 
 
-def _incident_dirs_at_point(pt: Point, segs: list[tuple[str, Segment]]) -> list[tuple[str, Point]]:
-    px, py = pt
-    out: list[tuple[str, Point]] = []
-    for net, (x1, y1, x2, y2) in segs:
-        if x1 == x2 and y1 == y2:
-            continue
-        if (x1, y1) == pt:
-            out.append((net, (0 if x2 == x1 else (1 if x2 > x1 else -1), 0 if y2 == y1 else (1 if y2 > y1 else -1))))
-        elif (x2, y2) == pt:
-            out.append((net, (0 if x1 == x2 else (1 if x1 > x2 else -1), 0 if y1 == y2 else (1 if y1 > y2 else -1))))
-        elif y1 == y2 == py and min(x1, x2) < px < max(x1, x2):
-            out.extend(((net, (-1, 0)), (net, (1, 0))))
-        elif x1 == x2 == px and min(y1, y2) < py < max(y1, y2):
-            out.extend(((net, (0, -1)), (net, (0, 1))))
-    return out
-
-
-def _audit_terminal_departures(lock: SketchGeometryLock, all_net_segs: list[tuple[str, Segment]]) -> list[GuardViolation]:
-    """Flag backward lead fold-backs and single-end sideways terminal entries (exempting pass-through trunks)."""
-    segs_by_x: dict[int, list[tuple[str, Segment]]] = defaultdict(list)
-    segs_by_y: dict[int, list[tuple[str, Segment]]] = defaultdict(list)
-    for item in all_net_segs:
-        _, (x1, y1, x2, y2) = item
-        if x1 == x2:
-            segs_by_x[x1].append(item)
-        if y1 == y2:
-            segs_by_y[y1].append(item)
-
-    viols: list[GuardViolation] = []
-    for e in lock.elements:
-        kl = e.kind.lower()
-        is_term = kl in _NON_DEV_KINDS
-        for pname, pt in e.pins:
-            try:
-                nx, ny = pin_outward_normal(e, pname)
-            except (KeyError, ValueError):
-                continue
-            cand = segs_by_x.get(pt[0], []) + segs_by_y.get(pt[1], [])
-            inc = _incident_dirs_at_point(pt, cand)
-            if not inc:
-                continue
-            unique_dirs = {d for _, d in inc}
-            if kl != "port" and (-nx, -ny) in unique_dirs:
-                net = next(n for n, d in inc if d == (-nx, -ny))
-                exp_name = _DIR_NAME.get((nx, ny), str((nx, ny)))
-                viols.append(GuardViolation(
-                    "TERMINAL_DEPARTURE_VIOLATION",
-                    f"Conductor '{net}' departs backward {(-nx, -ny)} from {e.ref}.{pname} (expected outward {(nx, ny)})",
-                    refs=(net, f"{e.ref}.{pname}"),
-                    coords=pt,
-                    hint=f"Exit {e.ref}.{pname} toward '{exp_name}' by >=10 units first, or mirror/rotate {e.ref}",
-                ))
-            elif is_term and len(unique_dirs) == 1:
-                u = next(iter(unique_dirs))
-                if u[0] * nx + u[1] * ny == 0:
-                    net = inc[0][0]
-                    exp_name = _DIR_NAME.get((nx, ny), str((nx, ny)))
-                    viols.append(GuardViolation(
-                        "TERMINAL_DEPARTURE_VIOLATION",
-                        f"Terminal {e.ref} ({e.kind}) entered sideways along {u} instead of outward {(nx, ny)}",
-                        refs=(net, f"{e.ref}.{pname}"),
-                        coords=pt,
-                        hint=f"Connect {e.ref} along '{exp_name}' (or rotate {e.ref} to match conductor axis)",
-                    ))
-    return viols
-
-
 def audit_sketch_lock(
     module: Module,
     lock: SketchGeometryLock,
@@ -331,7 +262,8 @@ def audit_sketch_lock(
 
     # 4b. TERMINAL_DEPARTURE_VIOLATION (includes rail bars for pass-through context)
     dep_segs = [*all_net_segs, *((r.net, (r.x_span[0], r.y, r.x_span[1], r.y)) for r in lock.rails)]
-    violations.extend(_audit_terminal_departures(lock, dep_segs))
+    violations.extend(audit_terminal_departures(lock, dep_segs))
+    violations.extend(audit_dangling_wire_endpoints(lock, pin_entries))
 
     # 5. SVS_NET_DIFF (Union-Find over segments, stubs, rails, markers, junctions, implicit ties, and pins)
     parent: dict[str, str] = {}

@@ -26,6 +26,7 @@ ViolationCode = Literal[
     "MISSING_PORT_TERMINAL",
     "TIER1_SIGNAL_STUB_ABUSE",
     "TERMINAL_DEPARTURE_VIOLATION",
+    "DANGLING_WIRE_ENDPOINT",
 ]
 
 def _pt(v: Any) -> Point:
