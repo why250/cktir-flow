@@ -1,10 +1,11 @@
 """Pure-data exact-on-lattice (10*Z^2) symbol pin offsets, normals, and keepout table."""
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from .types import BBox, Orient, PlacedSketchElement, Point, SymbolHint
+from .types import BBox, GuardViolation, Orient, PlacedSketchElement, Point, Segment, SketchGeometryLock, SymbolHint
 
 
 @dataclass(frozen=True)
@@ -170,3 +171,128 @@ def resolve_subckt_geometry(pin_layout: object, orient: Orient = "R0", *, symbol
     pins = tuple((name, op(px, py)) for name, (px, py) in pins_r0)
     x1, y1, x2, y2 = (*op(-half_w, -half_h), *op(half_w, half_h))
     return SymbolGeometry("subckt", orient, pins, (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)), "box")
+
+
+_NON_DEV_KINDS = frozenset({"port", "power", "ground", "vdd", "vss", "gnd"})
+_DIR_NAME = {(1, 0): "right", (-1, 0): "left", (0, -1): "up", (0, 1): "down"}
+
+
+def _incident_dirs_at_point(pt: Point, segs: list[tuple[str, Segment]]) -> list[tuple[str, Point]]:
+    px, py = pt
+    out: list[tuple[str, Point]] = []
+    for net, (x1, y1, x2, y2) in segs:
+        if x1 == x2 and y1 == y2:
+            continue
+        if (x1, y1) == pt:
+            out.append((net, (0 if x2 == x1 else (1 if x2 > x1 else -1), 0 if y2 == y1 else (1 if y2 > y1 else -1))))
+        elif (x2, y2) == pt:
+            out.append((net, (0 if x1 == x2 else (1 if x1 > x2 else -1), 0 if y1 == y2 else (1 if y1 > y2 else -1))))
+        elif y1 == y2 == py and min(x1, x2) < px < max(x1, x2):
+            out.extend(((net, (-1, 0)), (net, (1, 0))))
+        elif x1 == x2 == px and min(y1, y2) < py < max(y1, y2):
+            out.extend(((net, (0, -1)), (net, (0, 1))))
+    return out
+
+
+def audit_terminal_departures(lock: SketchGeometryLock, all_net_segs: list[tuple[str, Segment]]) -> list[GuardViolation]:
+    """Flag backward lead fold-backs, sideways terminal entries, and box-hugging subckt pin departures."""
+    segs_by_x: dict[int, list[tuple[str, Segment]]] = defaultdict(list)
+    segs_by_y: dict[int, list[tuple[str, Segment]]] = defaultdict(list)
+    for item in all_net_segs:
+        _, (x1, y1, x2, y2) = item
+        if x1 == x2:
+            segs_by_x[x1].append(item)
+        if y1 == y2:
+            segs_by_y[y1].append(item)
+
+    viols: list[GuardViolation] = []
+    for e in lock.elements:
+        kl = e.kind.lower()
+        is_term = kl in _NON_DEV_KINDS
+        for pname, pt in e.pins:
+            try:
+                nx, ny = pin_outward_normal(e, pname)
+            except (KeyError, ValueError):
+                continue
+            cand = segs_by_x.get(pt[0], []) + segs_by_y.get(pt[1], [])
+            inc = _incident_dirs_at_point(pt, cand)
+            if not inc:
+                continue
+            unique_dirs = {d for _, d in inc}
+            if kl != "port" and (-nx, -ny) in unique_dirs:
+                net = next(n for n, d in inc if d == (-nx, -ny))
+                exp_name = _DIR_NAME.get((nx, ny), str((nx, ny)))
+                viols.append(GuardViolation(
+                    "TERMINAL_DEPARTURE_VIOLATION",
+                    f"Conductor '{net}' departs backward {(-nx, -ny)} from {e.ref}.{pname} (expected outward {(nx, ny)})",
+                    refs=(net, f"{e.ref}.{pname}"),
+                    coords=pt,
+                    hint=f"Exit {e.ref}.{pname} toward '{exp_name}' by >=10 units first, or mirror/rotate {e.ref}",
+                ))
+            elif is_term and len(unique_dirs) == 1:
+                u = next(iter(unique_dirs))
+                if u[0] * nx + u[1] * ny == 0:
+                    net = inc[0][0]
+                    exp_name = _DIR_NAME.get((nx, ny), str((nx, ny)))
+                    viols.append(GuardViolation(
+                        "TERMINAL_DEPARTURE_VIOLATION",
+                        f"Terminal {e.ref} ({e.kind}) entered sideways along {u} instead of outward {(nx, ny)}",
+                        refs=(net, f"{e.ref}.{pname}"),
+                        coords=pt,
+                        hint=f"Connect {e.ref} along '{exp_name}' (or rotate {e.ref} to match conductor axis)",
+                    ))
+            elif e.is_instance:
+                sideways = [d for d in unique_dirs if d[0] * nx + d[1] * ny == 0]
+                if sideways:
+                    u = sideways[0]
+                    net = next(n for n, d in inc if d == u)
+                    exp_name = _DIR_NAME.get((nx, ny), str((nx, ny)))
+                    viols.append(GuardViolation(
+                        "TERMINAL_DEPARTURE_VIOLATION",
+                        f"Subckt pin {e.ref}.{pname} departed sideways along {u} along box edge (expected outward {(nx, ny)})",
+                        refs=(net, f"{e.ref}.{pname}"),
+                        coords=pt,
+                        hint=f"Exit {e.ref}.{pname} outward toward '{exp_name}' by >=10 units before bending",
+                    ))
+    return viols
+
+
+def audit_dangling_wire_endpoints(
+    lock: SketchGeometryLock,
+    pin_entries: list[tuple[str, str, str, Point]],
+) -> list[GuardViolation]:
+    """Flag wire endpoints with only 1 incident direction (dead-end stubs or 180-deg foldbacks) terminating in mid-air."""
+    valid_pts: dict[str, set[Point]] = defaultdict(set)
+    all_elem_pins: set[Point] = {pt for e in lock.elements for _, pt in e.pins}
+    for _ref, _pname, net, pt in pin_entries:
+        valid_pts[net].add(pt)
+    for r in lock.rails:
+        valid_pts[r.net].update(((r.x_span[0], r.y), (r.x_span[1], r.y), (r.marker_x, r.y)))
+    for snet, a, b in lock.stubs:
+        valid_pts[snet].update((a, b))
+    for m in lock.markers:
+        valid_pts[m.net].add(m.anchor)
+
+    viols: list[GuardViolation] = []
+    for net, raw_segs in lock.wires:
+        net_segs = [(net, s) for s in raw_segs if (s[0], s[1]) != (s[2], s[3])]
+        if not net_segs:
+            continue
+        endpoints: set[Point] = set()
+        for _, (x1, y1, x2, y2) in net_segs:
+            endpoints.add((x1, y1))
+            endpoints.add((x2, y2))
+        allowed = valid_pts.get(net, set())
+        for pt in sorted(endpoints):
+            if pt in allowed or pt in all_elem_pins:
+                continue
+            dirs = {d for _, d in _incident_dirs_at_point(pt, net_segs)}
+            if len(dirs) == 1:
+                viols.append(GuardViolation(
+                    "DANGLING_WIRE_ENDPOINT",
+                    f"Dangling wire endpoint on '{net}' at {pt}",
+                    refs=(net,),
+                    coords=pt,
+                    hint=f"Remove dead-end spur or connect '{net}' at {pt} to a pin, stub, or rail",
+                ))
+    return viols

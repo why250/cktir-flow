@@ -314,7 +314,7 @@ def test_subckt_pin_strict_outward_departure_auto_net() -> None:
             RouteSpec(net="outn", kind="auto_net", taps=(("Xind", "pb"), ("R1", "P")), pad_grids=4, max_bends=4),
         ),
         stubs=(
-            StubSpec(ref="Xind", pin="pa", net="vdd", direction="left", length=20),
+            StubSpec(ref="Xind", pin="pa", net="vdd", direction="up", length=20),
             StubSpec(ref="Xind", pin="ct", net="vdd", direction="up", length=20),
             StubSpec(ref="R1", pin="N", net="vss", direction="down", length=20),
         ),
@@ -331,3 +331,95 @@ def test_subckt_pin_strict_outward_departure_auto_net() -> None:
     assert other[1] == pb_pt[1] and (other[0] - pb_pt[0]) * expected_dx > 0 and abs(other[0] - pb_pt[0]) >= 10, (
         f"Expected horizontal outward departure from {pb_pt} ({pb_side}), got segment {s}"
     )
+
+
+def test_ortho_route_folds_180_degree_backtrack_spur() -> None:
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "BACKTRACK_MINI",
+        "ports": {"vdd": "inout", "vss": "inout"},
+        "devices": {},
+        "instances": {
+            "Xm": "latch_cell (dp=qn vdd=vdd vss=vss)",
+            "Xs": "latch_cell (qn=qn vdd=vdd vss=vss)",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    probe, _ = compile_sketch(
+        mod,
+        SketchSpec(
+            module_name="BACKTRACK_MINI",
+            places=(
+                PlaceSpec(ref="Xm", orient="R0", at=(200, 100)),
+                PlaceSpec(ref="Xs", orient="R0", at=(400, 200)),
+            ),
+        ),
+    )
+    xs_qn = dict(next(e for e in probe.elements if e.ref == "Xs").pins)["qn"]
+    xm_dp = dict(next(e for e in probe.elements if e.ref == "Xm").pins)["dp"]
+    # Intentionally set first via 20u above Xs.qn (mimicking stale hardcoded via)
+    xm_left = next(e for e in probe.elements if e.ref == "Xm").keepout[0]
+    stale_via = ((xs_qn[0] + 60, xs_qn[1] - 20), (xs_qn[0] + 60, xs_qn[1] + 100), (xm_left - 40, xs_qn[1] + 100), (xm_left - 40, xm_dp[1]))
+    spec = SketchSpec(
+        module_name="BACKTRACK_MINI",
+        places=(
+            PlaceSpec(ref="Xm", orient="R0", at=(200, 100)),
+            PlaceSpec(ref="Xs", orient="R0", at=(400, 200)),
+        ),
+        routes=(RouteSpec(net="qn", kind="ortho", a=("Xs", "qn"), b=("Xm", "dp"), via=stale_via),),
+        stubs=(
+            StubSpec(ref="Xm", pin="vdd", net="vdd", direction="up", length=20),
+            StubSpec(ref="Xm", pin="vss", net="vss", direction="down", length=20),
+            StubSpec(ref="Xs", pin="vdd", net="vdd", direction="up", length=20),
+            StubSpec(ref="Xs", pin="vss", net="vss", direction="down", length=20),
+        ),
+    )
+    lock, comp_v = compile_sketch(mod, spec)
+    assert comp_v == ()
+    assert audit_sketch_lock(mod, lock) == ()
+    # No segment should visit the stale backtrack point (xs_qn[0] + 60, xs_qn[1] - 20)
+    stale_pt = (xs_qn[0] + 60, xs_qn[1] - 20)
+    qn_segs = dict(lock.wires)["qn"]
+    assert all(stale_pt not in ((s[0], s[1]), (s[2], s[3])) for s in qn_segs)
+
+
+def test_audit_flags_dangling_foldback_and_sideways_subckt_departure() -> None:
+    from dataclasses import replace
+
+    doc = {
+        "$schema": "cktir/v0.2",
+        "module": "AUDIT_INVARIANT_MINI",
+        "ports": {"vdd": "inout", "vss": "inout", "sig": "out"},
+        "devices": {},
+        "instances": {
+            "X1": "cell_a (a=sig vdd=vdd vss=vss)",
+            "X2": "cell_a (a=sig vdd=vdd vss=vss)",
+        },
+    }
+    mod = parse_design_dict(doc).root
+    lock, _ = compile_sketch(
+        mod,
+        SketchSpec(
+            module_name="AUDIT_INVARIANT_MINI",
+            places=(
+                PlaceSpec(ref="X1", orient="R0", at=(200, 200)),
+                PlaceSpec(ref="X2", orient="R0", at=(200, 400)),
+            ),
+            stubs=(
+                StubSpec(ref="X1", pin="vdd", net="vdd", direction="up", length=20),
+                StubSpec(ref="X1", pin="vss", net="vss", direction="down", length=20),
+                StubSpec(ref="X2", pin="vdd", net="vdd", direction="up", length=20),
+                StubSpec(ref="X2", pin="vss", net="vss", direction="down", length=20),
+            ),
+        ),
+    )
+    p1 = dict(next(e for e in lock.elements if e.ref == "X1").pins)["a"]
+    p2 = dict(next(e for e in lock.elements if e.ref == "X2").pins)["a"]
+    # Inject a box-hugging vertical wire straight from p1 to p2 + a 180-deg foldback spur
+    bad_lock = replace(
+        lock,
+        wires=(("sig", ((p1[0], p1[1], p2[0], p2[1]), (p1[0], p1[1], p1[0] - 20, p1[1]), (p1[0] - 20, p1[1], p1[0] - 20, p1[1] - 20), (p1[0] - 20, p1[1] - 20, p1[0] - 20, p1[1]))),),
+    )
+    codes = {v.code for v in audit_sketch_lock(mod, bad_lock)}
+    assert "TERMINAL_DEPARTURE_VIOLATION" in codes
+    assert "DANGLING_WIRE_ENDPOINT" in codes
