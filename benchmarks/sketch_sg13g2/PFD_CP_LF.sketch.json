@@ -63,7 +63,7 @@
       "orient": "R0",
       "at": [
         230,
-        140
+        150
       ],
       "align_pin": null,
       "explicit_bulk": false,
@@ -290,7 +290,7 @@
       "pin": "SUB!",
       "net": "VSS",
       "role": "ground",
-      "direction": "left",
+      "direction": "down",
       "length": 10
     },
     {
@@ -298,7 +298,7 @@
       "pin": "SUB!",
       "net": "VSS",
       "role": "ground",
-      "direction": "left",
+      "direction": "down",
       "length": 10
     }
   ],
