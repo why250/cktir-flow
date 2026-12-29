@@ -274,3 +274,44 @@ def test_m8_patch_sketch_spec_upsert_remove_and_validation() -> None:
         patch_sketch_spec(base, {"bogus": {}})
     with pytest.raises(ValueError):
         patch_sketch_spec(base, {"upsert": {"unknown_coll": []}})
+
+
+def test_audit_sketch_lock_flags_primitive_vs_subckt_instance_mismatch() -> None:
+    """Issue #253 invariant: lockfile primitive vs IR subckt instance mismatch must fail SVS_NET_DIFF."""
+    from dataclasses import replace
+
+    from cktir.model import Instance, Module, Port
+
+    from cktir_flow.sketch.guard import audit_sketch_lock
+    from cktir_flow.sketch.types import PlacedSketchElement, SketchGeometryLock
+
+    mod = Module(
+        name="SUBCKT_PARITY_TEST",
+        ports={
+            "a": Port("a", "inout", "signal"),
+            "b": Port("b", "inout", "signal"),
+            "vss": Port("vss", "inout", "power"),
+        },
+        instances={
+            "Xrzero": Instance("Xrzero", "r5k_wrap", {"a": "a", "b": "b", "sub": "vss"}),
+        },
+    )
+    bad_el = PlacedSketchElement(
+        ref="Xrzero",
+        kind="res",
+        x=100,
+        y=100,
+        orient="R90",
+        pins=(("P", (80, 100)), ("N", (120, 100))),
+        keepout=(80, 92, 120, 108),
+        is_instance=False,
+        module_name="",
+    )
+    bad_lock = SketchGeometryLock("SUBCKT_PARITY_TEST", elements=(bad_el,))
+    viols = audit_sketch_lock(mod, bad_lock)
+    assert any(v.code == "SVS_NET_DIFF" and "Xrzero" in v.refs and "subckt instance" in v.message for v in viols)
+
+    wrong_mod_el = replace(bad_el, kind="subckt", is_instance=True, module_name="wrong_subckt")
+    wrong_mod_lock = SketchGeometryLock("SUBCKT_PARITY_TEST", elements=(wrong_mod_el,))
+    viols2 = audit_sketch_lock(mod, wrong_mod_lock)
+    assert any(v.code == "SVS_NET_DIFF" and "Xrzero" in v.refs and "mismatches IR module" in v.message for v in viols2)

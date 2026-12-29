@@ -202,6 +202,19 @@ def audit_sketch_lock(
                     hint=f"Separate {a.ref} and {b.ref} by at least {ox2 - ox1 + GRID_STEP}x or {oy2 - oy1 + GRID_STEP}y",
                 ))
 
+    for e in elems:
+        if e.kind.lower() in _NON_DEV_KINDS:
+            continue
+        if e.is_instance:
+            inst = module.instances.get(e.ref)
+            if inst is None:
+                violations.append(GuardViolation("SVS_NET_DIFF", f"Element '{e.ref}' is marked as subckt instance in lockfile but absent from module.instances", refs=(e.ref,), hint="Re-export lockfile from current module IR"))
+            elif e.module_name and inst.module_name != e.module_name:
+                violations.append(GuardViolation("SVS_NET_DIFF", f"Subckt instance '{e.ref}' lockfile module '{e.module_name}' mismatches IR module '{inst.module_name}'", refs=(e.ref,), hint="Re-export lockfile so subckt module_name matches IR"))
+        elif e.ref in module.instances and e.ref not in module.devices:
+            ir_mod = module.instances[e.ref].module_name
+            violations.append(GuardViolation("SVS_NET_DIFF", f"Element '{e.ref}' is primitive '{e.kind}' in lockfile but subckt instance '{ir_mod}' in IR", refs=(e.ref,), hint="Re-export lockfile with is_instance=True and matching subckt pins"))
+
     pin_entries, elem_net_pts = _collect_pin_entries(module, elems)
     nc_pts = {m.anchor for m in lock.markers if m.role == "no_connect"}
 
