@@ -214,7 +214,7 @@
     },
     {
       "ref": "Xrzero",
-      "orient": "R90",
+      "orient": "R0",
       "at": [
         1060,
         350
@@ -413,6 +413,10 @@
         [
           "Xoff",
           "S"
+        ],
+        [
+          "Xrzero",
+          "sub"
         ]
       ]
     }
@@ -499,7 +503,7 @@
       "taps": [
         [
           "Xrzero",
-          "N"
+          "b"
         ],
         [
           "Xccomp",
@@ -796,7 +800,7 @@
         ],
         [
           "Xrzero",
-          "P"
+          "a"
         ]
       ],
       "diode_ref": "",
