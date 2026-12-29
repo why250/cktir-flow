@@ -132,8 +132,8 @@ def _spec_phase_freq_det() -> SketchSpec:
     return SketchSpec(
         module_name="PHASE_FREQ_DET",
         places=(
-            PlaceSpec("FREF", "R0", at=(40, 100)),
-            PlaceSpec("FDIV", "R0", at=(40, 240)),
+            PlaceSpec("FREF", "R0", at=(40, 110)),
+            PlaceSpec("FDIV", "R0", at=(40, 250)),
             PlaceSpec("x1", "R0", at=(160, 120)),
             PlaceSpec("x2", "R0", at=(160, 260)),
             PlaceSpec("x3", "R0", at=(340, 190)),
@@ -151,12 +151,12 @@ def _spec_phase_freq_det() -> SketchSpec:
             RouteSpec("net1", "ortho", a=("x1", "Q"), b=("x3", "A"), via=((270, 110), (270, 180))),
             RouteSpec("DN", "ortho", a=("x2", "Q"), b=("x3", "B"), via=((270, 250), (270, 200))),
             RouteSpec("DN", "direct", a=(270, 250), b=("DN", "P")),
-            RouteSpec("nRST", "ortho", a=("x3", "Y"), b=("x1", "RESET_B"), via=((410, 190), (410, 320), (90, 320), (90, 140))),
-            RouteSpec("nRST", "direct", a=(90, 280), b=("x2", "RESET_B")),
+            RouteSpec("nRST", "ortho", a=("x3", "Y"), b=("x1", "RESET_B"), via=((410, 190), (410, 320), (90, 320), (90, 130))),
+            RouteSpec("nRST", "direct", a=(90, 270), b=("x2", "RESET_B")),
         ),
         markers=(
-            MarkerSpec("x1", "D", "VDD", "power", "left", 10),
-            MarkerSpec("x2", "D", "VDD", "power", "left", 10),
+            MarkerSpec("x1", "D", "VDD", "power", "up", 10),
+            MarkerSpec("x2", "D", "VDD", "power", "up", 10),
             MarkerSpec("x2", "VDD", "VDD", "power", "up", 10),
             MarkerSpec("x1", "VSS", "VSS", "ground", "down", 10),
             MarkerSpec("x3", "VSS", "VSS", "ground", "down", 10),
@@ -177,7 +177,7 @@ def _spec_pfd_cp_lf() -> SketchSpec:
             PlaceSpec("x1", "R0", at=(140, 150)),
             PlaceSpec("x2", "R0", at=(320, 150)),
             PlaceSpec("x3", "R0", at=(500, 150)),
-            PlaceSpec("VBGR", "R0", at=(230, 140)),
+            PlaceSpec("VBGR", "R0", at=(230, 150)),
             PlaceSpec("VCTRL", "MY", at=(590, 150)),
         ),
         rails=(
@@ -194,8 +194,8 @@ def _spec_pfd_cp_lf() -> SketchSpec:
             RouteSpec("VCTRL", "direct", a=("x3", "OUT"), b=("VCTRL", "P")),
         ),
         markers=(
-            MarkerSpec("x2", "SUB!", "VSS", "ground", "left", 10),
-            MarkerSpec("x3", "SUB!", "VSS", "ground", "left", 10),
+            MarkerSpec("x2", "SUB!", "VSS", "ground", "down", 10),
+            MarkerSpec("x3", "SUB!", "VSS", "ground", "down", 10),
         ),
     )
 
@@ -221,7 +221,8 @@ def _spec_lc_vco_fpll() -> SketchSpec:
         ),
         rails=(
             RailSpec("VDD", "power", y=40, x_span=(100, 860), marker_x=450, taps=(("x1", "VDD"), ("x2", "VDD"), ("x4", "VDD"), ("CC1", "P"))),
-            RailSpec("VSS", "ground", y=430, x_span=(100, 860), marker_x=450, taps=(("x6", "GND"), ("x5", "GND"), ("CC1", "N"))),
+            RailSpec("VSS", "ground", y=200, x_span=(120, 710), marker_x=410, taps=(("x1", "GND"), ("x2", "GND"), ("x2", "SUB!"), ("x3", "GND"), ("x3", "SUB!"), ("x4", "GND"), ("x4", "SUB!"))),
+            RailSpec("VSS", "ground", y=430, x_span=(100, 860), marker_x=450, taps=(("x6", "GND"), ("x6", "SUB!"), ("x5", "GND"), ("CC1", "N"))),
         ),
         routes=(
             RouteSpec("CLK_IN", "direct", a=("CLK_IN", "P"), b=("x1", "FREF")),
@@ -238,17 +239,6 @@ def _spec_lc_vco_fpll() -> SketchSpec:
             RouteSpec("SDATA", "direct", a=("SDATA", "P"), b=("x5", "sdata")),
             RouteSpec("RST", "direct", a=("RST", "P"), b=("x5", "rst")),
             RouteSpec("EN", "direct", a=("EN", "P"), b=("x5", "en")),
-        ),
-        stubs=(
-            StubSpec("x6", "GND", "VSS", "right", 20, show_port_circle=False),
-            StubSpec("x1", "GND", "VSS", "down", 10, show_port_circle=False),
-            StubSpec("x2", "GND", "VSS", "down", 10, show_port_circle=False),
-            StubSpec("x2", "SUB!", "VSS", "left", 10, show_port_circle=False),
-            StubSpec("x3", "GND", "VSS", "down", 10, show_port_circle=False),
-            StubSpec("x3", "SUB!", "VSS", "left", 10, show_port_circle=False),
-            StubSpec("x4", "GND", "VSS", "down", 10, show_port_circle=False),
-            StubSpec("x4", "SUB!", "VSS", "left", 10, show_port_circle=False),
-            StubSpec("x6", "SUB!", "VSS", "left", 10, show_port_circle=False),
         ),
         markers=(
             MarkerSpec("x6", "VDD", "VDD", "power", "up", 10),

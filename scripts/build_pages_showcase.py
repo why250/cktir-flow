@@ -311,6 +311,12 @@ def _build_sketch_showcase_records(sg13g2_repo: Path | None = None, *, cktir_rep
                     },
                 }
             )
+    if sg13g2_repo is not None:
+        from eval_sketch_sg13g2 import build_sg13g2_sketch_showcase_records
+
+        sg_dir = Path(__file__).resolve().parent.parent / "benchmarks" / "sketch_sg13g2"
+        seen = {str(r.get("name", "")) for r in records}
+        records.extend(build_sg13g2_sketch_showcase_records(sg13g2_repo=sg13g2_repo, lock_dir=sg_dir, themes=THEMES, compilers=compilers, existing_names=seen))
     if cktir_repo is not None and serdes_repo is not None:
         from eval_sketch_serdes_sky130 import build_serdes_sketch_showcase_records
 

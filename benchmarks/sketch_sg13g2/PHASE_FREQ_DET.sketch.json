@@ -8,7 +8,7 @@
       "orient": "R0",
       "at": [
         40,
-        100
+        110
       ],
       "align_pin": null,
       "explicit_bulk": false,
@@ -19,7 +19,7 @@
       "orient": "R0",
       "at": [
         40,
-        240
+        250
       ],
       "align_pin": null,
       "explicit_bulk": false,
@@ -296,7 +296,7 @@
         ],
         [
           90,
-          140
+          130
         ]
       ],
       "axis": "h",
@@ -314,7 +314,7 @@
       "kind": "direct",
       "a": [
         90,
-        280
+        270
       ],
       "b": [
         "x2",
@@ -348,7 +348,7 @@
       "pin": "D",
       "net": "VDD",
       "role": "power",
-      "direction": "left",
+      "direction": "up",
       "length": 10
     },
     {
@@ -356,7 +356,7 @@
       "pin": "D",
       "net": "VDD",
       "role": "power",
-      "direction": "left",
+      "direction": "up",
       "length": 10
     },
     {
