@@ -123,11 +123,11 @@ jobs:
           path: _cktir_host
 
       # Release checklist: bump pinned cktir-eda SHA when cutting a new paired release.
-      - name: Checkout pinned cktir-eda plugin (main@5be14e9)
+      - name: Checkout pinned cktir-eda plugin (main@6d48e3c)
         uses: actions/checkout@v4
         with:
           repository: why250/cktir-eda
-          ref: 5be14e96b305fc1f0b762462c8054ce86e386c6b
+          ref: 6d48e3ccdec94bbccb0e36737908fa78bf78c7c5
           path: _cktir_eda
 
       - name: Set up Python 3.12
@@ -210,11 +210,11 @@ jobs:
           ref: main
           path: _cktir_host
 
-      - name: Checkout pinned cktir-eda plugin (main@5be14e9)
+      - name: Checkout pinned cktir-eda plugin (main@6d48e3c)
         uses: actions/checkout@v4
         with:
           repository: why250/cktir-eda
-          ref: 5be14e96b305fc1f0b762462c8054ce86e386c6b
+          ref: 6d48e3ccdec94bbccb0e36737908fa78bf78c7c5
           path: _cktir_eda
 
       - name: Set up Python ${{ matrix.python-version }}
@@ -251,7 +251,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: why250/cktir
-          ref: 071eb0d81aa0b09317db7b3db35f7254ba161707
+          ref: ae4f2f8c2617c7dfefe2f6869d971badb7ac97ca
           path: _cktir_host
 
       - name: Set up Python 3.12
@@ -316,7 +316,7 @@ jobs:
           # Release checklist: update host_ref (and cktir-eda ref below) to the latest
           # released host SHA whenever cutting a new cktir-flow release.
           - label: "host-6.0.0-current-pair"
-            host_ref: "071eb0d81aa0b09317db7b3db35f7254ba161707"
+            host_ref: "ae4f2f8c2617c7dfefe2f6869d971badb7ac97ca"
             expected_api: "2"
             install_mode: "wheel"
             is_current_pair: "true"
@@ -337,7 +337,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: why250/cktir-eda
-          ref: 5be14e96b305fc1f0b762462c8054ce86e386c6b
+          ref: 6d48e3ccdec94bbccb0e36737908fa78bf78c7c5
           path: _cktir_eda
 
       - name: Set up Python 3.12

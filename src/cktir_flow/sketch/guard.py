@@ -212,8 +212,15 @@ def audit_sketch_lock(
             elif e.module_name and inst.module_name != e.module_name:
                 violations.append(GuardViolation("SVS_NET_DIFF", f"Subckt instance '{e.ref}' lockfile module '{e.module_name}' mismatches IR module '{inst.module_name}'", refs=(e.ref,), hint="Re-export lockfile so subckt module_name matches IR"))
         elif e.ref in module.instances and e.ref not in module.devices:
-            ir_mod = module.instances[e.ref].module_name
-            violations.append(GuardViolation("SVS_NET_DIFF", f"Element '{e.ref}' is primitive '{e.kind}' in lockfile but subckt instance '{ir_mod}' in IR", refs=(e.ref,), hint="Re-export lockfile with is_instance=True and matching subckt pins"))
+            ir_inst = module.instances[e.ref]
+            ir_mod = ir_inst.module_name
+            kl, ml = e.kind.lower(), ir_mod.lower()
+            is_mos_wrapper = len(ir_inst.pin_bindings) == 4 and (
+                (kl in {"nmos", "nfet", "nmos4"} and ("nfet" in ml or "nmos" in ml))
+                or (kl in {"pmos", "pfet", "pmos4"} and ("pfet" in ml or "pmos" in ml))
+            )
+            if not is_mos_wrapper:
+                violations.append(GuardViolation("SVS_NET_DIFF", f"Element '{e.ref}' is primitive '{e.kind}' in lockfile but subckt instance '{ir_mod}' in IR", refs=(e.ref,), hint="Re-export lockfile with is_instance=True and matching subckt pins"))
 
     pin_entries, elem_net_pts = _collect_pin_entries(module, elems)
     nc_pts = {m.anchor for m in lock.markers if m.role == "no_connect"}

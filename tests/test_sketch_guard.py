@@ -315,3 +315,39 @@ def test_audit_sketch_lock_flags_primitive_vs_subckt_instance_mismatch() -> None
     wrong_mod_lock = SketchGeometryLock("SUBCKT_PARITY_TEST", elements=(wrong_mod_el,))
     viols2 = audit_sketch_lock(mod, wrong_mod_lock)
     assert any(v.code == "SVS_NET_DIFF" and "Xrzero" in v.refs and "mismatches IR module" in v.message for v in viols2)
+
+
+def test_audit_sketch_lock_allows_4pin_mos_wrapper_but_rejects_polarity_mismatch() -> None:
+    """4-pin MOSFET passthrough wrappers (e.g., serdes_nfet) may render as MOSFET symbols; polarity mismatch must fail."""
+    from cktir.model import Instance, Module, Port
+
+    from cktir_flow.sketch.guard import audit_sketch_lock
+    from cktir_flow.sketch.types import PlacedSketchElement, SketchGeometryLock
+
+    mod = Module(
+        name="MOS_WRAPPER_TEST",
+        ports={
+            "d": Port("d", "inout", "signal"),
+            "g": Port("g", "inout", "signal"),
+            "s": Port("s", "inout", "signal"),
+            "vss": Port("vss", "inout", "power"),
+        },
+        instances={
+            "Xbd": Instance("Xbd", "serdes_nfet", {"P1": "d", "P2": "g", "P3": "s", "P4": "vss"}),
+        },
+    )
+    ok_el = PlacedSketchElement(
+        ref="Xbd", kind="nmos", x=100, y=100, orient="R0",
+        pins=(("D", (110, 80)), ("G", (80, 100)), ("S", (110, 120))),
+        keepout=(80, 80, 110, 120), is_instance=False, module_name="",
+    )
+    ok_viols = audit_sketch_lock(mod, SketchGeometryLock("MOS_WRAPPER_TEST", elements=(ok_el,)))
+    assert not any(v.code == "SVS_NET_DIFF" and "Xbd" in v.refs for v in ok_viols)
+
+    bad_el = PlacedSketchElement(
+        ref="Xbd", kind="pmos", x=100, y=100, orient="R0",
+        pins=(("D", (110, 80)), ("G", (80, 100)), ("S", (110, 120))),
+        keepout=(80, 80, 110, 120), is_instance=False, module_name="",
+    )
+    bad_viols = audit_sketch_lock(mod, SketchGeometryLock("MOS_WRAPPER_TEST", elements=(bad_el,)))
+    assert any(v.code == "SVS_NET_DIFF" and "Xbd" in v.refs for v in bad_viols)
