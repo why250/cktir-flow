@@ -2,6 +2,7 @@
 
 ## Start here (status & shared workflows)
 
+- **Tri-Repo Ultimate Mission:** Turn **pure netlist input** (LLM-generated or open-source) into human-readable, drillable, spec-verified real EDA projects ([`why250/cktir/docs/architecture.md#tri-repository-ultimate-mission-the-lean-proof-gap`](https://github.com/why250/cktir/blob/main/docs/architecture.md#tri-repository-ultimate-mission-the-lean-proof-gap); canonical 4-gate standard in [`why250/cktir-eda/docs/ACCEPTANCE_STANDARD.md`](https://github.com/why250/cktir-eda/blob/main/docs/ACCEPTANCE_STANDARD.md)). `cktir-flow` owns the deterministic geometry-layout layer in Post-M18 Maintenance Mode.
 - **Active status & next Wave:** Read [`docs/ROADMAP.md`](docs/ROADMAP.md) first before scanning `docs/plans/archive/`.
 - **Core serial workflow:** Follow [`why250/cktir/docs/development-workflow.md`](https://github.com/why250/cktir/blob/main/docs/development-workflow.md) (pin the exact `why250/cktir@<SHA>` in every Milestone plan and PR) for tightly-coupled single-core milestones.
 - **Parallel Wave-DAG workflow:** For orthogonal multi-asset, multi-module, or cross-repo milestones, follow [`why250/cktir/docs/improvement-plan-template.md`](https://github.com/why250/cktir/blob/main/docs/improvement-plan-template.md) (`Wave 0` contract -> `Wave 1` concurrent Track PRs with disjoint file write-sets and per-track `+LOC` quotas -> `Wave 2` join). Use single-orchestrator execution (parallel read-only audits, automatic advancement of unblocked Waves, batched green PR summaries for maintainer merge approval).

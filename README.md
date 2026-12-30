@@ -2,6 +2,8 @@
 
 Official deterministic schematic compiler plugin for [CktIR](https://github.com/why250/cktir).
 
+> **Ultimate Tri-Repo Mission:** Turn **pure netlist input** (LLM-generated or open-source) into real native EDA projects that human engineers can read, drill down, and verify against real PDK business specs. Within this shared mission, `cktir-flow` (Post-M18 Maintenance Mode) compiles semantic circuit graphs from [`why250/cktir`](https://github.com/why250/cktir/blob/main/docs/architecture.md#tri-repository-ultimate-mission-the-lean-proof-gap) into deterministic, readable schematic geometry for [`why250/cktir-eda`](https://github.com/why250/cktir-eda/blob/main/docs/ACCEPTANCE_STANDARD.md).
+
 > **Live Interactive Showcase (zero-install):** [Compare Human Golden vs. `cktir-flow` & explore StrongARM, RRIO OpAmp, and 8-Bit SAR ADC schematics in your browser](https://why250.github.io/cktir-flow/).
 
 > **Foundational Charter:** Read the position paper on **gauge-invariant analog schematic textualization** (`I(S) = E (+) M (+) T (+) G_gauge`, analog visual grammar axioms, and PR semantic/visual diff contracts) in [`why250/cktir`](https://github.com/why250/cktir/blob/main/docs/papers/gauge-invariant-analog-schematic-textualization.md).
