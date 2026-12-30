@@ -25,6 +25,8 @@ Plan Gate (archived): [`docs/plans/archive/sketch-m18-textbook-compaction-low-cr
 
 ## 1A. Post-M18 Maintenance Mode Policy
 
+> **Shared Tri-Repo Mission:** Turn pure netlist input (LLM-generated or open-source) into real native EDA projects that human engineers can read, drill down, and verify against real PDK business specs ([`why250/cktir/docs/architecture.md`](https://github.com/why250/cktir/blob/main/docs/architecture.md#tri-repository-ultimate-mission-the-lean-proof-gap); 4-gate acceptance & benchmark rubric in [`why250/cktir-eda/docs/ACCEPTANCE_STANDARD.md`](https://github.com/why250/cktir-eda/blob/main/docs/ACCEPTANCE_STANDARD.md)). `cktir-flow` serves this mission as the frozen, deterministic geometry-layout kernel.
+
 Per [`why250/cktir/docs/architecture.md#strategic-positioning-differentiation-and-anti-wheel-reinvention`](https://github.com/why250/cktir/blob/main/docs/architecture.md#strategic-positioning-differentiation-and-anti-wheel-reinvention), **`M18` is the final feature-expansion milestone for `cktir-flow`**. Upon Wave 2B closure:
 
 - **In scope (Maintenance Mode, <= 10% ecosystem effort):** Bug fixes, SVS/0-violation correctness regressions, host `cktir` compatibility updates, and clean coordinate handoff for `cktir-eda`.
