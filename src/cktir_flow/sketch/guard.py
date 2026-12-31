@@ -156,12 +156,52 @@ def find_tier1_signal_stub_abuse(module: Module, lock: SketchGeometryLock) -> tu
     return tuple(out)
 
 
+_OVERSIZED_FLAT_SHEET_THRESHOLD = 40
+
+
+def find_isolated_unwired_devices(lock: SketchGeometryLock) -> tuple[GuardViolation, ...]:
+    """Flag devices with zero incident routed wires on multi-device sheets."""
+    devs = [e for e in lock.elements if e.kind.lower() not in _NON_DEV_KINDS]
+    if len(devs) < 2:
+        return ()
+    wire_segs: list[Segment] = [s for _, segs in lock.wires for s in segs]
+    out: list[GuardViolation] = []
+    for e in devs:
+        if not any(_on_ortho_seg(pt, s) for _, pt in e.pins for s in wire_segs):
+            out.append(GuardViolation(
+                "ISOLATED_UNWIRED_DEVICE",
+                f"Device '{e.ref}' has 0 incident routed wires on a {len(devs)}-device sheet",
+                refs=(e.ref,),
+                coords=(e.x, e.y),
+                hint=f"Route at least one net connecting '{e.ref}' to a peer device via RouteSpec(..., kind='auto_net')",
+            ))
+    return tuple(out)
+
+
+def find_oversized_flat_sheet(
+    lock: SketchGeometryLock,
+    *,
+    max_devices: int = _OVERSIZED_FLAT_SHEET_THRESHOLD,
+) -> tuple[GuardViolation, ...]:
+    """Emit a non-fatal advisory when a flat sheet exceeds max_devices."""
+    devs = [e for e in lock.elements if e.kind.lower() not in _NON_DEV_KINDS]
+    if len(devs) <= max_devices:
+        return ()
+    return (GuardViolation(
+        "OVERSIZED_FLAT_SHEET",
+        f"Flat sheet '{lock.module_name}' has {len(devs)} devices (> {max_devices})",
+        refs=(lock.module_name,),
+        hint="Run `cktir refactor-hierarchy` to partition this flat sheet into subcircuits",
+    ),)
+
+
 def audit_sketch_lock(
     module: Module,
     lock: SketchGeometryLock,
     *,
     check_port_terminals: bool = False,
     check_signal_continuity: bool = False,
+    check_isolated_devices: bool = False,
 ) -> tuple[GuardViolation, ...]:
     """Audit ``lock`` strictly read-only against lattice, keepout, crossing, short, departure, and SVS invariants."""
     module = fold_module_arrays(module)
@@ -386,6 +426,8 @@ def audit_sketch_lock(
 
     if check_signal_continuity:
         violations.extend(find_tier1_signal_stub_abuse(module, lock))
+    if check_isolated_devices:
+        violations.extend(find_isolated_unwired_devices(lock))
 
     return tuple(violations)
 
@@ -433,6 +475,8 @@ def audit_sketch_aesthetics(module: Module, lock: SketchGeometryLock) -> tuple[G
     if len({m.anchor[0] for m in gnd_m}) >= 3 and len({m.anchor[1] for m in gnd_m}) >= 2:
         warns.append(GuardViolation("RAGGED_GROUND_FLOOR", f"{len(gnd_m)} local ground markers span multiple y-levels", refs=tuple(sorted({m.net for m in gnd_m})), hint="Use an aligned bottom VSS RailSpec"))
     warns.extend(find_tier1_signal_stub_abuse(module, lock))
+    warns.extend(find_isolated_unwired_devices(lock))
+    warns.extend(find_oversized_flat_sheet(lock))
     return tuple(warns)
 
 
